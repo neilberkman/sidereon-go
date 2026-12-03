@@ -266,8 +266,9 @@ func TestDenseOutputCoverage(t *testing.T) {
 			if err := dense.Close(); err != nil {
 				t.Fatal(err)
 			}
-			if _, _, _, err := dense.Coverage(); !errors.Is(err, ErrClosed) {
-				t.Fatalf("closed dense output coverage error = %v", err)
+			start, end, ok, err = dense.Coverage()
+			if start != 0 || end != 0 || ok || !errors.Is(err, ErrClosed) {
+				t.Fatalf("closed dense output coverage = (%v, %v, %t, %v)", start, end, ok, err)
 			}
 		})
 	}

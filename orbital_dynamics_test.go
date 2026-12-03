@@ -60,6 +60,7 @@ type attitudePin struct {
 }
 
 type orbitalDynamicsFixture struct {
+	Core          string                 `json:"core"`
 	Contracts     map[string][]float64   `json:"contracts"`
 	Attitude      map[string]attitudePin `json:"attitude"`
 	AttitudeFinal CartesianState         `json:"attitude_final"`
@@ -144,7 +145,16 @@ func readOrbitalFixture(t *testing.T) orbitalDynamicsFixture {
 	if err := decoder.Decode(&fixture); err != nil {
 		t.Fatal(err)
 	}
+	requireCoreFixtureRelease(t, fixture.Core)
 	return fixture
+}
+
+func requireCoreFixtureRelease(t *testing.T, core string) {
+	t.Helper()
+	want := "crates.io:sidereon-core@" + LibraryVersion().String
+	if core != want {
+		t.Fatalf("fixture core = %q, want %q", core, want)
+	}
 }
 
 func TestOrbitalForceFixture(t *testing.T) {

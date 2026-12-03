@@ -23,4 +23,7 @@ func SolveRTKLIB(_ *BroadcastEphemeris, _ RTKLIBSPPInputs, _ RTKLIBEpoch, _ *RTK
 func AzimuthElevationRTKLIB(_, _ [3]float64) (AzimuthElevationRad, error) {
 	return AzimuthElevationRad{}, ErrUnavailable
 }
+func TryAzimuthElevationRTKLIB(_, _ [3]float64) (AzimuthElevationRad, error) {
+	return AzimuthElevationRad{}, ErrUnavailable
+}
 func DOPRTKLIB(_ []AzimuthElevationRad, _ float64) (Dop, error) { return Dop{}, ErrUnavailable }

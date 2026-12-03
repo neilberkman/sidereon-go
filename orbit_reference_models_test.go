@@ -190,6 +190,10 @@ func TestFormalOrbitParameterFitFixture(t *testing.T) {
 	validity := makeFit(FitInertialOrbitParametersWithFormalCovarianceAndValidity(samples, "G01", nil, options, false))
 	orbitalEqual(t, true)(fit.Equal(validity))
 	inertial := referenceField[referenceFields](t, fx, "inertial_formal")
+	evaluations := requireFitEvaluations(t, fit, inertial)
+	normalized := orbitalResource[*OrbitParameterFit](t)(fit.Fit())
+	summary := orbitalResult[OrbitParameterFitSummary](t)(normalized.Summary())
+	orbitalEqual(t, summary.Iterations+1)(evaluations.Value, nil)
 	covariance := checkFormalCovariance(t, fit, inertial)
 	for key, matrix := range map[string][]float64{"matrix": covariance.Matrix, "correlation": covariance.Correlation} {
 		want := referenceField[[][]referenceFloat](t, inertial, key)
@@ -206,7 +210,9 @@ func TestFormalOrbitParameterFitFixture(t *testing.T) {
 	orbitalEqual(t, OptionalOrbitScalar{})(fit.Correlation("x_km", "missing"))
 
 	zero := makeFit(FitInertialOrbitParametersWithFormalCovariance(samples[:2], "G01", nil, options))
-	checkFormalCovariance(t, zero, referenceField[referenceFields](t, fx, "zero_dof"))
+	zeroDOF := referenceField[referenceFields](t, fx, "zero_dof")
+	checkFormalCovariance(t, zero, zeroDOF)
+	requireFitEvaluations(t, zero, zeroDOF)
 	orbitalEqual(t, false)(fit.Equal(zero))
 	scaled := orbitalResource[*OrbitParameterFit](t)(zero.Fit())
 	if err := zero.Close(); err != nil {
@@ -217,6 +223,9 @@ func TestFormalOrbitParameterFitFixture(t *testing.T) {
 	if !errors.Is(err, ErrClosed) {
 		t.Fatalf("closed fit: %v", err)
 	}
+	if _, err := zero.Evaluations(); !errors.Is(err, ErrClosed) {
+		t.Fatalf("closed fit evaluations: %v", err)
+	}
 
 	sp3 := orbitalResource[*SP3](t)(LoadSP3(readPositioningFixture(t, orbitReferenceSP3)))
 	orientation := orbitalResource[*IERS2010EarthOrientationProvider](t)(NewIERS2010EarthOrientationProvider([]IERS2010EopSample{{MJDUTC: 61159}, {MJDUTC: 61161}}))
@@ -226,6 +235,7 @@ func TestFormalOrbitParameterFitFixture(t *testing.T) {
 	orbitalEqual(t, true)(sp3Fit.Equal(sp3Validity))
 	wantSP3 := referenceField[referenceFields](t, fx, "sp3_formal")
 	checkFormalCovariance(t, sp3Fit, wantSP3)
+	requireFitEvaluations(t, sp3Fit, wantSP3)
 	orbitalEqual(t, referenceOptionalScalar(t, wantSP3, "corr_x_y"))(sp3Fit.Correlation("x_km", "y_km"))
 
 	_, err = FitInertialOrbitParametersWithFormalCovariance(nil, "G01", nil, options)
@@ -236,6 +246,18 @@ func TestFormalOrbitParameterFitFixture(t *testing.T) {
 	requireOrbitalError[*OrbitParameterFitError](t, err, StatusInvalidArgument, "invalid_parameter",
 		`{"name":"unknown.force","reason":"is not a parameter of the force models"}`)
 
+}
+
+func requireFitEvaluations(t *testing.T, fit *FormalOrbitParameterFit, want referenceFields) OptionalOrbitCount {
+	t.Helper()
+	count := referenceField[*uint64](t, want, "evaluations")
+	expected := OptionalOrbitCount{}
+	if count != nil {
+		expected = OptionalOrbitCount{Present: true, Value: *count}
+	}
+	got := orbitalResult[OptionalOrbitCount](t)(fit.Evaluations())
+	orbitalEqual(t, expected)(got, nil)
+	return got
 }
 
 func checkFormalCovariance(t *testing.T, fit *FormalOrbitParameterFit, want referenceFields) *FormalOrbitParameterCovariance {
@@ -408,6 +430,8 @@ func TestOrbitFitIntegrationMethodsFixture(t *testing.T) {
 				checkReferenceFloats(t, "initial velocity", summary.InitialState.VelocityKmPerS[:], state[1])
 				orbitalEqual(t, referenceField[uint64](t, want, "iterations"))(summary.Iterations, nil)
 				orbitalEqual(t, float64(referenceField[referenceFloat](t, want, "rms")))(summary.ResidualStats.RMS3DM, nil)
+				formal := orbitalResource[*FormalOrbitParameterFit](t)(FitInertialOrbitParametersWithFormalCovariance(samples, "G01", nil, options))
+				requireFitEvaluations(t, formal, want)
 			})
 		}
 	}

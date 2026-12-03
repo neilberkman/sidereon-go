@@ -107,7 +107,7 @@ type OrbitParameterFitOptions struct {
 	PropagationContext *PropagationContext
 	// ObservationSigmaM is the a priori standard deviation of one position component in metres.
 	ObservationSigmaM float64
-	// MaxIterations limits the Gauss–Newton iterations, including the initial evaluation for normalized QR.
+	// MaxIterations limits the number of Gauss–Newton steps.
 	MaxIterations uint64
 	// ConvergenceThreshold is the maximum change in normalized driver coordinates for normalized QR, or the step length in formal standard deviations for column-scaled fits.
 	ConvergenceThreshold float64
@@ -412,6 +412,14 @@ func (value FormalOrbitParameterCovariance) Equal(other FormalOrbitParameterCova
 		slices.Equal(value.Matrix, other.Matrix) && slices.Equal(value.Correlation, other.Correlation)
 }
 
+// OptionalOrbitCount contains an orbit-parameter fit count when available.
+type OptionalOrbitCount struct {
+	// Present reports whether the count is available.
+	Present bool
+	// Value is the count, or zero when absent.
+	Value uint64
+}
+
 // FormalOrbitParameterFit owns the fitted orbit and its unscaled formal covariance.
 // It must not be copied after first use.
 type FormalOrbitParameterFit struct {
@@ -440,6 +448,13 @@ func (fit *FormalOrbitParameterFit) Fit() (*OrbitParameterFit, error) {
 	return publicOrbitParameterFit(value), nil
 }
 
+// Evaluations returns the normalized-QR measurement and Jacobian evaluation
+// count, including the seed evaluation. Column-scaled fits have no count.
+func (fit *FormalOrbitParameterFit) Evaluations() (OptionalOrbitCount, error) {
+	count, present, err := fit.nativeHandle().Evaluations()
+	return OptionalOrbitCount{Present: present, Value: count}, publicError(err)
+}
+
 // FormalCovariance returns the unscaled physical formal covariance, or nil when unavailable.
 func (fit *FormalOrbitParameterFit) FormalCovariance() (*FormalOrbitParameterCovariance, error) {
 	summary, matrix, correlation, err := fit.nativeHandle().Covariance()
@@ -464,7 +479,7 @@ func (fit *FormalOrbitParameterFit) Correlation(first, second string) (OptionalO
 	return OptionalOrbitScalar(value), publicError(err)
 }
 
-// Equal compares the fitted orbit and formal covariance by value.
+// Equal compares the fitted orbit, formal covariance and optional evaluation count by value.
 func (fit *FormalOrbitParameterFit) Equal(other *FormalOrbitParameterFit) (bool, error) {
 	value, err := fit.nativeHandle().Equal(other.nativeHandle())
 	return value, publicError(err)

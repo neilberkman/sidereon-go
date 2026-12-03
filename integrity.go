@@ -150,7 +150,7 @@ func ARAIMAllocationLPV200() (ARAIMAllocation, error) {
 	return ARAIMAllocation{v.PHMITotal, v.PHMIVert, v.PHMIHor, v.PFAVert, v.PFAHor, v.PThresholdUnmonitored, v.PEMT, maxFaultOrder}, nil
 }
 
-// RunARAIM returns the ARAIM integrity data.
+// RunARAIM computes integrity using MAAST 0.4 up to allocation.MaxFaultOrder.
 func RunARAIM(geometry ARAIMGeometry, ism ARAIMISM, allocation ARAIMAllocation) (*ARAIMResult, error) {
 	if allocation.MaxFaultOrder < 0 {
 		return nil, errors.New("sidereon: ARAIM max fault order must not be negative")
@@ -513,10 +513,12 @@ func ARAIMSatelliteModelADDV30(system uint32, elevationRad, sigmaURAM, sigmaUREM
 type ARAIMAlgorithm uint32
 
 const (
-	// ARAIMAlgorithmConservative selects the MAAST 0.4 baseline MHSS algorithm.
+	// ARAIMAlgorithmConservative selects the MAAST 0.4 baseline MHSS algorithm up to the supplied maximum fault order.
 	ARAIMAlgorithmConservative ARAIMAlgorithm = iota
 	// ARAIMAlgorithmAddFirstPass selects the ADD v3.0 first-pass equations.
 	ARAIMAlgorithmAddFirstPass
+	// ARAIMAlgorithmMAASTAutomatic derives fault order from event probabilities and the unmonitored-risk threshold.
+	ARAIMAlgorithmMAASTAutomatic
 )
 
 // DefaultARAIMAlgorithm returns the MAAST 0.4 baseline algorithm.

@@ -42,6 +42,7 @@ func (output *DenseOutput) Close() error {
 	return output.orbitHandle().close()
 }
 
+// Coverage reports the inclusive TDB endpoints and whether they are present.
 func (output *DenseOutput) Coverage() (float64, float64, bool, error) {
 	var value C.SidereonDenseOutputCoverage
 	err := output.orbitHandle().with(func(pointer unsafe.Pointer) error {

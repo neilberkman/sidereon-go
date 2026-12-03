@@ -66,7 +66,7 @@ type TLEBatchLookAngles struct {
 	handle *positioningHandle
 }
 
-// TLEBatchGroundTracks owns the ground-track result for a fleet and its sample epochs.
+// TLEBatchGroundTracks owns ground-track rows ordered by fleet entry and sample epoch.
 type TLEBatchGroundTracks struct {
 	_      noCopy
 	handle *positioningHandle

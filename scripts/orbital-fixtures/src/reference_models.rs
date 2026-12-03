@@ -40,7 +40,9 @@ use sidereon_core::astro::time::scales::TimeScales;
 use sidereon_core::astro::time::{j2000_seconds, Instant, RtklibEpoch, TimeScale};
 use sidereon_core::ephemeris::{BroadcastEphemeris, Sp3};
 use sidereon_core::frame::Wgs84Geodetic;
-use sidereon_core::geometry::{azimuth_elevation_rtklib, dop_rtklib, LineOfSight};
+use sidereon_core::geometry::{
+    azimuth_elevation_rtklib, dop_rtklib, try_azimuth_elevation_rtklib, LineOfSight,
+};
 use sidereon_core::orbit::{
     fit_gcrs_trust_region, position_velocity_gcrs_at_offset, CalendarEpoch, Elements, Model,
 };
@@ -241,6 +243,9 @@ fn rtklib_section(fixtures: &Path) -> Value {
             "excluded_always": format_spp(&excl_sol),
         },
         "azel": azels.iter().map(|pair| hexes(pair)).collect::<Vec<_>>(),
+        "try_azel": sat_positions.iter()
+            .map(|&sat| hexes(&try_azimuth_elevation_rtklib(receiver, sat).unwrap()))
+            .collect::<Vec<_>>(),
         "dop_0": hexes(&[dop_0.gdop, dop_0.pdop, dop_0.hdop, dop_0.vdop, dop_0.tdop]),
         "dop_10": hexes(&[dop_10.gdop, dop_10.pdop, dop_10.hdop, dop_10.vdop, dop_10.tdop]),
         "ocean_tide_m": hexes(&ocean_disp),
@@ -366,9 +371,9 @@ fn araim_section() -> Value {
         FaultModeStatus::RemovedInAllocation => "removed_in_allocation",
         _ => unreachable!(),
     };
-    let run = |alg: AraimAlgorithm| {
-        let detailed = araim_detailed(&geometry, &ism, &allocation, alg).unwrap();
-        let simple = araim_with_algorithm(&geometry, &ism, &allocation, alg).unwrap();
+    let run = |alg: AraimAlgorithm, allocation: &IntegrityAllocation| {
+        let detailed = araim_detailed(&geometry, &ism, allocation, alg).unwrap();
+        let simple = araim_with_algorithm(&geometry, &ism, allocation, alg).unwrap();
         assert_eq!(detailed.result, simple);
         json!({
             "hpl_m": hex(detailed.result.hpl_m),
@@ -407,9 +412,16 @@ fn araim_section() -> Value {
         AraimAlgorithm::Conservative,
     )
     .unwrap();
+    let order_one = IntegrityAllocation {
+        max_fault_order: 1,
+        p_threshold_unmonitored: 1.0e-9,
+        ..allocation
+    };
     json!({
-        "conservative": run(AraimAlgorithm::Conservative),
-        "add_first_pass": run(AraimAlgorithm::AddFirstPass),
+        "conservative": run(AraimAlgorithm::Conservative, &allocation),
+        "add_first_pass": run(AraimAlgorithm::AddFirstPass, &allocation),
+        "maast_automatic": run(AraimAlgorithm::MaastAutomatic, &order_one),
+        "conservative_order_one": run(AraimAlgorithm::Conservative, &order_one),
         "small_statuses": small_detailed.mode_statuses.iter().copied().map(status_label).collect::<Vec<_>>(),
     })
 }
@@ -905,19 +917,21 @@ fn fits_and_reduced_orbit_section(fixtures: &Path) -> Value {
             options.estimator = estimator.clone();
             options.integrator = integrator;
             options.integrator_options.method = method;
-            let fit = sidereon_core::orbit_determination::fit_inertial_orbit_parameters(
+            let formal = fit_inertial_orbit_parameters_with_formal_covariance(
                 &samples,
                 "G01".parse().unwrap(),
                 None,
                 &options,
             )
             .unwrap();
+            let fit = &formal.fit;
             method_fits.insert(
                 format!("{estimator_key}_{method_key}"),
                 json!({
                     "state": [hexes(&fit.initial_state.position_array()), hexes(&fit.initial_state.velocity_array())],
                     "rms": hex(fit.residual_stats.rms_3d_m),
                     "iterations": fit.iterations,
+                    "evaluations": formal.evaluations,
                 }),
             );
         }
@@ -1040,6 +1054,7 @@ fn fits_and_reduced_orbit_section(fixtures: &Path) -> Value {
         },
         "inertial_samples": samples.iter().map(|s| hexes(&s.position_gcrf_m)).collect::<Vec<_>>(),
         "inertial_formal": {
+            "evaluations": formal_fit.evaluations,
             "matrix": (0..formal_cov.matrix.nrows())
                 .map(|r| {
                     Value::Array(
@@ -1064,11 +1079,13 @@ fn fits_and_reduced_orbit_section(fixtures: &Path) -> Value {
             "corr_x_vx": hex(formal_fit.correlation("x_km", "vx_km_s").unwrap()),
         },
         "zero_dof": {
+            "evaluations": zero_dof.evaluations,
             "variance_factor": zero_dof_cov.variance_factor.map(hex),
             "degrees_of_freedom": zero_dof_cov.degrees_of_freedom,
             "sigma_x_km": hex(zero_dof.sigma("x_km").unwrap()),
         },
         "sp3_formal": {
+            "evaluations": sp3_formal.evaluations,
             "degrees_of_freedom": sp3_cov.degrees_of_freedom,
             "variance_factor": sp3_cov.variance_factor.map(hex),
             "sigma_x_km": hex(sp3_formal.sigma("x_km").unwrap()),
@@ -1210,6 +1227,7 @@ fn default_models_section(fixtures: &Path) -> Value {
 
 pub fn section(fixtures: &Path) -> Value {
     json!({
+        "core": super::CORE_RELEASE,
         "rtklib": rtklib_section(fixtures),
         "default_models": default_models_section(fixtures),
         "araim": araim_section(),

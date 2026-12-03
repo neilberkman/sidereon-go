@@ -971,8 +971,8 @@ type OrbitParameterFitSummary struct {
 	ResidualStats OrbitResidualStats
 	// SeedRMS3dM is initial guess three-dimensional RMS residual, m.
 	SeedRMS3dM float64
-	// Iterations counts Gauss–Newton iterations. With normalized QR it follows
-	// Orekit's count, including the initial evaluation.
+	// Iterations counts Gauss–Newton steps after the initial evaluation.
+	// Use FormalOrbitParameterFit.Evaluations for the normalized-QR evaluation count.
 	Iterations uint64
 	// ConditionNumber is column-scaled normal equation condition number.
 	ConditionNumber float64

@@ -10,6 +10,7 @@ type DenseOutput struct{}
 
 func (*DenseOutput) Close() error { return nil }
 
+// Coverage reports that dense output is unavailable.
 func (*DenseOutput) Coverage() (float64, float64, bool, error) {
 	return 0, 0, false, ErrUnavailable
 }

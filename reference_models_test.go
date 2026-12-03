@@ -35,6 +35,7 @@ func readReferenceFields(t *testing.T, section string) referenceFields {
 	if err := json.Unmarshal(contents, &all); err != nil {
 		t.Fatal(err)
 	}
+	requireCoreFixtureRelease(t, referenceField[string](t, all, "core"))
 	return referenceField[referenceFields](t, all, section)
 }
 
@@ -276,11 +277,24 @@ func TestRTKLIBGeometryAndLoadingFixture(t *testing.T) {
 		{22000000, -12000000, 20200000}, {-12000000, 23000000, 18000000},
 	}
 	want := referenceField[[][]referenceFloat](t, values, "azel")
+	wantChecked := referenceField[[][]referenceFloat](t, values, "try_azel")
 	angles := make([]AzimuthElevationRad, len(positions))
 	for i, position := range positions {
 		angles[i] = orbitalResult[AzimuthElevationRad](t)(AzimuthElevationRTKLIB(receiver, position))
 		checkReferenceFloats(t, "azimuth and elevation", []float64{angles[i].AzimuthRad, angles[i].ElevationRad}, want[i])
+		checked := orbitalResult[AzimuthElevationRad](t)(TryAzimuthElevationRTKLIB(receiver, position))
+		checkReferenceFloats(t, "checked azimuth and elevation", []float64{checked.AzimuthRad, checked.ElevationRad}, wantChecked[i])
 	}
+	undefined := orbitalResult[AzimuthElevationRad](t)(AzimuthElevationRTKLIB(receiver, receiver))
+	if !math.IsNaN(undefined.AzimuthRad) || !math.IsNaN(undefined.ElevationRad) {
+		t.Fatalf("coincident azimuth and elevation = %+v, want NaNs", undefined)
+	}
+	_, geometryErr := TryAzimuthElevationRTKLIB(receiver, receiver)
+	requireOrbitalFamily(t, geometryErr, StatusInvalidArgument, EngineErrorFamilyDOP, "invalid_input",
+		`{"field":"satellite","reason":"coincident with receiver"}`)
+	_, geometryErr = TryAzimuthElevationRTKLIB(receiver, [3]float64{math.Inf(1), 0, 0})
+	requireOrbitalFamily(t, geometryErr, StatusInvalidArgument, EngineErrorFamilyDOP, "invalid_input",
+		`{"field":"satellite","reason":"not finite"}`)
 	checkReferenceDOP(t, "dop zero mask", orbitalResult[DOP](t)(DOPRTKLIB(angles, 0)), referenceField[[]referenceFloat](t, values, "dop_0"))
 	checkReferenceDOP(t, "dop ten degrees", orbitalResult[DOP](t)(DOPRTKLIB(angles, math.Pi/18)), referenceField[[]referenceFloat](t, values, "dop_10"))
 	orbitalEqual(t, DOP{})(DOPRTKLIB(nil, 0))

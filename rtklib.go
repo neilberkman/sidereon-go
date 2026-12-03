@@ -161,8 +161,17 @@ type AzimuthElevationRad struct {
 }
 
 // AzimuthElevationRTKLIB computes RTKLIB azimuth and elevation from receiver and satellite ECEF positions in metres.
+// Undefined angles are returned as NaNs.
 func AzimuthElevationRTKLIB(receiverM, satelliteM [3]float64) (AzimuthElevationRad, error) {
 	value, err := native.AzimuthElevationRTKLIB(receiverM, satelliteM)
+	return AzimuthElevationRad(value), publicError(err)
+}
+
+// TryAzimuthElevationRTKLIB computes RTKLIB azimuth and elevation in radians
+// from ECEF positions in metres. Coincident or non-finite positions and
+// undefined angles return an EngineError with family EngineErrorFamilyDOP.
+func TryAzimuthElevationRTKLIB(receiverM, satelliteM [3]float64) (AzimuthElevationRad, error) {
+	value, err := native.TryAzimuthElevationRTKLIB(receiverM, satelliteM)
 	return AzimuthElevationRad(value), publicError(err)
 }
 

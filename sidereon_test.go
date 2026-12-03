@@ -20,14 +20,14 @@ func TestVendoredHeaderMatchesPinnedPublicHeader(t *testing.T) {
 		t.Fatal(err)
 	}
 	digest := sha256.Sum256(got)
-	if value := hex.EncodeToString(digest[:]); value != "0a0d5cf45af673d380101dd9a4624089878b1a933b2f5fa9984d45385b71cdee" {
+	if value := hex.EncodeToString(digest[:]); value != "4d7c8ab694dffe653161fd034095b8b6fe15bd94fff900b76b616bdb27c4ccad" {
 		t.Fatalf("vendored header digest = %s, want pinned digest", value)
 	}
 }
 
 func TestLibraryVersionAndCalendarValues(t *testing.T) {
 	version := LibraryVersion()
-	if version.Major != 4 || version.Minor != 2 || version.Patch != 0 || version.String != "4.2.0" {
+	if version.Major != 4 || version.Minor != 3 || version.Patch != 0 || version.String != "4.3.0" {
 		t.Fatalf("unexpected library version: %+v", version)
 	}
 
