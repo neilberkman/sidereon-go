@@ -27,3 +27,11 @@ func FitSP3ECEFPreciseOrbitsWithContext(*SP3, []string, *OrbitFitOptions, bool, 
 func FitPreciseEphemerisSamplesWithContext([]PreciseEphemerisSample, string, *OrbitFitOptions, PropagationEnvironment) (*OrbitFitReport, error) {
 	return nil, ErrUnavailable
 }
+
+func PropagateStateWithMethod(_ NativePropagationConfig, _ uint32, _ []float64, _ PropagationEnvironment, _ []*ForceModel) (*Ephemeris, error) {
+	return nil, ErrUnavailable
+}
+
+func PropagateStateWithDenseOutputAndMethod(_ NativePropagationConfig, _ uint32, _ float64, _ PropagationEnvironment, _ []*ForceModel) (CartesianState, *DenseOutput, error) {
+	return CartesianState{}, nil, ErrUnavailable
+}

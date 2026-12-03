@@ -2,6 +2,51 @@
 
 All notable changes to this module are documented here.
 
+## [Unreleased]
+
+### Added
+
+- Add split RTKLIB epochs, SP3 position and transmit interpolation, broadcast
+  single-point positioning with fault exclusion, single-clock DOP and HARDISP
+  ocean loading.
+- Select the ARAIM algorithm and read the disposition of each fault mode.
+  Add compensated and Cephes chi-square quantile entry points.
+- Select GNSS turn timing, retain Orekit turn history, and use the Galileo IOV
+  yaw-rate law. Add Orekit Earth–Moon lighting and SI cannonball radiation
+  pressure.
+- Add IAU 2006 intermediate rotations, mean-of-date vector transforms,
+  Skyfield topocentric angles, and ITRF-to-GCRF position transforms.
+- Add Brouwer–Lyddane Orekit terms and SI body-fixed gravity perturbations.
+- Score with caller-supplied Earth orientation or Earth-fixed Hermite
+  interpolation. Add TNW projection.
+- Select integration methods and orbit-parameter estimators. Read unscaled
+  formal covariance and correlations. Fit reduced elements directly from
+  inertial positions and evaluate them at elapsed offsets.
+
+### Changed
+
+- Frame rotations and analytic Sun and Moon positions use split TT.
+  Earth-fixed look angles use Skyfield station geometry.
+- Default orbit scoring uses GCRF Hermite reference states and IERS 2010 Earth
+  orientation with zero daily corrections.
+- Default orbit-parameter fits reproduce Orekit 13.1.10's batch least-squares
+  estimator with normalized QR and Dormand–Prince 8(5,3). To select the 4.2.0
+  algorithm, set `Estimator` to `OrbitParameterEstimatorColumnScaled()`,
+  `IntegratorOptions` to `DefaultIntegratorOptions()`, and `MaxIterations` to
+  `25`.
+- Default single-point positioning and reduced-orbit fits run SciPy's
+  trust-region reflective algorithm with netlib numerics.
+- Update Eckstein–Hechler propagation, spherical-harmonic gravity, solid
+  Earth tide coefficients, ARAIM protection levels, chi-square thresholds,
+  and nominal GNSS yaw.
+
+### Fixed
+
+- Preserve the supplied spacecraft and reference inputs in solar radiation
+  pressure. Improve J2 behavior at extreme finite magnitudes.
+- Apply the VMF1 mapping and solid Earth station tide arithmetic in the
+  prescribed order.
+
 ## [4.2.0] - 2026-11-26
 
 ### Added

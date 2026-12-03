@@ -20,7 +20,7 @@ func TestVendoredHeaderMatchesPinnedPublicHeader(t *testing.T) {
 		t.Fatal(err)
 	}
 	digest := sha256.Sum256(got)
-	if value := hex.EncodeToString(digest[:]); value != "c0a154c3723e28551a84ff0e2e41dac2f9dc4f7b8e7b63ff653ba7cc29d494a9" {
+	if value := hex.EncodeToString(digest[:]); value != "0a0d5cf45af673d380101dd9a4624089878b1a933b2f5fa9984d45385b71cdee" {
 		t.Fatalf("vendored header digest = %s, want pinned digest", value)
 	}
 }

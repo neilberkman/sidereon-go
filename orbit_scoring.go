@@ -320,8 +320,30 @@ func nativeOrbitScoreOptions(options OrbitScoreOptions) native.OrbitScoreOptions
 }
 
 // ScoreOrbit compares an orbit source against a reference SP3 product.
+// The default inertial triad uses GCRF Hermite reference states and IERS 2010 orientation with zero daily corrections.
+// The Earth-fixed triad uses the configured velocity difference half step.
 func ScoreOrbit(source OrbitSource, reference *SP3, satellites []string, options OrbitScoreOptions) (*OrbitScoreReport, error) {
 	value, err := native.ScoreOrbit(nativeOrbitSourceHandle(source), nativeSP3Handle(reference), satellites, nativeOrbitScoreOptions(options))
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return publicOrbitScoreReport(value), nil
+}
+
+// ScoreOrbitWithHermiteReference scores with a Hermite reference velocity in the Earth-fixed frame.
+// Set options.Triad to TriadVelocityEarthFixed.
+func ScoreOrbitWithHermiteReference(source OrbitSource, reference *SP3, satellites []string, options OrbitScoreOptions) (*OrbitScoreReport, error) {
+	value, err := native.ScoreOrbitWithHermiteReference(nativeOrbitSourceHandle(source), nativeSP3Handle(reference), satellites, nativeOrbitScoreOptions(options))
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return publicOrbitScoreReport(value), nil
+}
+
+// ScoreOrbitWithEarthOrientation scores with a Hermite reference in GCRF using the supplied IERS 2010 orientation.
+// An Earth-fixed triad uses the configured velocity difference half step.
+func ScoreOrbitWithEarthOrientation(source OrbitSource, reference *SP3, satellites []string, options OrbitScoreOptions, provider *IERS2010EarthOrientationProvider) (*OrbitScoreReport, error) {
+	value, err := native.ScoreOrbitWithEarthOrientation(nativeOrbitSourceHandle(source), nativeSP3Handle(reference), satellites, nativeOrbitScoreOptions(options), nativeIERS2010EarthOrientationProviderHandle(provider))
 	if err != nil {
 		return nil, publicError(err)
 	}

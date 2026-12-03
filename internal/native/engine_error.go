@@ -105,6 +105,7 @@ const (
 	EngineErrorFamilyICGEM               EngineErrorFamily = 85
 	EngineErrorFamilyOrbitParameterFit   EngineErrorFamily = 86
 	EngineErrorFamilyOrbitScore          EngineErrorFamily = 87
+	EngineErrorFamilyRTKLIBSPP           EngineErrorFamily = 88
 )
 
 func (f EngineErrorFamily) Name() string {
@@ -283,6 +284,8 @@ func (f EngineErrorFamily) Name() string {
 		return "orbit_parameter_fit"
 	case EngineErrorFamilyOrbitScore:
 		return "orbit_score"
+	case EngineErrorFamilyRTKLIBSPP:
+		return "rtklib_spp"
 	case EngineErrorFamilyPppKinematic:
 		return "ppp_kinematic"
 	case EngineErrorFamilyUnknown:
@@ -472,6 +475,8 @@ func EngineErrorFamilyFromName(name string) EngineErrorFamily {
 		return EngineErrorFamilyOrbitParameterFit
 	case "orbit_score":
 		return EngineErrorFamilyOrbitScore
+	case "rtklib_spp":
+		return EngineErrorFamilyRTKLIBSPP
 	case "ppp_kinematic":
 		return EngineErrorFamilyPppKinematic
 	default:

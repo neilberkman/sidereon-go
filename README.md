@@ -274,6 +274,35 @@ These examples demonstrate the public operation and units; they do not imply
 that every sibling-language convenience name is present in Go. Consult the Go
 package documentation for the routes included in the current module.
 
+## RTKLIB positioning and integrity
+
+`RTKLIBEpoch` retains whole and fractional GPS-time seconds past J2000.
+Construct it with `NewRTKLIBEpoch` or `RTKLIBEpochFromCivil` and use
+`CheckedAddSeconds` for elapsed-time arithmetic. `SP3.PositionRTKLIB` and
+`SP3.TransmitStateRTKLIB` use RTKLIB interpolation and clock evaluation.
+
+`SolveRTKLIB` takes a broadcast ephemeris, single-frequency pseudoranges,
+a receiver seed and a split receive epoch. Its detached result includes the
+GPS and inter-system clocks, pre-update residuals and variances, DOP, and
+the selected satellite in `Excluded` when `HasExcluded` is true. Use
+`RTKLIBSPPOptions.FaultExclusion` to choose when to test exclusions.
+`RTKLIBSPPError` exposes failure kinds through `errors.As`.
+`AzimuthElevationRTKLIB` and `DOPRTKLIB` use angles in radians.
+`OceanTideLoadingRTKLIB` computes the HARDISP displacement from BLQ
+coefficients in ECEF metres.
+
+The default single-point positioning solve runs SciPy's trust-region reflective
+algorithm with netlib numerics.
+`RunARAIM` uses conservative MAAST MHSS. `ARAIMWithAlgorithm` also accepts
+the ADD first-pass method. `ARAIMDetailed` returns each mode's status in the
+same order as the report's fault modes. Close both the detailed result and
+any report obtained from it.
+
+`ChiSquareInverse` and `ChiSquareInverseSurvival` use Cephes with a
+compensated fallback for extreme tails. Use `Chi2InvAccurate` and
+`Chi2IsfAccurate` to select the compensated calculation directly, or
+`Chi2InvCephes` and `Chi2IsfCephes` for the unguarded Cephes calculation.
+
 ## Orbital dynamics
 
 `PropagateState` and the covariance and orbit-fit operations use elapsed
@@ -290,6 +319,9 @@ the fixed weather in `DragParameters`. The engine adds the `[]Force` slice
 in order after the configured forces and drag. Pass nil for no additional
 forces. Use `DenseOutput.Coverage` to read the inclusive TDB interval.
 Close the returned ephemeris or dense output when done.
+`PropagateStateWithMethod` and `PropagateStateWithDenseOutputAndMethod`
+accept an explicit RK4, Dormand–Prince 5(4), or Dormand–Prince 8(5,3) method.
+For `PropagateVariational`, set `IntegratorOptions.HasMethod` and `Method`.
 
 Use `Equal` to compare `PropagationConfig`, `OrbitFitOptions`,
 `OrbitParameterFitOptions`, and `TCAForceOptions`. It compares enabled
@@ -302,9 +334,34 @@ sensitivities. `FitInertialOrbitParameters` and `FitSP3ECEFOrbitParameters`
 estimate selected force parameters together with the initial state. The fit
 options take the same additional force list and an optional gravity tide
 convention, which defaults to tide-free. `ForceParameters` returns estimates
-in fit order. Compare `EstimatedForceParameter` values with `==` and use
-`OrbitParameterFit.Sigma(name)` to read a formal standard deviation from the
-scaled covariance.
+in fit order. Compare `EstimatedForceParameter` values with `==`.
+`OrbitParameterFit.Sigma(name)` reads the standard deviation from the
+a-posteriori scaled covariance.
+
+The default orbit-parameter fit reproduces Orekit 13.1.10's batch least-squares
+estimator. `DefaultOrbitParameterFitOptions` selects normalized Gauss–Newton
+with QR, a 40-iteration limit, and Dormand–Prince 8(5,3) with a 1 µm position
+tolerance. When `HasMethod` is set, `IntegratorOptions.Method` takes
+precedence. Otherwise `IntegratorOptions.Integrator` selects RK4 explicitly
+or leaves the Dormand–Prince choice to the estimator. To select the 4.2.0
+algorithm, set `Estimator` to `OrbitParameterEstimatorColumnScaled()`,
+`IntegratorOptions` to `DefaultIntegratorOptions()`, and `MaxIterations` to
+`25`. These settings select Dormand–Prince 5(4). Use
+`OrbitParameterEstimatorNormalizedQR` to customize the position tolerance,
+driver scales, thresholds, and evaluation budget.
+
+The `WithFormalCovariance` fit functions return an owned
+`FormalOrbitParameterFit`. Its `FormalCovariance` accessor provides the
+unscaled covariance, correlation matrix and optional variance factor.
+`Sigma` and `Correlation` select formal entries by parameter name.
+`Fit` returns an independently owned `OrbitParameterFit`. A zero-degree-of-freedom
+arc can have formal covariance with no variance factor.
+
+The reduced-orbit fit functions run SciPy's trust-region reflective algorithm
+with netlib numerics.
+`FitGCRSTrustRegion` takes GCRS position samples, initial
+`ReducedOrbitElements` and parameter scales. `PositionVelocityGCRSAtOffset`
+evaluates the elements in metres and metres per second.
 
 Solar radiation pressure uses the apparent solar disc, an oblate WGS84
 Earth and lunar occultation by default. To override it in a built-in force
@@ -321,7 +378,23 @@ Earth orientation from daily observations.
 coefficients and their uncertainty columns. The geopotential uses
 Holmes–Featherstone recursion for embedded EGM96 and ICGEM fields.
 Eckstein–Hechler and Brouwer–Lyddane propagators convert between mean and
-osculating elements and evaluate analytic ephemerides.
+osculating elements and evaluate analytic ephemerides. The
+Brouwer–Lyddane entry points ending in `WithOrekitTerms` use Orekit's
+periodic terms. `SphericalHarmonicGravity.BodyFixedPerturbationAtSI`
+returns degree-two and higher potential and acceleration in SI units.
+
+## Frames and Earth orientation
+
+`GCRSToMeanOfDateVector` and `MeanOfDateToGCRSVector` use IAU 2006
+precession at split TT. The analytic Sun and Moon use the same frame
+rotation. `ITRSToTopocentricSkyfield` uses Skyfield's station geometry to
+return azimuth, elevation and range. `IAU2006Rotation` provides separate
+celestial and terrestrial intermediate matrices from split TT and UT1 or
+from UTC and bracketing daily Earth orientation records.
+
+`ITRFToGCRFPositionM` rotates a position using TT, UT1 and polar motion.
+The IERS 2010 provider's `ITRFToGCRFPositionMAtTDBSeconds` and
+`ITRFToGCRFPositionMAtUTCMJD` apply the quaternion at the requested epoch.
 
 ## Orbit scoring and GNSS attitude
 
@@ -335,11 +408,23 @@ options, epoch selections and trajectory samples using engine value semantics.
 Use `Equal` on optional orbit scalars, source states, score summaries and
 attitude values to compare only the payloads that are present.
 
+The default inertial triad uses Hermite reference states, IERS 2010 Earth
+orientation with zero daily corrections, and GCRF QSW axes.
+`ScoreOrbitWithEarthOrientation` takes a caller-supplied provider for that
+inertial path. The Earth-fixed triad uses finite differences. Choose
+`ScoreOrbitWithHermiteReference` to use a Hermite reference with the
+Earth-fixed triad. `TNWComponents` resolves a difference in the tangent,
+in-plane normal and cross-track directions.
+
 `GNSSBlock` identifies satellite blocks from IGS names or constellation
 metadata. `GNSSAttitudeLawForBlock` selects the block's yaw law. Use
 `ComputeNominalYaw` and `ComputeDYBAxes` for geocentric position and
 velocity data. The eclipse functions provide lunar and combined
 Earth–Moon shadow fractions, classifications and position gradients.
+The Orekit lighting functions accept metre positions and include mutual
+Earth–Moon occultation. `NewSolarRadiationPressureForceWithPressureAndSpacecraft`
+takes the cross section, mass, reference pressure and distance separately.
+`AccelerationWithOrekitEclipseM` applies that lighting to the cannonball model.
 
 `GnssAttitude` evaluates a yaw law along an `OrbitAttitudeTrajectory` at TDB
 seconds past J2000. Its body and DYB axes are in GCRF. `Sample` returns GCRF
@@ -359,6 +444,13 @@ Close the trajectory when done. It retains the source data after the
 original handles close. Requests beyond orbit, Earth orientation or Sun
 coverage return a typed `GNSSAttitudeError` with kind
 `trajectory_unavailable`. Some laws also sample around the requested epoch.
+
+`GNSSAttitudeWithTurnTiming` selects geometric or single-epoch Orekit timing.
+`OrekitGNSSAttitudeProvider.Attitude` retains turn spans between calls.
+Call it in the desired sequence and close the provider when done.
+Both operations expose optional nominal yaw and orbit angle alongside the
+body axes. `GNSSAttitudeLawGalileoIOVYawRate` selects the Galileo IOV law
+with an explicit yaw rate.
 
 ## Ownership, concurrency, and I/O
 

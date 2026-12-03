@@ -107,3 +107,25 @@ func GPSIIRDefaultYawRateRadS() float64 { return 0 }
 func GPSShadowLimitRad() float64 { return 0 }
 
 func ComputeNominalYaw(_ AttitudeSample) (NominalYaw, error) { return NominalYaw{}, ErrUnavailable }
+
+func GNSSAttitudeLawGalileoIOVYawRate(_ float64) (*GNSSAttitudeLaw, error) {
+	return nil, ErrUnavailable
+}
+
+func DefaultTurnTiming() uint32 { return 0 }
+
+func GNSSAttitudeWithTurnTiming(_ *GNSSAttitudeLaw, _ *OrbitAttitudeTrajectory, _ float64, _ uint32) (GNSSAttitudeEvaluation, error) {
+	return GNSSAttitudeEvaluation{}, ErrUnavailable
+}
+
+type OrekitGNSSAttitudeProvider struct{}
+
+func NewOrekitGNSSAttitudeProvider(_ *GNSSAttitudeLaw) (*OrekitGNSSAttitudeProvider, error) {
+	return nil, ErrUnavailable
+}
+
+func (*OrekitGNSSAttitudeProvider) Close() error { return nil }
+
+func (*OrekitGNSSAttitudeProvider) Attitude(_ *OrbitAttitudeTrajectory, _ float64) (GNSSAttitudeEvaluation, error) {
+	return GNSSAttitudeEvaluation{}, ErrUnavailable
+}

@@ -117,3 +117,19 @@ func MeanConversionOptionsEcksteinHechlerDefault() MeanConversionOptions {
 func ZonalHarmonicsDefault() ZonalHarmonics { return ZonalHarmonics{} }
 
 func ZonalHarmonicsEarth() ZonalHarmonics { return ZonalHarmonics{} }
+
+func ComputeBrouwerLyddaneMeanElementsWithOrekitTerms(_ AnalyticCartesian, _ ZonalHarmonics, _ MeanConversionOptions) (BrouwerLyddaneMeanElements, error) {
+	return BrouwerLyddaneMeanElements{}, ErrUnavailable
+}
+
+func BrouwerLyddaneOsculatingElementsWithOrekitTerms(_ AnalyticKeplerianElements, _ ZonalHarmonics) (AnalyticKeplerianElements, error) {
+	return AnalyticKeplerianElements{}, ErrUnavailable
+}
+
+func BrouwerLyddanePropagatorFromMeanElementsWithOrekitTerms(_ float64, _ AnalyticKeplerianElements, _ ZonalHarmonics, _ float64) (*BrouwerLyddanePropagator, error) {
+	return nil, ErrUnavailable
+}
+
+func BrouwerLyddanePropagatorNewWithOrekitTerms(_ CartesianState, _ ZonalHarmonics, _ float64, _ MeanConversionOptions) (*BrouwerLyddanePropagator, error) {
+	return nil, ErrUnavailable
+}

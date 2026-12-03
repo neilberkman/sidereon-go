@@ -47,6 +47,7 @@ type InertialPositionSample struct {
 }
 
 type OrbitParameterFitOptions struct {
+	Estimator              OrbitParameterEstimator
 	GravityTideSystem      uint32
 	ForceModel             uint32
 	ForceComponents        ForceModelComponents
@@ -82,4 +83,25 @@ type StateWithCovariance struct {
 type TCAForceOptions struct {
 	ForceComponents ForceModelComponents
 	Environment     PropagationEnvironment
+}
+
+type NormalizedQROptions struct {
+	PositionScaleM       float64
+	PositionToleranceM   OptionalOrbitScalar
+	QRThreshold          float64
+	CovarianceThreshold  float64
+	MaxEvaluations       uint64
+	ForceParameterScales map[string]float64
+}
+
+type OrbitParameterEstimator struct {
+	ColumnScaled bool
+	NormalizedQR *NormalizedQROptions
+}
+
+type FormalOrbitParameterCovariance struct {
+	Present          bool
+	Dimension        uint64
+	VarianceFactor   OptionalOrbitScalar
+	DegreesOfFreedom uint64
 }

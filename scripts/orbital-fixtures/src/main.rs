@@ -1,5 +1,6 @@
 mod attitude;
 mod contracts;
+mod reference_models;
 
 use serde_json::json;
 use sidereon_core::astro::{
@@ -31,8 +32,8 @@ use sidereon_core::astro::{
 };
 use sidereon_core::orbit_determination::{
     fit_inertial_orbit_parameters, fit_sp3_ecef_orbit_parameters, fit_sp3_ecef_precise_orbit,
-    InertialPositionSample, OrbitFitOptions, OrbitParameterCovariance, OrbitParameterFitError,
-    OrbitParameterFitOptions,
+    InertialPositionSample, OrbitFitOptions, OrbitParameterCovariance, OrbitParameterEstimator,
+    OrbitParameterFitError, OrbitParameterFitOptions,
 };
 use sidereon_core::{
     ephemeris::Sp3,
@@ -47,6 +48,14 @@ fn exact_float(value: f64) -> serde_json::Value {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
+    if std::env::args().nth(1).as_deref() == Some("--reference-models") {
+        let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata");
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&reference_models::section(&fixtures))?
+        );
+        return Ok(());
+    }
     let epoch = 646315200.25;
     let position = [7000.0, 20.0, 30.0];
     let velocity = [0.0, 7.5, 1.0];
@@ -155,6 +164,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     let fit = fit_inertial_orbit_parameters(&observations, "G03".parse()?, None, &fit_options)?;
     let mut ill_conditioned_options = fit_options.clone();
+    ill_conditioned_options.estimator = OrbitParameterEstimator::ColumnScaled;
     ill_conditioned_options.max_condition_number = 1.5;
     let ill_conditioned = fit_inertial_orbit_parameters(
         &observations,
@@ -178,12 +188,17 @@ fn main() -> Result<(), Box<dyn Error>> {
         "limit": exact_float(limit),
         "weakest": weakest.into_iter().map(|(name, value)| json!([name, exact_float(value)])).collect::<Vec<_>>(),
     });
+    let mut column_options = fit_options.clone();
+    column_options.estimator = OrbitParameterEstimator::ColumnScaled;
+    let column_fit =
+        fit_inertial_orbit_parameters(&observations, "G03".parse()?, None, &column_options)?;
     let displaced_seed = CartesianState::new(
-        fit.initial_state.epoch_tdb_seconds,
+        column_fit.initial_state.epoch_tdb_seconds,
         [position[0] + 0.01, position[1], position[2]],
         velocity,
     );
     let mut non_convergent_options = fit_options.clone();
+    non_convergent_options.estimator = OrbitParameterEstimator::ColumnScaled;
     non_convergent_options.max_iterations = 1;
     non_convergent_options.convergence_threshold = 1e-12;
     let non_convergent = fit_inertial_orbit_parameters(
@@ -296,6 +311,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             "observations": observations.iter().map(|row| row.position_gcrf_m).collect::<Vec<_>>(),
             "initial": [fit.initial_state.position_km.as_slice(), fit.initial_state.velocity_km_s.as_slice()],
             "initial_epoch": fit.initial_state.epoch_tdb_seconds,
+            "column_initial_epoch": column_fit.initial_state.epoch_tdb_seconds,
             "residual_rms_m": fit.residual_stats.rms_3d_m,
             "seed_rms_m": fit.seed_rms_3d_m,
             "condition_number": fit.condition_number,

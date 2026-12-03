@@ -53,3 +53,33 @@ func FitSP3ECEFOrbitParameters(*SP3, *IERS2010EarthOrientationProvider, string, 
 func OrbitParameterFitForceParameterAt(*OrbitParameterFit, uint64) (EstimatedForceParameter, error) {
 	return EstimatedForceParameter{}, ErrUnavailable
 }
+
+func DefaultNormalizedQROptions() NormalizedQROptions                 { return NormalizedQROptions{} }
+func NormalizedQROptionsEqual(_, _ NormalizedQROptions) (bool, error) { return false, ErrUnavailable }
+func DefaultOrbitParameterEstimator() OrbitParameterEstimator         { return OrbitParameterEstimator{} }
+func OrbitParameterEstimatorEqual(_, _ OrbitParameterEstimator) (bool, error) {
+	return false, ErrUnavailable
+}
+
+type FormalOrbitParameterFit struct{}
+
+func (*FormalOrbitParameterFit) Close() error                     { return nil }
+func (*FormalOrbitParameterFit) Fit() (*OrbitParameterFit, error) { return nil, ErrUnavailable }
+func (*FormalOrbitParameterFit) Equal(_ *FormalOrbitParameterFit) (bool, error) {
+	return false, ErrUnavailable
+}
+func (*FormalOrbitParameterFit) Covariance() (FormalOrbitParameterCovariance, []float64, []float64, error) {
+	return FormalOrbitParameterCovariance{}, nil, nil, ErrUnavailable
+}
+func (*FormalOrbitParameterFit) Sigma(_ string) (OptionalOrbitScalar, error) {
+	return OptionalOrbitScalar{}, ErrUnavailable
+}
+func (*FormalOrbitParameterFit) Correlation(_, _ string) (OptionalOrbitScalar, error) {
+	return OptionalOrbitScalar{}, ErrUnavailable
+}
+func FitInertialOrbitParametersWithFormalCovariance(_ []InertialPositionSample, _ string, _ *CartesianState, _ OrbitParameterFitOptions, _ *bool) (*FormalOrbitParameterFit, error) {
+	return nil, ErrUnavailable
+}
+func FitSP3ECEFOrbitParametersWithFormalCovariance(_ *SP3, _ *IERS2010EarthOrientationProvider, _ string, _ *CartesianState, _ OrbitParameterFitOptions, _ *bool) (*FormalOrbitParameterFit, error) {
+	return nil, ErrUnavailable
+}

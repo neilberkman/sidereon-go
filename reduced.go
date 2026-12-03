@@ -575,3 +575,54 @@ func (r *ReducedOrbitDriftReport) Output() ([]ReducedOrbitDriftEntry, ReducedOrb
 	}
 	return out, ReducedOrbitDriftSummary{s.Max, s.RMS, s.HasCrossing, thresholdIndex}, requested, nil
 }
+
+// GCRSOffsetSample is a position observation relative to a reduced orbit's epoch.
+// Compare values with ==.
+type GCRSOffsetSample struct {
+	// OffsetSeconds is the elapsed time from the reference epoch.
+	OffsetSeconds float64
+	// PositionGCRSM is the observed GCRS position in metres.
+	PositionGCRSM [3]float64
+}
+
+// ReducedOrbitTrustRegionOptions overrides the default trust-region solver controls.
+// A nil field retains its core default.
+type ReducedOrbitTrustRegionOptions struct {
+	// GTol is the gradient stopping tolerance.
+	GTol *float64
+	// FTol is the cost stopping tolerance.
+	FTol *float64
+	// XTol is the step stopping tolerance.
+	XTol *float64
+	// MaxNFEV is the maximum number of function evaluations.
+	MaxNFEV *uint64
+}
+
+// FitGCRSTrustRegion fits reduced orbit elements to inertial positions with caller-supplied parameter scales.
+func FitGCRSTrustRegion(samples []GCRSOffsetSample, initial ReducedOrbitElements, scale TimeScale, parameterScales []float64, options *ReducedOrbitTrustRegionOptions) (ReducedOrbitElements, ReducedOrbitFitStats, error) {
+	if err := validateCalendarEpoch(initial.Epoch); err != nil {
+		return ReducedOrbitElements{}, ReducedOrbitFitStats{}, err
+	}
+	rows := orbitMap(samples, func(value GCRSOffsetSample) native.GCRSOffsetSample { return native.GCRSOffsetSample(value) })
+	raw := orbitOptional(options, func(value ReducedOrbitTrustRegionOptions) native.ReducedOrbitTrustRegionOptions {
+		return native.ReducedOrbitTrustRegionOptions(value)
+	})
+	elements, stats, err := native.FitGCRSTrustRegion(rows, nativeElements(initial), uint32(scale), parameterScales, raw)
+	if err != nil {
+		return ReducedOrbitElements{}, ReducedOrbitFitStats{}, publicError(err)
+	}
+	count, err := nativeCountToInt(stats.NSamples, "reduced fit sample count")
+	if err != nil {
+		return ReducedOrbitElements{}, ReducedOrbitFitStats{}, err
+	}
+	return reducedElements(elements), ReducedOrbitFitStats{RMSM: stats.RMS, MaxM: stats.Max, SampleCount: count}, nil
+}
+
+// PositionVelocityGCRSAtOffset evaluates reduced-orbit inertial position in metres and velocity in metres per second.
+func PositionVelocityGCRSAtOffset(elements ReducedOrbitElements, elapsedSeconds float64, scale TimeScale) ([3]float64, [3]float64, error) {
+	if err := validateCalendarEpoch(elements.Epoch); err != nil {
+		return [3]float64{}, [3]float64{}, err
+	}
+	position, velocity, err := native.PositionVelocityGCRSAtOffset(nativeElements(elements), elapsedSeconds, uint32(scale))
+	return position, velocity, publicError(err)
+}

@@ -14,8 +14,8 @@ import (
 )
 
 func IntegratorOptionsDefault() IntegratorOptions {
-	value := C.sidereon_integrator_options_default()
-	return orbitIntegratorOptionsFromC(value)
+	value := C.sidereon_integrator_options_v2_default()
+	return orbitIntegratorOptionsV2FromC(value)
 }
 
 func VariationalEpochFromTDBSeconds(initialTDBJ2000S float64, tdbJ2000S float64) VariationalEpoch {

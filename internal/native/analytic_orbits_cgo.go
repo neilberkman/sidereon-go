@@ -273,3 +273,35 @@ func ZonalHarmonicsEarth() ZonalHarmonics {
 	value := C.sidereon_zonal_harmonics_earth()
 	return orbitZonalHarmonicsFromC(value)
 }
+
+func ComputeBrouwerLyddaneMeanElementsWithOrekitTerms(state AnalyticCartesian, gravity ZonalHarmonics, options MeanConversionOptions) (BrouwerLyddaneMeanElements, error) {
+	var value C.SidereonBrouwerLyddaneMeanElements
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_brouwer_lyddane_mean_elements_with_orekit_terms(orbitAnalyticCartesianToC(state), orbitZonalHarmonicsToC(gravity), orbitMeanConversionOptionsToC(options), &value))
+	})
+	return orbitBrouwerLyddaneMeanElementsFromC(value), err
+}
+
+func BrouwerLyddaneOsculatingElementsWithOrekitTerms(mean AnalyticKeplerianElements, gravity ZonalHarmonics) (AnalyticKeplerianElements, error) {
+	var value C.SidereonAnalyticKeplerianElements
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_brouwer_lyddane_osculating_elements_with_orekit_terms(orbitAnalyticKeplerianElementsToC(mean), orbitZonalHarmonicsToC(gravity), &value))
+	})
+	return orbitAnalyticKeplerianElementsFromC(value), err
+}
+
+func BrouwerLyddanePropagatorFromMeanElementsWithOrekitTerms(epochTDBSeconds float64, mean AnalyticKeplerianElements, gravity ZonalHarmonics, m2RadS2 float64) (*BrouwerLyddanePropagator, error) {
+	var value *C.SidereonBrouwerLyddanePropagator
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_brouwer_lyddane_propagator_from_mean_elements_with_orekit_terms(C.double(epochTDBSeconds), orbitAnalyticKeplerianElementsToC(mean), orbitZonalHarmonicsToC(gravity), C.double(m2RadS2), &value))
+	})
+	return newOrbitBrouwerLyddanePropagator(value, err)
+}
+
+func BrouwerLyddanePropagatorNewWithOrekitTerms(initial CartesianState, gravity ZonalHarmonics, m2RadS2 float64, options MeanConversionOptions) (*BrouwerLyddanePropagator, error) {
+	var value *C.SidereonBrouwerLyddanePropagator
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_brouwer_lyddane_propagator_new_with_orekit_terms(cCartesianState(initial), orbitZonalHarmonicsToC(gravity), C.double(m2RadS2), orbitMeanConversionOptionsToC(options), &value))
+	})
+	return newOrbitBrouwerLyddanePropagator(value, err)
+}

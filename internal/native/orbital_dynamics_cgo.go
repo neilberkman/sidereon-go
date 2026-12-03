@@ -899,3 +899,19 @@ func newOrbitVariationalTrajectory(pointer *C.SidereonVariationalTrajectory, err
 	}
 	return &VariationalTrajectory{handle: handle}, nil
 }
+
+func orbitIntegratorOptionsV2FromC(value C.SidereonIntegratorOptionsV2) IntegratorOptions {
+	return IntegratorOptions{
+		Integrator: uint32(value.integrator), HasMethod: bool(value.has_method), Method: uint32(value.method),
+		AbsTol: float64(value.abs_tol), RelTol: float64(value.rel_tol), InitialStepS: float64(value.initial_step_s),
+		MinStepS: float64(value.min_step_s), MaxStepS: float64(value.max_step_s), MaxSteps: uint32(value.max_steps),
+	}
+}
+
+func orbitIntegratorOptionsV2ToC(value IntegratorOptions) C.SidereonIntegratorOptionsV2 {
+	return C.SidereonIntegratorOptionsV2{
+		integrator: C.uint32_t(value.Integrator), has_method: C.bool(value.HasMethod), method: C.uint32_t(value.Method),
+		abs_tol: C.double(value.AbsTol), rel_tol: C.double(value.RelTol), initial_step_s: C.double(value.InitialStepS),
+		min_step_s: C.double(value.MinStepS), max_step_s: C.double(value.MaxStepS), max_steps: C.uint32_t(value.MaxSteps),
+	}
+}

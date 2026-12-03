@@ -118,6 +118,9 @@ func PropagateVariational(initial CartesianState, epochs []VariationalEpoch, equ
 		}
 		var value *C.SidereonVariationalTrajectory
 		err := callStatus(func() uint32 {
+			if options.HasMethod {
+				return uint32(C.sidereon_propagate_variational_v2(cCartesianState(initial), unsafe.SliceData(rawEpochs), C.size_t(len(rawEpochs)), raw, orbitIntegratorOptionsV2ToC(options), context, &value))
+			}
 			return uint32(C.sidereon_propagate_variational(cCartesianState(initial), unsafe.SliceData(rawEpochs), C.size_t(len(rawEpochs)), raw, orbitIntegratorOptionsToC(options), context, &value))
 		})
 		return newOrbitVariationalTrajectory(value, err)
