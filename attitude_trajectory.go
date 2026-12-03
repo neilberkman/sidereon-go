@@ -74,7 +74,8 @@ func (output *DenseOutput) Close() error {
 }
 
 // Coverage returns the inclusive endpoints in chronological order, in TDB
-// seconds past J2000. For empty output, both endpoints are zero and ok is false.
+// seconds past J2000, for forward and backward propagation. For empty output,
+// both endpoints are zero and ok is false.
 func (output *DenseOutput) Coverage() (startTDBSeconds, endTDBSeconds float64, ok bool, err error) {
 	start, end, present, err := output.nativeHandle().Coverage()
 	return start, end, present, publicError(err)

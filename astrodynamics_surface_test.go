@@ -609,7 +609,7 @@ func TestBatchTLEGroundTracksSerialParallelAndErrors(t *testing.T) {
 	}
 	cleanupClose(t, "TLE", tle.Close)
 
-	epochs := []time.Time{time.Unix(1530619200, 0).UTC(), time.Unix(1530619260, 0).UTC()}
+	epochs := []time.Time{time.Unix(1530619260, 0).UTC(), time.Unix(1530619200, 0).UTC()}
 	single, err := tle.GroundTrack(epochs)
 	if err != nil {
 		t.Fatal(err)

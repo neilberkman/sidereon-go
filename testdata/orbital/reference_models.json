@@ -1,4 +1,5 @@
 {
+  "core": "crates.io:sidereon-core@4.3.0",
   "rtklib": {
     "epoch": {
       "e0_parts": [
@@ -234,6 +235,32 @@
         "0x3fc0011cc8d1b4b4"
       ]
     ],
+    "try_azel": [
+      [
+        "0x4000ea9056da6e38",
+        "0x3ff1e32a2865df7d"
+      ],
+      [
+        "0x3fe2351af93ae547",
+        "0x3f6cc3221e782098"
+      ],
+      [
+        "0x40130e437318d41d",
+        "0x3fe32eb4d17e12f0"
+      ],
+      [
+        "0x40176981464927ae",
+        "0xbf8c4aa39c357a59"
+      ],
+      [
+        "0x4011895fea71419a",
+        "0x3fede9c6d6d85fc2"
+      ],
+      [
+        "0x3feeb78e7d950fca",
+        "0x3fc0011cc8d1b4b4"
+      ]
+    ],
     "dop_0": [
       "0x402e5197df22e9b3",
       "0x402b310e306eb334",
@@ -362,7 +389,7 @@
       "hpl_m": "0x4057f8ae26c7ce67",
       "vpl_m": "0x405608632ffc93e8",
       "emt_m": "0x403f0dd2e2d1807b",
-      "p_unmonitored": "0x3e628516ae000000",
+      "p_unmonitored": "0x3e628516b31fefb8",
       "available": true,
       "mode_statuses": [
         "monitored",
@@ -385,6 +412,86 @@
       "vpl_m": "0x405607e56742d714",
       "emt_m": "0x403f0dd2e2d27599",
       "p_unmonitored": "0x3e628516b31ff400",
+      "available": true,
+      "mode_statuses": [
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored"
+      ]
+    },
+    "maast_automatic": {
+      "hpl_m": "0x40581769e9a5c2a2",
+      "vpl_m": "0x405625fe96e31374",
+      "emt_m": "0x40403e9ff1da3f9f",
+      "p_unmonitored": "0x3e4768c2b07e492c",
+      "available": true,
+      "mode_statuses": [
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "unmonitorable",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "removed_in_allocation",
+        "monitored",
+        "removed_in_allocation",
+        "monitored",
+        "removed_in_allocation",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "monitored",
+        "removed_in_allocation",
+        "monitored",
+        "monitored",
+        "monitored"
+      ]
+    },
+    "conservative_order_one": {
+      "hpl_m": "0x4057f8ae26c7ce67",
+      "vpl_m": "0x405608632ffc93e8",
+      "emt_m": "0x403f0dd2e2d1807b",
+      "p_unmonitored": "0x3e628516b31fefb8",
       "available": true,
       "mode_statuses": [
         "monitored",
@@ -1137,7 +1244,8 @@
           ]
         ],
         "rms": "0x3eaf71a2adb03164",
-        "iterations": 4
+        "iterations": 3,
+        "evaluations": 4
       },
       "normalized_qr_rk4_fallback": {
         "state": [
@@ -1153,7 +1261,8 @@
           ]
         ],
         "rms": "0x3f6570c37a91c67c",
-        "iterations": 4
+        "iterations": 3,
+        "evaluations": 4
       },
       "normalized_qr_explicit_dp54": {
         "state": [
@@ -1169,7 +1278,8 @@
           ]
         ],
         "rms": "0x3e6e2d6a9a080310",
-        "iterations": 4
+        "iterations": 3,
+        "evaluations": 4
       },
       "normalized_qr_explicit_dp853": {
         "state": [
@@ -1185,7 +1295,8 @@
           ]
         ],
         "rms": "0x3eaf71a2adb03164",
-        "iterations": 4
+        "iterations": 3,
+        "evaluations": 4
       },
       "column_scaled_default": {
         "state": [
@@ -1201,7 +1312,8 @@
           ]
         ],
         "rms": "0x3e6e23e7ccf8d96b",
-        "iterations": 2
+        "iterations": 2,
+        "evaluations": null
       },
       "column_scaled_rk4_fallback": {
         "state": [
@@ -1217,7 +1329,8 @@
           ]
         ],
         "rms": "0x3f6570c3450909ef",
-        "iterations": 2
+        "iterations": 2,
+        "evaluations": null
       },
       "column_scaled_explicit_dp54": {
         "state": [
@@ -1233,7 +1346,8 @@
           ]
         ],
         "rms": "0x3e6e23e7ccf8d96b",
-        "iterations": 2
+        "iterations": 2,
+        "evaluations": null
       },
       "column_scaled_explicit_dp853": {
         "state": [
@@ -1249,7 +1363,8 @@
           ]
         ],
         "rms": "0x3e637cf25f7782dd",
-        "iterations": 2
+        "iterations": 2,
+        "evaluations": null
       }
     },
     "dp853_variational": {
@@ -1342,6 +1457,7 @@
       ]
     ],
     "inertial_formal": {
+      "evaluations": 4,
       "matrix": [
         [
           "0x3ea4a421127fdbec",
@@ -1448,11 +1564,13 @@
       "corr_x_vx": "0xbfeb62db4219a800"
     },
     "zero_dof": {
+      "evaluations": 4,
       "variance_factor": null,
       "degrees_of_freedom": 0,
       "sigma_x_km": "0x3f50624dd2f1a9fa"
     },
     "sp3_formal": {
+      "evaluations": 4,
       "degrees_of_freedom": 27,
       "variance_factor": "0x40bf0b41fa21698f",
       "sigma_x_km": "0x3f42ad9f079ec02a",

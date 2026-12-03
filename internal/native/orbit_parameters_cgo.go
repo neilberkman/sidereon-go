@@ -392,6 +392,16 @@ func (fit *FormalOrbitParameterFit) Fit() (*OrbitParameterFit, error) {
 	return newOrbitOrbitParameterFit(value, err)
 }
 
+func (fit *FormalOrbitParameterFit) Evaluations() (uint64, bool, error) {
+	var value C.SidereonOptionalOrbitCount
+	err := fit.orbitHandle().with(func(pointer unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return uint32(C.sidereon_formal_orbit_parameter_fit_evaluations((*C.SidereonFormalOrbitParameterFit)(pointer), &value))
+		})
+	})
+	return uint64(value.value), bool(value.present), err
+}
+
 func (fit *FormalOrbitParameterFit) Equal(other *FormalOrbitParameterFit) (bool, error) {
 	var value C.bool
 	err := withPositioningPair(fit.orbitHandle(), other.orbitHandle(), func(left, right unsafe.Pointer) error {

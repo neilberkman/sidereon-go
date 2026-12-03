@@ -301,6 +301,7 @@ type TLEBatchGroundTracks struct {
 }
 
 // BatchTLEGroundTracks computes geodetic ground-track rows for each TLE and epoch.
+// Rows follow the order of pairs and, within each pair, the order of epochs.
 // The caller owns the result and releases it with Close.
 func BatchTLEGroundTracks(pairs []TLEPair, epochs []time.Time, mode OpsMode, parallel bool) (*TLEBatchGroundTracks, error) {
 	value, err := native.GroundTracksBatch(nativeTLEPairs(append([]TLEPair(nil), pairs...)), append([]time.Time(nil), epochs...), uint32(mode), parallel)

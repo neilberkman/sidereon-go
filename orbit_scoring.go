@@ -320,7 +320,9 @@ func nativeOrbitScoreOptions(options OrbitScoreOptions) native.OrbitScoreOptions
 }
 
 // ScoreOrbit compares an orbit source against a reference SP3 product.
-// The default inertial triad uses GCRF Hermite reference states and IERS 2010 orientation with zero daily corrections.
+// The default inertial triad uses GCRF Hermite reference states through up to
+// 11 records and IERS 2010 orientation with zero daily corrections.
+// UTC scoring uses elapsed SI seconds for prediction horizons when the source supplies a UTC origin.
 // The Earth-fixed triad uses the configured velocity difference half step.
 func ScoreOrbit(source OrbitSource, reference *SP3, satellites []string, options OrbitScoreOptions) (*OrbitScoreReport, error) {
 	value, err := native.ScoreOrbit(nativeOrbitSourceHandle(source), nativeSP3Handle(reference), satellites, nativeOrbitScoreOptions(options))
@@ -330,7 +332,7 @@ func ScoreOrbit(source OrbitSource, reference *SP3, satellites []string, options
 	return publicOrbitScoreReport(value), nil
 }
 
-// ScoreOrbitWithHermiteReference scores with a Hermite reference velocity in the Earth-fixed frame.
+// ScoreOrbitWithHermiteReference scores with an Earth-fixed Hermite reference velocity through up to 11 records.
 // Set options.Triad to TriadVelocityEarthFixed.
 func ScoreOrbitWithHermiteReference(source OrbitSource, reference *SP3, satellites []string, options OrbitScoreOptions) (*OrbitScoreReport, error) {
 	value, err := native.ScoreOrbitWithHermiteReference(nativeOrbitSourceHandle(source), nativeSP3Handle(reference), satellites, nativeOrbitScoreOptions(options))
@@ -340,7 +342,8 @@ func ScoreOrbitWithHermiteReference(source OrbitSource, reference *SP3, satellit
 	return publicOrbitScoreReport(value), nil
 }
 
-// ScoreOrbitWithEarthOrientation scores with a Hermite reference in GCRF using the supplied IERS 2010 orientation.
+// ScoreOrbitWithEarthOrientation scores with a GCRF Hermite reference through up to
+// 11 records using the supplied IERS 2010 orientation.
 // An Earth-fixed triad uses the configured velocity difference half step.
 func ScoreOrbitWithEarthOrientation(source OrbitSource, reference *SP3, satellites []string, options OrbitScoreOptions, provider *IERS2010EarthOrientationProvider) (*OrbitScoreReport, error) {
 	value, err := native.ScoreOrbitWithEarthOrientation(nativeOrbitSourceHandle(source), nativeSP3Handle(reference), satellites, nativeOrbitScoreOptions(options), nativeIERS2010EarthOrientationProviderHandle(provider))

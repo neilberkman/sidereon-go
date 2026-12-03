@@ -41,10 +41,18 @@ func TestARAIMAlgorithmsFixture(t *testing.T) {
 	var detailedResults []*ARAIMDetailedResult
 	var reports []*ARAIMResult
 	for _, entry := range []struct {
-		key       string
-		algorithm ARAIMAlgorithm
-	}{{"conservative", ARAIMAlgorithmConservative}, {"add_first_pass", ARAIMAlgorithmAddFirstPass}} {
+		key                  string
+		algorithm            ARAIMAlgorithm
+		maxFaultOrder        int
+		unmonitoredThreshold float64
+	}{
+		{"conservative", ARAIMAlgorithmConservative, 2, 8e-8},
+		{"add_first_pass", ARAIMAlgorithmAddFirstPass, 2, 8e-8},
+		{"maast_automatic", ARAIMAlgorithmMAASTAutomatic, 1, 1e-9},
+		{"conservative_order_one", ARAIMAlgorithmConservative, 1, 1e-9},
+	} {
 		want := referenceField[referenceFields](t, fx, entry.key)
+		allocation.MaxFaultOrder, allocation.PThresholdUnmonitored = entry.maxFaultOrder, entry.unmonitoredThreshold
 		report := orbitalResource[*ARAIMResult](t)(ARAIMWithAlgorithm(geometry, ism, allocation, entry.algorithm))
 		detailed := orbitalResource[*ARAIMDetailedResult](t)(ARAIMDetailed(geometry, ism, allocation, entry.algorithm))
 		detailedResults = append(detailedResults, detailed)
@@ -54,7 +62,11 @@ func TestARAIMAlgorithmsFixture(t *testing.T) {
 		orbitalEqual(t, true)(detailed.Equal(detailed))
 		wantModes := referenceField[[]string](t, want, "mode_statuses")
 		checkARAIMStatuses(t, detailed, wantModes)
-		for _, result := range []*ARAIMResult{report, extracted} {
+		results := []*ARAIMResult{report, extracted}
+		if entry.algorithm == DefaultARAIMAlgorithm() {
+			results = append(results, orbitalResource[*ARAIMResult](t)(RunARAIM(geometry, ism, allocation)))
+		}
+		for _, result := range results {
 			summary := orbitalResult[ARAIMSummary](t)(result.Summary())
 			orbitalEqual(t, len(wantModes))(summary.FaultModeCount, nil)
 			orbitalEqual(t, referenceField[bool](t, want, "available"))(summary.Available, nil)
@@ -65,11 +77,13 @@ func TestARAIMAlgorithmsFixture(t *testing.T) {
 	}
 	orbitalEqual(t, false)(detailedResults[0].Equal(detailedResults[1]))
 	orbitalEqual(t, false)(reports[0].Equal(reports[1]))
+	orbitalEqual(t, false)(reports[2].Equal(reports[3]))
 	geometry.Rows = geometry.Rows[:5]
 	geometry.ClockSystems = geometry.ClockSystems[:1]
 	ism.Constellations = ism.Constellations[:1]
 	allocation.PHMITotal, allocation.PHMIVertical, allocation.PHMIHorizontal = 1e-4, 9e-5, 1e-5
 	allocation.PThresholdUnmonitored = 1e-12
+	allocation.MaxFaultOrder = 2
 	small := orbitalResource[*ARAIMDetailedResult](t)(ARAIMDetailed(geometry, ism, allocation, ARAIMAlgorithmConservative))
 	checkARAIMStatuses(t, small, referenceField[[]string](t, fx, "small_statuses"))
 

@@ -65,6 +65,9 @@ type FormalOrbitParameterFit struct{}
 
 func (*FormalOrbitParameterFit) Close() error                     { return nil }
 func (*FormalOrbitParameterFit) Fit() (*OrbitParameterFit, error) { return nil, ErrUnavailable }
+func (*FormalOrbitParameterFit) Evaluations() (uint64, bool, error) {
+	return 0, false, ErrUnavailable
+}
 func (*FormalOrbitParameterFit) Equal(_ *FormalOrbitParameterFit) (bool, error) {
 	return false, ErrUnavailable
 }

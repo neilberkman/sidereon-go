@@ -43,6 +43,8 @@ use sidereon_core::{
 };
 use std::{error::Error, sync::Arc};
 
+const CORE_RELEASE: &str = "crates.io:sidereon-core@4.3.0";
+
 fn exact_float(value: f64) -> serde_json::Value {
     json!({"decimal": value.to_string(), "bits_hex": format!("{:016x}", value.to_bits())})
 }
@@ -271,7 +273,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         return Err("fit covariance must be estimated".into());
     };
     let (attitude, attitude_final) = attitude::attitude();
-    let output = json!({
+    let mut output = json!({
         "contracts": contracts::contracts(),
         "attitude": attitude,
         "attitude_final": attitude_final,
@@ -344,6 +346,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         "two_body": [two_body.position_km.as_slice(), two_body.velocity_km_s.as_slice()],
         "two_body_j2": [j2.position_km.as_slice(), j2.velocity_km_s.as_slice()]
     });
+    output["core"] = json!(CORE_RELEASE);
     println!("{}", serde_json::to_string_pretty(&output)?);
     Ok(())
 }

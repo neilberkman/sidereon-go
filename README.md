@@ -30,7 +30,7 @@ Install a released version with `go get` and cgo enabled (a branch or commit
 reference such as `@main` works the same way):
 
 ```sh
-CGO_ENABLED=1 go get sidereon.dev/go/v4@v4.2.0
+CGO_ENABLED=1 go get sidereon.dev/go/v4@v4.3.0
 ```
 
 On Linux, select the matching bundled libc explicitly. For the usual glibc
@@ -38,7 +38,7 @@ distribution:
 
 ```sh
 CGO_ENABLED=1 GOFLAGS='-tags=sidereon_linux_glibc' \
-  go get sidereon.dev/go/v4@v4.2.0
+  go get sidereon.dev/go/v4@v4.3.0
 ```
 
 Use `sidereon_linux_musl` instead when building with a musl C toolchain.
@@ -287,19 +287,23 @@ GPS and inter-system clocks, pre-update residuals and variances, DOP, and
 the selected satellite in `Excluded` when `HasExcluded` is true. Use
 `RTKLIBSPPOptions.FaultExclusion` to choose when to test exclusions.
 `RTKLIBSPPError` exposes failure kinds through `errors.As`.
-`AzimuthElevationRTKLIB` and `DOPRTKLIB` use angles in radians.
+`AzimuthElevationRTKLIB`, `TryAzimuthElevationRTKLIB` and `DOPRTKLIB` use
+angles in radians. `TryAzimuthElevationRTKLIB` reports a typed DOP error for
+undefined angles, including at coincident positions.
 `OceanTideLoadingRTKLIB` computes the HARDISP displacement from BLQ
 coefficients in ECEF metres.
 
-The default single-point positioning solve runs SciPy's trust-region reflective
-algorithm with netlib numerics.
-`RunARAIM` uses conservative MAAST MHSS. `ARAIMWithAlgorithm` also accepts
-the ADD first-pass method. `ARAIMDetailed` returns each mode's status in the
-same order as the report's fault modes. Close both the detailed result and
-any report obtained from it.
+The default single-point positioning solve uses SciPy's unbounded trust-region
+reflective formulation with Reference BLAS/LAPACK 3.12.1.
+`RunARAIM` uses MAAST 0.4 MHSS up to `ARAIMAllocation.MaxFaultOrder`.
+`ARAIMWithAlgorithm` also accepts `ARAIMAlgorithmAddFirstPass` and
+`ARAIMAlgorithmMAASTAutomatic`. The automatic variant derives the maximum
+fault order from event probabilities and the unmonitored-risk threshold.
+`ARAIMDetailed` returns each mode's status in the same order as the report's
+fault modes. Close both the detailed result and any report obtained from it.
 
 `ChiSquareInverse` and `ChiSquareInverseSurvival` use Cephes with a
-compensated fallback for extreme tails. Use `Chi2InvAccurate` and
+compensated fallback when the Cephes arithmetic becomes non-finite. Use `Chi2InvAccurate` and
 `Chi2IsfAccurate` to select the compensated calculation directly, or
 `Chi2InvCephes` and `Chi2IsfCephes` for the unguarded Cephes calculation.
 
@@ -338,10 +342,11 @@ in fit order. Compare `EstimatedForceParameter` values with `==`.
 `OrbitParameterFit.Sigma(name)` reads the standard deviation from the
 a-posteriori scaled covariance.
 
-The default orbit-parameter fit reproduces Orekit 13.1.10's batch least-squares
-estimator. `DefaultOrbitParameterFitOptions` selects normalized Gauss–Newton
-with QR, a 40-iteration limit, and Dormand–Prince 8(5,3) with a 1 µm position
-tolerance. When `HasMethod` is set, `IntegratorOptions.Method` takes
+The default orbit-parameter fit agrees with Orekit 13.1.10's batch least-squares
+estimator on reference fits with the same force models and ephemerides.
+`DefaultOrbitParameterFitOptions` selects normalized Gauss–Newton with QR,
+a limit of 40 Gauss–Newton steps, and Dormand–Prince 8(5,3) with a 1 µm
+position tolerance. When `HasMethod` is set, `IntegratorOptions.Method` takes
 precedence. Otherwise `IntegratorOptions.Integrator` selects RK4 explicitly
 or leaves the Dormand–Prince choice to the estimator. To select the 4.2.0
 algorithm, set `Estimator` to `OrbitParameterEstimatorColumnScaled()`,
@@ -356,9 +361,12 @@ unscaled covariance, correlation matrix and optional variance factor.
 `Sigma` and `Correlation` select formal entries by parameter name.
 `Fit` returns an independently owned `OrbitParameterFit`. A zero-degree-of-freedom
 arc can have formal covariance with no variance factor.
+`OrbitParameterFitSummary.Iterations` counts Gauss–Newton steps after the
+initial evaluation. `FormalOrbitParameterFit.Evaluations` returns the
+normalized-QR count, including the seed, and is absent for column-scaled fits.
 
-The reduced-orbit fit functions run SciPy's trust-region reflective algorithm
-with netlib numerics.
+The reduced-orbit fit functions use SciPy's unbounded trust-region reflective
+formulation with Reference BLAS/LAPACK 3.12.1.
 `FitGCRSTrustRegion` takes GCRS position samples, initial
 `ReducedOrbitElements` and parameter scales. `PositionVelocityGCRSAtOffset`
 evaluates the elements in metres and metres per second.
@@ -408,8 +416,10 @@ options, epoch selections and trajectory samples using engine value semantics.
 Use `Equal` on optional orbit scalars, source states, score summaries and
 attitude values to compare only the payloads that are present.
 
-The default inertial triad uses Hermite reference states, IERS 2010 Earth
-orientation with zero daily corrections, and GCRF QSW axes.
+The default inertial triad uses Hermite reference states through up to 11
+records, IERS 2010 Earth orientation with zero daily corrections, and GCRF
+QSW axes. UTC scoring preserves civil epoch labels and measures prediction
+horizons in elapsed SI seconds when the source supplies a UTC origin.
 `ScoreOrbitWithEarthOrientation` takes a caller-supplied provider for that
 inertial path. The Earth-fixed triad uses finite differences. Choose
 `ScoreOrbitWithHermiteReference` to use a Hermite reference with the
@@ -419,7 +429,9 @@ in-plane normal and cross-track directions.
 `GNSSBlock` identifies satellite blocks from IGS names or constellation
 metadata. `GNSSAttitudeLawForBlock` selects the block's yaw law. Use
 `ComputeNominalYaw` and `ComputeDYBAxes` for geocentric position and
-velocity data. The eclipse functions provide lunar and combined
+velocity data. GNSS attitude defaults to geometric turn timing. Nominal yaw
+and body axes in nominal mode follow Orekit 13.1.10's rotation.
+The eclipse functions provide lunar and combined
 Earth–Moon shadow fractions, classifications and position gradients.
 The Orekit lighting functions accept metre positions and include mutual
 Earth–Moon occultation. `NewSolarRadiationPressureForceWithPressureAndSpacecraft`
@@ -497,8 +509,8 @@ if errors.As(err, &statusErr) {
 ## Versioning
 
 Go, C, and the canonical Sidereon engine release in lockstep: a published
-`v4.2.0` Go module uses the matching C header macros and static library for
-`4.2.0`. Go semantic import versioning requires the module path to carry the
+`v4.3.0` Go module uses the matching C header macros and static library for
+`4.3.0`. Go semantic import versioning requires the module path to carry the
 major version from 2 onward, so the module path is
 `sidereon.dev/go/v4` and each later major version moves
 the suffix with it (`/v5`, ...), whether or not the Go API itself changed.

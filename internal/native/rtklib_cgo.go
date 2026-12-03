@@ -191,6 +191,15 @@ func AzimuthElevationRTKLIB(receiverM, satelliteM [3]float64) (AzimuthElevationR
 	return AzimuthElevationRad{AzimuthRad: float64(value.azimuth_rad), ElevationRad: float64(value.elevation_rad)}, err
 }
 
+func TryAzimuthElevationRTKLIB(receiverM, satelliteM [3]float64) (AzimuthElevationRad, error) {
+	var value C.SidereonAzimuthElevationRad
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_try_azimuth_elevation_rtklib((*C.double)(unsafe.Pointer(&receiverM)),
+			(*C.double)(unsafe.Pointer(&satelliteM)), &value))
+	})
+	return AzimuthElevationRad{AzimuthRad: float64(value.azimuth_rad), ElevationRad: float64(value.elevation_rad)}, err
+}
+
 func DOPRTKLIB(angles []AzimuthElevationRad, elevationMaskRad float64) (Dop, error) {
 	rows := orbitMap(angles, func(value AzimuthElevationRad) C.SidereonAzimuthElevationRad {
 		return C.SidereonAzimuthElevationRad{azimuth_rad: C.double(value.AzimuthRad), elevation_rad: C.double(value.ElevationRad)}

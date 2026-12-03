@@ -1941,7 +1941,7 @@
     "residual_rms_m": 2.1316694027527646e-7,
     "seed_rms_m": 0.659418009852535,
     "condition_number": 13.951007735946856,
-    "iterations": 3,
+    "iterations": 2,
     "sigma_x_km": 5.563624610014269e-10,
     "correlation_xy": 0.004328825006369339,
     "ill_conditioned": {
@@ -2198,5 +2198,6 @@
       7.437239034069831,
       0.0
     ]
-  ]
+  ],
+  "core": "crates.io:sidereon-core@4.3.0"
 }

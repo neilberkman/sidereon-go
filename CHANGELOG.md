@@ -2,7 +2,7 @@
 
 All notable changes to this module are documented here.
 
-## [Unreleased]
+## [4.3.0] - 2026-12-03
 
 ### Added
 
@@ -22,23 +22,35 @@ All notable changes to this module are documented here.
 - Select integration methods and orbit-parameter estimators. Read unscaled
   formal covariance and correlations. Fit reduced elements directly from
   inertial positions and evaluate them at elapsed offsets.
+- Add `FormalOrbitParameterFit.Evaluations` for the optional normalized-QR
+  evaluation count, including the seed.
+- Add `ARAIMAlgorithmMAASTAutomatic` to derive fault order from event
+  probabilities and the unmonitored-risk threshold.
+- Add `TryAzimuthElevationRTKLIB` with typed DOP errors for undefined angles.
 
 ### Changed
 
 - Frame rotations and analytic Sun and Moon positions use split TT.
   Earth-fixed look angles use Skyfield station geometry.
-- Default orbit scoring uses GCRF Hermite reference states and IERS 2010 Earth
-  orientation with zero daily corrections.
-- Default orbit-parameter fits reproduce Orekit 13.1.10's batch least-squares
-  estimator with normalized QR and Dormand–Prince 8(5,3). To select the 4.2.0
+- Default orbit scoring uses GCRF Hermite reference states through up to 11
+  records and IERS 2010 Earth orientation with zero daily corrections. UTC
+  scoring preserves civil epoch labels and uses elapsed SI seconds for
+  prediction horizons when the source supplies a UTC origin.
+- Default orbit-parameter fits agree with Orekit 13.1.10's batch least-squares
+  estimator on reference fits with the same force models and ephemerides.
+  The default uses normalized QR and Dormand–Prince 8(5,3). The iteration
+  count is the number of Gauss–Newton steps. To select the 4.2.0
   algorithm, set `Estimator` to `OrbitParameterEstimatorColumnScaled()`,
   `IntegratorOptions` to `DefaultIntegratorOptions()`, and `MaxIterations` to
   `25`.
-- Default single-point positioning and reduced-orbit fits run SciPy's
-  trust-region reflective algorithm with netlib numerics.
+- Default single-point positioning and reduced-orbit fits use SciPy's
+  unbounded trust-region reflective formulation with Reference BLAS/LAPACK 3.12.1.
 - Update Eckstein–Hechler propagation, spherical-harmonic gravity, solid
-  Earth tide coefficients, ARAIM protection levels, chi-square thresholds,
-  and nominal GNSS yaw.
+  Earth tide coefficients and nominal GNSS yaw. Keep geometric turn timing
+  as the default for GNSS attitude.
+- Default ARAIM uses MAAST 0.4 up to the caller's maximum fault order.
+  Default chi-square quantiles use Cephes with a compensated fallback for
+  non-finite arithmetic.
 
 ### Fixed
 

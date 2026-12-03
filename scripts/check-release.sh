@@ -106,6 +106,10 @@ if is_commit_ref "$C_REF" && { is_release_ref "$RELEASE_REF" || [ "$ALLOW_PREREL
 		echo "check-release: C source commit $C_REF does not match public tag $RELEASE_TAG ($TAG_COMMIT)" >&2
 		exit 1
 	fi
+	if [ "$(awk -F= '$1 == "# source_commit" { print $2; exit }' "$ARCHIVE_MANIFEST")" != "$TAG_COMMIT" ]; then
+		echo "check-release: archive manifest source commit does not match public tag $RELEASE_TAG ($TAG_COMMIT)" >&2
+		exit 1
+	fi
 	RELEASE_MODE=1
 	echo "check-release: public C tag $RELEASE_TAG matches source commit $C_REF"
 fi
