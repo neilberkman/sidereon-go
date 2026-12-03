@@ -142,3 +142,100 @@ func OrbitAttitudeTrajectoryFromDenseOutput(output *DenseOutput) (*OrbitAttitude
 	}
 	return &OrbitAttitudeTrajectory{handle: value}, nil
 }
+
+// TurnTiming selects how GNSS yaw turns are timed. Compare values with ==.
+type TurnTiming uint32
+
+const (
+	// TurnTimingGeometric solves for the turn start on the trajectory.
+	TurnTimingGeometric TurnTiming = iota
+	// TurnTimingOrekitSingleEpoch evaluates each epoch with a fresh Orekit turn cache.
+	TurnTimingOrekitSingleEpoch
+)
+
+// DefaultTurnTiming returns geometric turn timing.
+func DefaultTurnTiming() TurnTiming {
+	return TurnTiming(native.DefaultTurnTiming())
+}
+
+// GNSSAttitudeEvaluation contains yaw geometry and GCRF unit body axes.
+type GNSSAttitudeEvaluation struct {
+	// Mode is the active yaw law mode.
+	Mode AttitudeMode
+	// YawRad is yaw in radians.
+	YawRad float64
+	// NominalYawRad is nominal yaw in radians when defined.
+	NominalYawRad OptionalOrbitScalar
+	// BetaRad is the Sun elevation above the orbit plane in radians.
+	BetaRad float64
+	// OrbitAngleRad is the in-plane orbit angle in radians when defined.
+	OrbitAngleRad OptionalOrbitScalar
+	// BodyX is the X unit axis.
+	BodyX [3]float64
+	// BodyY is the Y unit axis.
+	BodyY [3]float64
+	// BodyZ is the Z unit axis.
+	BodyZ [3]float64
+	// HasDYB reports whether the DYB axes are defined.
+	HasDYB bool
+	// DYB contains the DYB axes when defined.
+	DYB DYBAxes
+}
+
+// Equal compares attitude values, including optional angles and DYB axes when defined.
+func (value GNSSAttitudeEvaluation) Equal(other GNSSAttitudeEvaluation) bool {
+	return value.Mode == other.Mode && value.YawRad == other.YawRad &&
+		value.NominalYawRad.Equal(other.NominalYawRad) && value.BetaRad == other.BetaRad &&
+		value.OrbitAngleRad.Equal(other.OrbitAngleRad) && value.BodyX == other.BodyX &&
+		value.BodyY == other.BodyY && value.BodyZ == other.BodyZ &&
+		value.HasDYB == other.HasDYB && (!value.HasDYB || value.DYB == other.DYB)
+}
+
+func publicGNSSAttitudeEvaluation(value native.GNSSAttitudeEvaluation) GNSSAttitudeEvaluation {
+	return GNSSAttitudeEvaluation{
+		Mode: AttitudeMode(value.Mode), YawRad: value.YawRad, NominalYawRad: OptionalOrbitScalar(value.NominalYawRad),
+		BetaRad: value.BetaRad, OrbitAngleRad: OptionalOrbitScalar(value.OrbitAngleRad),
+		BodyX: value.BodyX, BodyY: value.BodyY, BodyZ: value.BodyZ, HasDYB: value.HasDYB, DYB: publicDYBAxes(value.DYB),
+	}
+}
+
+// GNSSAttitudeWithTurnTiming evaluates the selected yaw law and timing at TDB seconds past J2000.
+func GNSSAttitudeWithTurnTiming(law *GNSSAttitudeLaw, trajectory *OrbitAttitudeTrajectory, tdbSeconds float64, timing TurnTiming) (GNSSAttitudeEvaluation, error) {
+	value, err := native.GNSSAttitudeWithTurnTiming(nativeGNSSAttitudeLawHandle(law), trajectory.nativeHandle(), tdbSeconds, uint32(timing))
+	return publicGNSSAttitudeEvaluation(value), publicError(err)
+}
+
+// OrekitGNSSAttitudeProvider retains GNSS turn spans across calls.
+// Its methods serialize cache access. Call Attitude in the desired sequence.
+// It must not be copied after first use.
+type OrekitGNSSAttitudeProvider struct {
+	_      noCopy
+	handle *native.OrekitGNSSAttitudeProvider
+}
+
+// NewOrekitGNSSAttitudeProvider initializes an empty turn cache for the supplied law.
+func NewOrekitGNSSAttitudeProvider(law *GNSSAttitudeLaw) (*OrekitGNSSAttitudeProvider, error) {
+	handle, err := native.NewOrekitGNSSAttitudeProvider(nativeGNSSAttitudeLawHandle(law))
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return &OrekitGNSSAttitudeProvider{handle: handle}, nil
+}
+
+func (provider *OrekitGNSSAttitudeProvider) nativeHandle() *native.OrekitGNSSAttitudeProvider {
+	if provider == nil {
+		return nil
+	}
+	return provider.handle
+}
+
+// Close releases the provider. It is safe to call more than once.
+func (provider *OrekitGNSSAttitudeProvider) Close() error {
+	return publicError(provider.nativeHandle().Close())
+}
+
+// Attitude evaluates the law at TDB seconds past J2000 and updates the turn cache.
+func (provider *OrekitGNSSAttitudeProvider) Attitude(trajectory *OrbitAttitudeTrajectory, tdbSeconds float64) (GNSSAttitudeEvaluation, error) {
+	value, err := provider.nativeHandle().Attitude(trajectory.nativeHandle(), tdbSeconds)
+	return publicGNSSAttitudeEvaluation(value), publicError(err)
+}

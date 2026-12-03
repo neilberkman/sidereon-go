@@ -362,15 +362,43 @@ func OrbitScoreOptionsDefault(horizonBinEdgesS []float64) OrbitScoreOptions {
 	}
 }
 
+type orbitScoreCall func(*C.SidereonOrbitSource, *C.SidereonSp3, **C.char, C.size_t, *C.SidereonOrbitScoreOptions, *C.SidereonIers2010EarthOrientationProvider, **C.SidereonOrbitScoreReport) C.enum_SidereonStatus
+
 func ScoreOrbit(source *OrbitSource, reference *SP3, satellites []string, options OrbitScoreOptions) (*OrbitScoreReport, error) {
+	return scoreOrbit(source, reference, satellites, options, nil, false, func(source *C.SidereonOrbitSource, reference *C.SidereonSp3, satellites **C.char, count C.size_t, options *C.SidereonOrbitScoreOptions, _ *C.SidereonIers2010EarthOrientationProvider, out **C.SidereonOrbitScoreReport) C.enum_SidereonStatus {
+		return C.sidereon_score_orbit(source, reference, satellites, count, options, out)
+	})
+}
+
+func ScoreOrbitWithHermiteReference(source *OrbitSource, reference *SP3, satellites []string, options OrbitScoreOptions) (*OrbitScoreReport, error) {
+	return scoreOrbit(source, reference, satellites, options, nil, false, func(source *C.SidereonOrbitSource, reference *C.SidereonSp3, satellites **C.char, count C.size_t, options *C.SidereonOrbitScoreOptions, _ *C.SidereonIers2010EarthOrientationProvider, out **C.SidereonOrbitScoreReport) C.enum_SidereonStatus {
+		return C.sidereon_score_orbit_with_hermite_reference(source, reference, satellites, count, options, out)
+	})
+}
+
+func ScoreOrbitWithEarthOrientation(source *OrbitSource, reference *SP3, satellites []string, options OrbitScoreOptions, provider *IERS2010EarthOrientationProvider) (*OrbitScoreReport, error) {
+	return scoreOrbit(source, reference, satellites, options, provider, true, func(source *C.SidereonOrbitSource, reference *C.SidereonSp3, satellites **C.char, count C.size_t, options *C.SidereonOrbitScoreOptions, provider *C.SidereonIers2010EarthOrientationProvider, out **C.SidereonOrbitScoreReport) C.enum_SidereonStatus {
+		return C.sidereon_score_orbit_with_earth_orientation(source, reference, satellites, count, options, provider, out)
+	})
+}
+
+func scoreOrbit(source *OrbitSource, reference *SP3, satellites []string, options OrbitScoreOptions, provider *IERS2010EarthOrientationProvider, useProvider bool, call orbitScoreCall) (*OrbitScoreReport, error) {
 	var pins runtime.Pinner
 	defer pins.Unpin()
 	raw := orbitScoreOptionsToC(options, &pins)
-	return withOrbitHandles([]*positioningHandle{source.orbitHandle(), orbitSP3Handle(reference)}, func(pointers []unsafe.Pointer) (*OrbitScoreReport, error) {
+	handles := []*positioningHandle{source.orbitHandle(), orbitSP3Handle(reference)}
+	if useProvider {
+		handles = append(handles, provider.orbitHandle())
+	}
+	return withOrbitHandles(handles, func(pointers []unsafe.Pointer) (*OrbitScoreReport, error) {
 		var value *C.SidereonOrbitScoreReport
+		var orientation *C.SidereonIers2010EarthOrientationProvider
+		if useProvider {
+			orientation = (*C.SidereonIers2010EarthOrientationProvider)(pointers[2])
+		}
 		err := withCStringArray(satellites, func(tokens **C.char, count C.size_t) error {
 			return callStatus(func() uint32 {
-				return uint32(C.sidereon_score_orbit((*C.SidereonOrbitSource)(pointers[0]), (*C.SidereonSp3)(pointers[1]), tokens, count, &raw, &value))
+				return uint32(call((*C.SidereonOrbitSource)(pointers[0]), (*C.SidereonSp3)(pointers[1]), tokens, count, &raw, orientation, &value))
 			})
 		})
 		return newOrbitOrbitScoreReport(value, err)
@@ -475,4 +503,12 @@ func orbitScoreOptionsToC(options OrbitScoreOptions, pins *runtime.Pinner) C.Sid
 		sisre_weights: weights, clock_datum: C.uint32_t(options.ClockDatum), gaps: C.uint32_t(options.Gaps),
 		frame_reconciliation: orbitFrameReconciliationOptionsToC(options.FrameLabelSets, options.Helmert, pins),
 	}
+}
+
+func TNWComponents(differenceM, positionM, velocityMS [3]float64) ([3]float64, error) {
+	var value C.SidereonVector3
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_tnw_components(orbitVectorToC(differenceM), orbitVectorToC(positionM), orbitVectorToC(velocityMS), &value))
+	})
+	return orbitVectorFromC(value), err
 }

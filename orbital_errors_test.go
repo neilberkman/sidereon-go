@@ -126,7 +126,6 @@ func TestOrbitalAnalyticDomainErrors(t *testing.T) {
 		kind   string
 		fields string
 	}{
-		{CircularElements{AKm: 6400, IRad: 0.5}, "inside_reference_sphere", `{"semi_major_axis_km":{"bits_hex":"40b9000000000000","decimal":"6400"},"reference_radius_km":{"bits_hex":"40b9640000000000","decimal":"6500"}}`},
 		{CircularElements{AKm: 7200}, "nearly_equatorial", `{"inclination_rad":{"bits_hex":"0000000000000000","decimal":"0"}}`},
 		{CircularElements{AKm: 7200, IRad: 1.107421875}, "near_critical_inclination", `{"inclination_rad":{"bits_hex":"3ff1b80000000000","decimal":"1.107421875"}}`},
 		{CircularElements{AKm: 7200, Ex: 0.5, IRad: 0.5}, "eccentricity_too_large", `{"eccentricity":{"bits_hex":"3fe0000000000000","decimal":"0.5"},"limit":{"bits_hex":"3fb999999999999a","decimal":"0.1"}}`},
@@ -136,7 +135,10 @@ func TestOrbitalAnalyticDomainErrors(t *testing.T) {
 			requireOrbitalError[*AnalyticPropagationError](t, err, StatusInvalidArgument, test.kind, test.fields)
 		})
 	}
-	_, err := (CircularElements{AKm: 7200}).ToCartesian(0)
+	_, err := BrouwerLyddanePropagatorFromMeanElements(0, AnalyticKeplerianElements{AKm: 6400, IRad: 0.5}, gravity, 0)
+	requireOrbitalError[*AnalyticPropagationError](t, err, StatusInvalidArgument, "inside_reference_sphere",
+		`{"semi_major_axis_km":{"bits_hex":"40b9000000000000","decimal":"6400"},"reference_radius_km":{"bits_hex":"40b9640000000000","decimal":"6500"}}`)
+	_, err = (CircularElements{AKm: 7200}).ToCartesian(0)
 	requireOrbitalError[*AnalyticPropagationError](t, err, StatusInvalidArgument, "invalid_parameter", `{"field":"mu_km3_s2","reason":"must be positive"}`)
 	_, err = CircularElementsFromCartesian(AnalyticCartesian{PositionKm: [3]float64{4, 0, 0}}, 4)
 	requireOrbitalError[*AnalyticPropagationError](t, err, StatusInvalidArgument, "not_elliptic", `{"field":"state"}`)
@@ -169,8 +171,9 @@ func TestOrbitalParameterFitRefusals(t *testing.T) {
 		`{"cause":{"kind":"too_few_samples","fields":{"satellite":"G03","got":0,"required":2}}}`)
 	options := DefaultOrbitParameterFitOptions()
 	options.ForceModel = PropagationForceModelTwoBody
+	options.Estimator = OrbitParameterEstimatorColumnScaled()
 	want := readOrbitalFixture(t).Fit
-	seed := CartesianState{EpochTDBSeconds: want.InitialEpoch, PositionKm: orbitalPosition, VelocityKmPerS: orbitalVelocity}
+	seed := CartesianState{EpochTDBSeconds: want.ColumnInitialEpoch, PositionKm: orbitalPosition, VelocityKmPerS: orbitalVelocity}
 	samples := make([]InertialPositionSample, 0, len(want.Observations))
 	for i, position := range want.Observations {
 		samples = append(samples, InertialPositionSample{
@@ -293,6 +296,7 @@ func TestOrbitalScoreStateRefusals(t *testing.T) {
 		}
 	}
 	polar := orbitalResource[*SP3](t)(LoadSP3([]byte(strings.Join(rows, "\n"))))
+	opts.Triad = TriadVelocityEarthFixed
 	_, err = ScoreOrbit(source, polar, []string{"G08"}, opts)
 	requireOrbitalError[*OrbitScoreError](t, err, StatusInvalidArgument, "degenerate_reference_state",
 		`{"satellite":"G08","epoch_index":0}`)
@@ -323,9 +327,9 @@ func requireOrbitalFamily(t *testing.T, err error, code StatusCode, family Engin
 }
 
 func TestOrbitalEnvironmentRefusals(t *testing.T) {
-	_, err := GCRSToMeanOfDateMatrix(TimeScales{JDTDB: math.NaN()})
+	_, err := GCRSToMeanOfDateMatrix(TimeScales{JDWhole: math.NaN()})
 	requireOrbitalFamily(t, err, StatusInvalidArgument, EngineErrorFamilyFrameTransform, "invalid_input",
-		`{"field":"jd_tdb","reason":"must be finite"}`)
+		`{"field":"jd_whole","reason":"must be finite"}`)
 	_, err = SunMoonGCRS(math.NaN())
 	requireOrbitalFamily(t, err, StatusInvalidArgument, EngineErrorFamilySunMoon, "invalid_input",
 		`{"field":"t","reason":"not finite"}`)
@@ -399,7 +403,8 @@ func TestOrbitalParameterFitNestedRefusals(t *testing.T) {
 	_, err = FitInertialOrbitParameters([]InertialPositionSample{first, second}, "G03", nil, options)
 	requireOrbitalError[*OrbitParameterFitError](t, err, StatusInvalidArgument, "fit",
 		`{"cause":{"kind":"invalid_observation","fields":{"satellite":"G03","reason":"position components must be finite"}}}`)
-	seed.EpochTDBSeconds = readOrbitalFixture(t).Fit.InitialEpoch
+	options.Estimator = OrbitParameterEstimatorColumnScaled()
+	seed.EpochTDBSeconds = readOrbitalFixture(t).Fit.ColumnInitialEpoch
 	stepLimit := options
 	stepLimit.IntegratorOptions.MaxSteps = 0
 	_, err = FitInertialOrbitParameters(samples, "G03", &seed, stepLimit)

@@ -42,6 +42,20 @@ type OrbitParameterFitError struct{ orbitalError }
 // OrbitScoreError retains the orbit score error kind and details.
 type OrbitScoreError struct{ orbitalError }
 
+// RTKLIBSPPError retains an RTKLIB single-point positioning failure and its details.
+type RTKLIBSPPError struct{ orbitalError }
+
+// Equal compares the RTKLIB SPP failure kinds.
+func (err *RTKLIBSPPError) Equal(other *RTKLIBSPPError) bool {
+	if err == nil || other == nil {
+		return err == other
+	}
+	if err.EngineError == nil || other.EngineError == nil {
+		return err.EngineError == other.EngineError
+	}
+	return err.Kind == other.Kind
+}
+
 func orbitEngineError(engine *EngineError, detail string) error {
 	value := orbitalError{EngineError: engine, detail: detail}
 	switch engine.Family {
@@ -63,6 +77,8 @@ func orbitEngineError(engine *EngineError, detail string) error {
 		return &OrbitParameterFitError{value}
 	case EngineErrorFamilyOrbitScore:
 		return &OrbitScoreError{value}
+	case EngineErrorFamilyRTKLIBSPP:
+		return &RTKLIBSPPError{value}
 	default:
 		return nil
 	}

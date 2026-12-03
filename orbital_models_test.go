@@ -94,21 +94,23 @@ func TestOrbitalGNSSConstants(t *testing.T) {
 		{BeiDou2OnToYsBetaRad, 3.9},
 		{BeiDou2YsToOnBetaRad, 4.1},
 		{BeiDou3SECMBeta0Rad, 3},
-		{GalileoIOVBetaXRad, 15},
 		{GalileoIOVBetaYRad, 2},
 		{GLONASSMDefaultYawRateRadS, 0.25},
 		{GLONASSMShadowLimitRad, 165.8},
 		{GPSIIADefaultYawBiasRad, 0.5},
 		{GPSIIFDefaultYawBiasRad, -0.7},
-		{GPSIIFDefaultYawRateRadS, 0.11},
-		{GPSIIIBetaXRad, 15},
 		{GPSIIIBetaYRad, 5.8},
 		{GPSIIRDefaultYawRateRadS, 0.2},
-		{GPSShadowLimitRad, 166.75},
 	} {
 		orbitalEqual(t, radians(entry.degrees))(entry.accessor(), nil)
 	}
-	orbitalEqual(t, 0.1211*float64(math.Pi/180))(GPSIIADefaultYawRateRadS(1))
+	attitude := readReferenceFields(t, "attitude")
+	checkReferenceFloats(t, "attitude constants", []float64{GalileoIOVBetaXRad(), GPSIIIBetaXRad(), GPSIIFDefaultYawRateRadS(), GPSShadowLimitRad()},
+		referenceField[[]referenceFloat](t, attitude, "constants"))
+	rates := referenceField[[]referenceFloat](t, attitude, "iia_rates")
+	for i, prn := range []uint8{1, 2, 5, 18, 19, 26} {
+		orbitalEqual(t, float64(rates[i]))(GPSIIADefaultYawRateRadS(prn))
+	}
 	orbitalEqual(t, CosineTurnParameters{BetaLimitRad: radians(3), BetaLimitInclusive: true,
 		StartAngle: CosineTurnStartAngleOrbitAngle, StartAngleRad: radians(6), PeriodS: 3090})(BeiDou3CASTMEOTurn(), nil)
 	orbitalEqual(t, CosineTurnParameters{BetaLimitRad: radians(3), BetaLimitInclusive: true,
@@ -127,22 +129,25 @@ func TestOrbitalGNSSBlockLawSelection(t *testing.T) {
 		StartAngle: CosineTurnStartAngleOrbitAngle, StartAngleRad: rad(6), PeriodS: 3090}
 	focTurn := CosineTurnParameters{BetaLimitRad: rad(4.1), StartAngle: CosineTurnStartAngleColinearity,
 		StartAngleRad: rad(10), PeriodS: 5656}
+	values := readReferenceFields(t, "attitude")
+	constants := referenceField[[]referenceFloat](t, values, "constants")
+	rates := referenceField[[]referenceFloat](t, values, "iia_rates")
 	tests := []struct {
 		block GNSSBlock
 		prn   uint8
 		law   func() (*GNSSAttitudeLaw, error)
 	}{
 		{GNSSBlockGPSIIA, 1, func() (*GNSSAttitudeLaw, error) {
-			return GNSSAttitudeLawGPSIIA(0.1211*float64(math.Pi/180), rad(0.5), rad(166.75))
+			return GNSSAttitudeLawGPSIIA(float64(rates[0]), rad(0.5), float64(constants[3]))
 		}},
 		{GNSSBlockGPSIIF, 0, func() (*GNSSAttitudeLaw, error) {
-			return GNSSAttitudeLawGPSIIF(rad(0.11), rad(-0.7), rad(166.75))
+			return GNSSAttitudeLawGPSIIF(float64(constants[2]), rad(-0.7), float64(constants[3]))
 		}},
 		{GNSSBlockGLONASSM, 0, func() (*GNSSAttitudeLaw, error) {
 			return GNSSAttitudeLawGLONASSM(rad(0.25), rad(165.8))
 		}},
 		{GNSSBlockGalileoIOV, 0, func() (*GNSSAttitudeLaw, error) {
-			return GNSSAttitudeLawGalileoIOV(rad(15), rad(2))
+			return GNSSAttitudeLawGalileoIOV(float64(constants[0]), rad(2))
 		}},
 		{GNSSBlockGalileoFOC, 0, func() (*GNSSAttitudeLaw, error) {
 			return GNSSAttitudeLawCosineTurn(focTurn)

@@ -280,3 +280,80 @@ func ComputeNominalYaw(sample AttitudeSample) (NominalYaw, error) {
 	err := callStatus(func() uint32 { return uint32(C.sidereon_nominal_yaw(&sampleC, &value)) })
 	return orbitNominalYawFromC(value), err
 }
+
+func GNSSAttitudeLawGalileoIOVYawRate(yawRateRadS float64) (*GNSSAttitudeLaw, error) {
+	var value *C.SidereonGnssAttitudeLaw
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_gnss_attitude_law_galileo_iov_yaw_rate(C.double(yawRateRadS), &value))
+	})
+	return newOrbitGNSSAttitudeLaw(value, err)
+}
+
+func DefaultTurnTiming() uint32 { return uint32(C.sidereon_turn_timing_default()) }
+
+func gnssAttitudeEvaluationFromC(value C.SidereonGnssAttitudeEvaluation) GNSSAttitudeEvaluation {
+	return GNSSAttitudeEvaluation{
+		Mode: uint32(value.mode), YawRad: float64(value.yaw_rad), BetaRad: float64(value.beta_rad),
+		NominalYawRad: OptionalOrbitScalar{Present: bool(value.has_nominal_yaw_rad), Value: float64(value.nominal_yaw_rad)},
+		OrbitAngleRad: OptionalOrbitScalar{Present: bool(value.has_orbit_angle_rad), Value: float64(value.orbit_angle_rad)},
+		BodyX:         orbitVectorFromC(C.SidereonVector3{xyz: value.body_x}),
+		BodyY:         orbitVectorFromC(C.SidereonVector3{xyz: value.body_y}),
+		BodyZ:         orbitVectorFromC(C.SidereonVector3{xyz: value.body_z}),
+		HasDYB:        bool(value.has_dyb), DYB: orbitDYBAxesFromC(value.dyb),
+	}
+}
+
+func GNSSAttitudeWithTurnTiming(law *GNSSAttitudeLaw, trajectory *OrbitAttitudeTrajectory, tdbSeconds float64, timing uint32) (GNSSAttitudeEvaluation, error) {
+	var value C.SidereonGnssAttitudeEvaluation
+	err := withPositioningHandles([]*positioningHandle{law.orbitHandle(), trajectory.orbitHandle()}, func(pointers []unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return uint32(C.sidereon_gnss_attitude_with_turn_timing((*C.SidereonGnssAttitudeLaw)(pointers[0]),
+				(*C.SidereonOrbitAttitudeTrajectory)(pointers[1]), C.double(tdbSeconds), C.uint32_t(timing), &value))
+		})
+	})
+	return gnssAttitudeEvaluationFromC(value), err
+}
+
+type OrekitGNSSAttitudeProvider struct {
+	handle *positioningHandle
+}
+
+func NewOrekitGNSSAttitudeProvider(law *GNSSAttitudeLaw) (*OrekitGNSSAttitudeProvider, error) {
+	var value *C.SidereonOrekitGnssAttitudeProvider
+	err := law.orbitHandle().with(func(pointer unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return uint32(C.sidereon_orekit_gnss_attitude_provider_new((*C.SidereonGnssAttitudeLaw)(pointer), &value))
+		})
+	})
+	handle, err := adoptOrbitHandle(unsafe.Pointer(value), err, func(pointer unsafe.Pointer) {
+		C.sidereon_orekit_gnss_attitude_provider_free((*C.SidereonOrekitGnssAttitudeProvider)(pointer))
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &OrekitGNSSAttitudeProvider{handle: handle}, nil
+}
+
+func (provider *OrekitGNSSAttitudeProvider) orbitHandle() *positioningHandle {
+	if provider == nil {
+		return nil
+	}
+	return provider.handle
+}
+
+func (provider *OrekitGNSSAttitudeProvider) Close() error { return provider.orbitHandle().close() }
+
+func (provider *OrekitGNSSAttitudeProvider) Attitude(trajectory *OrbitAttitudeTrajectory, tdbSeconds float64) (GNSSAttitudeEvaluation, error) {
+	var value C.SidereonGnssAttitudeEvaluation
+	inputs := []nativeHandleInput{
+		{positioning: provider.orbitHandle(), exclusive: true},
+		{positioning: trajectory.orbitHandle()},
+	}
+	err := withNativeHandles(inputs, func(pointers []unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return uint32(C.sidereon_orekit_gnss_attitude_provider_attitude((*C.SidereonOrekitGnssAttitudeProvider)(pointers[0]),
+				(*C.SidereonOrbitAttitudeTrajectory)(pointers[1]), C.double(tdbSeconds), &value))
+		})
+	})
+	return gnssAttitudeEvaluationFromC(value), err
+}

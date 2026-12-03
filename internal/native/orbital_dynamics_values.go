@@ -281,6 +281,8 @@ type IERS2010EopSample struct {
 }
 
 type IntegratorOptions struct {
+	HasMethod    bool
+	Method       uint32
 	Integrator   uint32
 	AbsTol       float64
 	RelTol       float64
@@ -442,4 +444,17 @@ type ZonalHarmonics struct {
 	C40     float64
 	C50     float64
 	C60     float64
+}
+
+type GNSSAttitudeEvaluation struct {
+	Mode          uint32
+	YawRad        float64
+	NominalYawRad OptionalOrbitScalar
+	BetaRad       float64
+	OrbitAngleRad OptionalOrbitScalar
+	BodyX         [3]float64
+	BodyY         [3]float64
+	BodyZ         [3]float64
+	HasDYB        bool
+	DYB           DYBAxes
 }

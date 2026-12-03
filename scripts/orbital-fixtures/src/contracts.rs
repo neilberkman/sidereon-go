@@ -111,6 +111,7 @@ fn analytic(pins: &mut Map<String, Value>) {
 
     let eh = EcksteinHechlerPropagator::new(&initial, &gravity, eh_options).unwrap();
     let bl = BrouwerLyddanePropagator::new(&initial, &gravity, 0.0, bl_options).unwrap();
+    values(pins, "EH_PROPAGATOR_MEAN", circular(eh.mean_elements()));
     let epochs = [epoch + 120.0, epoch - 60.0];
     values(
         pins,

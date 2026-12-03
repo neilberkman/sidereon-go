@@ -654,3 +654,65 @@ func ReducedOrbitDriftTLESource(elements NativeReducedElements, tle *TLE, option
 	}
 	return newReducedDrift(out)
 }
+
+type GCRSOffsetSample struct {
+	OffsetSeconds float64
+	PositionGCRSM [3]float64
+}
+
+type ReducedOrbitTrustRegionOptions struct {
+	GTol    *float64
+	FTol    *float64
+	XTol    *float64
+	MaxNFEV *uint64
+}
+
+func reducedOrbitTrustRegionOptionsToC(options *ReducedOrbitTrustRegionOptions) (*C.SidereonReducedOrbitTrustRegionOptions, error) {
+	if options == nil {
+		return nil, nil
+	}
+	var raw C.SidereonReducedOrbitTrustRegionOptions
+	if options.GTol != nil {
+		raw.has_gtol, raw.gtol = true, C.double(*options.GTol)
+	}
+	if options.FTol != nil {
+		raw.has_ftol, raw.ftol = true, C.double(*options.FTol)
+	}
+	if options.XTol != nil {
+		raw.has_xtol, raw.xtol = true, C.double(*options.XTol)
+	}
+	if options.MaxNFEV != nil {
+		if *options.MaxNFEV > uint64(^C.size_t(0)) {
+			return nil, invalidArgument("max_nfev does not fit size_t")
+		}
+		raw.has_max_nfev, raw.max_nfev = true, C.size_t(*options.MaxNFEV)
+	}
+	return &raw, nil
+}
+
+func FitGCRSTrustRegion(samples []GCRSOffsetSample, initial NativeReducedElements, scale uint32, parameterScales []float64, options *ReducedOrbitTrustRegionOptions) (NativeReducedElements, NativeReducedFitStats, error) {
+	rows := orbitMap(samples, func(value GCRSOffsetSample) C.SidereonGcrsOffsetSample {
+		return C.SidereonGcrsOffsetSample{offset_seconds: C.double(value.OffsetSeconds), position_gcrs_m: orbitVectorToC(value.PositionGCRSM).xyz}
+	})
+	input := reducedElements(initial)
+	raw, err := reducedOrbitTrustRegionOptionsToC(options)
+	if err != nil {
+		return NativeReducedElements{}, NativeReducedFitStats{}, err
+	}
+	var elements C.SidereonReducedOrbitElements
+	var stats C.SidereonReducedOrbitFitStats
+	err = callStatus(func() uint32 {
+		return uint32(C.sidereon_reduced_orbit_fit_gcrs_trust_region(unsafe.SliceData(rows), C.size_t(len(rows)), &input,
+			C.uint32_t(scale), (*C.double)(unsafe.Pointer(unsafe.SliceData(parameterScales))), C.size_t(len(parameterScales)), raw, &elements, &stats))
+	})
+	return reducedElementsFromC(elements), reducedFitStats(stats), err
+}
+
+func PositionVelocityGCRSAtOffset(elements NativeReducedElements, elapsedSeconds float64, scale uint32) (position, velocity [3]float64, err error) {
+	input := reducedElements(elements)
+	err = callStatus(func() uint32 {
+		return uint32(C.sidereon_reduced_orbit_position_velocity_gcrs_at_offset(&input, C.double(elapsedSeconds), C.uint32_t(scale),
+			(*C.double)(unsafe.Pointer(&position)), (*C.double)(unsafe.Pointer(&velocity))))
+	})
+	return position, velocity, err
+}

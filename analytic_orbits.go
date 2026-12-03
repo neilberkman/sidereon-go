@@ -206,3 +206,33 @@ func (theory AnalyticTheory) String() string {
 	value, _ := AnalyticTheoryText(theory)
 	return value
 }
+
+// BrouwerLyddaneMeanElementsWithOrekitTerms converts an osculating state to mean elements using Orekit’s periodic terms.
+func BrouwerLyddaneMeanElementsWithOrekitTerms(state AnalyticCartesian, gravity ZonalHarmonics, options MeanConversionOptions) (MeanElements[AnalyticKeplerianElements], error) {
+	value, err := native.ComputeBrouwerLyddaneMeanElementsWithOrekitTerms(nativeAnalyticCartesian(state), nativeZonalHarmonics(gravity), nativeMeanConversionOptions(options))
+	return publicBrouwerLyddaneMeanElements(value), publicError(err)
+}
+
+// BrouwerLyddaneOsculatingElementsWithOrekitTerms converts mean elements to osculating elements using Orekit’s periodic terms.
+func BrouwerLyddaneOsculatingElementsWithOrekitTerms(mean AnalyticKeplerianElements, gravity ZonalHarmonics) (AnalyticKeplerianElements, error) {
+	value, err := native.BrouwerLyddaneOsculatingElementsWithOrekitTerms(nativeAnalyticKeplerianElements(mean), nativeZonalHarmonics(gravity))
+	return publicAnalyticKeplerianElements(value), publicError(err)
+}
+
+// BrouwerLyddanePropagatorFromMeanElementsWithOrekitTerms constructs a propagator with Orekit’s periodic terms from mean elements.
+func BrouwerLyddanePropagatorFromMeanElementsWithOrekitTerms(epochTDBSeconds float64, mean AnalyticKeplerianElements, gravity ZonalHarmonics, m2RadS2 float64) (*BrouwerLyddanePropagator, error) {
+	value, err := native.BrouwerLyddanePropagatorFromMeanElementsWithOrekitTerms(epochTDBSeconds, nativeAnalyticKeplerianElements(mean), nativeZonalHarmonics(gravity), m2RadS2)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return publicBrouwerLyddanePropagator(value), nil
+}
+
+// NewBrouwerLyddanePropagatorWithOrekitTerms constructs a propagator with Orekit’s periodic terms from an osculating state.
+func NewBrouwerLyddanePropagatorWithOrekitTerms(initial CartesianState, gravity ZonalHarmonics, m2RadS2 float64, options MeanConversionOptions) (*BrouwerLyddanePropagator, error) {
+	value, err := native.BrouwerLyddanePropagatorNewWithOrekitTerms(nativeCartesian(initial), nativeZonalHarmonics(gravity), m2RadS2, nativeMeanConversionOptions(options))
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return publicBrouwerLyddanePropagator(value), nil
+}

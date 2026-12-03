@@ -268,3 +268,12 @@ func (block GNSSBlock) String() string {
 	value, _ := block.IGSName()
 	return value
 }
+
+// GNSSAttitudeLawGalileoIOVYawRate constructs the Galileo IOV law with the supplied yaw rate in radians per second.
+func GNSSAttitudeLawGalileoIOVYawRate(yawRateRadS float64) (*GNSSAttitudeLaw, error) {
+	value, err := native.GNSSAttitudeLawGalileoIOVYawRate(yawRateRadS)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return publicGNSSAttitudeLaw(value), nil
+}

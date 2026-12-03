@@ -45,7 +45,7 @@ func TestOrbitalMeanElementFixture(t *testing.T) {
 	orbitalEqual(t, keplerian("BL_OSCULATING"))(BrouwerLyddaneOsculatingElements(blMean, gravity))
 	eh := orbitalResource[*EcksteinHechlerPropagator](t)(NewEcksteinHechlerPropagator(initial, gravity, ehOptions))
 	bl := orbitalResource[*BrouwerLyddanePropagator](t)(NewBrouwerLyddanePropagator(initial, gravity, 0, blOptions))
-	orbitalEqual(t, ehMean)(eh.MeanElements())
+	orbitalEqual(t, circular("EH_PROPAGATOR_MEAN"))(eh.MeanElements())
 	orbitalEqual(t, blMean)(bl.MeanElements())
 	orbitalEqual(t, circular("EH_AT_EPOCH"))(eh.OsculatingElements(epoch))
 	orbitalEqual(t, keplerian("BL_AT_EPOCH"))(bl.OsculatingElements(epoch))

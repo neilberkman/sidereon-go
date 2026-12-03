@@ -835,8 +835,20 @@ func (value IERS2010EopSample) Equal(other IERS2010EopSample) bool {
 	return value == other
 }
 
+// IntegrationMethod selects a numerical integration method. Compare values with ==.
+type IntegrationMethod uint32
+
+const (
+	// IntegrationMethodRungeKutta4 selects classical fixed-step Runge–Kutta.
+	IntegrationMethodRungeKutta4 IntegrationMethod = iota
+	// IntegrationMethodDormandPrince54 selects Dormand–Prince 5(4).
+	IntegrationMethodDormandPrince54
+	// IntegrationMethodDormandPrince853 selects Dormand–Prince 8(5,3).
+	IntegrationMethodDormandPrince853
+)
+
 // IntegratorOptions contains numerical integrator and controls for state and variational propagation.
-// Compare values with ==.
+// Use Equal to compare values.
 type IntegratorOptions struct {
 	// Integrator is integrator as SidereonPropagationIntegrator.
 	Integrator PropagationIntegrator
@@ -852,6 +864,21 @@ type IntegratorOptions struct {
 	MaxStepS float64
 	// MaxSteps is maximum integration steps.
 	MaxSteps uint32
+	// HasMethod reports whether Method overrides the fallback Integrator.
+	HasMethod bool
+	// Method selects the explicit integration method when HasMethod is true.
+	Method IntegrationMethod
+}
+
+// Equal compares integration controls, including the method when supplied.
+func (value IntegratorOptions) Equal(other IntegratorOptions) bool {
+	if !value.HasMethod {
+		value.Method = 0
+	}
+	if !other.HasMethod {
+		other.Method = 0
+	}
+	return value == other
 }
 
 // MeanConversionOptions contains mean element iteration settings.
@@ -944,7 +971,8 @@ type OrbitParameterFitSummary struct {
 	ResidualStats OrbitResidualStats
 	// SeedRMS3dM is initial guess three-dimensional RMS residual, m.
 	SeedRMS3dM float64
-	// Iterations is iteration count.
+	// Iterations counts Gauss–Newton iterations. With normalized QR it follows
+	// Orekit's count, including the initial evaluation.
 	Iterations uint64
 	// ConditionNumber is column-scaled normal equation condition number.
 	ConditionNumber float64
@@ -2140,6 +2168,7 @@ func publicIntegratorOptions(value native.IntegratorOptions) IntegratorOptions {
 		MinStepS:     value.MinStepS,
 		MaxStepS:     value.MaxStepS,
 		MaxSteps:     value.MaxSteps,
+		HasMethod:    value.HasMethod, Method: IntegrationMethod(value.Method),
 	}
 }
 
@@ -2152,6 +2181,7 @@ func nativeIntegratorOptions(value IntegratorOptions) native.IntegratorOptions {
 		MinStepS:     value.MinStepS,
 		MaxStepS:     value.MaxStepS,
 		MaxSteps:     value.MaxSteps,
+		HasMethod:    value.HasMethod, Method: uint32(value.Method),
 	}
 }
 

@@ -116,3 +116,24 @@ func PropagateStateWithDenseOutput(config PropagationConfig, targetTDBSeconds fl
 	}
 	return publicCartesian(state), &DenseOutput{handle: dense}, nil
 }
+
+// PropagateStateWithMethod computes a GCRF ephemeris at absolute TDB seconds past J2000 using the explicit integration method.
+func PropagateStateWithMethod(config PropagationConfig, method IntegrationMethod, epochs []float64, environment PropagationEnvironment, additionalForces []Force) (*Ephemeris, error) {
+	value, err := native.PropagateStateWithMethod(nativePropagationConfig(config), uint32(method), epochs,
+		nativePropagationEnvironment(config.ForceComponents, environment), orbitMap(additionalForces, nativeForceHandle))
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return &Ephemeris{handle: value}, nil
+}
+
+// PropagateStateWithDenseOutputAndMethod propagates to an absolute TDB epoch with the selected method.
+// Close the dense output when done. RK4 returns nil output.
+func PropagateStateWithDenseOutputAndMethod(config PropagationConfig, method IntegrationMethod, targetTDBSeconds float64, environment PropagationEnvironment, additionalForces []Force) (CartesianState, *DenseOutput, error) {
+	state, dense, err := native.PropagateStateWithDenseOutputAndMethod(nativePropagationConfig(config), uint32(method), targetTDBSeconds,
+		nativePropagationEnvironment(config.ForceComponents, environment), orbitMap(additionalForces, nativeForceHandle))
+	if err != nil || dense == nil {
+		return publicCartesian(state), nil, publicError(err)
+	}
+	return publicCartesian(state), &DenseOutput{handle: dense}, nil
+}

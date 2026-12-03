@@ -117,20 +117,21 @@ type orbitalDynamicsFixture struct {
 		MoonVelocity [3]float64         `json:"moon_velocity"`
 	} `json:"de"`
 	Fit struct {
-		Covariance      OrbitParameterCovariance `json:"covariance"`
-		Observations    [][3]float64             `json:"observations"`
-		Initial         [2][3]float64            `json:"initial"`
-		InitialEpoch    float64                  `json:"initial_epoch"`
-		ResidualRMSM    float64                  `json:"residual_rms_m"`
-		SeedRMSM        float64                  `json:"seed_rms_m"`
-		ConditionNumber float64                  `json:"condition_number"`
-		Iterations      uint64                   `json:"iterations"`
-		SigmaXKm        float64                  `json:"sigma_x_km"`
-		CorrelationXY   float64                  `json:"correlation_xy"`
-		ParameterNames  []string                 `json:"parameter_names"`
-		Residuals       [][5]float64             `json:"residuals"`
-		IllConditioned  json.RawMessage          `json:"ill_conditioned"`
-		NonConvergent   json.RawMessage          `json:"non_convergent"`
+		Covariance         OrbitParameterCovariance `json:"covariance"`
+		Observations       [][3]float64             `json:"observations"`
+		Initial            [2][3]float64            `json:"initial"`
+		InitialEpoch       float64                  `json:"initial_epoch"`
+		ColumnInitialEpoch float64                  `json:"column_initial_epoch"`
+		ResidualRMSM       float64                  `json:"residual_rms_m"`
+		SeedRMSM           float64                  `json:"seed_rms_m"`
+		ConditionNumber    float64                  `json:"condition_number"`
+		Iterations         uint64                   `json:"iterations"`
+		SigmaXKm           float64                  `json:"sigma_x_km"`
+		CorrelationXY      float64                  `json:"correlation_xy"`
+		ParameterNames     []string                 `json:"parameter_names"`
+		Residuals          [][5]float64             `json:"residuals"`
+		IllConditioned     json.RawMessage          `json:"ill_conditioned"`
+		NonConvergent      json.RawMessage          `json:"non_convergent"`
 	} `json:"fit"`
 }
 
@@ -386,7 +387,7 @@ func TestOrbitalParameterFitFixture(t *testing.T) {
 	}
 	options := DefaultOrbitParameterFitOptions()
 	orbitalEqual(t, 1.0)(options.ObservationSigmaM, nil)
-	orbitalEqual(t, uint64(25))(options.MaxIterations, nil)
+	orbitalEqual(t, uint64(40))(options.MaxIterations, nil)
 	orbitalEqual(t, 1e-3)(options.ConvergenceThreshold, nil)
 	orbitalEqual(t, 1e12)(options.MaxConditionNumber, nil)
 	orbitalEqual(t, uint64(3))(options.MinLedgerSamples, nil)
@@ -399,8 +400,8 @@ func TestOrbitalParameterFitFixture(t *testing.T) {
 	if options.AdditionalForces != nil || options.EstimatedParameters != nil {
 		t.Fatalf("unexpected default force or parameter selection: %+v", options)
 	}
-	orbitalEqual(t, IntegratorOptions{Integrator: PropagationIntegratorDP54, AbsTol: 1e-9, RelTol: 1e-12,
-		InitialStepS: 60, MinStepS: 1e-6, MaxStepS: 3600, MaxSteps: 1000000})(options.IntegratorOptions, nil)
+	orbitalEqual(t, IntegratorOptions{Integrator: PropagationIntegratorDP54, AbsTol: 0x1.12e0be826d694p-30, RelTol: 1e-12,
+		InitialStepS: 60, MinStepS: 1e-3, MaxStepS: 300, MaxSteps: 1000000})(options.IntegratorOptions, nil)
 	options.ForceModel = PropagationForceModelTwoBody
 	fit := orbitalResource[*OrbitParameterFit](t)(FitInertialOrbitParameters(samples, "G03", nil, options))
 	summary := orbitalResult[OrbitParameterFitSummary](t)(fit.Summary())
@@ -441,7 +442,7 @@ func TestOrbitalParameterFitFixture(t *testing.T) {
 	_, err := FitInertialOrbitParameters(samples, "G03", nil, invalidOptions)
 	var status *StatusError
 	if !errors.As(err, &status) || status.Code != StatusInvalidArgument ||
-		status.Detail != "sidereon_fit_inertial_orbit_parameters: invalid gravity tide-system selector" {
+		status.Detail != "sidereon_fit_inertial_orbit_parameters_v2: invalid gravity tide-system selector" {
 		t.Fatalf("invalid tide system error = %v", err)
 	}
 	const name = "empirical.along.constant"

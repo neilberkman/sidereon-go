@@ -597,6 +597,8 @@ const (
 	EngineErrorFamilyOrbitParameterFit EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyOrbitParameterFit)
 	// EngineErrorFamilyOrbitScore identifies orbit score errors.
 	EngineErrorFamilyOrbitScore EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyOrbitScore)
+	// EngineErrorFamilyRTKLIBSPP identifies RTKLIB single-point positioning errors.
+	EngineErrorFamilyRTKLIBSPP EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyRTKLIBSPP)
 	// EngineErrorFamilyUnknown identifies typed engine errors from an unrecognized engine subsystem.
 	EngineErrorFamilyUnknown EngineErrorFamily = 999
 )

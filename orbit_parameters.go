@@ -1,6 +1,7 @@
 package sidereon
 
 import (
+	"maps"
 	"slices"
 
 	"sidereon.dev/go/v4/internal/native"
@@ -100,20 +101,22 @@ type OrbitParameterFitOptions struct {
 	AdditionalForces []Force
 	// EstimatedParameters lists the force parameter names in estimation order.
 	EstimatedParameters []string
-	// IntegratorOptions controls numerical integration.
+	// IntegratorOptions controls numerical integration. A supplied Method overrides the fallback Integrator.
 	IntegratorOptions IntegratorOptions
 	// PropagationContext supplies ephemeris and Earth orientation data during integration.
 	PropagationContext *PropagationContext
 	// ObservationSigmaM is the a priori standard deviation of one position component in metres.
 	ObservationSigmaM float64
-	// MaxIterations limits the Gauss–Newton iterations.
+	// MaxIterations limits the Gauss–Newton iterations, including the initial evaluation for normalized QR.
 	MaxIterations uint64
-	// ConvergenceThreshold is the stopping threshold in formal standard deviations.
+	// ConvergenceThreshold is the maximum change in normalized driver coordinates for normalized QR, or the step length in formal standard deviations for column-scaled fits.
 	ConvergenceThreshold float64
-	// MaxConditionNumber limits the normal equation condition number.
+	// MaxConditionNumber limits the scaled normal equation condition number for column-scaled fits.
 	MaxConditionNumber float64
 	// MinLedgerSamples is the sample threshold for marking a residual ledger entry low-sample.
 	MinLedgerSamples uint64
+	// Estimator selects the fitting algorithm. The zero value uses default normalized QR.
+	Estimator OrbitParameterEstimator
 }
 
 // Equal compares fit settings, including ordered parameter names and forces.
@@ -130,13 +133,14 @@ func (value OrbitParameterFitOptions) Equal(other OrbitParameterFitOptions) bool
 			return nativeForceHandle(left) == nativeForceHandle(right)
 		}) &&
 		slices.Equal(value.EstimatedParameters, other.EstimatedParameters) &&
-		value.IntegratorOptions == other.IntegratorOptions &&
+		value.IntegratorOptions.Equal(other.IntegratorOptions) &&
 		equalPropagationContext(value.PropagationContext, other.PropagationContext) &&
 		value.ObservationSigmaM == other.ObservationSigmaM &&
 		value.MaxIterations == other.MaxIterations &&
 		value.ConvergenceThreshold == other.ConvergenceThreshold &&
 		value.MaxConditionNumber == other.MaxConditionNumber &&
-		value.MinLedgerSamples == other.MinLedgerSamples
+		value.MinLedgerSamples == other.MinLedgerSamples &&
+		value.Estimator.equal(other.Estimator)
 }
 
 func equalPointerValue[T comparable](value, other *T) bool {
@@ -158,7 +162,7 @@ func equalPropagationContext(value, other *PropagationContext) bool {
 		nativeIERS2010EarthOrientationProviderHandle(left.EarthOrientation) == nativeIERS2010EarthOrientationProviderHandle(right.EarthOrientation)
 }
 
-// DefaultOrbitParameterFitOptions returns the default initial-state estimation settings.
+// DefaultOrbitParameterFitOptions returns normalized QR settings with Dormand–Prince 8(5,3) selected by the estimator.
 func DefaultOrbitParameterFitOptions() OrbitParameterFitOptions {
 	value := native.OrbitParameterFitOptionsDefault()
 	return OrbitParameterFitOptions{
@@ -166,7 +170,7 @@ func DefaultOrbitParameterFitOptions() OrbitParameterFitOptions {
 		GravityTideSystem: GravityTideSystem(value.GravityTideSystem),
 		IntegratorOptions: publicIntegratorOptions(value.IntegratorOptions), ObservationSigmaM: value.ObservationSigmaM,
 		MaxIterations: value.MaxIterations, ConvergenceThreshold: value.ConvergenceThreshold,
-		MaxConditionNumber: value.MaxConditionNumber, MinLedgerSamples: value.MinLedgerSamples,
+		MaxConditionNumber: value.MaxConditionNumber, MinLedgerSamples: value.MinLedgerSamples, Estimator: publicOrbitParameterEstimator(value.Estimator),
 	}
 }
 
@@ -182,7 +186,7 @@ func nativeOrbitParameterFitOptions(value OrbitParameterFitOptions) native.Orbit
 		EstimatedParameters: value.EstimatedParameters, IntegratorOptions: nativeIntegratorOptions(value.IntegratorOptions),
 		Context: nativePropagationContext(value.PropagationContext), ObservationSigmaM: value.ObservationSigmaM,
 		MaxIterations: value.MaxIterations, ConvergenceThreshold: value.ConvergenceThreshold,
-		MaxConditionNumber: value.MaxConditionNumber, MinLedgerSamples: value.MinLedgerSamples,
+		MaxConditionNumber: value.MaxConditionNumber, MinLedgerSamples: value.MinLedgerSamples, Estimator: value.Estimator.nativeValue(),
 	}
 }
 
@@ -269,4 +273,237 @@ func (fit *OrbitParameterFit) ForceParameters() ([]EstimatedForceParameter, erro
 		parameters = append(parameters, publicEstimatedForceParameter(value))
 	}
 	return parameters, nil
+}
+
+// NormalizedQROptions controls driver scaling and factorization for normalized QR.
+type NormalizedQROptions struct {
+	// PositionScaleM is the Cartesian position driver scale in metres.
+	PositionScaleM float64
+	// PositionToleranceM overrides the DP853 position tolerance in metres when present.
+	PositionToleranceM OptionalOrbitScalar
+	// ForceParameterScales overrides driver scales by force parameter name.
+	ForceParameterScales map[string]float64
+	// QRThreshold is the absolute QR diagonal threshold for the normalized design.
+	QRThreshold float64
+	// CovarianceThreshold is the absolute QR diagonal threshold for the formal normal matrix.
+	CovarianceThreshold float64
+	// MaxEvaluations limits evaluations of measurements and their Jacobian.
+	MaxEvaluations uint64
+}
+
+// DefaultNormalizedQROptions returns the core's normalized QR controls.
+func DefaultNormalizedQROptions() NormalizedQROptions {
+	return publicNormalizedQROptions(native.DefaultNormalizedQROptions())
+}
+
+func publicNormalizedQROptions(value native.NormalizedQROptions) NormalizedQROptions {
+	return NormalizedQROptions{
+		PositionScaleM: value.PositionScaleM, PositionToleranceM: OptionalOrbitScalar(value.PositionToleranceM),
+		ForceParameterScales: value.ForceParameterScales, QRThreshold: value.QRThreshold,
+		CovarianceThreshold: value.CovarianceThreshold, MaxEvaluations: value.MaxEvaluations,
+	}
+}
+
+func nativeNormalizedQROptions(value NormalizedQROptions) native.NormalizedQROptions {
+	return native.NormalizedQROptions{
+		PositionScaleM: value.PositionScaleM, PositionToleranceM: nativeOptionalOrbitScalar(value.PositionToleranceM),
+		ForceParameterScales: value.ForceParameterScales, QRThreshold: value.QRThreshold,
+		CovarianceThreshold: value.CovarianceThreshold, MaxEvaluations: value.MaxEvaluations,
+	}
+}
+
+// Equal compares normalized QR settings, including the force parameter scale map.
+func (options NormalizedQROptions) Equal(other NormalizedQROptions) (bool, error) {
+	equal, err := native.NormalizedQROptionsEqual(nativeNormalizedQROptions(options), nativeNormalizedQROptions(other))
+	return equal, publicError(err)
+}
+
+// OrbitParameterEstimator selects column-scaled least squares or normalized QR.
+// The zero value selects normalized QR with its default controls.
+type OrbitParameterEstimator struct {
+	columnScaled bool
+	normalizedQR *NormalizedQROptions
+}
+
+// OrbitParameterEstimatorColumnScaled selects column-scaled least squares with line search.
+func OrbitParameterEstimatorColumnScaled() OrbitParameterEstimator {
+	return OrbitParameterEstimator{columnScaled: true}
+}
+
+// OrbitParameterEstimatorNormalizedQR selects Gauss–Newton with normalized drivers and QR factorization.
+// Pass nil to use the default controls.
+func OrbitParameterEstimatorNormalizedQR(options *NormalizedQROptions) OrbitParameterEstimator {
+	if options == nil {
+		return DefaultOrbitParameterEstimator()
+	}
+	value := *options
+	value.ForceParameterScales = maps.Clone(value.ForceParameterScales)
+	return OrbitParameterEstimator{normalizedQR: &value}
+}
+
+// DefaultOrbitParameterEstimator returns normalized QR with its default controls.
+func DefaultOrbitParameterEstimator() OrbitParameterEstimator {
+	return publicOrbitParameterEstimator(native.DefaultOrbitParameterEstimator())
+}
+
+// Kind returns the estimator name, "column_scaled" or "normalized_qr".
+func (estimator OrbitParameterEstimator) Kind() string {
+	if estimator.columnScaled {
+		return "column_scaled"
+	}
+	return "normalized_qr"
+}
+
+// NormalizedQROptions returns the normalized QR controls and whether normalized QR is selected.
+// The returned controls own their scale map.
+func (estimator OrbitParameterEstimator) NormalizedQROptions() (NormalizedQROptions, bool) {
+	if estimator.columnScaled {
+		return NormalizedQROptions{}, false
+	}
+	if estimator.normalizedQR == nil {
+		return DefaultNormalizedQROptions(), true
+	}
+	value := *estimator.normalizedQR
+	value.ForceParameterScales = maps.Clone(value.ForceParameterScales)
+	return value, true
+}
+
+// Equal compares estimator algorithms and their controls by value.
+func (estimator OrbitParameterEstimator) Equal(other OrbitParameterEstimator) (bool, error) {
+	equal, err := native.OrbitParameterEstimatorEqual(estimator.nativeValue(), other.nativeValue())
+	return equal, publicError(err)
+}
+
+func (estimator OrbitParameterEstimator) equal(other OrbitParameterEstimator) bool {
+	equal, err := estimator.Equal(other)
+	return err == nil && equal
+}
+
+func (estimator OrbitParameterEstimator) nativeValue() native.OrbitParameterEstimator {
+	return native.OrbitParameterEstimator{
+		ColumnScaled: estimator.columnScaled, NormalizedQR: orbitOptional(estimator.normalizedQR, nativeNormalizedQROptions),
+	}
+}
+
+func publicOrbitParameterEstimator(value native.OrbitParameterEstimator) OrbitParameterEstimator {
+	return OrbitParameterEstimator{
+		columnScaled: value.ColumnScaled, normalizedQR: orbitOptional(value.NormalizedQR, publicNormalizedQROptions),
+	}
+}
+
+// FormalOrbitParameterCovariance contains detached, unscaled formal covariance and correlations.
+type FormalOrbitParameterCovariance struct {
+	// Dimension is the number of fit parameters.
+	Dimension uint64
+	// Matrix is the row-major physical covariance in fit units.
+	Matrix []float64
+	// Correlation is the row-major correlation matrix.
+	Correlation []float64
+	// VarianceFactor is the a-posteriori factor when residual degrees of freedom are positive.
+	VarianceFactor OptionalOrbitScalar
+	// DegreesOfFreedom is the number of residual components minus the number of fit parameters.
+	DegreesOfFreedom uint64
+}
+
+// Equal compares covariance and correlation entries by value.
+func (value FormalOrbitParameterCovariance) Equal(other FormalOrbitParameterCovariance) bool {
+	return value.Dimension == other.Dimension &&
+		value.DegreesOfFreedom == other.DegreesOfFreedom && value.VarianceFactor.Equal(other.VarianceFactor) &&
+		slices.Equal(value.Matrix, other.Matrix) && slices.Equal(value.Correlation, other.Correlation)
+}
+
+// FormalOrbitParameterFit owns the fitted orbit and its unscaled formal covariance.
+// It must not be copied after first use.
+type FormalOrbitParameterFit struct {
+	_      noCopy
+	handle *native.FormalOrbitParameterFit
+}
+
+func (fit *FormalOrbitParameterFit) nativeHandle() *native.FormalOrbitParameterFit {
+	if fit == nil {
+		return nil
+	}
+	return fit.handle
+}
+
+// Close releases the formal fit. It is safe to call more than once.
+func (fit *FormalOrbitParameterFit) Close() error {
+	return publicError(fit.nativeHandle().Close())
+}
+
+// Fit returns an independently owned orbit fit with the a-posteriori scaled covariance.
+func (fit *FormalOrbitParameterFit) Fit() (*OrbitParameterFit, error) {
+	value, err := fit.nativeHandle().Fit()
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return publicOrbitParameterFit(value), nil
+}
+
+// FormalCovariance returns the unscaled physical formal covariance, or nil when unavailable.
+func (fit *FormalOrbitParameterFit) FormalCovariance() (*FormalOrbitParameterCovariance, error) {
+	summary, matrix, correlation, err := fit.nativeHandle().Covariance()
+	if err != nil || !summary.Present {
+		return nil, publicError(err)
+	}
+	return &FormalOrbitParameterCovariance{
+		Dimension: summary.Dimension, Matrix: matrix, Correlation: correlation,
+		VarianceFactor: OptionalOrbitScalar(summary.VarianceFactor), DegreesOfFreedom: summary.DegreesOfFreedom,
+	}, nil
+}
+
+// Sigma returns a named parameter's formal standard deviation when available.
+func (fit *FormalOrbitParameterFit) Sigma(name string) (OptionalOrbitScalar, error) {
+	value, err := fit.nativeHandle().Sigma(name)
+	return OptionalOrbitScalar(value), publicError(err)
+}
+
+// Correlation returns the formal correlation of two named parameters when available.
+func (fit *FormalOrbitParameterFit) Correlation(first, second string) (OptionalOrbitScalar, error) {
+	value, err := fit.nativeHandle().Correlation(first, second)
+	return OptionalOrbitScalar(value), publicError(err)
+}
+
+// Equal compares the fitted orbit and formal covariance by value.
+func (fit *FormalOrbitParameterFit) Equal(other *FormalOrbitParameterFit) (bool, error) {
+	value, err := fit.nativeHandle().Equal(other.nativeHandle())
+	return value, publicError(err)
+}
+
+// FitInertialOrbitParametersWithFormalCovariance fits GCRF positions and reports unscaled formal covariance.
+func FitInertialOrbitParametersWithFormalCovariance(samples []InertialPositionSample, satellite string, initialState *CartesianState, options OrbitParameterFitOptions) (*FormalOrbitParameterFit, error) {
+	return fitInertialOrbitParametersWithFormalCovariance(samples, satellite, initialState, options, nil)
+}
+
+// FitInertialOrbitParametersWithFormalCovarianceAndValidity fits GCRF positions with the specified UT1 coverage behavior.
+func FitInertialOrbitParametersWithFormalCovarianceAndValidity(samples []InertialPositionSample, satellite string, initialState *CartesianState, options OrbitParameterFitOptions, permissive bool) (*FormalOrbitParameterFit, error) {
+	return fitInertialOrbitParametersWithFormalCovariance(samples, satellite, initialState, options, &permissive)
+}
+
+func fitInertialOrbitParametersWithFormalCovariance(samples []InertialPositionSample, satellite string, initialState *CartesianState, options OrbitParameterFitOptions, permissive *bool) (*FormalOrbitParameterFit, error) {
+	value, err := native.FitInertialOrbitParametersWithFormalCovariance(orbitMap(samples, nativeInertialPositionSample), satellite,
+		orbitOptional(initialState, nativeCartesian), nativeOrbitParameterFitOptions(options), permissive)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return &FormalOrbitParameterFit{handle: value}, nil
+}
+
+// FitSP3ECEFOrbitParametersWithFormalCovariance fits terrestrial SP3 positions and reports unscaled formal covariance.
+func FitSP3ECEFOrbitParametersWithFormalCovariance(product *SP3, provider *IERS2010EarthOrientationProvider, satellite string, initialState *CartesianState, options OrbitParameterFitOptions) (*FormalOrbitParameterFit, error) {
+	return fitSP3ECEFOrbitParametersWithFormalCovariance(product, provider, satellite, initialState, options, nil)
+}
+
+// FitSP3ECEFOrbitParametersWithFormalCovarianceAndValidity fits terrestrial SP3 positions with the specified UT1 coverage behavior.
+func FitSP3ECEFOrbitParametersWithFormalCovarianceAndValidity(product *SP3, provider *IERS2010EarthOrientationProvider, satellite string, initialState *CartesianState, options OrbitParameterFitOptions, permissive bool) (*FormalOrbitParameterFit, error) {
+	return fitSP3ECEFOrbitParametersWithFormalCovariance(product, provider, satellite, initialState, options, &permissive)
+}
+
+func fitSP3ECEFOrbitParametersWithFormalCovariance(product *SP3, provider *IERS2010EarthOrientationProvider, satellite string, initialState *CartesianState, options OrbitParameterFitOptions, permissive *bool) (*FormalOrbitParameterFit, error) {
+	value, err := native.FitSP3ECEFOrbitParametersWithFormalCovariance(nativeSP3Handle(product), nativeIERS2010EarthOrientationProviderHandle(provider), satellite,
+		orbitOptional(initialState, nativeCartesian), nativeOrbitParameterFitOptions(options), permissive)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return &FormalOrbitParameterFit{handle: value}, nil
 }

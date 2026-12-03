@@ -222,24 +222,34 @@ func freeARAIMAllocations(values []unsafe.Pointer) {
 }
 
 func RunARAIM(geometry NativeARAIMGeometry, ism NativeARAIMISM, allocation NativeARAIMAllocation) (*ARAIMResult, error) {
+	return withARAIMInputs(geometry, ism, allocation, func(geometry *C.SidereonAraimGeometry, ism *C.SidereonAraimIsm, allocation *C.SidereonAraimIntegrityAllocation) (*ARAIMResult, error) {
+		var value *C.SidereonAraimResult
+		err := callStatus(func() uint32 { return uint32(C.sidereon_araim(geometry, ism, allocation, &value)) })
+		return newARAIMResult(value, err)
+	})
+}
+
+func withARAIMInputs[T any](geometry NativeARAIMGeometry, ism NativeARAIMISM, allocation NativeARAIMAllocation, call func(*C.SidereonAraimGeometry, *C.SidereonAraimIsm, *C.SidereonAraimIntegrityAllocation) (T, error)) (T, error) {
 	g, i, a, allocations, ids, err := buildARAIM(geometry, ism, allocation)
 	if err != nil {
-		return nil, err
+		var zero T
+		return zero, err
 	}
 	defer freeARAIMAllocations(allocations)
 	defer freeCStrings(ids)
-	var out *C.SidereonAraimResult
-	var opErr error
-	withCThread(func() { opErr = statusErrorLocked(uint32(C.sidereon_araim(&g, &i, &a, &out))) })
-	if opErr != nil {
-		return nil, opErr
-	}
-	h, e := newSurfaceHandle(unsafe.Pointer(out), func(p unsafe.Pointer) { C.sidereon_araim_result_free((*C.SidereonAraimResult)(p)) })
-	if e != nil {
-		return nil, e
-	}
-	return &ARAIMResult{handle: h}, nil
+	return call(&g, &i, &a)
 }
+
+func newARAIMResult(value *C.SidereonAraimResult, err error) (*ARAIMResult, error) {
+	handle, err := adoptOrbitHandle(unsafe.Pointer(value), err, func(pointer unsafe.Pointer) {
+		C.sidereon_araim_result_free((*C.SidereonAraimResult)(pointer))
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &ARAIMResult{handle: (*surfaceHandle)(handle)}, nil
+}
+
 func ARAIMAllocationLPV200() (NativeARAIMAllocation, error) {
 	var out C.SidereonAraimIntegrityAllocation
 	err := callStatus(func() uint32 { return uint32(C.sidereon_araim_allocation_lpv_200(&out)) })
@@ -837,4 +847,91 @@ func ARAIMSatelliteModelADDV30(system uint32, elevation, ura, ure, bias, probabi
 		return uint32(C.sidereon_araim_satellite_ism_model_add_v3_0(C.uint32_t(system), C.double(elevation), C.double(ura), C.double(ure), C.double(bias), C.double(probability), &out))
 	})
 	return NativeARAIMSatelliteModel{SigmaURA: float64(out.sigma_ura_m), SigmaURE: float64(out.sigma_ure_m), HasEffectiveInt: bool(out.has_effective_sigma_int_m), EffectiveInt: float64(out.effective_sigma_int_m), HasEffectiveAcc: bool(out.has_effective_sigma_acc_m), EffectiveAcc: float64(out.effective_sigma_acc_m), BNom: float64(out.b_nom_m), PSat: float64(out.p_sat)}, err
+}
+
+type ARAIMDetailedResult struct {
+	handle *positioningHandle
+}
+
+func DefaultARAIMAlgorithm() uint32 { return uint32(C.sidereon_araim_algorithm_default()) }
+
+func ARAIMWithAlgorithm(geometry NativeARAIMGeometry, ism NativeARAIMISM, allocation NativeARAIMAllocation, algorithm uint32) (*ARAIMResult, error) {
+	return withARAIMInputs(geometry, ism, allocation, func(geometry *C.SidereonAraimGeometry, ism *C.SidereonAraimIsm, allocation *C.SidereonAraimIntegrityAllocation) (*ARAIMResult, error) {
+		var value *C.SidereonAraimResult
+		err := callStatus(func() uint32 {
+			return uint32(C.sidereon_araim_with_algorithm(geometry, ism, allocation, C.uint32_t(algorithm), &value))
+		})
+		return newARAIMResult(value, err)
+	})
+}
+
+func ARAIMDetailed(geometry NativeARAIMGeometry, ism NativeARAIMISM, allocation NativeARAIMAllocation, algorithm uint32) (*ARAIMDetailedResult, error) {
+	return withARAIMInputs(geometry, ism, allocation, func(geometry *C.SidereonAraimGeometry, ism *C.SidereonAraimIsm, allocation *C.SidereonAraimIntegrityAllocation) (*ARAIMDetailedResult, error) {
+		var value *C.SidereonAraimDetailedResult
+		err := callStatus(func() uint32 {
+			return uint32(C.sidereon_araim_detailed(geometry, ism, allocation, C.uint32_t(algorithm), &value))
+		})
+		handle, err := adoptOrbitHandle(unsafe.Pointer(value), err, func(pointer unsafe.Pointer) {
+			C.sidereon_araim_detailed_result_free((*C.SidereonAraimDetailedResult)(pointer))
+		})
+		if err != nil {
+			return nil, err
+		}
+		return &ARAIMDetailedResult{handle: handle}, nil
+	})
+}
+
+func (result *ARAIMDetailedResult) orbitHandle() *positioningHandle {
+	if result == nil {
+		return nil
+	}
+	return result.handle
+}
+
+func (result *ARAIMDetailedResult) Close() error { return result.orbitHandle().close() }
+
+func (result *ARAIMDetailedResult) Result() (*ARAIMResult, error) {
+	var value *C.SidereonAraimResult
+	err := result.orbitHandle().with(func(pointer unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return uint32(C.sidereon_araim_detailed_result_result((*C.SidereonAraimDetailedResult)(pointer), &value))
+		})
+	})
+	return newARAIMResult(value, err)
+}
+
+func (result *ARAIMDetailedResult) ModeStatuses() ([]uint32, error) {
+	return withOrbitHandles([]*positioningHandle{result.orbitHandle()}, func(pointers []unsafe.Pointer) ([]uint32, error) {
+		values, err := orbitReadRows("ARAIM fault mode statuses", func(out *C.enum_SidereonFaultModeStatus, capacity C.size_t, written, required *C.size_t) C.enum_SidereonStatus {
+			return C.sidereon_araim_detailed_result_mode_statuses((*C.SidereonAraimDetailedResult)(pointers[0]), out, capacity, written, required)
+		})
+		return orbitMap(values, func(value C.enum_SidereonFaultModeStatus) uint32 { return uint32(value) }), err
+	})
+}
+
+func (result *ARAIMDetailedResult) Equal(other *ARAIMDetailedResult) (bool, error) {
+	var equal C.bool
+	err := withPositioningPair(result.orbitHandle(), other.orbitHandle(), func(left, right unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return uint32(C.sidereon_araim_detailed_result_equal((*C.SidereonAraimDetailedResult)(left), (*C.SidereonAraimDetailedResult)(right), &equal))
+		})
+	})
+	return bool(equal), err
+}
+
+func (result *ARAIMResult) orbitHandle() *positioningHandle {
+	if result == nil {
+		return nil
+	}
+	return (*positioningHandle)(result.handle)
+}
+
+func (result *ARAIMResult) Equal(other *ARAIMResult) (bool, error) {
+	var equal C.bool
+	err := withPositioningPair(result.orbitHandle(), other.orbitHandle(), func(left, right unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return uint32(C.sidereon_araim_result_equal((*C.SidereonAraimResult)(left), (*C.SidereonAraimResult)(right), &equal))
+		})
+	})
+	return bool(equal), err
 }

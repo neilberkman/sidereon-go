@@ -507,3 +507,109 @@ func ARAIMSatelliteModelADDV30(system uint32, elevationRad, sigmaURAM, sigmaUREM
 	v, err := native.ARAIMSatelliteModelADDV30(system, elevationRad, sigmaURAM, sigmaUREM, nominalBiasM, satelliteFaultProbability)
 	return ARAIMSatelliteModel{SigmaURAM: v.SigmaURA, SigmaUREM: v.SigmaURE, HasEffectiveIntegrity: v.HasEffectiveInt, EffectiveIntegrityM: v.EffectiveInt, HasEffectiveAccuracy: v.HasEffectiveAcc, EffectiveAccuracyM: v.EffectiveAcc, NominalBiasM: v.BNom, SatelliteFaultProbability: v.PSat}, publicError(err)
 }
+
+// ARAIMAlgorithm selects the MHSS subset selection and allocation algorithm.
+// Compare values with ==.
+type ARAIMAlgorithm uint32
+
+const (
+	// ARAIMAlgorithmConservative selects the MAAST 0.4 baseline MHSS algorithm.
+	ARAIMAlgorithmConservative ARAIMAlgorithm = iota
+	// ARAIMAlgorithmAddFirstPass selects the ADD v3.0 first-pass equations.
+	ARAIMAlgorithmAddFirstPass
+)
+
+// DefaultARAIMAlgorithm returns the MAAST 0.4 baseline algorithm.
+func DefaultARAIMAlgorithm() ARAIMAlgorithm {
+	return ARAIMAlgorithm(native.DefaultARAIMAlgorithm())
+}
+
+// FaultModeStatus describes how an ARAIM fault mode participates in protection-level allocation.
+// Compare values with ==.
+type FaultModeStatus uint32
+
+const (
+	// FaultModeStatusMonitored identifies a monitored fault mode.
+	FaultModeStatusMonitored FaultModeStatus = iota
+	// FaultModeStatusUnmonitorable identifies a mode with no usable subset solution.
+	FaultModeStatusUnmonitorable
+	// FaultModeStatusRemovedInAllocation identifies a mode removed during integrity allocation.
+	FaultModeStatusRemovedInAllocation
+)
+
+// ARAIMDetailedResult owns the ARAIM report and the ordered fault-mode statuses.
+// It must not be copied after first use.
+type ARAIMDetailedResult struct {
+	_      noCopy
+	handle *native.ARAIMDetailedResult
+}
+
+// ARAIMWithAlgorithm runs MHSS with the selected algorithm.
+func ARAIMWithAlgorithm(geometry ARAIMGeometry, ism ARAIMISM, allocation ARAIMAllocation, algorithm ARAIMAlgorithm) (*ARAIMResult, error) {
+	if allocation.MaxFaultOrder < 0 {
+		return nil, errors.New("sidereon: ARAIM max fault order must not be negative")
+	}
+	value, err := native.ARAIMWithAlgorithm(nativeARAIMGeometry(geometry), nativeARAIMISM(ism), nativeARAIMAllocation(allocation), uint32(algorithm))
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return &ARAIMResult{handle: value}, nil
+}
+
+// ARAIMDetailed runs MHSS and records the disposition of every enumerated fault mode.
+func ARAIMDetailed(geometry ARAIMGeometry, ism ARAIMISM, allocation ARAIMAllocation, algorithm ARAIMAlgorithm) (*ARAIMDetailedResult, error) {
+	if allocation.MaxFaultOrder < 0 {
+		return nil, errors.New("sidereon: ARAIM max fault order must not be negative")
+	}
+	value, err := native.ARAIMDetailed(nativeARAIMGeometry(geometry), nativeARAIMISM(ism), nativeARAIMAllocation(allocation), uint32(algorithm))
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return &ARAIMDetailedResult{handle: value}, nil
+}
+
+func (result *ARAIMDetailedResult) nativeHandle() *native.ARAIMDetailedResult {
+	if result == nil {
+		return nil
+	}
+	return result.handle
+}
+
+func (result *ARAIMResult) nativeHandle() *native.ARAIMResult {
+	if result == nil {
+		return nil
+	}
+	return result.handle
+}
+
+// Close releases the detailed result. It is safe to call more than once.
+func (result *ARAIMDetailedResult) Close() error {
+	return publicError(result.nativeHandle().Close())
+}
+
+// Result returns an independently owned ARAIM report.
+func (result *ARAIMDetailedResult) Result() (*ARAIMResult, error) {
+	value, err := result.nativeHandle().Result()
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return &ARAIMResult{handle: value}, nil
+}
+
+// ModeStatuses returns statuses in the order of the report's fault modes.
+func (result *ARAIMDetailedResult) ModeStatuses() ([]FaultModeStatus, error) {
+	value, err := result.nativeHandle().ModeStatuses()
+	return orbitMap(value, func(status uint32) FaultModeStatus { return FaultModeStatus(status) }), publicError(err)
+}
+
+// Equal compares the ARAIM report and fault-mode statuses by value.
+func (result *ARAIMDetailedResult) Equal(other *ARAIMDetailedResult) (bool, error) {
+	equal, err := result.nativeHandle().Equal(other.nativeHandle())
+	return equal, publicError(err)
+}
+
+// Equal compares ARAIM reports by value.
+func (result *ARAIMResult) Equal(other *ARAIMResult) (bool, error) {
+	equal, err := result.nativeHandle().Equal(other.nativeHandle())
+	return equal, publicError(err)
+}

@@ -129,3 +129,13 @@ func SP3FrameReconciliationOptionsEqual([][]string, bool, [][]string, bool) (boo
 func OrbitScoreOptionsEqual(OrbitScoreOptions, OrbitScoreOptions) (bool, error) {
 	return false, ErrUnavailable
 }
+
+func TNWComponents(_, _, _ [3]float64) ([3]float64, error) { return [3]float64{}, ErrUnavailable }
+
+func ScoreOrbitWithHermiteReference(_ *OrbitSource, _ *SP3, _ []string, _ OrbitScoreOptions) (*OrbitScoreReport, error) {
+	return nil, ErrUnavailable
+}
+
+func ScoreOrbitWithEarthOrientation(_ *OrbitSource, _ *SP3, _ []string, _ OrbitScoreOptions, _ *IERS2010EarthOrientationProvider) (*OrbitScoreReport, error) {
+	return nil, ErrUnavailable
+}

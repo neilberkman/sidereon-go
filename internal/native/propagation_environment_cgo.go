@@ -50,10 +50,21 @@ func withStatePropagationForces[T any](environment PropagationEnvironment, addit
 }
 
 func PropagateStateWithForceModel(config NativePropagationConfig, epochs []float64, environment PropagationEnvironment, additionalForces []*ForceModel) (*Ephemeris, error) {
+	return propagateStateWithForceModel(config, epochs, environment, additionalForces, nil)
+}
+
+func PropagateStateWithMethod(config NativePropagationConfig, method uint32, epochs []float64, environment PropagationEnvironment, additionalForces []*ForceModel) (*Ephemeris, error) {
+	return propagateStateWithForceModel(config, epochs, environment, additionalForces, &method)
+}
+
+func propagateStateWithForceModel(config NativePropagationConfig, epochs []float64, environment PropagationEnvironment, additionalForces []*ForceModel, method *uint32) (*Ephemeris, error) {
 	raw := propagationConfig(config)
 	return withStatePropagationForces(environment, additionalForces, func(environment *C.SidereonStatePropagationEnvironment, forces **C.SidereonForceModel, count C.size_t) (*Ephemeris, error) {
 		var value *C.SidereonEphemeris
 		err := callStatus(func() uint32 {
+			if method != nil {
+				return uint32(C.sidereon_propagate_state_with_method(&raw, C.uint32_t(*method), (*C.double)(unsafe.Pointer(unsafe.SliceData(epochs))), C.size_t(len(epochs)), environment, forces, count, &value))
+			}
 			return uint32(C.sidereon_propagate_state_with_force_model(&raw, (*C.double)(unsafe.Pointer(unsafe.SliceData(epochs))), C.size_t(len(epochs)), environment, forces, count, &value))
 		})
 		handle, err := adoptOrbitSurface(unsafe.Pointer(value), err, releaseEphemeris)
@@ -167,12 +178,23 @@ func findTCAConjunctionsWithForceOptions(lines [4]*C.char, epochs [4]float64, tc
 	})
 }
 
-func PropagateStateWithDenseOutput(config NativePropagationConfig, targetTDBSeconds float64, environment PropagationEnvironment, additionalForces []*ForceModel) (state CartesianState, dense *DenseOutput, err error) {
+func PropagateStateWithDenseOutput(config NativePropagationConfig, targetTDBSeconds float64, environment PropagationEnvironment, additionalForces []*ForceModel) (CartesianState, *DenseOutput, error) {
+	return propagateStateWithDenseOutput(config, targetTDBSeconds, environment, additionalForces, nil)
+}
+
+func PropagateStateWithDenseOutputAndMethod(config NativePropagationConfig, method uint32, targetTDBSeconds float64, environment PropagationEnvironment, additionalForces []*ForceModel) (CartesianState, *DenseOutput, error) {
+	return propagateStateWithDenseOutput(config, targetTDBSeconds, environment, additionalForces, &method)
+}
+
+func propagateStateWithDenseOutput(config NativePropagationConfig, targetTDBSeconds float64, environment PropagationEnvironment, additionalForces []*ForceModel, method *uint32) (state CartesianState, dense *DenseOutput, err error) {
 	raw := propagationConfig(config)
 	dense, err = withStatePropagationForces(environment, additionalForces, func(environment *C.SidereonStatePropagationEnvironment, forces **C.SidereonForceModel, count C.size_t) (*DenseOutput, error) {
 		var final C.SidereonCartesianState
 		var value *C.SidereonDenseOutput
 		err := callStatus(func() uint32 {
+			if method != nil {
+				return uint32(C.sidereon_propagate_state_with_dense_output_and_method(&raw, C.uint32_t(*method), C.double(targetTDBSeconds), environment, forces, count, &final, &value))
+			}
 			return uint32(C.sidereon_propagate_state_with_dense_output(&raw, C.double(targetTDBSeconds), environment, forces, count, &final, &value))
 		})
 		if err == nil {

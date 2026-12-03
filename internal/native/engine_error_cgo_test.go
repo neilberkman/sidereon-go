@@ -113,6 +113,7 @@ func TestCgoEngineErrorFamilyNames(t *testing.T) {
 		{EngineErrorFamilyICGEM, 85, "icgem"},
 		{EngineErrorFamilyOrbitParameterFit, 86, "orbit_parameter_fit"},
 		{EngineErrorFamilyOrbitScore, 87, "orbit_score"},
+		{EngineErrorFamilyRTKLIBSPP, 88, "rtklib_spp"},
 		{EngineErrorFamilyUnknown, 999, "unknown"},
 	}
 
@@ -135,7 +136,7 @@ func TestCgoEngineErrorFamilyNames(t *testing.T) {
 		}
 	}
 
-	for id := uint32(0); id <= 87; id++ {
+	for id := uint32(0); id <= 88; id++ {
 		fam := EngineErrorFamily(id)
 		if fam.Name() == fmt.Sprintf("family_%d", id) {
 			t.Errorf("contiguous native family ID %d has unmapped name %q", id, fam.Name())
@@ -147,19 +148,19 @@ func TestCgoEngineErrorFamilyNames(t *testing.T) {
 	}
 
 	// Test future code cases
-	future88 := EngineErrorFamily(88)
-	if future88.Name() != "family_88" {
-		t.Errorf("future family 88 name = %q, expected \"family_88\"", future88.Name())
+	future89 := EngineErrorFamily(89)
+	if future89.Name() != "family_89" {
+		t.Errorf("future family 89 name = %q, expected \"family_89\"", future89.Name())
 	}
-	if future88.String() != "family_88" {
-		t.Errorf("future family 88 string = %q, expected \"family_88\"", future88.String())
+	if future89.String() != "family_89" {
+		t.Errorf("future family 89 string = %q, expected \"family_89\"", future89.String())
 	}
 	future1000 := EngineErrorFamily(1000)
 	if future1000.Name() != "family_1000" {
 		t.Errorf("future family 1000 name = %q, expected \"family_1000\"", future1000.Name())
 	}
-	if EngineErrorFamilyFromName("family_88") != EngineErrorFamilyUnknown {
-		t.Errorf("expected unmapped family_88 name to return EngineErrorFamilyUnknown")
+	if EngineErrorFamilyFromName("family_89") != EngineErrorFamilyUnknown {
+		t.Errorf("expected unmapped family_89 name to return EngineErrorFamilyUnknown")
 	}
 }
 
@@ -576,14 +577,14 @@ func TestCgoDecodeSchema1IsolatedMalformed(t *testing.T) {
 	})
 
 	t.Run("unknown future numeric family and name preserved", func(t *testing.T) {
-		futureFamily := EngineErrorFamily(88)
+		futureFamily := EngineErrorFamily(89)
 		raw := []byte(`{"schema_version": 1, "family": "deep_space_tracking", "operation": "track", "error": {"kind": "lock_lost", "fields": {"snr": 1.2}}}`)
 		decoded, err := DecodeSchema1EnginePayload(futureFamily, raw)
 		if err != nil {
 			t.Fatalf("unexpected error for future numeric family: %v", err)
 		}
 		if decoded.Family != futureFamily {
-			t.Errorf("family = %d, expected 88", decoded.Family)
+			t.Errorf("family = %d, expected 89", decoded.Family)
 		}
 		if decoded.FamilyName != "deep_space_tracking" {
 			t.Errorf("family name = %q, expected deep_space_tracking", decoded.FamilyName)
