@@ -12,6 +12,7 @@ use sidereon_core::astro::attitude::gnss::{
     GPS_IIF_DEFAULT_YAW_RATE_RAD_S, GPS_III_BETA_X_RAD, GPS_SHADOW_LIMIT_RAD,
 };
 use sidereon_core::astro::bodies::sun_moon::sun_moon_gcrs_at_tdb_seconds;
+use sidereon_core::astro::doppler::{doppler_shift, range_rate_and_ratio};
 use sidereon_core::astro::events::eclipse::{
     orekit_earth_lighting_ratio_m, orekit_earth_moon_lighting_ratio_m,
     orekit_earth_moon_shadow_fraction_m, orekit_moon_lighting_ratio_m, EarthShadowModel,
@@ -63,6 +64,7 @@ use sidereon_core::quality::{
     chi2_inv_accurate, chi2_inv_cephes, chi2_isf_accurate, chi2_isf_cephes,
 };
 use sidereon_core::rinex::observations::{pseudoranges, RinexObs, SignalPolicy};
+use sidereon_core::rtcm::{SsrVtecLayer, SsrVtecMessage};
 use sidereon_core::tides::{ocean_tide_loading_rtklib, OceanLoadingBlq};
 use sidereon_core::{GnssSatelliteId, GnssSystem};
 
@@ -90,6 +92,10 @@ fn rtklib_section(fixtures: &Path) -> Value {
     let sat_g01: GnssSatelliteId = "G01".parse().unwrap();
     let sp3_epoch = RtklibEpoch::from_civil(2026, 4, 30, 11, 0, 0.25).unwrap();
     let pos_state = sp3.position_rtklib(sat_g01, sp3_epoch).unwrap();
+    let gap = Sp3::parse(&std::fs::read(fixtures.join("GAP_G01_20201760000_15M.sp3")).unwrap())
+        .unwrap()
+        .position_rtklib(sat_g01, RtklibEpoch::new(646_260_300, 0.0).unwrap())
+        .unwrap();
     let (tx_epoch, tx_state) = sp3
         .transmit_state_rtklib(sat_g01, sp3_epoch, 21_500_000.0)
         .unwrap();
@@ -105,6 +111,28 @@ fn rtklib_section(fixtures: &Path) -> Value {
     )
     .unwrap();
     let first = &obs_doc.epochs[0];
+    use sidereon_core::positioning::{
+        spp_inputs_from_rinex_obs, GalileoIonosphereModel, RinexSppOptions,
+    };
+    let solve = |options| {
+        let assembled = spp_inputs_from_rinex_obs(&obs_doc, &nav, &options).unwrap();
+        let inputs = &assembled[0].inputs;
+        let solution = sidereon_core::positioning::solve_with_policy(
+            &nav,
+            inputs,
+            false,
+            sidereon_core::positioning::SolvePolicy::default(),
+        )
+        .unwrap();
+        (inputs.galileo_nequick, solution)
+    };
+    let defaults = RinexSppOptions::default_for(&obs_doc).unwrap();
+    let (coeffs, default_solution) = solve(defaults.clone());
+    assert!(coeffs.is_none());
+    let (gal, gal_solution) =
+        solve(defaults.with_galileo_ionosphere(GalileoIonosphereModel::NequickG));
+    let gal = gal.unwrap();
+    let msm_pseudorange = galileo_msm_pseudorange(&nav);
     let first_epoch = first.epoch.unwrap();
     let rx_epoch = RtklibEpoch::from_civil(
         first_epoch.year,
@@ -204,6 +232,78 @@ fn rtklib_section(fixtures: &Path) -> Value {
         ],
     };
     let ocean_disp = ocean_tide_loading_rtklib(&receiver, 2024, 6, 15, 12.5, &blq).unwrap();
+    let arg2 =
+        sidereon_core::tides::ocean_tide_loading_arg2(&receiver, 2024, 6, 15, 12.5, &blq).unwrap();
+    let displacement =
+        |station, loading: &OceanLoadingBlq| match sidereon_core::tides::ocean_tide_loading_arg2(
+            &station, 2024, 6, 15, 12.5, loading,
+        ) {
+            Ok(values) => json!({"displacement_m": hexes(&values)}),
+            Err(sidereon_core::tides::TideError::InvalidInput { field, .. }) => {
+                json!({"invalid_field": field})
+            }
+            Err(error) => panic!("unexpected ARG2 result: {error}"),
+        };
+    let mut loading = OceanLoadingBlq {
+        amplitude_m: [[0.0; 11]; 3],
+        phase_deg: [[0.0; 11]; 3],
+    };
+    loading.amplitude_m[1][0] = 1.0;
+    let tiny = 2.0_f64.powi(-1000);
+    let west = displacement([3.0 * tiny, 2.0 * tiny, 6356752.0], &loading);
+    let directions = [[0.0, 1.0], [2.0, -1.0], [-1.0, 1.0]];
+    let subnormal = directions.map(|[x, y]| {
+        let unit = f64::from_bits(1);
+        displacement([x * unit, y * unit, 6356752.0], &loading)
+    });
+    let extreme = directions.map(|[x, y]| {
+        [2.0_f64.powi(600), 2.0_f64.powi(-600)].map(|r| displacement([x * r, y * r, 0.0], &loading))
+    });
+    let hardisp_extreme = directions.map(|[x, y]| {
+        [2.0_f64.powi(600), 2.0_f64.powi(-600)].map(|r| {
+            hexes(
+                &sidereon_core::tides::ocean_tide_loading(
+                    &[x * r, y * r, 0.0],
+                    2024,
+                    6,
+                    15,
+                    12.5,
+                    &loading,
+                )
+                .unwrap(),
+            )
+        })
+    });
+    loading.amplitude_m[1][0] = 0.0;
+    let equator = [6378137.0, 0.0, 0.0];
+    loading.amplitude_m[2][0] = f64::from_bits(16);
+    let south = displacement(equator, &loading);
+    loading.amplitude_m[1][..4].fill(1.5 * 2.0_f64.powi(1023));
+    loading.phase_deg[1][..4].copy_from_slice(&[0.0, 180.0, 0.0, 180.0]);
+    let mixed_south = displacement(equator, &loading);
+    loading.amplitude_m[2][..4].copy_from_slice(&[
+        2.0_f64.powi(1019),
+        1.0,
+        f64::from_bits(0x7fa1_7057_74e1_72e0),
+        f64::from_bits(0x3fee_f855_a58d_c09f),
+    ]);
+    let mixed_cancellation = displacement(equator, &loading);
+    loading.amplitude_m[2] = [0.0; 11];
+    let station = [4075580.0, 931854.0, 4801568.0];
+    let cancellation = displacement(station, &loading);
+    loading.amplitude_m[1][2..4].fill(0.0);
+    let unrepresentable = displacement(station, &loading);
+    let mut up = OceanLoadingBlq {
+        amplitude_m: [[0.0; 11]; 3],
+        phase_deg: [[0.0; 11]; 3],
+    };
+    up.amplitude_m[0][..4].fill(1.5 * 2.0_f64.powi(1023));
+    up.phase_deg[0][..4].copy_from_slice(&[163.2211252, 14.999731, 151.4536931, 3.5786999]);
+    up.amplitude_m[0][4] = f64::from_bits(1);
+    let up_cancellation = displacement(equator, &up);
+    let ocean =
+        sidereon_core::tides::ocean_tide_loading(&receiver, 2024, 6, 15, 12.5, &blq).unwrap();
+    let checked = sidereon_core::geometry::try_dop_rtklib(&azels, 0.0).unwrap();
 
     let format_spp = |sol: &sidereon_core::positioning::RtklibSppSolution| {
         json!({
@@ -228,6 +328,7 @@ fn rtklib_section(fixtures: &Path) -> Value {
             "seconds_since": hex(e1.seconds_since(e0)),
         },
         "sp3": {
+            "gap_m": hexes(&gap.position.as_array()),
             "position_m": hexes(&pos_state.position.as_array()),
             "velocity_m_s": hexes(&pos_state.velocity.unwrap().as_array()),
             "clock_s": hex(pos_state.clock_s.unwrap()),
@@ -249,7 +350,220 @@ fn rtklib_section(fixtures: &Path) -> Value {
         "dop_0": hexes(&[dop_0.gdop, dop_0.pdop, dop_0.hdop, dop_0.vdop, dop_0.tdop]),
         "dop_10": hexes(&[dop_10.gdop, dop_10.pdop, dop_10.hdop, dop_10.vdop, dop_10.tdop]),
         "ocean_tide_m": hexes(&ocean_disp),
+        "arg2_m": hexes(&arg2),
+        "arg2_range": {
+            "tiny_horizontal": west,
+            "subnormal_horizontal": subnormal,
+            "extreme_radius": extreme,
+            "hardisp_extreme_radius": hardisp_extreme,
+            "south": south,
+            "mixed_south": mixed_south,
+            "mixed_cancellation": mixed_cancellation,
+            "west_cancellation": cancellation,
+            "up_cancellation": up_cancellation,
+            "unrepresentable": unrepresentable,
+        },
+        "klobuchar_position": hexes(&default_solution.position.as_array()),
+        "klobuchar_clock": hex(default_solution.rx_clock_s),
+        "galileo": hexes(&[gal.ai0, gal.ai1, gal.ai2]),
+        "galileo_position": hexes(&gal_solution.position.as_array()),
+        "galileo_clock": hex(gal_solution.rx_clock_s),
+        "galileo_msm_pseudorange_m": hex(msm_pseudorange),
+        "default_ocean_m": hexes(&ocean),
+        "checked_dop": hexes(&[checked.gdop, checked.pdop, checked.hdop, checked.vdop, checked.tdop]),
     })
+}
+
+fn galileo_msm_pseudorange(nav: &BroadcastEphemeris) -> f64 {
+    use sidereon_core::positioning::{spp_inputs_from_rtcm_msm, RinexSppOptions};
+    use sidereon_core::rinex::observations::ObsEpochTime;
+    use sidereon_core::rtcm::{MsmHeader, MsmKind, MsmMessage, MsmSatellite, MsmSignal};
+
+    let message = MsmMessage {
+        message_number: 1094,
+        system: GnssSystem::Galileo,
+        kind: MsmKind::Msm4,
+        header: MsmHeader {
+            reference_station_id: 17,
+            epoch_time: 345_600_000,
+            multiple_message: false,
+            iods: 0,
+            reserved: 0,
+            clock_steering: 0,
+            external_clock: 0,
+            divergence_free_smoothing: false,
+            smoothing_interval: 0,
+        },
+        signal_mask: 1 << 30,
+        satellites: vec![MsmSatellite {
+            id: 1,
+            rough_range_ms: Some(70),
+            rough_range_mod1: 512,
+            extended_info: None,
+            rough_phase_range_rate_m_s: None,
+        }],
+        signals: vec![MsmSignal {
+            satellite_id: 1,
+            signal_id: 2,
+            fine_pseudorange: Some(10),
+            fine_phase_range: Some(20),
+            lock_time_indicator: Some(3),
+            half_cycle_ambiguity: Some(false),
+            cnr: Some(40),
+            fine_phase_range_rate: None,
+        }],
+        trailing_bits: vec![],
+    };
+    let options = RinexSppOptions::new(SignalPolicy::default_for(3.05).unwrap());
+    let epoch = ObsEpochTime {
+        year: 2020,
+        month: 6,
+        day: 25,
+        hour: 0,
+        minute: 0,
+        second: 0.0,
+    };
+    let inputs = spp_inputs_from_rtcm_msm(&[message], nav, &options, |_, _| {
+        Some((646_315_200.0, epoch))
+    })
+    .unwrap();
+    inputs[0].inputs.observations[0].pseudorange_m
+}
+
+fn geodesic_section() -> Value {
+    use sidereon_core::geodesic::{geodesic_direct_detailed, geodesic_inverse_detailed};
+
+    let d = geodesic_direct_detailed(37.5, 179.75, 73.0, 2_345_678.0).unwrap();
+    let i = geodesic_inverse_detailed(-41.32, 174.81, 40.96, -5.50).unwrap();
+    json!({
+        "direct": hexes(&[d.lat2_deg, d.lon2_deg, d.azi2_deg, d.s12_m, d.a12_deg, d.m12_m, d.scale12, d.scale21]),
+        "inverse": hexes(&[i.s12_m, i.azi1_deg, i.azi2_deg, i.a12_deg, i.m12_m, i.scale12, i.scale21]),
+    })
+}
+
+fn time_section() -> Value {
+    use sidereon_core::astro::time::scales::{tai_to_utc_jd, try_find_leap_seconds, utc_to_tai_jd};
+
+    let dates = [
+        [2_436_934.5, 0.125],
+        [0.999_995, 2_457_753.5],
+        [2_400_000.5, 58_000.25],
+    ];
+    let cases = dates.map(|utc| {
+        let tai = utc_to_tai_jd(utc).unwrap();
+        json!({
+            "utc": hexes(&utc),
+            "tai": hexes(&tai),
+            "inverse": hexes(&tai_to_utc_jd(tai).unwrap()),
+            "offset": hex(try_find_leap_seconds(utc[0] + utc[1]).unwrap()),
+        })
+    });
+    json!({"dates": cases})
+}
+
+fn ppp_section() -> Value {
+    let mut state = [3.25, -1.5, 0.0];
+    let mut covariance = [4.0, 0.5, 0.0, 0.5, 2.0, 0.0, 0.0, 0.0, 7.0];
+    sidereon_core::precise_positioning::ppp_filter_update(
+        &mut state,
+        &mut covariance,
+        &[1.0, 0.25, 2.0, -0.75, 1.0, 3.0],
+        &[0.75, -1.25],
+        &[0.1, 0.02, 0.02, 0.2],
+    )
+    .unwrap();
+    json!({"state": hexes(&state), "covariance": hexes(&covariance)})
+}
+
+fn relpos_section() -> Value {
+    use sidereon_core::rtk_filter::{
+        rtklib_satellite_number, rtklib_satellite_system, RelposAmbiguityMode, RelposEpoch,
+        RelposGlonassAmbiguityMode, RelposObservation, RelposOptions, RelposReceiver,
+        RelposRoverFix, RtklibRelpos, RTKLIB_MAXSAT,
+    };
+    let mut options = RelposOptions::default();
+    options.dynamics = false;
+    options.frequencies = 1;
+    options.systems = vec![GnssSystem::Gps];
+    options.ambiguity_mode = RelposAmbiguityMode::Off;
+    options.glonass_ambiguity_mode = RelposGlonassAmbiguityMode::Off;
+    options.base_ecef_m = [6_378_137.0, 0.0, 0.0];
+    let base = options.base_ecef_m;
+    let mut filter = RtklibRelpos::new(options).unwrap();
+    let time = RtklibEpoch::new(646_272_000, 0.25).unwrap();
+    let positions = [
+        [26_000_000.0, 1_500_000.0, 500_000.0],
+        [19_000_000.0, 16_000_000.0, -6_000_000.0],
+        [17_000_000.0, -12_000_000.0, 17_000_000.0],
+        [16_000_000.0, -16_000_000.0, -14_000_000.0],
+        [18_000_000.0, 9_000_000.0, 17_000_000.0],
+    ];
+    let mut fix = RelposRoverFix::new(true, time, base);
+    let mut rows = Vec::new();
+    for receiver in [RelposReceiver::Rover, RelposReceiver::Base] {
+        for (i, position) in positions.into_iter().enumerate() {
+            let mut row = RelposObservation::new(GnssSystem::Gps, i as u16 + 1, receiver, time);
+            row.satellite_position_m = position;
+            row.satellite_health = 0;
+            row.codes[0] = 1;
+            row.frequency_hz[0] = 1_575_420_000.0;
+            row.pseudorange_m[0] = 21_000_000.0 + i as f64 * 500_000.0;
+            row.carrier_phase_cycles[0] = 110_000_000.0 + i as f64 * 2_500_000.0;
+            if receiver == RelposReceiver::Rover {
+                fix.azimuth_elevation_rad
+                    .push(azimuth_elevation_rtklib(base, position));
+                row.pseudorange_m[0] += 0.125 * i as f64;
+                row.carrier_phase_cycles[0] += 0.625 * i as f64;
+            }
+            rows.push(row);
+        }
+    }
+    let mut epoch = RelposEpoch::new(rows, fix);
+    assert!(filter.update(&epoch).unwrap());
+    let sparse = |v: &[f64]| {
+        v.iter()
+            .enumerate()
+            .filter(|(_, x)| x.to_bits() != 0)
+            .map(|(i, x)| (i.to_string(), hex(*x)))
+            .collect::<serde_json::Map<_, _>>()
+    };
+    let satellites = (1..=RTKLIB_MAXSAT)
+        .map(|sat| {
+            let (system, prn) = rtklib_satellite_system(sat).unwrap();
+            assert_eq!(rtklib_satellite_number(system, prn), Some(sat));
+            json!({"system": format!("{system:?}"), "prn": prn})
+        })
+        .collect::<Vec<_>>();
+    let mut result = json!({
+        "satellite_ids": satellites,
+        "positions": positions,
+        "state": sparse(filter.state()),
+        "covariance": sparse(filter.covariance()),
+        "fixed_state": hexes(filter.fixed_state()),
+        "fixed_covariance": hexes(filter.fixed_covariance()),
+        "position": hexes(&filter.position_ecef_m()),
+        "valid": (1..=RTKLIB_MAXSAT).filter(|&sat| filter.valid_satellite(sat, 0)).collect::<Vec<_>>(),
+        "status": filter.status().rtklib_code(),
+        "satellites": filter.satellites(),
+        "ratio": hex(f64::from(filter.ratio())),
+        "fix_count": filter.fix_count(),
+        "epochs": filter.relative_epochs(),
+    });
+    let next = time.checked_add_seconds(30.0).unwrap();
+    epoch.rover_fix.time = next;
+    for row in &mut epoch.observations {
+        row.time = next;
+    }
+    epoch.observations[0].lli[0] = 1;
+    assert!(filter.update(&epoch).unwrap());
+    result["next"] = json!({
+        "state": sparse(filter.state()),
+        "covariance": sparse(filter.covariance()),
+        "position": hexes(&filter.position_ecef_m()),
+        "status": filter.status().rtklib_code(),
+        "epochs": filter.relative_epochs(),
+    });
+    result
 }
 
 fn araim_section() -> Value {
@@ -509,6 +823,7 @@ fn attitude_section() -> Value {
     let r0_km = sun0.map(|v| (v / 1000.0) * 2.0_f64.powi(-13));
     let v0_km_s = [-r0_km[1] * 1.0e-4, r0_km[0] * 1.0e-4, 0.0];
     let mut dense_opts = IntegratorOptions::default();
+    dense_opts.method = Some(IntegrationMethod::DormandPrince54);
     dense_opts.dense_output = true;
     let radial_dense = StatePropagator::new(
         0.0,
@@ -598,6 +913,11 @@ fn frames_section() -> Value {
         altitude_km: 0.05,
     };
     let (az, el, rng) = itrs_to_topocentric_skyfield([4200.0, 1200.0, 5100.0], &station).unwrap();
+    let doppler_time = TimeScales::from_utc(2020, 6, 24, 0, 0, 0.0).unwrap();
+    let pos = [7000.0, -1210.0, 1300.0];
+    let vel = [0.2, 7.2, 1.0];
+    let (rate, ratio) = range_rate_and_ratio(pos, vel, 51.5, -0.1, 0.08, &doppler_time).unwrap();
+    let shift = doppler_shift(pos, vel, 51.5, -0.1, 0.08, &doppler_time, 1575.42e6).unwrap();
 
     let rot_new = Iau2006Rotation::new(
         [2_459_024.5, 0.5],
@@ -659,6 +979,8 @@ fn frames_section() -> Value {
         "gcrs_to_mod": hexes(&to_mod),
         "mod_to_gcrs": hexes(&back_gcrs),
         "topocentric_skyfield": hexes(&[az, el, rng]),
+        "doppler_range_rate": hexes(&[rate, ratio]),
+        "doppler_shift": hexes(&[shift.range_rate_km_s, shift.doppler_hz, shift.doppler_ratio]),
         "iau_new": {
             "gcrs_to_cirs": rows3(*rot_new.gcrs_to_cirs_matrix()),
             "cirs_to_itrs": rows3(*rot_new.cirs_to_itrs_matrix()),
@@ -675,6 +997,113 @@ fn frames_section() -> Value {
             &ts, sidereon_core::astro::frames::transforms::PolarMotion::from_arcseconds(0.12, 0.34).unwrap()
         ).unwrap().itrf_to_gcrf_position_m([4_500_000.0, 500_000.0, 4_500_000.0]).unwrap()),
     })
+}
+
+fn ssr_vtec_section() -> Value {
+    let vtec = SsrVtecMessage {
+        message_number: 4076,
+        igs_ssr_version: Some(1),
+        epoch_time_s: 100_000,
+        update_interval: 3,
+        multiple_message: false,
+        iod_ssr: 4,
+        provider_id: 7,
+        solution_id: 2,
+        quality_indicator: 123,
+        layers: vec![SsrVtecLayer {
+            height: 45,
+            degree: 1,
+            order: 1,
+            cosine: vec![100, 200, 0],
+            sine: vec![0],
+        }],
+        trailing_bits: vec![],
+    };
+    let result = vtec
+        .evaluate(
+            [0.0, 0.0, 6_370_000.0],
+            [0.0, 0.0, 26_000_000.0],
+            f64::from(vtec.epoch_time_s % 86_400),
+            1.0e9,
+        )
+        .unwrap();
+    let layer = &result.layers[0];
+    json!({
+        "result": hexes(&[result.stec_tecu, result.pseudorange_delay_m, result.phase_range_advance_m]),
+        "layer": hexes(&[layer.pierce_latitude_rad, layer.pierce_longitude_rad, layer.sun_fixed_longitude_rad,
+            layer.vtec_tecu, layer.mapping_factor, layer.stec_tecu]),
+    })
+}
+
+fn rtcm_glonass_section() -> Value {
+    use sidereon_core::rtcm::{encode_frame, GlonassEphemeris};
+
+    let ephemeris = GlonassEphemeris {
+        satellite_id: 5,
+        frequency_channel: 4,
+        almanac_health: true,
+        almanac_health_availability: true,
+        p1: 2,
+        t_k: (3 << 7) | (5 << 1) | 1,
+        b_n_msb: true,
+        p2: true,
+        t_b: 12,
+        xn_dot: 0,
+        xn: 1_000_000,
+        xn_dot_dot: -3,
+        yn_dot: 2_000,
+        yn: -2_000_000,
+        yn_dot_dot: 4,
+        zn_dot: -3_000,
+        zn: 3_000_000,
+        zn_dot_dot: -5,
+        p3: true,
+        gamma_n: -100,
+        m_p: 2,
+        m_l_n_third: true,
+        tau_n: -10_000,
+        delta_tau_n: -6,
+        e_n: 17,
+        m_p4: true,
+        m_f_t: 9,
+        m_n_t: 700,
+        m_m: 2,
+        additional_data_available: false,
+        n_a: 0,
+        tau_c: 0,
+        m_n4: 0,
+        m_tau_gps: 0,
+        m_l_n_fifth: false,
+        reserved: 0,
+        negative_zero: GlonassEphemeris::NEGATIVE_ZERO_XN_DOT,
+        trailing_bits: vec![],
+    };
+    let frame = encode_frame(&ephemeris.encode().unwrap()).unwrap();
+    let mut detached = ephemeris.clone();
+    detached.negative_zero = 0;
+    let record = |eph: &GlonassEphemeris, reception| {
+        let r = eph.to_broadcast_record(reception).unwrap();
+        json!({
+            "satellite_id": r.satellite_id.to_string(),
+            "channel": r.freq_channel,
+            "stated_channel": r.stated_freq_channel,
+            "position_m": hexes(&r.pos_m),
+            "velocity_m_s": hexes(&r.vel_m_s),
+            "acceleration_m_s2": hexes(&r.acc_m_s2),
+            "epochs_and_clock": hexes(&[r.toe_utc_j2000_s, r.epoch_utc_j2000_s,
+                r.message_frame_time_s.unwrap(), r.clk_bias, r.gamma_n]),
+            "status": hexes(&[r.sv_health, r.age_days.unwrap(), r.status_flags.unwrap(),
+                r.l1_l2_group_delay_field_s.unwrap(), r.urai.unwrap(), r.health_flags.unwrap()]),
+        })
+    };
+    let cases = [646_315_217.75, 646_315_218.25].map(|reception| {
+        json!({
+            "reception_gpst_j2000_s": hex(reception),
+            "frame_record": record(&ephemeris, reception),
+            "detached_record": record(&detached, reception),
+        })
+    });
+    json!({"frame": frame, "cases": cases})
 }
 
 fn analytic_gravity_scoring_section(fixtures: &Path) -> Value {
@@ -863,6 +1292,22 @@ fn fits_and_reduced_orbit_section(fixtures: &Path) -> Value {
     )
     .with_options(dp853_opts);
     let dp853_state = prop_dp853.propagate_to(300.0).unwrap().final_state;
+    let automatic = [IntegratorKind::Dp54, IntegratorKind::Rk4].map(|kind| {
+        let state = StatePropagator::new(
+            0.0,
+            initial.position_array(),
+            initial.velocity_array(),
+            ForceModelKind::two_body(),
+            kind,
+        )
+        .propagate_to(300.0)
+        .unwrap()
+        .final_state;
+        [
+            hexes(&state.position_array()),
+            hexes(&state.velocity_array()),
+        ]
+    });
 
     let variational = sidereon_core::astro::propagator::propagate_variational(
         initial,
@@ -901,6 +1346,11 @@ fn fits_and_reduced_orbit_section(fixtures: &Path) -> Value {
     ] {
         for (method_key, method, integrator) in [
             ("default", None, IntegratorKind::Dp54),
+            (
+                "automatic",
+                Some(IntegrationMethod::Automatic),
+                IntegratorKind::Dp54,
+            ),
             ("rk4_fallback", None, IntegratorKind::Rk4),
             (
                 "explicit_dp54",
@@ -1045,6 +1495,7 @@ fn fits_and_reduced_orbit_section(fixtures: &Path) -> Value {
     json!({
         "dp853_state": [hexes(&dp853_state.position_array()), hexes(&dp853_state.velocity_array())],
         "method_fits": method_fits,
+        "automatic": automatic,
         "dp853_variational": {
             "position": hexes(&variational.state.position_array()),
             "velocity": hexes(&variational.state.velocity_array()),
@@ -1229,12 +1680,18 @@ pub fn section(fixtures: &Path) -> Value {
     json!({
         "core": super::CORE_RELEASE,
         "rtklib": rtklib_section(fixtures),
+        "geodesic": geodesic_section(),
+        "time": time_section(),
+        "ppp": ppp_section(),
+        "relpos": relpos_section(),
         "default_models": default_models_section(fixtures),
         "araim": araim_section(),
         "chi2": chi2_section(),
         "attitude": attitude_section(),
         "eclipse_srp": eclipse_srp_section(),
         "frames": frames_section(),
+        "ssr_vtec": ssr_vtec_section(),
+        "rtcm_glonass": rtcm_glonass_section(),
         "analytic_gravity_scoring": analytic_gravity_scoring_section(fixtures),
         "fits_and_reduced_orbit": fits_and_reduced_orbit_section(fixtures),
     })

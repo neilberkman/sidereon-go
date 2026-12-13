@@ -20,8 +20,8 @@ use sidereon_core::astro::propagator::analytic::{
     MeanConversionOptions, ZonalHarmonics,
 };
 use sidereon_core::astro::propagator::{
-    ForceModelComponents, ForceModelKind, IntegratorKind, IntegratorOptions, PropagationContext,
-    StatePropagator,
+    ForceModelComponents, ForceModelKind, IntegrationMethod, IntegratorKind, IntegratorOptions,
+    PropagationContext, StatePropagator,
 };
 use sidereon_core::astro::state::CartesianState;
 use sidereon_core::astro::time::{j2000_seconds, TimeScales};
@@ -213,8 +213,6 @@ fn additional_forces(pins: &mut Map<String, Value>) {
         ),
     ];
     let context = PropagationContext::default();
-    let mut options = IntegratorOptions::default();
-    options.dense_output = true;
     let epochs = [epoch, epoch + 250.0, epoch + 640.0];
     let end = epochs[2];
     for (name, space_weather) in [
@@ -231,13 +229,16 @@ fn additional_forces(pins: &mut Map<String, Value>) {
             ForceModelKind::two_body_j2(),
             IntegratorKind::Dp54,
         )
-        .with_options(options)
         .with_drag(drag);
         propagator.space_weather = space_weather;
         let states = propagator
             .ephemeris_with_additional_forces(&epochs, &forces, &context)
             .unwrap();
+        let mut options = IntegratorOptions::default();
+        options.method = Some(IntegrationMethod::DormandPrince54);
+        options.dense_output = true;
         let result = propagator
+            .with_options(options)
             .propagate_to_with_additional_forces(end, &forces, &context)
             .unwrap();
         values(

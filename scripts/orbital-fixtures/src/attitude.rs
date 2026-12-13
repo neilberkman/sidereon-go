@@ -12,7 +12,7 @@ use sidereon_core::astro::propagator::analytic::{
     ZonalHarmonics,
 };
 use sidereon_core::astro::propagator::{
-    ForceModelKind, IntegratorKind, IntegratorOptions, StatePropagator,
+    ForceModelKind, IntegrationMethod, IntegratorKind, IntegratorOptions, StatePropagator,
 };
 use sidereon_core::astro::time::{j2000_seconds, tdb_from_tt_j2000_seconds, Instant, TimeScale};
 use sidereon_core::ephemeris::{BroadcastEphemeris, NavMessagePreference, Sp3};
@@ -271,6 +271,7 @@ pub fn attitude() -> (Value, Value) {
     );
 
     let mut options = IntegratorOptions::default();
+    options.method = Some(IntegrationMethod::DormandPrince54);
     options.dense_output = true;
     let numerical = StatePropagator::new(
         epoch,

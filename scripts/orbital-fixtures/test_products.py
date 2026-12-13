@@ -1,0 +1,76 @@
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+
+class ProductSourceTests(unittest.TestCase):
+    def test_unverified_link(self):
+        source = Path(__file__).with_name("products.c")
+        result = subprocess.run(
+            ["cc", "-std=c11", "-fsyntax-only", "-Iinternal/native/include", source],
+            capture_output=True, text=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("verified core revision required", result.stderr)
+
+    def test_unverified_c_link(self):
+        source = Path(__file__).with_name("products.c")
+        result = subprocess.run([
+            "cc", "-std=c11", "-fsyntax-only", "-Iinternal/native/include",
+            '-DSIDEREON_CORE_REVISION="test"', source,
+        ], capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("verified C revision required", result.stderr)
+
+    def test_wrong_revision(self):
+        from products import verify_sources
+
+        dependency = {"git": "https://example.org/core", "rev": "a" * 40}
+        source = f"git+{dependency['git']}?rev={dependency['rev']}#"
+        packages = [
+            {"name": "sidereon", "source": source + dependency["rev"]},
+            {"name": "sidereon-core", "source": source + "b" * 40},
+        ]
+        with self.assertRaisesRegex(ValueError, "sidereon-core"):
+            verify_sources(packages, dependency)
+
+    def test_wrong_c_revision(self):
+        from products import archive_native_source
+
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = Path(directory)
+            manifest = workspace / "Cargo.toml"
+            manifest.write_text("[workspace]\n")
+            git = ["git", "-C", directory]
+            subprocess.run([*git, "init", "-q"], check=True)
+            subprocess.run([*git, "add", "Cargo.toml"], check=True)
+            subprocess.run([
+                *git, "-c", "user.name=Neil Berkman", "-c", "user.email=neil@xuku.com",
+                "commit", "-qm", "Add workspace",
+            ], check=True)
+            with self.assertRaisesRegex(ValueError, "sidereon-c must be at"):
+                archive_native_source(manifest, "a" * 40, workspace / "output")
+
+    def test_c_build_inputs_come_from_pinned_commit(self):
+        from products import archive_native_source
+
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = Path(directory)
+            manifest = workspace / "Cargo.toml"
+            original = "[workspace]\n"
+            manifest.write_text(original)
+            git = ["git", "-C", directory]
+            subprocess.run([*git, "init", "-q"], check=True)
+            subprocess.run([*git, "add", "Cargo.toml"], check=True)
+            subprocess.run([
+                *git, "-c", "user.name=Neil Berkman", "-c", "user.email=neil@xuku.com",
+                "commit", "-qm", "Add workspace",
+            ], check=True)
+            revision = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
+            manifest.write_text("changed\n")
+            (workspace / "untracked.rs").touch()
+            destination = workspace / "output"
+            archive_native_source(manifest, revision, destination)
+            self.assertEqual((destination / "Cargo.toml").read_text(), original)
+            self.assertFalse((destination / "untracked.rs").exists())
