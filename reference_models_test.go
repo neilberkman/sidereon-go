@@ -1,11 +1,13 @@
 package sidereon
 
 import (
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"math"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -28,15 +30,30 @@ func (value *referenceFloat) UnmarshalJSON(data []byte) error {
 
 type referenceFields map[string]json.RawMessage
 
+//go:embed scripts/orbital-fixtures/C_REVISION
+var productCRevision string
+
 func readReferenceFields(t *testing.T, section string) referenceFields {
 	t.Helper()
-	contents := readPositioningFixture(t, "orbital/reference_models.json")
+	return referenceField[referenceFields](t, readReferenceFile(t, "reference_models.json"), section)
+}
+
+func readReferenceFile(t *testing.T, name string) referenceFields {
+	t.Helper()
+	contents := readPositioningFixture(t, orbitalFixtureDir+name)
 	var all referenceFields
 	if err := json.Unmarshal(contents, &all); err != nil {
 		t.Fatal(err)
 	}
-	requireCoreFixtureRelease(t, referenceField[string](t, all, "core"))
-	return referenceField[referenceFields](t, all, section)
+	var mathLibrary string
+	if core44 {
+		mathLibrary = referenceField[string](t, all, "math_library")
+	}
+	requireFixtureProvenance(t, referenceField[string](t, all, "core"), mathLibrary)
+	if core44 && name == "products.json" {
+		orbitalEqual(t, "git:sidereon-c@"+strings.TrimSpace(productCRevision))(referenceField[string](t, all, "native"), nil)
+	}
+	return all
 }
 
 func referenceField[T any](t *testing.T, fields referenceFields, name string) T {
@@ -298,7 +315,19 @@ func TestRTKLIBGeometryAndLoadingFixture(t *testing.T) {
 	checkReferenceDOP(t, "dop zero mask", orbitalResult[DOP](t)(DOPRTKLIB(angles, 0)), referenceField[[]referenceFloat](t, values, "dop_0"))
 	checkReferenceDOP(t, "dop ten degrees", orbitalResult[DOP](t)(DOPRTKLIB(angles, math.Pi/18)), referenceField[[]referenceFloat](t, values, "dop_10"))
 	orbitalEqual(t, DOP{})(DOPRTKLIB(nil, 0))
-	blq := OceanLoadingBLQ{
+	blq := referenceOceanLoading()
+	displacement := orbitalResult[[3]float64](t)(OceanTideLoadingRTKLIB(receiver, 2024, 6, 15, 12.5, blq))
+	checkReferenceFloats(t, "HARDISP", displacement[:], referenceField[[]referenceFloat](t, values, "ocean_tide_m"))
+	_, err := OceanTideLoadingRTKLIB(receiver, 1969, 6, 15, 12.5, blq)
+	requireReferenceStatus(t, err, StatusInvalidArgument, "sidereon_ocean_tide_loading_rtklib: invalid solid-earth tide input year: out of range")
+	var tide *StationTideError
+	if !errors.As(err, &tide) || tide.Kind != 1 || tide.InputKind != 5 || !tide.HasField || tide.Field != "year" || tide.HasReason {
+		t.Fatalf("HARDISP year refusal = %+v", tide)
+	}
+}
+
+func referenceOceanLoading() OceanLoadingBLQ {
+	return OceanLoadingBLQ{
 		AmplitudeM: [3][11]float64{
 			{.00462, .00171, .00105, .00046, .00208, .00109, .00068, .00029, .00051, .00028, .00026},
 			{.00148, .00046, .00033, .00013, .00055, .00044, .00018, .00011, .00017, .00009, .00008},
@@ -310,15 +339,6 @@ func TestRTKLIBGeometryAndLoadingFixture(t *testing.T) {
 			{64.2, 95.3, 41.6, 97.2, 54.8, -45.2, 51.3, -98.1, 15.2, 9.8, 4.1},
 		},
 	}
-	displacement := orbitalResult[[3]float64](t)(OceanTideLoadingRTKLIB(receiver, 2024, 6, 15, 12.5, blq))
-	checkReferenceFloats(t, "HARDISP", displacement[:], referenceField[[]referenceFloat](t, values, "ocean_tide_m"))
-	_, err := OceanTideLoadingRTKLIB(receiver, 1969, 6, 15, 12.5, blq)
-	requireReferenceStatus(t, err, StatusInvalidArgument, "sidereon_ocean_tide_loading_rtklib: invalid solid-earth tide input year: out of range")
-	var tide *StationTideError
-	if !errors.As(err, &tide) || tide.Kind != 1 || tide.InputKind != 5 || !tide.HasField || tide.Field != "year" || tide.HasReason {
-		t.Fatalf("HARDISP year refusal = %+v", tide)
-	}
-
 }
 
 func TestDefaultPositioningAndTideFixture(t *testing.T) {

@@ -1,45 +1,26 @@
 package sidereon
 
 import (
-	"bytes"
-	"compress/gzip"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"io"
 	"math"
-	"os"
 	"testing"
 )
 
-// gappedSP3FixtureB64 contains the gzipped filtered SP3 fixture containing G01
-// with a gap between 07:30 and 10:00.
-const gappedSP3FixtureB64 = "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"
-
-func loadGappedFixture(t *testing.T) []byte {
-	t.Helper()
-	if raw, err := os.ReadFile("testdata/GAP_G01_20201760000_15M.sp3"); err == nil && len(raw) > 0 {
-		return raw
-	}
-	compressed, err := base64.StdEncoding.DecodeString(gappedSP3FixtureB64)
-	if err != nil {
-		t.Fatalf("decode embedded fixture base64: %v", err)
-	}
-	reader, err := gzip.NewReader(bytes.NewReader(compressed))
-	if err != nil {
-		t.Fatalf("decompress embedded fixture: %v", err)
-	}
-	defer func() { _ = reader.Close() }()
-	decompressed, err := io.ReadAll(reader)
-	if err != nil {
-		t.Fatalf("read decompressed fixture: %v", err)
-	}
-	return decompressed
-}
-
 func TestSP3InterpolationPolicyFixture(t *testing.T) {
-	fixture := loadGappedFixture(t)
+	fixture := readPositioningFixture(t, "GAP_G01_20201760000_15M.sp3")
 	const holeMidpointJ2000S = 646260300.0
+	var gap []referenceFloat
+	if core44 {
+		sp3 := referenceField[referenceFields](t, readReferenceFields(t, "rtklib"), "sp3")
+		gap = referenceField[[]referenceFloat](t, sp3, "gap_m")
+	}
+	checkGap := func(route string, position [3]float64) {
+		t.Helper()
+		if core44 {
+			checkReferenceFloats(t, route, position[:], gap)
+		}
+	}
 
 	// 1. Invalid gap threshold factor (1.0) must return error.
 	if _, err := LoadSP3(fixture, WithGapThresholdFactor(1.0)); err == nil {
@@ -60,7 +41,7 @@ func TestSP3InterpolationPolicyFixture(t *testing.T) {
 		t.Fatal("LoadSP3 with Inf factor unexpectedly succeeded")
 	}
 
-	// 2. Default factor (0.0 or omitted) selects engine default of 1.5 and refuses hole midpoint.
+	// 2. The default factor is also used for continuity diagnostics.
 	sp3Default, err := LoadSP3(fixture)
 	if err != nil {
 		t.Fatalf("LoadSP3 with default factor: %v", err)
@@ -75,12 +56,19 @@ func TestSP3InterpolationPolicyFixture(t *testing.T) {
 		t.Fatalf("expected default factor 1.5, got %f", defFactor)
 	}
 
-	// Midpoint query must fail on default factor.
-	if _, _, _, err := sp3Default.ObservableState("G01", holeMidpointJ2000S); err == nil {
-		t.Fatal("default factor unexpectedly served hole midpoint state")
-	}
-	if _, _, _, err := sp3Default.Interpolate("G01", []float64{holeMidpointJ2000S}); err == nil {
-		t.Fatal("default factor unexpectedly interpolated hole midpoint")
+	// The eleven-node RTKLIB stencil spans the missing product epochs.
+	midpoint, _, _, stateErr := sp3Default.ObservableState("G01", holeMidpointJ2000S)
+	points, _, count, interpErr := sp3Default.Interpolate("G01", []float64{holeMidpointJ2000S})
+	wantStatus := ObservableStateGap
+	if core44 {
+		wantStatus = ObservableStateValid
+		rtk := orbitalResult[SP3State](t)(sp3Default.PositionRTKLIB("G01", RTKLIBEpoch{WholeJ2000S: holeMidpointJ2000S}))
+		checkGap("RTKLIB", rtk.PositionM)
+		checkGap("parsed", orbitalResult[[3]float64](t)(midpoint, stateErr))
+		orbitalEqual(t, 1)(count, interpErr)
+		checkGap("interpolated", points[0])
+	} else if stateErr == nil || interpErr == nil {
+		t.Fatal("expected a gap at the missing epoch")
 	}
 
 	// 3. Wide factor (13.0) serves hole midpoint with finite position.
@@ -105,6 +93,7 @@ func TestSP3InterpolationPolicyFixture(t *testing.T) {
 	if math.IsNaN(pos[0]) || math.IsInf(pos[0], 0) || pos[0] == 0 {
 		t.Fatalf("expected finite non-zero position X, got %f", pos[0])
 	}
+	checkGap("wide parsed", pos)
 	_ = clk
 	_ = hasClk
 
@@ -115,6 +104,7 @@ func TestSP3InterpolationPolicyFixture(t *testing.T) {
 	if written != 1 || len(interpolatedPos) != 1 || math.IsNaN(interpolatedPos[0][0]) || interpolatedPos[0][0] == 0 {
 		t.Fatalf("expected finite position from interpolate, got %v", interpolatedPos)
 	}
+	checkGap("wide interpolated", interpolatedPos[0])
 	_ = interpolatedClk
 
 	// 4. Physical continuity and residual check options.
@@ -193,14 +183,13 @@ func TestSP3InterpolationPolicyFixture(t *testing.T) {
 	if math.Abs(sDefFactor-1.5) > 1e-9 {
 		t.Fatalf("expected samples default factor 1.5, got %f", sDefFactor)
 	}
-	// At hole midpoint, default samples query should report Gap.
 	statesDef, err := samplesDef.ObservableStatesShared([]string{"G01"}, holeMidpointJ2000S)
 	if err != nil {
 		t.Fatalf("samplesDef.ObservableStatesShared: %v", err)
 	}
-	if len(statesDef) != 1 || statesDef[0].ElementStatus != ObservableStateGap {
-		t.Fatalf("expected ObservableStateGap for default samples, got status %v", statesDef[0].ElementStatus)
-	}
+	orbitalEqual(t, 1)(len(statesDef), nil)
+	orbitalEqual(t, wantStatus)(statesDef[0].ElementStatus, nil)
+	checkGap("samples", statesDef[0].PositionECEFM)
 
 	// Build samples with factor 13.0.
 	samplesWide, err := BuildPreciseEphemerisSamplesWithOptions(canonicalSamples, SP3InterpolationOptions{GapThresholdFactor: 13.0})
@@ -224,6 +213,8 @@ func TestSP3InterpolationPolicyFixture(t *testing.T) {
 		t.Fatalf("expected ObservableStateValid for wide samples, got status %v", statesWide[0].ElementStatus)
 	}
 
+	checkGap("wide samples", statesWide[0].PositionECEFM)
+
 	// 7. PreciseEphemerisInterpolant with options and GapThresholdFactor getter.
 	if _, err := BuildPreciseEphemerisInterpolantWithOptions(canonicalSamples, SP3InterpolationOptions{GapThresholdFactor: 1.0}); err == nil {
 		t.Fatal("BuildPreciseEphemerisInterpolantWithOptions factor 1.0 unexpectedly succeeded")
@@ -245,9 +236,9 @@ func TestSP3InterpolationPolicyFixture(t *testing.T) {
 	if err != nil {
 		t.Fatalf("interpDef.ObservableStates: %v", err)
 	}
-	if len(interpStatesDef) != 1 || interpStatesDef[0].ElementStatus != ObservableStateGap {
-		t.Fatalf("expected ObservableStateGap for default interpolant, got status %v", interpStatesDef[0].ElementStatus)
-	}
+	orbitalEqual(t, 1)(len(interpStatesDef), nil)
+	orbitalEqual(t, wantStatus)(interpStatesDef[0].ElementStatus, nil)
+	checkGap("interpolant", interpStatesDef[0].PositionECEFM)
 
 	interpWide, err := BuildPreciseEphemerisInterpolantWithOptions(canonicalSamples, SP3InterpolationOptions{GapThresholdFactor: 13.0})
 	if err != nil {
@@ -268,6 +259,8 @@ func TestSP3InterpolationPolicyFixture(t *testing.T) {
 	if len(interpStatesWide) != 1 || interpStatesWide[0].ElementStatus != ObservableStateValid || math.IsNaN(interpStatesWide[0].PositionECEFM[0]) {
 		t.Fatalf("expected ObservableStateValid for wide interpolant, got status %v", interpStatesWide[0].ElementStatus)
 	}
+
+	checkGap("wide interpolant", interpStatesWide[0].PositionECEFM)
 
 	// 8. PreciseInterpolantArtifact GapThresholdFactor getter.
 	artWideBytes, _, err := sp3Wide.ArtifactBytes()
@@ -302,6 +295,12 @@ func TestSP3InterpolationPolicyFixture(t *testing.T) {
 	}
 	if math.Abs(artDefFactor-1.5) > 1e-9 {
 		t.Fatalf("expected default artifact factor 1.5, got %f", artDefFactor)
+	}
+
+	if core44 {
+		state := orbitalResult[SP3State](t)
+		checkGap("artifact", state(artDef.State("G01", holeMidpointJ2000S)).PositionM)
+		checkGap("wide artifact", state(artWide.State("G01", holeMidpointJ2000S)).PositionM)
 	}
 
 	// 9. LoadExactSP3WithOptions with invalid factor vs valid factor.

@@ -128,7 +128,8 @@ func PropagateStateWithMethod(config PropagationConfig, method IntegrationMethod
 }
 
 // PropagateStateWithDenseOutputAndMethod propagates to an absolute TDB epoch with the selected method.
-// Close the dense output when done. RK4 returns nil output.
+// Close the dense output when done. RK4 returns nil output. With the 4.4
+// system library only Dormand–Prince 5(4) supplies a dense output handle.
 func PropagateStateWithDenseOutputAndMethod(config PropagationConfig, method IntegrationMethod, targetTDBSeconds float64, environment PropagationEnvironment, additionalForces []Force) (CartesianState, *DenseOutput, error) {
 	state, dense, err := native.PropagateStateWithDenseOutputAndMethod(nativePropagationConfig(config), uint32(method), targetTDBSeconds,
 		nativePropagationEnvironment(config.ForceComponents, environment), orbitMap(additionalForces, nativeForceHandle))

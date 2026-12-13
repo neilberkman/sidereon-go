@@ -1356,14 +1356,17 @@ func BuildRTCMNavICEphemeris(value NativeRTCMNavICEphemeris) (*RtcmMessages, err
 	})
 }
 
+func cRTCMGLONASSEphemeris(value NativeRTCMGLONASSEphemeris) C.SidereonRtcmGlonassEphemeris {
+	return C.SidereonRtcmGlonassEphemeris{satellite_id: C.uint8_t(value.SatelliteID), frequency_channel: C.uint8_t(value.FrequencyChannel), almanac_health: C.bool(value.AlmanacHealth), almanac_health_availability: C.bool(value.AlmanacHealthAvailability), p1: C.uint8_t(value.P1), t_k: C.uint16_t(value.TK), b_n_msb: C.bool(value.BNMSB), p2: C.bool(value.P2), t_b: C.uint8_t(value.TB), xn_dot: C.int32_t(value.XNDot), xn: C.int32_t(value.XN), xn_dot_dot: C.int8_t(value.XNDotDot), yn_dot: C.int32_t(value.YNDot), yn: C.int32_t(value.YN), yn_dot_dot: C.int8_t(value.YNDotDot), zn_dot: C.int32_t(value.ZNDot), zn: C.int32_t(value.ZN), zn_dot_dot: C.int8_t(value.ZNDotDot), p3: C.bool(value.P3), gamma_n: C.int16_t(value.GammaN), m_p: C.uint8_t(value.MP), m_l_n_third: C.bool(value.MLNThird), tau_n: C.int32_t(value.TauN), delta_tau_n: C.int8_t(value.DeltaTauN), e_n: C.uint8_t(value.EN), m_p4: C.bool(value.MP4), m_f_t: C.uint8_t(value.MFT), m_n_t: C.uint16_t(value.MNT), m_m: C.uint8_t(value.MM), additional_data_available: C.bool(value.AdditionalDataAvailable), n_a: C.uint16_t(value.NA), tau_c: C.int64_t(value.TauC), m_n4: C.uint8_t(value.MN4), m_tau_gps: C.int32_t(value.MTauGPS), m_l_n_fifth: C.bool(value.MLNFifth), reserved: C.uint8_t(value.Reserved)}
+}
+
 func BuildRTCMGLONASSEphemeris(value NativeRTCMGLONASSEphemeris) (*RtcmMessages, error) {
 	memory, err := checkedNativeMalloc(1, unsafe.Sizeof(C.SidereonRtcmGlonassEphemeris{}))
 	if err != nil {
 		return nil, err
 	}
 	defer C.free(memory)
-	eph := C.SidereonRtcmGlonassEphemeris{satellite_id: C.uint8_t(value.SatelliteID), frequency_channel: C.uint8_t(value.FrequencyChannel), almanac_health: C.bool(value.AlmanacHealth), almanac_health_availability: C.bool(value.AlmanacHealthAvailability), p1: C.uint8_t(value.P1), t_k: C.uint16_t(value.TK), b_n_msb: C.bool(value.BNMSB), p2: C.bool(value.P2), t_b: C.uint8_t(value.TB), xn_dot: C.int32_t(value.XNDot), xn: C.int32_t(value.XN), xn_dot_dot: C.int8_t(value.XNDotDot), yn_dot: C.int32_t(value.YNDot), yn: C.int32_t(value.YN), yn_dot_dot: C.int8_t(value.YNDotDot), zn_dot: C.int32_t(value.ZNDot), zn: C.int32_t(value.ZN), zn_dot_dot: C.int8_t(value.ZNDotDot), p3: C.bool(value.P3), gamma_n: C.int16_t(value.GammaN), m_p: C.uint8_t(value.MP), m_l_n_third: C.bool(value.MLNThird), tau_n: C.int32_t(value.TauN), delta_tau_n: C.int8_t(value.DeltaTauN), e_n: C.uint8_t(value.EN), m_p4: C.bool(value.MP4), m_f_t: C.uint8_t(value.MFT), m_n_t: C.uint16_t(value.MNT), m_m: C.uint8_t(value.MM), additional_data_available: C.bool(value.AdditionalDataAvailable), n_a: C.uint16_t(value.NA), tau_c: C.int64_t(value.TauC), m_n4: C.uint8_t(value.MN4), m_tau_gps: C.int32_t(value.MTauGPS), m_l_n_fifth: C.bool(value.MLNFifth), reserved: C.uint8_t(value.Reserved)}
-	*(*C.SidereonRtcmGlonassEphemeris)(memory) = eph
+	*(*C.SidereonRtcmGlonassEphemeris)(memory) = cRTCMGLONASSEphemeris(value)
 	return buildRTCMMessage(func(out **C.SidereonRtcmMessages) uint32 {
 		return C.sidereon_rtcm_build_glonass_ephemeris((*C.SidereonRtcmGlonassEphemeris)(memory), out)
 	})
@@ -1449,9 +1452,9 @@ func (m *RtcmMessages) NavICEphemeris(index int) (NativeRTCMNavICEphemeris, erro
 		OmegaDot: int32(value.omega_dot), SpareDF544: uint8(value.spare_df544), SpareDF545: uint8(value.spare_df545),
 	}, err
 }
-func (m *RtcmMessages) GLONASSEphemeris(index int) (NativeRTCMGLONASSEphemeris, error) {
+func (m *RtcmMessages) readGLONASSEphemeris(index int) (C.SidereonRtcmGlonassEphemeris, error) {
 	if index < 0 {
-		return NativeRTCMGLONASSEphemeris{}, errNegativeIndex
+		return C.SidereonRtcmGlonassEphemeris{}, errNegativeIndex
 	}
 	var x C.SidereonRtcmGlonassEphemeris
 	err := m.resource.with(func(p unsafe.Pointer) error {
@@ -1459,6 +1462,11 @@ func (m *RtcmMessages) GLONASSEphemeris(index int) (NativeRTCMGLONASSEphemeris, 
 			return C.sidereon_rtcm_message_glonass_ephemeris((*C.SidereonRtcmMessages)(p), C.size_t(index), &x)
 		})
 	})
+	return x, err
+}
+
+func (m *RtcmMessages) GLONASSEphemeris(index int) (NativeRTCMGLONASSEphemeris, error) {
+	x, err := m.readGLONASSEphemeris(index)
 	return NativeRTCMGLONASSEphemeris{SatelliteID: uint8(x.satellite_id), FrequencyChannel: uint8(x.frequency_channel), AlmanacHealth: bool(x.almanac_health), AlmanacHealthAvailability: bool(x.almanac_health_availability), P1: uint8(x.p1), TK: uint16(x.t_k), BNMSB: bool(x.b_n_msb), P2: bool(x.p2), TB: uint8(x.t_b), XNDot: int32(x.xn_dot), XN: int32(x.xn), XNDotDot: int8(x.xn_dot_dot), YNDot: int32(x.yn_dot), YN: int32(x.yn), YNDotDot: int8(x.yn_dot_dot), ZNDot: int32(x.zn_dot), ZN: int32(x.zn), ZNDotDot: int8(x.zn_dot_dot), P3: bool(x.p3), GammaN: int16(x.gamma_n), MP: uint8(x.m_p), MLNThird: bool(x.m_l_n_third), TauN: int32(x.tau_n), DeltaTauN: int8(x.delta_tau_n), EN: uint8(x.e_n), MP4: bool(x.m_p4), MFT: uint8(x.m_f_t), MNT: uint16(x.m_n_t), MM: uint8(x.m_m), AdditionalDataAvailable: bool(x.additional_data_available), NA: uint16(x.n_a), TauC: int64(x.tau_c), MN4: uint8(x.m_n4), MTauGPS: int32(x.m_tau_gps), MLNFifth: bool(x.m_l_n_fifth), Reserved: uint8(x.reserved)}, err
 }
 func (f *RtcmFrames) Count() (int, error) {

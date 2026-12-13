@@ -280,8 +280,13 @@ func TestRINEXRTKFixtureRoutes(t *testing.T) {
 		t.Fatalf("single rover observations = %+v, %v", roverObservations, err)
 	}
 	positions, err := single.EpochSatellitePositions(0)
-	if err != nil || len(positions) != 4 || positions[0].SatelliteID != "G08" || positions[0].PositionM != [3]float64{7093820.244, -22286025.531, 12351111.011} {
+	if err != nil || len(positions) != 4 || positions[0].SatelliteID != "G08" {
 		t.Fatalf("single shared positions = %+v, %v", positions, err)
+	}
+	if core44 {
+		checkReferenceVector(t, readReferenceFile(t, "products.json"), "shared", positions[0].PositionM)
+	} else {
+		orbitalEqual(t, [3]float64{7093820.244, -22286025.531, 12351111.011})(positions[0].PositionM, nil)
 	}
 	basePositions, err := single.EpochBaseSatellitePositions(0)
 	// Pinned RTKLIB demo5 peph2pos reference for the same retimed SP3 and
@@ -294,6 +299,11 @@ func TestRINEXRTKFixtureRoutes(t *testing.T) {
 	roverPositions, err := single.EpochRoverSatellitePositions(0)
 	if err != nil || len(roverPositions) != 4 || math.Abs(roverPositions[0].PositionM[0]-basePositions[0].PositionM[0]) > 1e-12 {
 		t.Fatalf("single rover positions = %+v, %v", roverPositions, err)
+	}
+	if core44 {
+		fx := readReferenceFile(t, "products.json")
+		checkReferenceVector(t, fx, "transmitted", basePositions[0].PositionM)
+		checkReferenceVector(t, fx, "transmitted", roverPositions[0].PositionM)
 	}
 	offsets, err := single.OffsetsM()
 	if err != nil || len(offsets) != 4 || offsets[0].ID != "G08" || offsets[0].Value != 0 {

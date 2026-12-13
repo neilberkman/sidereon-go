@@ -81,7 +81,7 @@ const (
 type PropagationIntegrator uint32
 
 const (
-	// PropagationIntegratorDP54 selects the Dormand-Prince DP54 integrator.
+	// PropagationIntegratorDP54 selects Dormand–Prince 5(4) for state propagation.
 	PropagationIntegratorDP54 PropagationIntegrator = PropagationIntegrator(native.PropagationIntegratorDP54Value)
 	// PropagationIntegratorRK4 selects the classical fourth-order RK4 integrator.
 	PropagationIntegratorRK4 PropagationIntegrator = PropagationIntegrator(native.PropagationIntegratorRK4Value)

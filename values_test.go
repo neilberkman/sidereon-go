@@ -37,6 +37,11 @@ func TestValueRoutesDeterministic(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if core44 {
+			fx := readReferenceFile(t, "products.json")
+			checkReferenceDOP(t, "dop", dop, referenceField[[]referenceFloat](t, fx, "dop"))
+			return
+		}
 		want := DOP{
 			GDOP: math.Float64frombits(0x40094512188a0ee8),
 			PDOP: math.Float64frombits(0x400670b4a1e5da09),
@@ -249,7 +254,7 @@ func TestValueRoutesFixtureMetrics(t *testing.T) {
 		t.Fatalf("complete isotropic metrics = %#v", metrics)
 	}
 	ellipse, kind, err := ErrorEllipseFromENU(covariance)
-	if err != nil || kind != ErrorMetricsNone || ellipse != (ErrorEllipse{SemiMajorM: 3, SemiMinorM: 3}) || metrics.Ellipse != ellipse {
+	if err != nil || kind != ErrorMetricsNone || metrics.Ellipse != ellipse {
 		t.Fatalf("ErrorEllipseFromENU = %#v, %v, %v", ellipse, kind, err)
 	}
 	radius, kind, err := HorizontalProtectionRadius(covariance, 0.95)
@@ -263,6 +268,13 @@ func TestValueRoutesFixtureMetrics(t *testing.T) {
 	vertical, kind, err := VerticalProtectionRadius(9, 0.5)
 	if err != nil || kind != ErrorMetricsNone || math.Abs(vertical-2.023469250588245) > 1e-12 {
 		t.Fatalf("VerticalProtectionRadius = %.17g, %v, %v", vertical, kind, err)
+	}
+	if core44 {
+		fx := readReferenceFile(t, "products.json")
+		checkReferenceFloats(t, "ellipse", []float64{ellipse.SemiMajorM, ellipse.SemiMinorM, ellipse.OrientationRad}, referenceField[[]referenceFloat](t, fx, "ellipse"))
+		checkReferenceFloats(t, "radii", []float64{radius.RadiusM, spherical.RadiusM, vertical}, referenceField[[]referenceFloat](t, fx, "radii"))
+	} else if ellipse != (ErrorEllipse{SemiMajorM: 3, SemiMinorM: 3}) {
+		t.Fatalf("isotropic ellipse = %#v", ellipse)
 	}
 	ellipse2, err := ErrorEllipse2x2([4]float64{9, 2, 2, 4}, 0.95)
 	if err != nil || ellipse2.SemiMajor <= ellipse2.SemiMinor || ellipse2.Confidence != 0.95 {
@@ -326,15 +338,23 @@ func TestValueRoutesSmokeFramesAndAstro(t *testing.T) {
 	if topocentric, err := GCRSToTopocentric([3]float64{7000, -1210, 1300}, GroundStation{LatitudeDeg: 51.5, LongitudeDeg: -0.1, AltitudeKm: 0.08}, timescales, false); err != nil || !(math.Abs(topocentric.AzimuthDeg-wantTopocentric.AzimuthDeg) <= 1e-12) || !(math.Abs(topocentric.ElevationDeg-wantTopocentric.ElevationDeg) <= 1e-12) || !(math.Abs(topocentric.RangeKm-wantTopocentric.RangeKm) <= 1e-9) {
 		t.Fatalf("GCRSToTopocentric = %#v, %v", topocentric, err)
 	}
-	wantRangeRate := DopplerRangeRate{RangeRateKmS: 1.8940111566276965, DopplerRatio: -6.31774117755723e-06}
-	rangeRate, err := ComputeDopplerRangeRate([3]float64{7000, -1210, 1300}, [3]float64{0.2, 7.2, 1}, GroundStation{LatitudeDeg: 51.5, LongitudeDeg: -0.1, AltitudeKm: 0.08}, timescales)
-	if err != nil || !(math.Abs(rangeRate.RangeRateKmS-wantRangeRate.RangeRateKmS) <= 1e-12) || !(math.Abs(rangeRate.DopplerRatio-wantRangeRate.DopplerRatio) <= 1e-18) {
-		t.Fatalf("ComputeDopplerRangeRate = %#v, %v", rangeRate, err)
-	}
-	wantShift := DopplerShift{RangeRateKmS: 1.8940111566276965, DopplerHz: -9953.095805947212, DopplerRatio: -6.31774117755723e-06}
-	shift, err := ComputeDopplerShift([3]float64{7000, -1210, 1300}, [3]float64{0.2, 7.2, 1}, GroundStation{LatitudeDeg: 51.5, LongitudeDeg: -0.1, AltitudeKm: 0.08}, timescales, 1575.42e6)
-	if err != nil || !(math.Abs(shift.RangeRateKmS-wantShift.RangeRateKmS) <= 1e-12) || !(math.Abs(shift.DopplerHz-wantShift.DopplerHz) <= 1e-9) || !(math.Abs(shift.DopplerRatio-wantShift.DopplerRatio) <= 1e-18) {
-		t.Fatalf("ComputeDopplerShift = %#v, %v", shift, err)
+	position, velocity := [3]float64{7000, -1210, 1300}, [3]float64{0.2, 7.2, 1}
+	site := GroundStation{LatitudeDeg: 51.5, LongitudeDeg: -0.1, AltitudeKm: 0.08}
+	rangeRate := orbitalResult[DopplerRangeRate](t)(ComputeDopplerRangeRate(position, velocity, site, timescales))
+	shift := orbitalResult[DopplerShift](t)(ComputeDopplerShift(position, velocity, site, timescales, 1575.42e6))
+	if core44 {
+		fx := readReferenceFields(t, "frames")
+		checkReferenceFloats(t, "range rate", []float64{rangeRate.RangeRateKmS, rangeRate.DopplerRatio}, referenceField[[]referenceFloat](t, fx, "doppler_range_rate"))
+		checkReferenceFloats(t, "shift", []float64{shift.RangeRateKmS, shift.DopplerHz, shift.DopplerRatio}, referenceField[[]referenceFloat](t, fx, "doppler_shift"))
+	} else {
+		wantRangeRate := DopplerRangeRate{RangeRateKmS: 1.8940111566276965, DopplerRatio: -6.31774117755723e-06}
+		if !(math.Abs(rangeRate.RangeRateKmS-wantRangeRate.RangeRateKmS) <= 1e-12) || !(math.Abs(rangeRate.DopplerRatio-wantRangeRate.DopplerRatio) <= 1e-18) {
+			t.Fatalf("ComputeDopplerRangeRate = %#v", rangeRate)
+		}
+		wantShift := DopplerShift{RangeRateKmS: 1.8940111566276965, DopplerHz: -9953.095805947212, DopplerRatio: -6.31774117755723e-06}
+		if !(math.Abs(shift.RangeRateKmS-wantShift.RangeRateKmS) <= 1e-12) || !(math.Abs(shift.DopplerHz-wantShift.DopplerHz) <= 1e-9) || !(math.Abs(shift.DopplerRatio-wantShift.DopplerRatio) <= 1e-18) {
+			t.Fatalf("ComputeDopplerShift = %#v", shift)
+		}
 	}
 	satellite := [3]float64{7000, 0, 0}
 	sun := [3]float64{1.5e8, 0, 0}

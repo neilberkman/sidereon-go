@@ -38,11 +38,27 @@ while IFS= read -r source; do
 done < <(find . -type f -name '*.go' ! -name '*_test.go' ! -path './.git/*' | LC_ALL=C sort) \
 	| sort -u >"$work/direct-all"
 
-# Production bridge helpers are private inline C definitions, rather than
-# symbols supplied by the vendored library. Require their local definitions
-# and account for them separately from public ABI routes.
+# The system library extends the bundled ABI. Each additional declaration
+# needs a direct call, separate from the pinned archive map.
 cut -f1 "$work/direct-all" | sort -u >"$work/all-call-symbols"
-comm -13 "$work/header" "$work/all-call-symbols" >"$work/private-calls"
+grep -oE 'sidereon_[A-Za-z0-9_]+[[:space:]]*\(' internal/native/include/sidereon_4_4.h \
+	| sed -E 's/[[:space:]]*\($//' | sort -u >"$work/system"
+system_count=$(awk 'END { print NR }' "$work/system")
+comm -12 "$work/header" "$work/system" >"$work/duplicates"
+if [[ "$system_count" -ne 25 || -s "$work/duplicates" ]]; then
+    printf 'ABI coverage: expected 25 additional system library declarations\n' >&2
+    sed 's/^/  duplicate /' "$work/duplicates" >&2
+    exit 1
+fi
+comm -23 "$work/system" "$work/all-call-symbols" >"$work/missing-system"
+if [[ -s "$work/missing-system" ]]; then
+    printf 'ABI coverage: missing 4.4 system library calls\n' >&2
+    sed 's/^/  /' "$work/missing-system" >&2
+    exit 1
+fi
+
+# Require local definitions for private inline bridge helpers.
+comm -13 "$work/header" "$work/all-call-symbols" | comm -23 - "$work/system" >"$work/private-calls"
 printf '%s\n' sidereon_enter_c_thread sidereon_get_c_thread_depth sidereon_leave_c_thread | sort >"$work/private-expected"
 if ! cmp -s "$work/private-expected" "$work/private-calls"; then
     printf 'ABI coverage: unexpected production calls outside the vendored header\n' >&2
@@ -168,3 +184,4 @@ fi
 
 printf 'ABI coverage: %s total; %s direct, %s composed, %s excluded; map exact\n' \
 	"$header_count" "$direct_count" "$composed_count" "$excluded_count"
+printf 'ABI coverage: %s additional 4.4 system library calls\n' "$system_count"

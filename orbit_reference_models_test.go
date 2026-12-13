@@ -362,7 +362,11 @@ func TestExplicitIntegrationMethodFixture(t *testing.T) {
 	states := orbitalResult[[]CartesianState](t)(ephemeris.States())
 	orbitalEqual(t, 1)(len(states), nil)
 	state, dense, err := PropagateStateWithDenseOutputAndMethod(config, method, 300, PropagationEnvironment{}, nil)
-	orbitalResource[*DenseOutput](t)(dense, err)
+	if !core44 || dense != nil {
+		orbitalResource[*DenseOutput](t)(dense, err)
+	} else if err != nil {
+		t.Fatal(err)
+	}
 	want := referenceField[[][]referenceFloat](t, fx, "dp853_state")
 	for _, got := range []CartesianState{state, states[0]} {
 		orbitalEqual(t, 300.0)(got.EpochTDBSeconds, nil)
@@ -372,19 +376,27 @@ func TestExplicitIntegrationMethodFixture(t *testing.T) {
 	options := DefaultIntegratorOptions()
 	orbitalEqual(t, false)(options.HasMethod, nil)
 	explicit := options
+	explicit.Integrator = PropagationIntegratorDP54
 	explicit.HasMethod, explicit.Method = true, method
 	orbitalEqual(t, false)(explicit.Equal(options), nil)
 	orbitalEqual(t, true)(explicit.Equal(explicit), nil)
 	force := orbitalResource[*TwoBodyGravity](t)(NewTwoBodyGravity(398600.4418))
 	initial := CartesianState{PositionKm: config.PositionKm, VelocityKmPerS: config.VelocityKmPerS}
-	trajectory := orbitalResource[*VariationalTrajectory](t)(PropagateVariational(initial,
-		[]VariationalEpoch{VariationalEpochFromTDBSeconds(0, 300)}, VariationalEquations{Force: force}, explicit, nil))
-	variational := orbitalResult[VariationalState](t)(trajectory.State(0))
 	wantVariational := referenceField[referenceFields](t, fx, "dp853_variational")
-	checkReferenceVector(t, wantVariational, "position", variational.State.PositionKm)
-	checkReferenceVector(t, wantVariational, "velocity", variational.State.VelocityKmPerS)
-	for i, row := range referenceField[[][]referenceFloat](t, wantVariational, "state_transition") {
-		checkReferenceFloats(t, "state transition", variational.StateTransition[6*i:6*(i+1)], row)
+	checkVariational := func(t *testing.T, integrator IntegratorOptions) {
+		t.Helper()
+		trajectory := orbitalResource[*VariationalTrajectory](t)(PropagateVariational(initial,
+			[]VariationalEpoch{VariationalEpochFromTDBSeconds(0, 300)}, VariationalEquations{Force: force}, integrator, nil))
+		variational := orbitalResult[VariationalState](t)(trajectory.State(0))
+		checkReferenceVector(t, wantVariational, "position", variational.State.PositionKm)
+		checkReferenceVector(t, wantVariational, "velocity", variational.State.VelocityKmPerS)
+		for i, row := range referenceField[[][]referenceFloat](t, wantVariational, "state_transition") {
+			checkReferenceFloats(t, "state transition", variational.StateTransition[6*i:6*(i+1)], row)
+		}
+	}
+	t.Run("explicit DP853", func(t *testing.T) { checkVariational(t, explicit) })
+	if core44 {
+		t.Run("default automatic", func(t *testing.T) { checkVariational(t, options) })
 	}
 
 	_, err = PropagateStateWithMethod(config, IntegrationMethod(99), []float64{300}, PropagationEnvironment{}, nil)
@@ -404,17 +416,22 @@ func TestOrbitFitIntegrationMethodsFixture(t *testing.T) {
 	qr := DefaultNormalizedQROptions()
 	qr.PositionToleranceM = OptionalOrbitScalar{Present: true, Value: 1e-6}
 	for _, estimator := range []OrbitParameterEstimator{OrbitParameterEstimatorNormalizedQR(&qr), OrbitParameterEstimatorColumnScaled()} {
-		for _, test := range []struct {
+		type methodCase struct {
 			name       string
 			integrator PropagationIntegrator
 			explicit   bool
 			method     IntegrationMethod
-		}{
+		}
+		methods := []methodCase{
 			{"default", PropagationIntegratorDP54, false, 0},
 			{"rk4_fallback", PropagationIntegratorRK4, false, 0},
 			{"explicit_dp54", PropagationIntegratorRK4, true, IntegrationMethodDormandPrince54},
 			{"explicit_dp853", PropagationIntegratorRK4, true, IntegrationMethodDormandPrince853},
-		} {
+		}
+		if core44 {
+			methods = append(methods, methodCase{"automatic", PropagationIntegratorDP54, true, IntegrationMethodAutomatic})
+		}
+		for _, test := range methods {
 			name := estimator.Kind() + "_" + test.name
 			t.Run(name, func(t *testing.T) {
 				options := DefaultOrbitParameterFitOptions()

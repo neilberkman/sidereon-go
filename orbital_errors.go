@@ -45,6 +45,18 @@ type OrbitScoreError struct{ orbitalError }
 // RTKLIBSPPError retains an RTKLIB single-point positioning failure and its details.
 type RTKLIBSPPError struct{ orbitalError }
 
+// PPPFilterError reports an invalid or singular PPP measurement update.
+type PPPFilterError struct{ orbitalError }
+
+// RelposError identifies a relative positioning configuration or epoch error.
+type RelposError struct{ orbitalError }
+
+// TimeCoverageError reports invalid input to a UTC or TAI conversion.
+type TimeCoverageError struct{ orbitalError }
+
+// RINEXSPPError describes observation assembly and broadcast correction failures.
+type RINEXSPPError struct{ orbitalError }
+
 // Equal compares the RTKLIB SPP failure kinds.
 func (err *RTKLIBSPPError) Equal(other *RTKLIBSPPError) bool {
 	if err == nil || other == nil {
@@ -79,6 +91,14 @@ func orbitEngineError(engine *EngineError, detail string) error {
 		return &OrbitScoreError{value}
 	case EngineErrorFamilyRTKLIBSPP:
 		return &RTKLIBSPPError{value}
+	case EngineErrorFamilyPPPFilter:
+		return &PPPFilterError{value}
+	case EngineErrorFamilyRelpos:
+		return &RelposError{value}
+	case EngineErrorFamilyTimeCoverage:
+		return &TimeCoverageError{value}
+	case EngineErrorFamilyRinexSpp:
+		return &RINEXSPPError{value}
 	default:
 		return nil
 	}

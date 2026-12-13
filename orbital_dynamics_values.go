@@ -845,6 +845,10 @@ const (
 	IntegrationMethodDormandPrince54
 	// IntegrationMethodDormandPrince853 selects Dormand–Prince 8(5,3).
 	IntegrationMethodDormandPrince853
+	// IntegrationMethodAutomatic selects Dormand–Prince 8(5,3) for adaptive
+	// propagation, RK4 for fixed steps, and the estimator default for fits.
+	// It requires the 4.4 system library.
+	IntegrationMethodAutomatic
 )
 
 // IntegratorOptions contains numerical integrator and controls for state and variational propagation.
@@ -852,7 +856,8 @@ const (
 type IntegratorOptions struct {
 	// Integrator is integrator as SidereonPropagationIntegrator.
 	Integrator PropagationIntegrator
-	// AbsTol is absolute error tolerance.
+	// AbsTol is the absolute error tolerance. Dormand–Prince 8(5,3)
+	// in 4.4 uses a position tolerance in kilometres.
 	AbsTol float64
 	// RelTol is relative error tolerance.
 	RelTol float64

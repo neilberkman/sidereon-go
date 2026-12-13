@@ -330,6 +330,31 @@ func TestSPPRINEXAssemblyFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = obs.Close() }()
+	if !core44 {
+		defaults := orbitalResult[RINEXSPPOptions](t)(RINEXSPPOptionsInit())
+		t.Run("explicit Galileo model", func(t *testing.T) {
+			for _, model := range []GalileoIonosphereModel{GalileoGPSKlobuchar, GalileoNeQuickG} {
+				options := defaults.WithGalileoIonosphere(model)
+				inputs, assembleErr := SPPInputsFromRINEXObsV2(obs, broadcast, &options)
+				if inputs != nil {
+					closeAfterTest(t, inputs)
+				}
+				solutions, solveErr := SolveSPPFromRINEXObsV2(broadcast, obs, &options, false, nil)
+				if solutions != nil {
+					closeAfterTest(t, solutions)
+				}
+				for _, call := range []struct {
+					name string
+					err  error
+				}{{"assemble", assembleErr}, {"solve", solveErr}} {
+					var unsupported *UnsupportedGalileoIonosphereError
+					if !errors.As(call.err, &unsupported) || unsupported.Model != model || !errors.Is(call.err, errors.ErrUnsupported) {
+						t.Errorf("%s with model %d: error = %v, want UnsupportedGalileoIonosphereError for that model", call.name, model, call.err)
+					}
+				}
+			}
+		})
+	}
 	inputs, err := SPPInputsFromRINEXObs(obs, broadcast, nil)
 	if err != nil {
 		t.Fatal(err)
