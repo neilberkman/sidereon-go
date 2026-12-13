@@ -65,22 +65,24 @@ func TestSP3RemainingRoutesFixture(t *testing.T) {
 	if _, err := sp3.ObservableStatesShared([]string{satellites[0]}, epochs[len(epochs)/2]); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sp3.PredictObservables(satellites[0], ECEF{}, epochs[len(epochs)/2], nil); err != nil {
+	receiver := ECEF{X: 4500000, Y: 500000, Z: 4500000}
+	requests := []PredictRequest{{SatelliteID: satellites[0], ReceiverECEF: receiver, TRxJ2000S: epochs[len(epochs)/2]}}
+	if _, err := sp3.PredictObservables(satellites[0], receiver, epochs[len(epochs)/2], nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := sp3.PredictObservablesBatch([]PredictRequest{{SatelliteID: satellites[0], TRxJ2000S: epochs[len(epochs)/2]}}, nil); err != nil {
+	if _, _, err := sp3.PredictObservablesBatch(requests, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sp3.PredictRanges([]PredictRequest{{SatelliteID: satellites[0], TRxJ2000S: epochs[len(epochs)/2]}}, nil); err != nil {
+	if _, err := sp3.PredictRanges(requests, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sp3.GeometryVisible(ECEF{}, epochs[len(epochs)/2], -90, nil); err != nil {
+	if _, err := sp3.GeometryVisible(receiver, epochs[len(epochs)/2], -90, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sp3.GeometryPasses(ECEF{}, epochs[0], epochs[len(epochs)-1], 900, -90, nil); err != nil {
+	if _, err := sp3.GeometryPasses(receiver, epochs[0], epochs[len(epochs)-1], 900, -90, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sp3.GeometryVisibilitySeries(ECEF{}, epochs[0], epochs[len(epochs)-1], 900, -90, nil); err != nil {
+	if _, err := sp3.GeometryVisibilitySeries(receiver, epochs[0], epochs[len(epochs)-1], 900, -90, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := sp3.StencilExtent(); err != nil {

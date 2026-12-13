@@ -13,6 +13,16 @@ import (
 	"sidereon.dev/go/v4"
 )
 
+func TestRINEXSPPOptionsLiteral(t *testing.T) {
+	options := sidereon.RINEXSPPOptions{
+		true, false, false, [4]float64{}, 1013, 290, 0.5, false,
+		sidereon.SPPRobustConfig{}, sidereon.SPPModelOptions{},
+	}
+	if !options.Ionosphere || options.PressureHPA != 1013 {
+		t.Fatalf("RINEX options = %+v", options)
+	}
+}
+
 func TestPublishedLibraryVersion(t *testing.T) {
 	want := strings.TrimPrefix(os.Getenv("SIDEREON_EXPECTED_VERSION"), "v")
 	got := sidereon.LibraryVersion()
@@ -329,10 +339,13 @@ func TestPublishedNMEAEpochInstantValidation(t *testing.T) {
 
 func TestPublishedPPPUT1RefusalAndPermissiveResult(t *testing.T) {
 	sp3 := loadSP3(t)
-	epochs := []sidereon.PPPCorrectionEpoch{{
-		Epoch:     sidereon.CivilDateTime{Year: 1900, Month: 1, Day: 1},
-		TRxJ2000S: -3_155_716_800,
-	}}
+	// Choose a defined UTC date before the start of the UT1 table.
+	civil := sidereon.CivilDateTime{Year: 1961, Month: 1, Day: 1}
+	seconds, err := sidereon.CivilToJ2000Seconds(civil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	epochs := []sidereon.PPPCorrectionEpoch{{Epoch: civil, TRxJ2000S: seconds}}
 	receiver := [3]float64{4.5e6, 0.5e6, 4.5e6}
 	options := sidereon.PPPCorrectionsOptions{SolidEarthTide: true}
 	strictBuilders := []func() (*sidereon.PPPCorrections, error){

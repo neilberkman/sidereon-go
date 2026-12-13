@@ -97,12 +97,14 @@ CGO_ENABLED=1 \
   go build -tags sidereon_use_system_lib ./...
 ```
 
-The system library must expose the same header ABI and version as the Go
-binding. The default build does not require a system installation.
+The bundled archives and the default system library ABI are 4.3.0.
+For the 4.4 development API, link the 4.4 `libsidereon` built with core
+`acf40d9bde05cb7f02484c0178839f543071ef49` and use both build tags
+`sidereon_use_system_lib,sidereon_4_4`.
 
 ### Native archive rebuilding
 
-The native static archives for version 3 require Rust 1.98.1 (pinned in `rust-toolchain.toml`). When building from a source checkout without pre-compiled archives, rebuild them using:
+The bundled archives require Rust 1.98.1. To rebuild them from source, run
 
 ```sh
 ./scripts/build-native-archives.sh
@@ -122,6 +124,9 @@ metadata. Float and fixed solutions expose posterior variance and residual
 ionosphere; float solutions also expose weighted residuals and decorrelation time.
 The low-level range-rate API predicts pseudorange rate and solves receiver
 velocity and clock drift, with optional robust reweighting.
+With the 4.4 system library, `PPPFilterUpdate` applies a linearized epoch to
+a state vector and its covariance in place. Supply column-major matrices.
+An error leaves both outputs unchanged.
 
 SSR bias records, application reports, aggregate status, phase-continuity
 tokens, `SsrPppBiasOptions`, and `with_ssr_biases` are not yet exposed by the C
@@ -235,9 +240,11 @@ func main() {
 
 ### SP3 interpolation options and continuity checks
 
-When loading SP3 products or evaluating continuity, interpolation policy can be
-configured using functional options like `WithGapThresholdFactor` or explicit
-options structs:
+With the 4.4 system library, the default eleven-node RTKLIB position
+interpolation can span missing epochs and extrapolate up to 900 seconds.
+Parsed product clocks interpolate linearly between adjacent records.
+Use `WithGapThresholdFactor` or an options struct to select an explicit
+gap policy for interpolation or continuity checks.
 
 ```go
 // Load an SP3 product with a custom gap threshold factor (e.g. 13.0)
@@ -293,8 +300,41 @@ undefined angles, including at coincident positions.
 `OceanTideLoadingRTKLIB` computes the HARDISP displacement from BLQ
 coefficients in ECEF metres.
 
-The default single-point positioning solve uses SciPy's unbounded trust-region
-reflective formulation with Reference BLAS/LAPACK 3.12.1.
+With the 4.4 system library, `TryDOPRTKLIB` reports invalid input,
+insufficient satellites and singular geometry. `OceanTideLoading` uses
+HARDISP by default. Use `OceanTideLoadingARG2` for the eleven constituents.
+`GeodesicDirectDetailed` and `GeodesicInverseDetailed` include the auxiliary
+arc, reduced length and both geodesic scales. `TryFindLeapSeconds` checks
+UTC coverage from 1960 onward. `UTCToTAIJD` and `TAIToUTCJD` preserve the
+order of the two parts of a `JulianDate`.
+
+Single-point positioning uses SciPy's unbounded trust-region reflective
+formulation with Reference BLAS/LAPACK 3.12.1. In 4.4 the settled selection
+uses RTKLIB's weighted least-squares step. For Galileo, RINEX and RTCM MSM
+assembly default to GPS Klobuchar. To select NeQuick-G with the 4.4 system
+library, enable ionosphere correction and pass the `RINEXSPPOptionsV2` from
+`options.WithGalileoIonosphere(GalileoNeQuickG)` to `SolveSPPFromRINEXObsV2`,
+`SPPInputsFromRINEXObsV2` or `SPPInputsFromRTCMMSM`. Both explicit Galileo
+selections require the 4.4 system library. Each RTCM receive time must match
+its civil label in J2000 seconds. Assembled inputs retain the
+broadcast GAL coefficients for each applicable epoch. Inspect them with
+`GalileoNeQuick` or call `Solve` on the inputs.
+
+`GLONASSBroadcastRecord` converts an RTCM 1020 message to a GLONASS state
+vector using its GPST reception time. Use `ToBroadcastRecord` for detached
+ephemeris fields.
+
+For relative positioning with the 4.4 system library, start with
+`DefaultRelposOptions()`. Set `BaseECEFM`, disable `Dynamics` and set
+`GLONASSAmbiguityMode` to `RelposGLONASSOff` or `RelposGLONASSOn` for the
+default systems. Keep one `NewRTKLIBRelpos` filter per baseline. Call
+`Update` with rover observations followed by base observations in
+satellite number order. Supply one angle pair per rover observation.
+Inspect `Solution` for the fix status, `State` and `Covariance` for the
+float estimate, and `ValidSatellite` for carrier validity. Use
+`RTKLIBSatelliteNumber` and `RTKLIBSatelliteSystem` to convert between
+one-based indices and system/PRN pairs. Close the filter after use.
+
 `RunARAIM` uses MAAST 0.4 MHSS up to `ARAIMAllocation.MaxFaultOrder`.
 `ARAIMWithAlgorithm` also accepts `ARAIMAlgorithmAddFirstPass` and
 `ARAIMAlgorithmMAASTAutomatic`. The automatic variant derives the maximum
@@ -325,7 +365,17 @@ forces. Use `DenseOutput.Coverage` to read the inclusive TDB interval.
 Close the returned ephemeris or dense output when done.
 `PropagateStateWithMethod` and `PropagateStateWithDenseOutputAndMethod`
 accept an explicit RK4, Dormand–Prince 5(4), or Dormand–Prince 8(5,3) method.
+Select Dormand–Prince 5(4) for continuous output with the 4.4 system library.
 For `PropagateVariational`, set `IntegratorOptions.HasMethod` and `Method`.
+With the 4.4 system library, `IntegrationMethodAutomatic` selects
+Dormand–Prince 8(5,3) for adaptive propagation, RK4 for fixed steps and
+the estimator default for orbit fits. `DefaultPropagationConfig` and
+`DefaultIntegratorOptions` use `PropagationIntegratorAutomatic`.
+`Integrator` selects DP54 or RK4 when `HasMethod` is false. For
+Dormand–Prince 8(5,3), set `AbsTol`
+to the position tolerance in kilometres. Select
+`IntegrationMethodDormandPrince54` when requesting dense output with an
+explicit method.
 
 Use `Equal` to compare `PropagationConfig`, `OrbitFitOptions`,
 `OrbitParameterFitOptions`, and `TCAForceOptions`. It compares enabled
@@ -516,7 +566,7 @@ major version from 2 onward, so the module path is
 the suffix with it (`/v5`, ...), whether or not the Go API itself changed.
 The package name stays `sidereon`.
 
-This module does not bind PPP snapshot RAIM or carried RTK filter state.
+PPP snapshot RAIM is unavailable.
 
 ## License
 

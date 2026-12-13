@@ -2,6 +2,23 @@
 
 All notable changes to this module are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- SSR VTEC evaluation follows BNC 2.13.7's station and pierce-point geometry,
+  solar phase and harmonic summation for RTCM 1264 and IGS SSR 201. The layer
+  geometry, slant TEC, pseudorange delay and carrier-phase advance can change.
+
+### Fixed
+
+- Keep RTCM observations from different reference stations in separate epochs
+  and preserve valid single-point positioning inputs up to midnight.
+- Checked DOP and PPP updates reject rank-deficient systems. A rejected PPP
+  update preserves the prior state and covariance.
+- ARG2 and HARDISP accept finite station directions at extreme radii. ARG2
+  retains finite displacements when large constituents cancel.
+
 ## [4.3.0] - 2026-12-03
 
 ### Added

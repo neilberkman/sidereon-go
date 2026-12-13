@@ -1014,6 +1014,9 @@ func cPropagationForceModel(value uint32) (C.uint32_t, error) {
 }
 
 func cPropagationIntegrator(value uint32) (C.uint32_t, error) {
+	if isAutomaticIntegrator(value) {
+		return C.uint32_t(value), nil
+	}
 	switch value {
 	case PropagationIntegratorDP54Value,
 		PropagationIntegratorRK4Value:

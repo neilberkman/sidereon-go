@@ -32,10 +32,7 @@ func TestSSRStoreVTECEvaluationAndAgePolicy(t *testing.T) {
 	if got.Kind != SSRVTECQueryEvaluated || got.LayerCount != 1 || len(layers) != 1 || got.AgeS != 0 {
 		t.Fatalf("SSR VTEC query=%+v layers=%+v", got, layers)
 	}
-	wantSTEC := 0.5 + math.Sqrt(3)
-	if math.Abs(got.STECTECU-wantSTEC) > 1e-12 || math.Abs(layers[0].STECTECU-wantSTEC) > 1e-12 {
-		t.Fatalf("SSR VTEC STEC query=%g layer=%g, want %g", got.STECTECU, layers[0].STECTECU, wantSTEC)
-	}
+	checkSSRStoreVTECResult(t, got, layers[0])
 	if err := store.SetVTECMaxAge(5); err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +87,25 @@ func TestSSRStoreRTCMReadingRetainsResyncAndVTEC(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if query.Kind != SSRVTECQueryEvaluated || query.LayerCount != 1 || len(layers) != 1 || math.Abs(query.STECTECU-(0.5+math.Sqrt(3))) > 1e-12 {
+	if query.Kind != SSRVTECQueryEvaluated || query.LayerCount != 1 || len(layers) != 1 {
 		t.Fatalf("lenient stream SSR VTEC result = %+v layers=%+v", query, layers)
+	}
+	checkSSRStoreVTECResult(t, query, layers[0])
+}
+
+func checkSSRStoreVTECResult(t *testing.T, query SSRVTECQueryResult, layer SSRVTECLayerEvaluation) {
+	t.Helper()
+	if core44 {
+		fx := readReferenceFields(t, "ssr_vtec")
+		checkReferenceFloats(t, "VTEC result", []float64{query.STECTECU, query.PseudorangeDelayM, query.PhaseRangeAdvanceM},
+			referenceField[[]referenceFloat](t, fx, "result"))
+		checkReferenceFloats(t, "VTEC layer", []float64{layer.PierceLatitudeRad, layer.PierceLongitudeRad,
+			layer.SunFixedLongitudeRad, layer.VTECTECU, layer.MappingFactor, layer.STECTECU},
+			referenceField[[]referenceFloat](t, fx, "layer"))
+		return
+	}
+	wantSTEC := 0.5 + math.Sqrt(3)
+	if math.Abs(query.STECTECU-wantSTEC) > 1e-12 || math.Abs(layer.STECTECU-wantSTEC) > 1e-12 {
+		t.Fatalf("SSR VTEC STEC query=%g layer=%g, want %g", query.STECTECU, layer.STECTECU, wantSTEC)
 	}
 }

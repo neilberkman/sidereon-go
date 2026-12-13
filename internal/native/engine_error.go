@@ -106,6 +106,9 @@ const (
 	EngineErrorFamilyOrbitParameterFit   EngineErrorFamily = 86
 	EngineErrorFamilyOrbitScore          EngineErrorFamily = 87
 	EngineErrorFamilyRTKLIBSPP           EngineErrorFamily = 88
+	EngineErrorFamilyPPPFilter           EngineErrorFamily = 89
+	EngineErrorFamilyRelpos              EngineErrorFamily = 90
+	EngineErrorFamilyTimeCoverage        EngineErrorFamily = 91
 )
 
 func (f EngineErrorFamily) Name() string {
@@ -286,6 +289,12 @@ func (f EngineErrorFamily) Name() string {
 		return "orbit_score"
 	case EngineErrorFamilyRTKLIBSPP:
 		return "rtklib_spp"
+	case EngineErrorFamilyPPPFilter:
+		return "ppp_filter"
+	case EngineErrorFamilyRelpos:
+		return "relpos"
+	case EngineErrorFamilyTimeCoverage:
+		return "time_coverage"
 	case EngineErrorFamilyPppKinematic:
 		return "ppp_kinematic"
 	case EngineErrorFamilyUnknown:
@@ -477,6 +486,12 @@ func EngineErrorFamilyFromName(name string) EngineErrorFamily {
 		return EngineErrorFamilyOrbitScore
 	case "rtklib_spp":
 		return EngineErrorFamilyRTKLIBSPP
+	case "ppp_filter":
+		return EngineErrorFamilyPPPFilter
+	case "relpos":
+		return EngineErrorFamilyRelpos
+	case "time_coverage":
+		return EngineErrorFamilyTimeCoverage
 	case "ppp_kinematic":
 		return EngineErrorFamilyPppKinematic
 	default:

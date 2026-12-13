@@ -145,7 +145,8 @@ type PropagationConfig struct {
 	// ForceModel and Integrator select the native propagation models.
 	ForceModel PropagationForceModel
 	Integrator PropagationIntegrator
-	// AbsTol and RelTol are dimensionless tolerances; step fields are seconds.
+	// AbsTol sets the position tolerance in kilometres for Dormand–Prince
+	// 8(5,3). RelTol is dimensionless. Step fields are in seconds.
 	AbsTol, RelTol, InitialStepS, MinStepS, MaxStepS float64
 	// MaxSteps bounds native integration steps.
 	MaxSteps uint32

@@ -580,7 +580,7 @@ func BuildRTCMNavICEphemeris(value RTCMNavICEphemeris) (*RTCMMessages, error) {
 
 // BuildRTCMGLONASSEphemeris builds a detached GLONASS 1020 message.
 func BuildRTCMGLONASSEphemeris(value RTCMGLONASSEphemeris) (*RTCMMessages, error) {
-	h, err := native.BuildRTCMGLONASSEphemeris(native.NativeRTCMGLONASSEphemeris{SatelliteID: value.SatelliteID, FrequencyChannel: value.FrequencyChannel, AlmanacHealth: value.AlmanacHealth, AlmanacHealthAvailability: value.AlmanacHealthAvailability, P1: value.P1, TK: value.TK, BNMSB: value.BNMSB, P2: value.P2, TB: value.TB, XNDot: value.XNDot, XN: value.XN, XNDotDot: value.XNDotDot, YNDot: value.YNDot, YN: value.YN, YNDotDot: value.YNDotDot, ZNDot: value.ZNDot, ZN: value.ZN, ZNDotDot: value.ZNDotDot, P3: value.P3, GammaN: value.GammaN, MP: value.MP, MLNThird: value.MLNThird, TauN: value.TauN, DeltaTauN: value.DeltaTauN, EN: value.EN, MP4: value.MP4, MFT: value.MFT, MNT: value.MNT, MM: value.MM, AdditionalDataAvailable: value.AdditionalDataAvailable, NA: value.NA, TauC: value.TauC, MN4: value.MN4, MTauGPS: value.MTauGPS, MLNFifth: value.MLNFifth, Reserved: value.Reserved})
+	h, err := native.BuildRTCMGLONASSEphemeris(native.NativeRTCMGLONASSEphemeris(value))
 	if err != nil {
 		return nil, publicError(err)
 	}

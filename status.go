@@ -599,6 +599,12 @@ const (
 	EngineErrorFamilyOrbitScore EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyOrbitScore)
 	// EngineErrorFamilyRTKLIBSPP identifies RTKLIB single-point positioning errors.
 	EngineErrorFamilyRTKLIBSPP EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyRTKLIBSPP)
+	// EngineErrorFamilyPPPFilter identifies a PPP measurement update error.
+	EngineErrorFamilyPPPFilter EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyPPPFilter)
+	// EngineErrorFamilyRelpos identifies a relative positioning filter error.
+	EngineErrorFamilyRelpos EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyRelpos)
+	// EngineErrorFamilyTimeCoverage identifies a UTC or TAI coverage error.
+	EngineErrorFamilyTimeCoverage EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyTimeCoverage)
 	// EngineErrorFamilyUnknown identifies typed engine errors from an unrecognized engine subsystem.
 	EngineErrorFamilyUnknown EngineErrorFamily = 999
 )

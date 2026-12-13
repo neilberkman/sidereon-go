@@ -1,6 +1,9 @@
 package sidereon
 
 import (
+	"errors"
+	"fmt"
+
 	"sidereon.dev/go/v4/internal/native"
 )
 
@@ -40,6 +43,33 @@ type SPPInputsV2 struct {
 	GLONASSChannels []GLONASSChannel
 }
 
+// GalileoIonosphereModel selects the broadcast correction for Galileo pseudoranges.
+type GalileoIonosphereModel uint32
+
+const (
+	// GalileoGPSKlobuchar applies the GPS broadcast model.
+	GalileoGPSKlobuchar GalileoIonosphereModel = iota
+	// GalileoNeQuickG uses the slant ray and the epoch's GAL coefficients.
+	GalileoNeQuickG
+)
+
+// UnsupportedGalileoIonosphereError reports a model selection that requires
+// the 4.4 system library.
+type UnsupportedGalileoIonosphereError struct {
+	// Model is the requested Galileo ionosphere model.
+	Model GalileoIonosphereModel
+}
+
+// Error returns the unsupported model diagnostic.
+func (e *UnsupportedGalileoIonosphereError) Error() string {
+	return fmt.Sprintf("sidereon: Galileo ionosphere model %d requires the 4.4 system library", e.Model)
+}
+
+// Unwrap returns errors.ErrUnsupported.
+func (e *UnsupportedGalileoIonosphereError) Unwrap() error {
+	return errors.ErrUnsupported
+}
+
 // RINEXSPPOptions controls native assembly and solving of RINEX epochs.
 type RINEXSPPOptions struct {
 	// Ionosphere, Troposphere, and InitialGuessEnabled select optional corrections.
@@ -50,6 +80,36 @@ type RINEXSPPOptions struct {
 	Robust                                       SPPRobustConfig
 	// Models selects QZSS clock and troposphere variants for RINEX solves.
 	Models SPPModelOptions
+}
+
+// RINEXSPPOptionsV2 extends RINEXSPPOptions with Galileo model selection.
+type RINEXSPPOptionsV2 struct {
+	RINEXSPPOptions
+	// GalileoIonosphere selects the Galileo model with the 4.4 system library.
+	GalileoIonosphere GalileoIonosphereModel
+}
+
+// WithGalileoIonosphere returns extended options with the selected Galileo model.
+func (v RINEXSPPOptions) WithGalileoIonosphere(model GalileoIonosphereModel) RINEXSPPOptionsV2 {
+	return RINEXSPPOptionsV2{RINEXSPPOptions: v, GalileoIonosphere: model}
+}
+
+func (options *RINEXSPPOptionsV2) split() (*RINEXSPPOptions, *GalileoIonosphereModel) {
+	if options == nil {
+		return nil, nil
+	}
+	return &options.RINEXSPPOptions, &options.GalileoIonosphere
+}
+
+func (options *RINEXSPPOptions) nativeOptions() (*native.NativeRinexSPPOptions, error) {
+	if options == nil {
+		return nil, nil
+	}
+	v, err := nativeRinexSppOptions(*options)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return &v, nil
 }
 
 // RINEXSPPEpoch is detached RINEX-SPP epoch metadata.
@@ -262,6 +322,8 @@ func (r *RINEXSPPInputs) Epoch(i int) (RINEXSPPEpoch, error) {
 }
 
 // EpochInputs returns detached V2 inputs for one assembled RINEX epoch.
+// V2 inputs omit Galileo NeQuick-G coefficients. With the 4.4 system
+// library, use GalileoNeQuick to read them and Solve to apply them.
 func (r *RINEXSPPInputs) EpochInputs(i int) (SPPInputsV2, error) {
 	if r == nil || r.handle == nil {
 		return SPPInputsV2{}, ErrClosed
@@ -634,16 +696,23 @@ func SolveSPPWithDopplerVelocity(sp3 *SP3, input SPPInputsV2, rows []SPPDopplerO
 
 // SolveSPPFromRINEXObs assembles and solves native RINEX SPP epochs.
 func SolveSPPFromRINEXObs(broadcast *BroadcastEphemeris, obs *RINEXObservation, options *RINEXSPPOptions, withGeodetic bool, policy *SPPSolvePolicy) (*RINEXSPPSolutions, error) {
+	return solveSPPFromRINEXObs(broadcast, obs, options, nil, withGeodetic, policy)
+}
+
+// SolveSPPFromRINEXObsV2 assembles and solves epochs with the selected Galileo model.
+// A non-nil options value requires the 4.4 system library.
+func SolveSPPFromRINEXObsV2(broadcast *BroadcastEphemeris, obs *RINEXObservation, options *RINEXSPPOptionsV2, withGeodetic bool, policy *SPPSolvePolicy) (*RINEXSPPSolutions, error) {
+	base, model := options.split()
+	return solveSPPFromRINEXObs(broadcast, obs, base, model, withGeodetic, policy)
+}
+
+func solveSPPFromRINEXObs(broadcast *BroadcastEphemeris, obs *RINEXObservation, options *RINEXSPPOptions, model *GalileoIonosphereModel, withGeodetic bool, policy *SPPSolvePolicy) (*RINEXSPPSolutions, error) {
 	if broadcast == nil || broadcast.handle == nil || obs == nil || obs.handle == nil {
 		return nil, ErrClosed
 	}
-	var no *native.NativeRinexSPPOptions
-	if options != nil {
-		v, e := nativeRinexSppOptions(*options)
-		if e != nil {
-			return nil, publicError(e)
-		}
-		no = &v
+	no, err := options.nativeOptions()
+	if err != nil {
+		return nil, err
 	}
 	var np *native.NativeSPPSolvePolicy
 	if policy != nil {
@@ -653,7 +722,7 @@ func SolveSPPFromRINEXObs(broadcast *BroadcastEphemeris, obs *RINEXObservation, 
 		}
 		np = &v
 	}
-	v, e := native.SolveSPPFromRINEXObs(broadcast.handle, obs.handle, no, withGeodetic, np)
+	v, e := solveRINEXSPP(broadcast.handle, obs.handle, no, model, withGeodetic, np)
 	if e != nil {
 		return nil, publicError(e)
 	}
@@ -662,18 +731,25 @@ func SolveSPPFromRINEXObs(broadcast *BroadcastEphemeris, obs *RINEXObservation, 
 
 // SPPInputsFromRINEXObs assembles native SPP inputs from RINEX observations.
 func SPPInputsFromRINEXObs(obs *RINEXObservation, broadcast *BroadcastEphemeris, options *RINEXSPPOptions) (*RINEXSPPInputs, error) {
+	return sppInputsFromRINEXObs(obs, broadcast, options, nil)
+}
+
+// SPPInputsFromRINEXObsV2 assembles epochs with the selected Galileo model.
+// A non-nil options value requires the 4.4 system library.
+func SPPInputsFromRINEXObsV2(obs *RINEXObservation, broadcast *BroadcastEphemeris, options *RINEXSPPOptionsV2) (*RINEXSPPInputs, error) {
+	base, model := options.split()
+	return sppInputsFromRINEXObs(obs, broadcast, base, model)
+}
+
+func sppInputsFromRINEXObs(obs *RINEXObservation, broadcast *BroadcastEphemeris, options *RINEXSPPOptions, model *GalileoIonosphereModel) (*RINEXSPPInputs, error) {
 	if broadcast == nil || broadcast.handle == nil || obs == nil || obs.handle == nil {
 		return nil, ErrClosed
 	}
-	var no *native.NativeRinexSPPOptions
-	if options != nil {
-		v, e := nativeRinexSppOptions(*options)
-		if e != nil {
-			return nil, publicError(e)
-		}
-		no = &v
+	no, err := options.nativeOptions()
+	if err != nil {
+		return nil, err
 	}
-	v, e := native.SPPInputsFromRINEXObs(obs.handle, broadcast.handle, no)
+	v, e := assembleRINEXSPP(obs.handle, broadcast.handle, no, model)
 	if e != nil {
 		return nil, publicError(e)
 	}

@@ -659,11 +659,23 @@ func TestObservablesRoutesWithCommittedProducts(t *testing.T) {
 	if !hasG08 {
 		t.Fatal("SP3 fixture lost G08 used by the original public regression")
 	}
-	sp3Rows, err := sp3.EmissionMediaBatch([]string{"G08"}, []float64{legacySP3Query}, ECEF{}, nil)
+	var receiver ECEF
+	var products referenceFields
+	if core44 {
+		products = readReferenceFile(t, "products.json")
+		xyz := decodeReferenceVector(t, products, "receiver")
+		receiver = ECEF{X: xyz[0], Y: xyz[1], Z: xyz[2]}
+		_, err := broadcast.PredictObservables(records[0].SatelliteID, ECEF{}, broadcastEpoch, nil)
+		var status *StatusError
+		if !errors.As(err, &status) || status.Code != StatusInvalidArgument {
+			t.Fatalf("undefined receiver frame error = %v", err)
+		}
+	}
+	sp3Rows, err := sp3.EmissionMediaBatch([]string{"G08"}, []float64{legacySP3Query}, receiver, nil)
 	if err != nil || len(sp3Rows) != 1 {
 		t.Fatalf("SP3 emission rows=%d err=%v", len(sp3Rows), err)
 	}
-	broadcastRows, err := broadcast.EmissionMediaBatch([]string{records[0].SatelliteID}, []float64{broadcastEpoch}, ECEF{}, nil)
+	broadcastRows, err := broadcast.EmissionMediaBatch([]string{records[0].SatelliteID}, []float64{broadcastEpoch}, receiver, nil)
 	if err != nil || len(broadcastRows) != 1 {
 		t.Fatalf("broadcast emission rows=%d err=%v", len(broadcastRows), err)
 	}
@@ -683,18 +695,18 @@ func TestObservablesRoutesWithCommittedProducts(t *testing.T) {
 	if err != nil || len(shared) != 1 {
 		t.Fatalf("broadcast shared states=%d err=%v", len(shared), err)
 	}
-	predicted, err := broadcast.PredictObservables(records[0].SatelliteID, ECEF{}, broadcastEpoch, nil)
+	predicted, err := broadcast.PredictObservables(records[0].SatelliteID, receiver, broadcastEpoch, nil)
 	if err != nil {
 		t.Fatalf("broadcast predicted observables err=%v", err)
 	}
-	batch, accepted, err := broadcast.PredictObservablesBatch([]PredictRequest{{SatelliteID: records[0].SatelliteID, ReceiverECEF: ECEF{}, TRxJ2000S: broadcastEpoch}}, nil)
+	batch, accepted, err := broadcast.PredictObservablesBatch([]PredictRequest{{SatelliteID: records[0].SatelliteID, ReceiverECEF: receiver, TRxJ2000S: broadcastEpoch}}, nil)
 	if err != nil || len(batch) != 1 || len(accepted) != 1 {
 		t.Fatalf("broadcast predicted batch=%d accepted=%d err=%v", len(batch), len(accepted), err)
 	}
 	if len(sp3Rows) == 0 || len(broadcastRows) == 0 || len(sample) == 0 || len(states) == 0 || len(shared) == 0 || len(batch) == 0 {
 		t.Fatal("observable route returned no rows")
 	}
-	missingRows, err := broadcast.EmissionMediaBatch([]string{"G32"}, []float64{broadcastEpoch}, ECEF{}, nil)
+	missingRows, err := broadcast.EmissionMediaBatch([]string{"G32"}, []float64{broadcastEpoch}, receiver, nil)
 	if err != nil || len(missingRows) != 1 {
 		t.Fatalf("missing broadcast emission rows=%d err=%v", len(missingRows), err)
 	}
@@ -702,7 +714,7 @@ func TestObservablesRoutesWithCommittedProducts(t *testing.T) {
 	if missing.HasPosition || !math.IsNaN(missing.PositionECEFM[0]) || !math.IsNaN(missing.PositionECEFM[1]) || !math.IsNaN(missing.PositionECEFM[2]) || missing.Status != EmissionMediaGap || missing.ResultStatus != StatusSolve {
 		t.Fatalf("missing emission sentinel/status = %+v", missing)
 	}
-	detailedRows, err := broadcast.EmissionMediaBatch([]string{records[0].SatelliteID, "G99"}, []float64{broadcastEpoch, broadcastEpoch}, ECEF{}, nil)
+	detailedRows, err := broadcast.EmissionMediaBatch([]string{records[0].SatelliteID, "G99"}, []float64{broadcastEpoch, broadcastEpoch}, receiver, nil)
 	if err != nil || len(detailedRows) != 2 {
 		t.Fatalf("detailed emission rows=%d err=%v", len(detailedRows), err)
 	}
@@ -731,12 +743,17 @@ func TestObservablesRoutesWithCommittedProducts(t *testing.T) {
 		if !row.HasPosition || !row.HasClock || !row.HasIonosphereSlantDelay || !row.HasTroposphereDelay || row.Status != EmissionMediaValid || row.ResultStatus != StatusOK {
 			t.Fatalf("%s presence/status = %+v", label, row)
 		}
+		if core44 {
+			checkReferenceFloats(t, label, []float64{row.PositionECEFM[0], row.PositionECEFM[1], row.PositionECEFM[2], row.ClockS},
+				referenceField[[]referenceFloat](t, products, label))
+			return
+		}
 		for index := range row.PositionECEFM {
 			assertBits(label+" position", row.PositionECEFM[index], expected[index])
 		}
 		assertBits(label+" clock", row.ClockS, expected[3])
 	}
-	assertMedia("SP3", sp3Rows[0], [4]uint64{0x415b0f8f0f9db22d, 0xc17540ec987ef9db, 0x41678ed0e05a1cac, 0xbf0442e1be8b9d32})
+	assertMedia("sp3", sp3Rows[0], [4]uint64{0x415b0f8f0f9db22d, 0xc17540ec987ef9db, 0x41678ed0e05a1cac, 0xbf0442e1be8b9d32})
 	assertMedia("broadcast", broadcastRows[0], [4]uint64{0x4174e5f16a0c82aa, 0x41812ab508561eea, 0xc12c036525890f14, 0xbf40e3fbdd7beaad})
 	if sample[0].SatelliteID != records[0].SatelliteID || sample[0].Status != EphemerisSampleValid || !sample[0].HasPosition || !sample[0].HasClock || sample[1].Status != EphemerisSampleValid || !sample[1].HasPosition || !sample[1].HasClock {
 		t.Fatalf("sample presence/status = %+v", sample)
@@ -764,9 +781,20 @@ func TestObservablesRoutesWithCommittedProducts(t *testing.T) {
 			t.Fatalf("%s values = %+v", label, state)
 		}
 	}
-	if !predicted.HasSatelliteClock || predicted.TransmitOffsetUS != 140618 || predicted != batch[0] || !accepted[0] {
+	if !predicted.HasSatelliteClock || predicted != batch[0] || !accepted[0] {
 		t.Fatalf("predicted/batch = %+v, %+v, accepted=%v", predicted, batch[0], accepted)
 	}
+	if core44 {
+		orbitalEqual(t, referenceField[int64](t, products, "transmit_offset_us"))(predicted.TransmitOffsetUS, nil)
+		checkReferenceFloats(t, "prediction", []float64{predicted.GeometricRangeM, predicted.RangeRateMPerS, predicted.DopplerHz,
+			predicted.SatelliteClockS, predicted.ElevationDeg, predicted.AzimuthDeg, predicted.TransmitTimeJ2000S},
+			referenceField[[]referenceFloat](t, products, "prediction"))
+		checkReferenceVector(t, products, "los", predicted.LOSUnit)
+		checkReferenceVector(t, products, "position", predicted.SatellitePositionECEFM)
+		checkReferenceVector(t, products, "velocity", predicted.SatelliteVelocityMPerS)
+		return
+	}
+	orbitalEqual(t, int64(140618))(predicted.TransmitOffsetUS, nil)
 	for index, value := range []float64{predicted.GeometricRangeM, predicted.RangeRateMPerS, predicted.DopplerHz, predicted.SatelliteClockS, predicted.ElevationDeg, predicted.AzimuthDeg, predicted.TransmitTimeJ2000S} {
 		assertBits(fmt.Sprintf("predicted scalar[%d]", index), value, [...]uint64{0x41841a04123953f0, 0xbff1252865173d62, 0x4016864b831a3d43, 0xbf40e3fbd84ba469, 0x403f5203b2874418, 0x4056dd79f47ba28e, 0x41c342f04fee003c}[index])
 	}

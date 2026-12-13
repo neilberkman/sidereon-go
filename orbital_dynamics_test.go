@@ -61,6 +61,7 @@ type attitudePin struct {
 
 type orbitalDynamicsFixture struct {
 	Core          string                 `json:"core"`
+	MathLibrary   string                 `json:"math_library"`
 	Contracts     map[string][]float64   `json:"contracts"`
 	Attitude      map[string]attitudePin `json:"attitude"`
 	AttitudeFinal CartesianState         `json:"attitude_final"`
@@ -139,19 +140,26 @@ type orbitalDynamicsFixture struct {
 func readOrbitalFixture(t *testing.T) orbitalDynamicsFixture {
 	t.Helper()
 	var fixture orbitalDynamicsFixture
-	data := readPositioningFixture(t, filepath.Join("orbital", "dynamics.json"))
+	data := readPositioningFixture(t, orbitalFixtureDir+"dynamics.json")
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&fixture); err != nil {
 		t.Fatal(err)
 	}
-	requireCoreFixtureRelease(t, fixture.Core)
+	requireFixtureProvenance(t, fixture.Core, fixture.MathLibrary)
 	return fixture
 }
 
-func requireCoreFixtureRelease(t *testing.T, core string) {
+func requireFixtureProvenance(t *testing.T, core, mathLibrary string) {
 	t.Helper()
 	want := "crates.io:sidereon-core@" + LibraryVersion().String
+	if core44 {
+		want = "git:sidereon-core@cb192e33bae1625df8818aca83bce5dac69d7dfb"
+		const wantMath = "linux-aarch64:glibc-libm@sha256:9f289abe6574516159267b261ee619a1952320c3b6a8fd152c3edc874c4c929a"
+		if mathLibrary != wantMath {
+			t.Fatalf("fixture math library = %q, want %q", mathLibrary, wantMath)
+		}
+	}
 	if core != want {
 		t.Fatalf("fixture core = %q, want %q", core, want)
 	}

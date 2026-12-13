@@ -252,7 +252,11 @@ func TestBroadcastSelectAndComparisonRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("comparison overall: %v", err)
 	}
-	if comparisonStats.Count != 1 || math.Float64bits(comparisonStats.Orbit3DRMSM) != 0x4184429ec228fe2e || math.Float64bits(comparisonStats.ClockRMSM) != 0x4031c3b2a37504f7 {
+	orbitalEqual(t, 1)(comparisonStats.Count, nil)
+	if core44 {
+		checkReferenceFloats(t, "comparison", []float64{comparisonStats.Orbit3DRMSM, comparisonStats.ClockRMSM},
+			referenceField[[]referenceFloat](t, readReferenceFile(t, "products.json"), "comparison"))
+	} else if math.Float64bits(comparisonStats.Orbit3DRMSM) != 0x4184429ec228fe2e || math.Float64bits(comparisonStats.ClockRMSM) != 0x4031c3b2a37504f7 {
 		t.Fatalf("comparison frozen stats changed: %+v", comparisonStats)
 	}
 	satelliteCount, err := comparison.SatelliteCount()
