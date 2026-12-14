@@ -5,8 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifndef SIDEREON_CORE_REVISION
-#error "verified core revision required"
+#ifndef SIDEREON_CORE_VERSION
+#error "verified core release required"
 #endif
 #ifndef SIDEREON_C_REVISION
 #error "verified C revision required"
@@ -247,7 +247,7 @@ int main(void) {
     SidereonBroadcastEphemeris *nav;
     check(sidereon_broadcast_ephemeris_parse_nav(data, size, &nav));
     free(data);
-    printf("{\n  \"core\": \"git:sidereon-core@%s\"", SIDEREON_CORE_REVISION);
+    printf("{\n  \"core\": \"crates.io:sidereon-core@%s\"", SIDEREON_CORE_VERSION);
     printf(",\n  \"native\": \"git:sidereon-c@%s\"", SIDEREON_C_REVISION);
     geoid();
     geometry();

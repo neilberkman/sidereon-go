@@ -43,7 +43,7 @@ use sidereon_core::{
 };
 use std::{error::Error, sync::Arc};
 
-const CORE_RELEASE: &str = "git:sidereon-core@cb192e33bae1625df8818aca83bce5dac69d7dfb";
+const CORE_RELEASE: &str = "crates.io:sidereon-core@4.4.0";
 
 fn exact_float(value: f64) -> serde_json::Value {
     json!({"decimal": value.to_string(), "bits_hex": format!("{:016x}", value.to_bits())})
