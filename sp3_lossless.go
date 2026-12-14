@@ -141,9 +141,8 @@ func (s *PreciseEphemerisSamples) AccuracyRecordsV2() ([]PreciseEphemerisAccurac
 }
 
 // BuildPreciseEphemerisSamplesV2 builds a source without reducing epoch labels to float64.
-// The source retains each accepted tagged epoch exactly. Its interpolation
-// nodes use the core's whole-second SP3 time axis, so distinct subsecond epochs
-// that quantize to the same node are rejected as non-monotonic.
+// Distinct tagged epochs within one second remain distinct interpolation
+// nodes. Supply strictly increasing epochs for each satellite.
 func BuildPreciseEphemerisSamplesV2(samples []PreciseEphemerisSampleV2, opts ...SP3Option) (*PreciseEphemerisSamples, error) {
 	options := resolveSP3Options(opts)
 	nativeSamples := make([]native.PreciseEphemerisSampleV2, len(samples))
@@ -164,8 +163,8 @@ func BuildPreciseEphemerisSamplesV2(samples []PreciseEphemerisSampleV2, opts ...
 }
 
 // BuildPreciseEphemerisInterpolantV2 builds an interpolant with lossless epoch labels.
-// As with BuildPreciseEphemerisSamplesV2, distinct subsecond epochs that map to
-// the same whole-second interpolation node are rejected.
+// As with BuildPreciseEphemerisSamplesV2, distinct subsecond epochs remain
+// distinct interpolation nodes.
 func BuildPreciseEphemerisInterpolantV2(samples []PreciseEphemerisSampleV2, opts ...SP3Option) (*PreciseEphemerisInterpolant, error) {
 	options := resolveSP3Options(opts)
 	nativeSamples := make([]native.PreciseEphemerisSampleV2, len(samples))

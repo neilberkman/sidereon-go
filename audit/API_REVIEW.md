@@ -2,18 +2,16 @@
 
 Gate result: PASS
 
-The current C interface is `sidereon-c` 4.3.0 at commit
-`648efa9b7792b987728b3820e7552b2fbbdd96ac`.
+The C interface is from sidereon-c 4.4.0.
 
 ## C interface inventory
 
-The C header contains 2,784 unique function declarations. The current
-`audit/ABI_IMPLEMENTATION_MAP.md` accounts for all declarations: 2,573 direct
+The C header contains 2,809 unique function declarations. The
+`audit/ABI_IMPLEMENTATION_MAP.md` accounts for 2,598 direct
 calls, 49 composed operations, and 162 intentional exclusions with reasons.
 
-The C header SHA-256 is
-`4d7c8ab694dffe653161fd034095b8b6fe15bd94fff900b76b616bdb27c4ccad`.
-Its version macros identify 4.3.0, matching the Go module major version.
+The version macros identify 4.4.0. The source header checksum is recorded in
+`internal/native/lib/manifest.sha256` with the archive checksums.
 
 ## Historical Python 1.1.1 surface
 

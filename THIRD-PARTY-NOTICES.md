@@ -63,10 +63,10 @@ the supported conditional builds.
 
 ### C binding and engine crates
 
-- `sidereon-c` 4.3.0 — MIT; C ABI binding.
-- `sidereon` 4.3.0 — MIT; ergonomic engine facade.
-- `sidereon-core` 4.3.0 — MIT; numerical engine.
-- `trust-region-least-squares` 0.11.0 — MIT; statically linked numerical
+- `sidereon-c` 4.4.0 — MIT; C ABI and static library.
+- `sidereon` 4.4.0 — MIT; ergonomic engine facade.
+- `sidereon-core` 4.4.0 — MIT; numerical engine.
+- `trust-region-least-squares` 0.12.0 — MIT; statically linked numerical
   dependency.
 
 ### Statically linked registry crates
@@ -91,7 +91,6 @@ holders and authors remain those recorded in each package's public manifest.
 | `either` | 1.16.0 | Apache-2.0 |
 | `equivalent` | 1.0.2 | Apache-2.0 |
 | `flate2` | 1.1.9 | Apache-2.0 |
-| `fs2` | 0.4.3 | Apache-2.0 |
 | `generic-array` | 0.14.7 | MIT |
 | `getrandom` | 0.2.17 | Apache-2.0 |
 | `hashbrown` | 0.17.1 | Apache-2.0 |
@@ -139,10 +138,9 @@ Apache-2.0), `quote` 1.0.46 (MIT OR Apache-2.0), `serde_derive` 1.0.228
 (MIT OR Apache-2.0), `syn` 2.0.118 (MIT OR Apache-2.0),
 `thiserror-impl` 1.0.69 (MIT OR Apache-2.0), `version_check` 0.9.5
 (MIT/Apache-2.0), and `unicode-ident` 1.0.24
-((MIT OR Apache-2.0) AND Unicode-3.0). The supported Windows GNU build may
-also resolve `winapi` 0.3.9, `winapi-i686-pc-windows-gnu` 0.4.0,
-`winapi-x86_64-pc-windows-gnu` 0.4.0, and `windows-link` 0.2.1; all permit
-Apache-2.0 or MIT. `wasi` 0.11.1+wasi-snapshot-preview1 is a conditional
+((MIT OR Apache-2.0) AND Unicode-3.0). The Windows GNU build may resolve
+`windows-link` 0.2.1 (Apache-2.0 OR MIT).
+`wasi` 0.11.1+wasi-snapshot-preview1 is a conditional
 lock entry for non-supported targets and permits Apache-2.0, Apache-2.0 with
 the LLVM exception, or MIT.
 
@@ -188,8 +186,8 @@ The full official notice is reproduced in
 `LICENSES/IERS-Conventions-Software-License.txt` from the official
 [`DEHANTTIDEINEL.F`](https://iers-conventions.obspm.fr/content/chapter7/software/dehanttideinel/DEHANTTIDEINEL.F)
 source. The exact public non-test tide sources from the statically linked
-[sidereon-core 4.3.0 source](https://github.com/neilberkman/sidereon/tree/af54f0127ab3ca6ffdf0ff7297ca2740f38807d7/crates/sidereon-core/src/tides)
-are distributed under `third_party_source/sidereon-core-4.3.0/tides/`.
+[sidereon-core 4.4.0 source](https://github.com/neilberkman/sidereon/tree/v4.4.0/crates/sidereon-core/src/tides)
+are distributed under `third_party_source/sidereon-core-4.4.0/tides/`.
 The source comments retain the derivation, renamed routines, IERS
 acknowledgment, and difference-from-original text.
 Published results obtained with these routines should acknowledge use of the

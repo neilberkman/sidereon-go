@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -20,14 +21,25 @@ func TestVendoredHeaderMatchesPinnedPublicHeader(t *testing.T) {
 		t.Fatal(err)
 	}
 	digest := sha256.Sum256(got)
-	if value := hex.EncodeToString(digest[:]); value != "4d7c8ab694dffe653161fd034095b8b6fe15bd94fff900b76b616bdb27c4ccad" {
-		t.Fatalf("vendored header digest = %s, want pinned digest", value)
+	manifest, err := os.ReadFile(filepath.Join("internal", "native", "lib", "manifest.sha256"))
+	if err != nil {
+		t.Fatal(err)
 	}
+	for _, line := range strings.Split(string(manifest), "\n") {
+		if want, ok := strings.CutPrefix(line, "# source_header_sha256="); ok {
+			want = strings.TrimSuffix(want, "\r")
+			if value := hex.EncodeToString(digest[:]); value != want {
+				t.Fatalf("vendored header digest = %s, want %s", value, want)
+			}
+			return
+		}
+	}
+	t.Fatal("archive manifest has no source_header_sha256")
 }
 
 func TestLibraryVersionAndCalendarValues(t *testing.T) {
 	version := LibraryVersion()
-	if version.Major != 4 || version.Minor != 3 || version.Patch != 0 || version.String != "4.3.0" {
+	if version.Major != 4 || version.Minor != 4 || version.Patch != 0 || version.String != "4.4.0" {
 		t.Fatalf("unexpected library version: %+v", version)
 	}
 

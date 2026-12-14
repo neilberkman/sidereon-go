@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"slices"
 	"testing"
 
 	"sidereon.dev/go/v4/internal/native"
@@ -59,18 +60,23 @@ func TestLosslessPreciseSamplesV2BridgePreservesEpochsAndQueries(t *testing.T) {
 		{Satellite: "G02", Epoch: ClockEpoch{Scale: GPST, Representation: RINEXClockInstantNanos, NanosLow: baseNanos}, PositionECEFM: [3]float64{1, 2, 3}},
 		{Satellite: "G02", Epoch: ClockEpoch{Scale: GPST, Representation: RINEXClockInstantNanos, NanosLow: baseNanos + 1}, PositionECEFM: [3]float64{4, 5, 6}},
 	}
-	_, err := BuildPreciseEphemerisSamplesV2(collisionSamples)
+	adjacent := orbitalResource[*PreciseEphemerisSamples](t)(BuildPreciseEphemerisSamplesV2(collisionSamples))
+	if got, err := adjacent.RecordsV2(); err != nil || !slices.Equal(got, collisionSamples) {
+		t.Fatalf("adjacent tagged records = %#v, %v, want %#v", got, err, collisionSamples)
+	}
+	duplicates := []PreciseEphemerisSampleV2{collisionSamples[0], collisionSamples[0]}
+	_, err := BuildPreciseEphemerisSamplesV2(duplicates)
 	var statusErr *StatusError
 	if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument {
-		t.Fatalf("same-whole-second V2 nodes = %T %v, want InvalidArgument with captured precise-samples details", err, err)
+		t.Fatalf("duplicate V2 nodes = %T %v, want InvalidArgument with captured precise-samples details", err, err)
 	}
 	engine := statusErr.EngineError()
 	if engine == nil || engine.Family != EngineErrorFamilyPreciseSamples || engine.FamilyName != "precise_samples" || engine.Operation != "sidereon_precise_ephemeris_samples_from_samples_v2" || engine.Kind != "non_monotonic_epochs" || len(engine.Payload) == 0 || len(engine.Fields) == 0 || engine.CaptureError != nil {
-		t.Fatalf("same-whole-second V2 engine error lost its complete producer record: %#v", engine)
+		t.Fatalf("duplicate V2 nodes error lost its complete producer record: %#v", engine)
 	}
 	satellite, ok := engine.TypedFields["satellite"]
 	if !ok || satellite.Kind != EngineJSONObject || satellite.Object["system"].Kind != EngineJSONString || satellite.Object["system"].String != "gps" || satellite.Object["prn"].Kind != EngineJSONNumber || satellite.Object["prn"].Number.String() != "2" {
-		t.Fatalf("same-whole-second V2 typed satellite cause = %#v, want gps PRN 2 with its exact integer token", satellite)
+		t.Fatalf("duplicate V2 nodes typed satellite cause = %#v, want gps PRN 2 with its exact integer token", satellite)
 	}
 	var rawSatellite struct {
 		System string `json:"system"`
@@ -82,7 +88,7 @@ func TestLosslessPreciseSamplesV2BridgePreservesEpochsAndQueries(t *testing.T) {
 			PRN    int    `json:"prn"`
 		} `json:"satellite"`
 	}{Satellite: &rawSatellite}); err != nil || rawSatellite.System != "gps" || rawSatellite.PRN != 2 {
-		t.Fatalf("same-whole-second V2 raw satellite fields = %+v, decode error %v", rawSatellite, err)
+		t.Fatalf("duplicate V2 nodes raw satellite fields = %+v, decode error %v", rawSatellite, err)
 	}
 
 	samples := make([]PreciseEphemerisSampleV2, 11)

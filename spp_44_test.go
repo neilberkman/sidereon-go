@@ -1,4 +1,4 @@
-//go:build cgo && sidereon_use_system_lib && sidereon_4_4 && ((darwin && (amd64 || arm64)) || (linux && (amd64 || arm64)) || (windows && amd64))
+//go:build cgo && ((darwin && (amd64 || arm64)) || (linux && (amd64 || arm64) && (sidereon_use_system_lib || (sidereon_linux_glibc && !sidereon_linux_musl) || (sidereon_linux_musl && !sidereon_linux_glibc))) || (windows && amd64))
 
 package sidereon
 
@@ -174,6 +174,38 @@ func TestRTCMMSMReceiveEpochs(t *testing.T) {
 		if !orbitalResult[bool](t)(solutions.SolutionOK(0)) {
 			detail := orbitalResult[string](t)(solutions.SolutionError(0))
 			t.Fatalf("boundary epoch solve: %s", detail)
+		}
+	})
+
+	t.Run("UTC leap labels", func(t *testing.T) {
+		const tag = 0
+		messages := orbitalResource[*RTCMMessages](t)(BuildRTCMMSM(
+			RTCMMSMInfo{MessageNumber: 1074, System: GNSSSystemGPS, Kind: RTCMMSM4, Header: RTCMMSMHeader{ReferenceStationID: 17, EpochTime: tag}},
+			[]RTCMMSMSatellite{{ID: 1, RoughRangeMS: 70, RoughRangeMod1: 512}},
+			[]RTCMMSMSignal{{SatelliteID: 1, SignalID: 2, FinePseudorange: 10, CNR: 40}},
+		))
+		receiveTime := func(label CalendarEpoch) RTCMSPPEpochTime {
+			seconds := orbitalResult[float64](t)(CivilToJ2000Seconds(CivilDateTime(label)))
+			return RTCMSPPEpochTime{System: GNSSSystemGPS, EpochTime: tag, TRxJ2000S: seconds, Epoch: label}
+		}
+		valid := CalendarEpoch{Year: 2016, Month: 12, Day: 31, Hour: 23, Minute: 59, Second: 60.5}
+		inputs := orbitalResource[*RINEXSPPInputs](t)(SPPInputsFromRTCMMSM(messages, broadcast, nil, []RTCMSPPEpochTime{receiveTime(valid)}))
+		epoch := orbitalResult[RINEXSPPEpoch](t)(inputs.Epoch(0))
+		orbitalEqual(t, CivilDateTime(valid))(epoch.Epoch, nil)
+		input := orbitalResult[SPPInputsV2](t)(inputs.EpochInputs(0))
+		orbitalEqual(t, math.Nextafter(86400, 0))(input.Base.TRxSecondOfDayS, nil)
+
+		skipped := CalendarEpoch{Year: 1961, Month: 7, Day: 31, Hour: 23, Minute: 59, Second: 59.99}
+		got, err := SPPInputsFromRTCMMSM(messages, broadcast, nil, []RTCMSPPEpochTime{receiveTime(skipped)})
+		if got != nil {
+			closeAfterTest(t, got)
+			t.Fatal("accepted a skipped UTC label")
+		}
+		var status *StatusError
+		var assembly *RINEXSPPError
+		if !errors.As(err, &status) || status.Code != StatusInvalidArgument ||
+			!errors.As(err, &assembly) || assembly.Kind != "observation" {
+			t.Fatalf("skipped UTC label error = %v, want an invalid observation error", err)
 		}
 	})
 }

@@ -54,7 +54,7 @@ const (
 )
 
 // UnsupportedGalileoIonosphereError reports a model selection that requires
-// the 4.4 system library.
+// native support.
 type UnsupportedGalileoIonosphereError struct {
 	// Model is the requested Galileo ionosphere model.
 	Model GalileoIonosphereModel
@@ -62,7 +62,7 @@ type UnsupportedGalileoIonosphereError struct {
 
 // Error returns the unsupported model diagnostic.
 func (e *UnsupportedGalileoIonosphereError) Error() string {
-	return fmt.Sprintf("sidereon: Galileo ionosphere model %d requires the 4.4 system library", e.Model)
+	return fmt.Sprintf("sidereon: Galileo ionosphere model %d requires native support", e.Model)
 }
 
 // Unwrap returns errors.ErrUnsupported.
@@ -84,8 +84,10 @@ type RINEXSPPOptions struct {
 
 // RINEXSPPOptionsV2 extends RINEXSPPOptions with Galileo model selection.
 type RINEXSPPOptionsV2 struct {
+	_ struct{}
+
 	RINEXSPPOptions
-	// GalileoIonosphere selects the Galileo model with the 4.4 system library.
+	// GalileoIonosphere selects the broadcast ionosphere model for Galileo.
 	GalileoIonosphere GalileoIonosphereModel
 }
 
@@ -322,8 +324,8 @@ func (r *RINEXSPPInputs) Epoch(i int) (RINEXSPPEpoch, error) {
 }
 
 // EpochInputs returns detached V2 inputs for one assembled RINEX epoch.
-// V2 inputs omit Galileo NeQuick-G coefficients. With the 4.4 system
-// library, use GalileoNeQuick to read them and Solve to apply them.
+// Read retained Galileo NeQuick-G coefficients with GalileoNeQuick and
+// apply them with Solve.
 func (r *RINEXSPPInputs) EpochInputs(i int) (SPPInputsV2, error) {
 	if r == nil || r.handle == nil {
 		return SPPInputsV2{}, ErrClosed
@@ -700,7 +702,6 @@ func SolveSPPFromRINEXObs(broadcast *BroadcastEphemeris, obs *RINEXObservation, 
 }
 
 // SolveSPPFromRINEXObsV2 assembles and solves epochs with the selected Galileo model.
-// A non-nil options value requires the 4.4 system library.
 func SolveSPPFromRINEXObsV2(broadcast *BroadcastEphemeris, obs *RINEXObservation, options *RINEXSPPOptionsV2, withGeodetic bool, policy *SPPSolvePolicy) (*RINEXSPPSolutions, error) {
 	base, model := options.split()
 	return solveSPPFromRINEXObs(broadcast, obs, base, model, withGeodetic, policy)
@@ -735,7 +736,6 @@ func SPPInputsFromRINEXObs(obs *RINEXObservation, broadcast *BroadcastEphemeris,
 }
 
 // SPPInputsFromRINEXObsV2 assembles epochs with the selected Galileo model.
-// A non-nil options value requires the 4.4 system library.
 func SPPInputsFromRINEXObsV2(obs *RINEXObservation, broadcast *BroadcastEphemeris, options *RINEXSPPOptionsV2) (*RINEXSPPInputs, error) {
 	base, model := options.split()
 	return sppInputsFromRINEXObs(obs, broadcast, base, model)

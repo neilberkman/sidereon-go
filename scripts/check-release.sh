@@ -178,6 +178,11 @@ if [ "$HEADER_VERSION" != "$EXPECTED_VERSION" ]; then
 	fi
 fi
 
+if [ "$RELEASE_MODE" -eq 1 ] && [ "$TARGET_VERSION" != "$EXPECTED_VERSION" ]; then
+	echo "check-release: archive manifest targets $TARGET_VERSION; refresh the archives for $EXPECTED_VERSION" >&2
+	exit 1
+fi
+
 checksum() {
 	if command -v sha256sum >/dev/null 2>&1; then
 		sha256sum "$1" | awk '{print $1}'

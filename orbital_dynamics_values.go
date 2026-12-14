@@ -847,7 +847,6 @@ const (
 	IntegrationMethodDormandPrince853
 	// IntegrationMethodAutomatic selects Dormand–Prince 8(5,3) for adaptive
 	// propagation, RK4 for fixed steps, and the estimator default for fits.
-	// It requires the 4.4 system library.
 	IntegrationMethodAutomatic
 )
 

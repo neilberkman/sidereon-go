@@ -1,4 +1,4 @@
-//go:build cgo && sidereon_use_system_lib && sidereon_4_4 && ((darwin && (amd64 || arm64)) || (linux && (amd64 || arm64)) || (windows && amd64))
+//go:build cgo && ((darwin && (amd64 || arm64)) || (linux && (amd64 || arm64) && (sidereon_use_system_lib || (sidereon_linux_glibc && !sidereon_linux_musl) || (sidereon_linux_musl && !sidereon_linux_glibc))) || (windows && amd64))
 
 package sidereon
 
@@ -6,7 +6,8 @@ import "sidereon.dev/go/v4/internal/native"
 
 // ToBroadcastRecord converts an RTCM 1020 ephemeris to a GLONASS state vector
 // in SI units. The GPST reception time in seconds since J2000 resolves the UTC
-// reference and frame times to within half a day of reception. Use
+// reference and frame times to within half a day of reception. Fields outside
+// their encoded widths return an RTCMError. Use
 // RTCMMessages.GLONASSBroadcastRecord to retain signed zeros from a frame.
 func (e RTCMGLONASSEphemeris) ToBroadcastRecord(receptionGPSTJ2000S float64) (GLONASSRecord, error) {
 	record, err := native.RTCMGLONASSBroadcastRecord(native.NativeRTCMGLONASSEphemeris(e), receptionGPSTJ2000S)

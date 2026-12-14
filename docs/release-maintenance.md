@@ -14,10 +14,20 @@ The shared C source ref is the one-line file
 check consume that file. Keep it to one non-empty line and do not add a second
 source-ref setting.
 
-The 4.3.0 archive set requires C tag `v4.3.0` at commit
-`648efa9b7792b987728b3820e7552b2fbbdd96ac` and its matching header.
-The ref, header, manifest, and all seven archives must identify the same release.
-Archive-format verification alone does not establish that each target links.
+The 4.4.0 archive set uses the sidereon-c `v4.4.0` release and its exact
+`bindings/c/include/sidereon.h` as `internal/native/include/sidereon.h`.
+The manifest records `release_target=4.4.0`, `header_version=4.4.0`,
+`source_ref=v4.4.0`, the resolved C commit and the header checksum. Its seven
+rows record each archive's checksum, byte count, Rust target, libc, C ref
+and C commit. The release check requires the header and archive provenance
+to agree.
+
+On macOS, run `./scripts/build-native-archives.sh` to produce the seven
+archives and `internal/native/lib/manifest.sha256`. The Native archives
+workflow's manual dispatch with `verify_reproduction=false` produces the
+same files in `sidereon-go-native-archives`. Use the release candidate's Go
+branch or commit as the checkout ref. The header must already match the C
+tag. The workflow checks byte-for-byte reproduction on a Go release tag.
 
 For a release candidate, run the normal checks and the packed consumer check:
 
