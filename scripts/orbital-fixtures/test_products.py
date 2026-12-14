@@ -12,28 +12,34 @@ class ProductSourceTests(unittest.TestCase):
             capture_output=True, text=True,
         )
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("verified core revision required", result.stderr)
+        self.assertIn("verified core release required", result.stderr)
 
     def test_unverified_c_link(self):
         source = Path(__file__).with_name("products.c")
         result = subprocess.run([
             "cc", "-std=c11", "-fsyntax-only", "-Iinternal/native/include",
-            '-DSIDEREON_CORE_REVISION="test"', source,
+            '-DSIDEREON_CORE_VERSION="test"', source,
         ], capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("verified C revision required", result.stderr)
 
-    def test_wrong_revision(self):
-        from products import verify_sources
+    def test_registry_releases(self):
+        from products import REGISTRY, verify_sources
 
-        dependency = {"git": "https://example.org/core", "rev": "a" * 40}
-        source = f"git+{dependency['git']}?rev={dependency['rev']}#"
+        dependency = "=4.4.0"
         packages = [
-            {"name": "sidereon", "source": source + dependency["rev"]},
-            {"name": "sidereon-core", "source": source + "b" * 40},
+            {"name": "sidereon", "source": REGISTRY, "version": "4.4.0"},
+            {"name": "sidereon-core", "source": REGISTRY, "version": "4.4.0"},
+            {"name": "trust-region-least-squares", "source": REGISTRY, "version": "0.12.0"},
         ]
-        with self.assertRaisesRegex(ValueError, "sidereon-core"):
-            verify_sources(packages, dependency)
+        self.assertEqual(verify_sources(packages, dependency), "4.4.0")
+        for name, field, value in [("sidereon-core", "version", "4.3.0"),
+                                   ("sidereon", "source", "git+https://example.org/core"),
+                                   ("trust-region-least-squares", "version", "0.11.0")]:
+            with self.subTest(name=name, field=field):
+                wrong = [dict(p, **{field: value}) if p["name"] == name else p for p in packages]
+                with self.assertRaisesRegex(ValueError, name):
+                    verify_sources(wrong, dependency)
 
     def test_wrong_c_revision(self):
         from products import archive_native_source

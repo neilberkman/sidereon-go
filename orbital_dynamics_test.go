@@ -154,7 +154,6 @@ func requireFixtureProvenance(t *testing.T, core, mathLibrary string) {
 	t.Helper()
 	want := "crates.io:sidereon-core@" + LibraryVersion().String
 	if core44 {
-		want = "git:sidereon-core@cb192e33bae1625df8818aca83bce5dac69d7dfb"
 		const wantMath = "linux-aarch64:glibc-libm@sha256:9f289abe6574516159267b261ee619a1952320c3b6a8fd152c3edc874c4c929a"
 		if mathLibrary != wantMath {
 			t.Fatalf("fixture math library = %q, want %q", mathLibrary, wantMath)
