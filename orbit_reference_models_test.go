@@ -362,17 +362,22 @@ func TestExplicitIntegrationMethodFixture(t *testing.T) {
 	states := orbitalResult[[]CartesianState](t)(ephemeris.States())
 	orbitalEqual(t, 1)(len(states), nil)
 	state, dense, err := PropagateStateWithDenseOutputAndMethod(config, method, 300, PropagationEnvironment{}, nil)
-	if !core44 || dense != nil {
-		orbitalResource[*DenseOutput](t)(dense, err)
-	} else if err != nil {
-		t.Fatal(err)
+	if dense != nil {
+		closeAfterTest(t, dense)
+		t.Fatal("explicit DP853 returned a dense output handle")
 	}
+	var propagation *EngineError
+	var status *StatusError
+	if !errors.As(err, &status) || status.Code != StatusInvalidArgument ||
+		!errors.As(err, &propagation) || propagation.Family != EngineErrorFamilyPropagation || propagation.Kind != "invalid_input" {
+		t.Fatalf("explicit DP853 dense output error = %v, want an invalid input propagation error", err)
+	}
+	orbitalEqual(t, CartesianState{})(state, nil)
 	want := referenceField[[][]referenceFloat](t, fx, "dp853_state")
-	for _, got := range []CartesianState{state, states[0]} {
-		orbitalEqual(t, 300.0)(got.EpochTDBSeconds, nil)
-		checkReferenceFloats(t, "DP853 position", got.PositionKm[:], want[0])
-		checkReferenceFloats(t, "DP853 velocity", got.VelocityKmPerS[:], want[1])
-	}
+	got := states[0]
+	orbitalEqual(t, 300.0)(got.EpochTDBSeconds, nil)
+	checkReferenceFloats(t, "DP853 position", got.PositionKm[:], want[0])
+	checkReferenceFloats(t, "DP853 velocity", got.VelocityKmPerS[:], want[1])
 	options := DefaultIntegratorOptions()
 	orbitalEqual(t, false)(options.HasMethod, nil)
 	explicit := options

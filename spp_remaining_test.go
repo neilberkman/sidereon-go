@@ -11,6 +11,18 @@ import (
 	"testing"
 )
 
+func TestExtensiblePositioningOptions(t *testing.T) {
+	for _, options := range []any{
+		RINEXSPPOptionsV2{GalileoIonosphere: GalileoNeQuickG},
+		RelposOptions{Mode: RelposModeStatic},
+	} {
+		typ := reflect.TypeOf(options)
+		if field, exists := typ.FieldByName("_"); !exists || field.IsExported() {
+			t.Errorf("%s permits positional literals", typ)
+		}
+	}
+}
+
 func v2Fixture() SPPInputsV2 {
 	base := usedSPPConfig()
 	return SPPInputsV2{Base: base, Policy: SPPSolvePolicy{UseValidationOptions: false}}

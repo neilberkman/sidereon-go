@@ -2,12 +2,9 @@
 
 All notable changes to this module are documented here.
 
-## [Unreleased]
+## [4.4.0] - 2026-12-14
 
-The bundled archives remain 4.3.0. The additions and changed outputs below
-apply when the module links a 4.4.0 `libsidereon` with the build tags
-`sidereon_use_system_lib,sidereon_4_4`. Each changed output names the entry
-of the core 4.4.0 changelog it follows.
+This release uses sidereon-c 4.4.0 and the Sidereon engine 4.4.0.
 
 ### Added
 
@@ -15,24 +12,25 @@ of the core 4.4.0 changelog it follows.
   and its covariance in place. `PPPFilterError` reports a singular innovation
   covariance or a negative posterior variance, and both buffers keep the
   prior.
-- Add `NewRTKLIBRelpos`, the RTKLIB demo5 relative-positioning filter for
+- Add `NewRTKLIBRelpos` and `RTKLIBRelpos`, the RTKLIB demo5 filter for
   static and kinematic baselines, with `Update`, `Solution`, `State`,
   `Covariance`, `ValidSatellite` and `Close`. Add `RelposOptions`,
   `DefaultRelposOptions`, `RelposEpoch`, `RelposObservation`,
   `RelposRoverFix`, `RelposSolution`, `RelposStatus`, `RelposMode`,
   `RelposAmbiguityMode`, `RelposGLONASSAmbiguityMode`, `RelposReceiver`,
   their constructors and `RelposError`. An `Update` error leaves the filter
-  unchanged.
+  unchanged. `RelposStatus.RTKLIBCode` and `RelposStatusFromRTKLIBCode`
+  convert solution status codes.
 - Add `RTKLIBMaxSat`, `RTKLIBSatelliteNumber` and `RTKLIBSatelliteSystem` to
   convert between RTKLIB satellite numbers and system/PRN pairs.
 - Select the Galileo ionosphere model for RINEX and RTCM single-point
   assembly with `GalileoIonosphereModel` (`GalileoGPSKlobuchar`,
   `GalileoNeQuickG`), `RINEXSPPOptions.WithGalileoIonosphere`,
   `RINEXSPPOptionsV2`, `SolveSPPFromRINEXObsV2` and
-  `SPPInputsFromRINEXObsV2`. An explicit model with a 4.3 library returns
-  `UnsupportedGalileoIonosphereError`, which unwraps to
-  `errors.ErrUnsupported`. `RINEXSPPError` reports assembly failures such as
-  missing `GAL` coefficients.
+  `SPPInputsFromRINEXObsV2`. `RINEXSPPError` reports assembly failures such
+  as missing `GAL` coefficients. `UnsupportedGalileoIonosphereError`
+  reports a selection on a build without native support. Use keyed literals
+  for `RINEXSPPOptionsV2` and `RelposOptions`.
 - Add `SPPInputsFromRTCMMSM` and `RTCMSPPEpochTime` to assemble single-point
   inputs from RTCM MSM. Reference stations that report the same system and
   epoch produce separate epochs.
@@ -42,7 +40,8 @@ of the core 4.4.0 changelog it follows.
 - Add `RTCMMessages.GLONASSBroadcastRecord` and
   `RTCMGLONASSEphemeris.ToBroadcastRecord` to convert RTCM 1020 to a
   `GLONASSRecord` in SI units at a GPST reception time.
-- Add `GeodesicDirectDetailed` and `GeodesicInverseDetailed` with the
+- Add `GeodesicDirectDetailed` and `GeodesicInverseDetailed` with
+  `GeodesicDirectDetailedResult` and `GeodesicInverseDetailedResult` for the
   auxiliary arc, reduced length and both geodesic scales.
 - Add `OceanTideLoadingARG2` for the IERS eleven-constituent model that
   `OceanTideLoading` used in 4.3.0.
@@ -62,18 +61,26 @@ of the core 4.4.0 changelog it follows.
   and `AbsTol` is the position tolerance in kilometres. States, transition
   matrices, sensitivities, covariances and decay estimates can change.
   Follows core `IntegratorOptions::default().method`.
-- An explicit `IntegrationMethodDormandPrince853` integrates in SI units, and
-  only Dormand–Prince 5(4) supplies a dense output. Follows core explicit
+- An explicit `IntegrationMethodDormandPrince853` integrates in SI units.
+  `PropagateStateWithDenseOutputAndMethod` returns a typed invalid-input error
+  for explicit DP853. Use `PropagateStateWithMethod` to sample explicit DP853
+  trajectories and DP5(4) for a reusable dense output. Follows core explicit
   `IntegrationMethod::DormandPrince853` and the DP853 dense interpolant fix.
-- Parsed SP3 products, interpolants, samples and stores evaluate positions
-  with RTKLIB's eleven-node `pephpos` and linear clocks. A complete stencil
-  spans missing epochs and extrapolates up to 900 s, so `ObservableState`,
+- Parsed SP3 products and sources built with the 4.4.0 defaults use
+  RTKLIB's eleven-node `pephpos` for positions and linear interpolation for
+  clocks. A complete stencil spans missing epochs and extrapolates up to
+  900 s, so `ObservableState`,
   `Interpolate`, sample and interpolant states and artifact `State` return a
   position where 4.3.0 reported `ObservableStateGap`. A non-default
   `GapThresholdFactor` restricts interpolation to contiguous arcs. A missing
-  clock at either end of an interval gives no clock. Follows core
-  `Sp3::position`, parsed SP3 product clocks, `PreciseEphemerisSamples` and
-  the default precise sample constructors.
+  clock at either end of an interval gives no clock. Extracting samples drops
+  empty epochs, which can change the stencil and the interpolated position.
+  Rebuilding through the scalar sample or interpolant constructor can also
+  change the last bits of the interpolated position after conversion through
+  floating-point J2000 seconds.
+  The V2 sample APIs preserve tagged epochs during reconstruction and accept
+  distinct subsecond epochs within one second. Follows core `Sp3::position`,
+  parsed SP3 product clocks and the default precise sample constructors.
 - SP3 satellite variances use RTKLIB `pephpos` orbit and clock variances,
   which changes measurement weights in SP3 single-point and static solves.
   Follows core `EphemerisSource::ephemeris_variance_m2`.
@@ -227,9 +234,13 @@ of the core 4.4.0 changelog it follows.
 
 - Preserve valid single-point positioning inputs up to midnight. RINEX and
   RTCM assembly keep both solver clock fields in range at the end of a civil
-  day or during a leap second.
+  day or during a leap second. RTCM MSM accepts positive leap-second labels
+  and rejects skipped UTC labels, including fractional historical adjustments.
+- RTCM 1020 broadcast conversion rejects orbit, clock, age and accuracy
+  values outside their encoded field widths.
 - Checked DOP and PPP updates reject rank-deficient systems. A rejected PPP
-  update preserves the prior state and covariance.
+  update preserves the prior state and covariance, including when a
+  measurement update would produce a negative posterior variance.
 - ARG2 and HARDISP accept finite station directions at extreme radii. ARG2
   retains finite displacements when large constituents cancel.
 - The last minute of a UTC day ends where ERFA 2.0.1 `eraDtf2d` ends it.

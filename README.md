@@ -30,7 +30,7 @@ Install a released version with `go get` and cgo enabled (a branch or commit
 reference such as `@main` works the same way):
 
 ```sh
-CGO_ENABLED=1 go get sidereon.dev/go/v4@v4.3.0
+CGO_ENABLED=1 go get sidereon.dev/go/v4@v4.4.0
 ```
 
 On Linux, select the matching bundled libc explicitly. For the usual glibc
@@ -38,7 +38,7 @@ distribution:
 
 ```sh
 CGO_ENABLED=1 GOFLAGS='-tags=sidereon_linux_glibc' \
-  go get sidereon.dev/go/v4@v4.3.0
+  go get sidereon.dev/go/v4@v4.4.0
 ```
 
 Use `sidereon_linux_musl` instead when building with a musl C toolchain.
@@ -87,9 +87,11 @@ does not make an archive for a different libc usable.
 
 ### Using a system library
 
-The `sidereon_use_system_lib` build tag disables the bundled-archive path. It
-is intended for users who provide their own compatible `libsidereon`. Supply
-the library search and link flags yourself through `CGO_LDFLAGS`:
+The `sidereon_use_system_lib` build tag links against a separately installed
+`libsidereon`. Use the [sidereon-c v4.4.0 release](https://github.com/neilberkman/sidereon-c/releases/tag/v4.4.0),
+which uses the Sidereon engine 4.4.0. To build the library from that release's
+source, run `cargo build --locked --release -p sidereon-c` in its checkout.
+Supply the library search and link flags through `CGO_LDFLAGS`.
 
 ```sh
 CGO_ENABLED=1 \
@@ -97,13 +99,10 @@ CGO_ENABLED=1 \
   go build -tags sidereon_use_system_lib ./...
 ```
 
-The bundled archives and the default system library ABI are 4.3.0.
-The 4.4 API requires a 4.4.0 `libsidereon` and both build tags
-`sidereon_use_system_lib,sidereon_4_4`.
-
 ### Native archive rebuilding
 
-The bundled archives require Rust 1.98.1. To rebuild them from source, run
+The bundled archives use sidereon-c v4.4.0 and require Rust 1.98.1. To
+rebuild them from source with the matching C header, run
 
 ```sh
 ./scripts/build-native-archives.sh
@@ -123,7 +122,7 @@ metadata. Float and fixed solutions expose posterior variance and residual
 ionosphere; float solutions also expose weighted residuals and decorrelation time.
 The low-level range-rate API predicts pseudorange rate and solves receiver
 velocity and clock drift, with optional robust reweighting.
-With the 4.4 system library, `PPPFilterUpdate` applies a linearized epoch to
+`PPPFilterUpdate` applies a linearized epoch to
 a state vector and its covariance in place. Supply column-major matrices.
 An error leaves both outputs unchanged. `PPPFilterError` reports a singular
 innovation covariance or a negative posterior variance through `errors.As`.
@@ -240,11 +239,12 @@ func main() {
 
 ### SP3 interpolation options and continuity checks
 
-With the 4.4 system library, the default eleven-node RTKLIB position
+The default eleven-node RTKLIB position
 interpolation can span missing epochs and extrapolate up to 900 seconds.
 Parsed product clocks interpolate linearly between adjacent records.
 Use `WithGapThresholdFactor` or an options struct to select an explicit
-gap policy for interpolation or continuity checks.
+gap policy for interpolation or continuity checks. Use `PreciseSamplesV2`
+and the V2 constructors to preserve tagged epochs when rebuilding a source.
 
 ```go
 // Load an SP3 product with a custom gap threshold factor (e.g. 13.0)
@@ -300,7 +300,7 @@ undefined angles, including at coincident positions.
 `OceanTideLoadingRTKLIB` computes the HARDISP displacement from BLQ
 coefficients in ECEF metres.
 
-With the 4.4 system library, `TryDOPRTKLIB` reports invalid input,
+`TryDOPRTKLIB` reports invalid input,
 insufficient satellites and singular geometry. `OceanTideLoading` uses
 HARDISP by default. Use `OceanTideLoadingARG2` for the eleven constituents.
 `GeodesicDirectDetailed` and `GeodesicInverseDetailed` include the auxiliary
@@ -311,19 +311,16 @@ order of the two parts of a `JulianDate`. All three report a
 `TimeScalesFromUTC` refuses UTC before 1960.
 
 Single-point positioning uses SciPy's unbounded trust-region reflective
-formulation with Reference BLAS/LAPACK 3.12.1. With the 4.4 system library
-the settled selection uses RTKLIB's weighted least-squares step. For
-Galileo, RINEX and RTCM MSM assembly default to GPS Klobuchar. To select NeQuick-G with the 4.4 system
-library, enable ionosphere correction and pass the `RINEXSPPOptionsV2` from
+formulation with Reference BLAS/LAPACK 3.12.1. The settled selection uses
+RTKLIB's weighted least-squares step. For Galileo, RINEX and RTCM MSM assembly
+default to GPS Klobuchar. To select NeQuick-G, enable ionosphere correction
+and pass the `RINEXSPPOptionsV2` from
 `options.WithGalileoIonosphere(GalileoNeQuickG)` to `SolveSPPFromRINEXObsV2`,
-`SPPInputsFromRINEXObsV2` or `SPPInputsFromRTCMMSM`. Both explicit Galileo
-selections require the 4.4 system library. Each RTCM receive time must match
+`SPPInputsFromRINEXObsV2` or `SPPInputsFromRTCMMSM`. Each RTCM receive time must match
 its civil label in J2000 seconds. Assembled inputs retain the
 broadcast GAL coefficients for each applicable epoch. Inspect them with
 `GalileoNeQuick` or call `Solve` on the inputs. `RINEXSPPError` reports an
-epoch with a Galileo pseudorange and no GAL coefficients. With a 4.3 library
-an explicit selection returns `UnsupportedGalileoIonosphereError`, which
-matches `errors.ErrUnsupported`.
+epoch with a Galileo pseudorange and no GAL coefficients.
 
 ```go
 // base is the RINEXSPPOptions used with SolveSPPFromRINEXObs.
@@ -331,10 +328,6 @@ base.Ionosphere = true
 options := base.WithGalileoIonosphere(sidereon.GalileoNeQuickG)
 
 solutions, err := sidereon.SolveSPPFromRINEXObsV2(broadcast, obs, &options, true, nil)
-if errors.Is(err, errors.ErrUnsupported) {
-	// The linked library is 4.3: solve with the default Galileo model.
-	solutions, err = sidereon.SolveSPPFromRINEXObs(broadcast, obs, &base, true, nil)
-}
 if err != nil {
 	panic(err)
 }
@@ -345,7 +338,7 @@ defer solutions.Close()
 vector using its GPST reception time. Use `ToBroadcastRecord` for detached
 ephemeris fields.
 
-For relative positioning with the 4.4 system library, start with
+For relative positioning, start with
 `DefaultRelposOptions()`. Set `BaseECEFM`, disable `Dynamics` and set
 `GLONASSAmbiguityMode` to `RelposGLONASSOff` or `RelposGLONASSOn` for the
 default systems. Keep one `NewRTKLIBRelpos` filter per baseline. Call
@@ -415,17 +408,16 @@ forces. Use `DenseOutput.Coverage` to read the inclusive TDB interval.
 Close the returned ephemeris or dense output when done.
 `PropagateStateWithMethod` and `PropagateStateWithDenseOutputAndMethod`
 accept an explicit RK4, Dormand–Prince 5(4), or Dormand–Prince 8(5,3) method.
-Select Dormand–Prince 5(4) for continuous output with the 4.4 system library.
+Select Dormand–Prince 5(4) for a reusable dense output. An explicit
+Dormand–Prince 8(5,3) dense-output request returns a typed invalid-input error.
+Use `PropagateStateWithMethod` to sample that trajectory at selected epochs.
 For `PropagateVariational`, set `IntegratorOptions.HasMethod` and `Method`.
-With the 4.4 system library, `IntegrationMethodAutomatic` selects
+`IntegrationMethodAutomatic` selects
 Dormand–Prince 8(5,3) for adaptive propagation, RK4 for fixed steps and
 the estimator default for orbit fits. `DefaultPropagationConfig` and
 `DefaultIntegratorOptions` use `PropagationIntegratorAutomatic`.
-`Integrator` selects DP54 or RK4 when `HasMethod` is false. For
-Dormand–Prince 8(5,3), set `AbsTol`
-to the position tolerance in kilometres. Select
-`IntegrationMethodDormandPrince54` when requesting dense output with an
-explicit method.
+`Integrator` selects the propagation scheme when `HasMethod` is false. For
+Dormand–Prince 8(5,3), set `AbsTol` to the position tolerance in kilometres.
 
 Use `Equal` to compare `PropagationConfig`, `OrbitFitOptions`,
 `OrbitParameterFitOptions`, and `TCAForceOptions`. It compares enabled
@@ -609,8 +601,8 @@ if errors.As(err, &statusErr) {
 ## Versioning
 
 Go, C, and the canonical Sidereon engine release in lockstep: a published
-`v4.3.0` Go module uses the matching C header macros and static library for
-`4.3.0`. Go semantic import versioning requires the module path to carry the
+`v4.4.0` Go module uses the matching C header macros and static library for
+`4.4.0`. Go semantic import versioning requires the module path to carry the
 major version from 2 onward, so the module path is
 `sidereon.dev/go/v4` and each later major version moves
 the suffix with it (`/v5`, ...), whether or not the Go API itself changed.

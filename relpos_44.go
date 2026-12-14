@@ -1,4 +1,4 @@
-//go:build cgo && sidereon_use_system_lib && sidereon_4_4 && ((darwin && (amd64 || arm64)) || (linux && (amd64 || arm64)) || (windows && amd64))
+//go:build cgo && ((darwin && (amd64 || arm64)) || (linux && (amd64 || arm64) && (sidereon_use_system_lib || (sidereon_linux_glibc && !sidereon_linux_musl) || (sidereon_linux_musl && !sidereon_linux_glibc))) || (windows && amd64))
 
 package sidereon
 
@@ -100,6 +100,8 @@ const (
 // 1 << system for each GNSSSystem. Antenna arrays put the rover first,
 // the base second and ENU metres on the last axis.
 type RelposOptions struct {
+	_ struct{}
+
 	// Mode sets the motion model.
 	Mode RelposMode
 	// Dynamics enables receiver dynamics. Set it to false for this filter.
@@ -163,7 +165,25 @@ type RelposOptions struct {
 // DefaultRelposOptions returns RTKLIB receiver defaults. Set BaseECEFM,
 // disable Dynamics and choose RelposGLONASSOff or RelposGLONASSOn for
 // the default systems before constructing the filter.
-func DefaultRelposOptions() RelposOptions { return RelposOptions(native.DefaultRelposOptions()) }
+func DefaultRelposOptions() RelposOptions {
+	v := native.DefaultRelposOptions()
+	return RelposOptions{
+		Mode: v.Mode, Dynamics: v.Dynamics, Frequencies: v.Frequencies, Systems: v.Systems,
+		ElevationMaskRad: v.ElevationMaskRad, AmbiguityMode: v.AmbiguityMode, GLONASSAmbiguityMode: v.GLONASSAmbiguityMode,
+		BeiDouAmbiguities: v.BeiDouAmbiguities, AmbiguityFilter: v.AmbiguityFilter,
+		MaxOutage: v.MaxOutage, MinLock: v.MinLock, MinFix: v.MinFix,
+		MinFixSatellites: v.MinFixSatellites, MinHoldSatellites: v.MinHoldSatellites, MinDropSatellites: v.MinDropSatellites,
+		CodePhaseRatio: v.CodePhaseRatio, PhaseErrorM: v.PhaseErrorM,
+		PhaseErrorElevationM: v.PhaseErrorElevationM, PhaseErrorBaselineM: v.PhaseErrorBaselineM,
+		SatelliteClockStability: v.SatelliteClockStability, InitialBiasStdCycles: v.InitialBiasStdCycles, BiasProcessNoise: v.BiasProcessNoise,
+		RatioThreshold: v.RatioThreshold, MaxPositionVarianceM2: v.MaxPositionVarianceM2,
+		MinRatioThreshold: v.MinRatioThreshold, MaxRatioThreshold: v.MaxRatioThreshold,
+		AmbiguityElevationMaskRad: v.AmbiguityElevationMaskRad, HoldElevationMaskRad: v.HoldElevationMaskRad,
+		SlipThresholdM: v.SlipThresholdM, HoldVarianceCycles2: v.HoldVarianceCycles2, MaxAgeS: v.MaxAgeS,
+		MaxInnovationM: v.MaxInnovationM, Iterations: v.Iterations, BaseECEFM: v.BaseECEFM,
+		SolidEarthTide: v.SolidEarthTide, AntennaOffsetENUM: v.AntennaOffsetENUM, AntennaDeltaENUM: v.AntennaDeltaENUM,
+	}
+}
 
 // RelposObservation holds measurements on up to three carriers and the
 // satellite state at transmission. Zero denotes an absent measurement.
@@ -261,8 +281,23 @@ type RTKLIBRelpos struct {
 }
 
 // NewRTKLIBRelpos creates a filter for the configured baseline.
-func NewRTKLIBRelpos(options RelposOptions) (*RTKLIBRelpos, error) {
-	h, err := native.NewRTKLIBRelpos(native.RelposOptions(options))
+func NewRTKLIBRelpos(v RelposOptions) (*RTKLIBRelpos, error) {
+	h, err := native.NewRTKLIBRelpos(native.RelposOptions{
+		Mode: v.Mode, Dynamics: v.Dynamics, Frequencies: v.Frequencies, Systems: v.Systems,
+		ElevationMaskRad: v.ElevationMaskRad, AmbiguityMode: v.AmbiguityMode, GLONASSAmbiguityMode: v.GLONASSAmbiguityMode,
+		BeiDouAmbiguities: v.BeiDouAmbiguities, AmbiguityFilter: v.AmbiguityFilter,
+		MaxOutage: v.MaxOutage, MinLock: v.MinLock, MinFix: v.MinFix,
+		MinFixSatellites: v.MinFixSatellites, MinHoldSatellites: v.MinHoldSatellites, MinDropSatellites: v.MinDropSatellites,
+		CodePhaseRatio: v.CodePhaseRatio, PhaseErrorM: v.PhaseErrorM,
+		PhaseErrorElevationM: v.PhaseErrorElevationM, PhaseErrorBaselineM: v.PhaseErrorBaselineM,
+		SatelliteClockStability: v.SatelliteClockStability, InitialBiasStdCycles: v.InitialBiasStdCycles, BiasProcessNoise: v.BiasProcessNoise,
+		RatioThreshold: v.RatioThreshold, MaxPositionVarianceM2: v.MaxPositionVarianceM2,
+		MinRatioThreshold: v.MinRatioThreshold, MaxRatioThreshold: v.MaxRatioThreshold,
+		AmbiguityElevationMaskRad: v.AmbiguityElevationMaskRad, HoldElevationMaskRad: v.HoldElevationMaskRad,
+		SlipThresholdM: v.SlipThresholdM, HoldVarianceCycles2: v.HoldVarianceCycles2, MaxAgeS: v.MaxAgeS,
+		MaxInnovationM: v.MaxInnovationM, Iterations: v.Iterations, BaseECEFM: v.BaseECEFM,
+		SolidEarthTide: v.SolidEarthTide, AntennaOffsetENUM: v.AntennaOffsetENUM, AntennaDeltaENUM: v.AntennaDeltaENUM,
+	})
 	if err != nil {
 		return nil, publicError(err)
 	}

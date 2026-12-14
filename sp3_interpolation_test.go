@@ -7,6 +7,77 @@ import (
 	"testing"
 )
 
+func TestSP3RebuiltInterpolationFixture(t *testing.T) {
+	product := orbitalResource[*SP3](t)(LoadSP3(readPositioningFixture(t, "trimmed.sp3")))
+	const satellite = "G08"
+	const epoch = 646272123.5
+	position, clock, hasClock, err := product.ObservableState(satellite, epoch)
+	if err != nil || !hasClock {
+		t.Fatalf("parsed product state at %g has clock %t: %v", epoch, hasClock, err)
+	}
+	check := func(route string, gotPosition [3]float64, gotClock float64, gotHasClock bool) {
+		t.Helper()
+		if !gotHasClock {
+			t.Errorf("%s dropped the clock", route)
+		}
+		for axis, want := range position {
+			if math.Float64bits(gotPosition[axis]) != math.Float64bits(want) {
+				t.Errorf("%s position[%d] = %.17g, want %.17g", route, axis, gotPosition[axis], want)
+			}
+		}
+		if math.Float64bits(gotClock) != math.Float64bits(clock) {
+			t.Errorf("%s clock = %.17g, want %.17g", route, gotClock, clock)
+		}
+	}
+	values := orbitalResult[[]PreciseEphemerisSampleV2](t)(product.PreciseSamplesV2())
+	samples := orbitalResource[*PreciseEphemerisSamples](t)(BuildPreciseEphemerisSamplesV2(values))
+	interpolant := orbitalResource[*PreciseEphemerisInterpolant](t)(BuildPreciseEphemerisInterpolantV2(values))
+	for _, route := range []struct {
+		name  string
+		query func([]string, []float64) ([]ObservableStateRow, error)
+	}{{"rebuilt samples", samples.ObservableStates}, {"cached interpolant", interpolant.ObservableStates}} {
+		rows := orbitalResult[[]ObservableStateRow](t)(route.query([]string{satellite}, []float64{epoch}))
+		if len(rows) != 1 || rows[0].ElementStatus != ObservableStateValid {
+			t.Fatalf("%s returned %+v", route.name, rows)
+		}
+		check(route.name, rows[0].PositionECEFM, rows[0].ClockS, rows[0].HasClock)
+	}
+	data, _, err := product.ArtifactBytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	artifact, _, err := OpenPreciseInterpolantArtifact(data)
+	state := orbitalResource[*PreciseInterpolantArtifact](t)(artifact, err)
+	reopened := orbitalResult[SP3State](t)(state.State(satellite, epoch))
+	check("reopened store", reopened.PositionM, reopened.ClockS, reopened.HasClock)
+}
+
+func TestSP3ScalarInterpolationFixture(t *testing.T) {
+	fixture := readPositioningFixture(t, "GAP_G01_20201760000_15M.sp3")
+	product := orbitalResource[*SP3](t)(LoadSP3(fixture))
+	values := orbitalResult[[]PreciseEphemerisSample](t)(product.PreciseSamples())
+	samples := orbitalResource[*PreciseEphemerisSamples](t)(BuildPreciseEphemerisSamples(values))
+	interpolant := orbitalResource[*PreciseEphemerisInterpolant](t)(BuildPreciseEphemerisInterpolant(values))
+	for _, route := range []struct {
+		name  string
+		query func([]string, []float64) ([]ObservableStateRow, error)
+	}{{"samples", samples.ObservableStates}, {"interpolant", interpolant.ObservableStates}} {
+		t.Run(route.name, func(t *testing.T) {
+			rows := orbitalResult[[]ObservableStateRow](t)(route.query([]string{"G01"}, []float64{646260300}))
+			if len(rows) != 1 || rows[0].ElementStatus != ObservableStateValid {
+				t.Fatalf("gap query returned %+v", rows)
+			}
+			// Regression lock for the default interpolation after scalar epoch conversion.
+			want := [3]uint64{0xc17027d8deb41a4e, 0xc16b3800ea3baa94, 0xc16cdd464f736caa}
+			for axis, position := range rows[0].PositionECEFM {
+				if got := math.Float64bits(position); got != want[axis] {
+					t.Errorf("position[%d] bits = %#016x, want %#016x", axis, got, want[axis])
+				}
+			}
+		})
+	}
+}
+
 func TestSP3InterpolationPolicyFixture(t *testing.T) {
 	fixture := readPositioningFixture(t, "GAP_G01_20201760000_15M.sp3")
 	const holeMidpointJ2000S = 646260300.0
@@ -159,21 +230,22 @@ func TestSP3InterpolationPolicyFixture(t *testing.T) {
 	}
 
 	// 6. PreciseEphemerisSamples with options and GapThresholdFactor getter.
-	canonicalSamples, err := sp3Default.PreciseSamples()
+	// Tagged samples preserve the product's epochs for bitwise comparisons.
+	canonicalSamples, err := sp3Default.PreciseSamplesV2()
 	if err != nil {
-		t.Fatalf("sp3Default.PreciseSamples: %v", err)
+		t.Fatalf("sp3Default.PreciseSamplesV2: %v", err)
 	}
 	if len(canonicalSamples) == 0 {
 		t.Fatal("no canonical samples extracted")
 	}
 
-	if _, err := BuildPreciseEphemerisSamplesWithOptions(canonicalSamples, SP3InterpolationOptions{GapThresholdFactor: 1.0}); err == nil {
-		t.Fatal("BuildPreciseEphemerisSamplesWithOptions with factor 1.0 unexpectedly succeeded")
+	if _, err := BuildPreciseEphemerisSamplesV2(canonicalSamples, WithGapThresholdFactor(1.0)); err == nil {
+		t.Fatal("BuildPreciseEphemerisSamplesV2 with factor 1.0 unexpectedly succeeded")
 	}
 
-	samplesDef, err := BuildPreciseEphemerisSamples(canonicalSamples)
+	samplesDef, err := BuildPreciseEphemerisSamplesV2(canonicalSamples)
 	if err != nil {
-		t.Fatalf("BuildPreciseEphemerisSamples default: %v", err)
+		t.Fatalf("BuildPreciseEphemerisSamplesV2 default: %v", err)
 	}
 	t.Cleanup(func() { _ = samplesDef.Close() })
 	sDefFactor, err := samplesDef.GapThresholdFactor()
@@ -192,9 +264,9 @@ func TestSP3InterpolationPolicyFixture(t *testing.T) {
 	checkGap("samples", statesDef[0].PositionECEFM)
 
 	// Build samples with factor 13.0.
-	samplesWide, err := BuildPreciseEphemerisSamplesWithOptions(canonicalSamples, SP3InterpolationOptions{GapThresholdFactor: 13.0})
+	samplesWide, err := BuildPreciseEphemerisSamplesV2(canonicalSamples, WithGapThresholdFactor(13.0))
 	if err != nil {
-		t.Fatalf("BuildPreciseEphemerisSamplesWithOptions factor 13.0: %v", err)
+		t.Fatalf("BuildPreciseEphemerisSamplesV2 factor 13.0: %v", err)
 	}
 	t.Cleanup(func() { _ = samplesWide.Close() })
 	sWideFactor, err := samplesWide.GapThresholdFactor()
@@ -216,13 +288,13 @@ func TestSP3InterpolationPolicyFixture(t *testing.T) {
 	checkGap("wide samples", statesWide[0].PositionECEFM)
 
 	// 7. PreciseEphemerisInterpolant with options and GapThresholdFactor getter.
-	if _, err := BuildPreciseEphemerisInterpolantWithOptions(canonicalSamples, SP3InterpolationOptions{GapThresholdFactor: 1.0}); err == nil {
-		t.Fatal("BuildPreciseEphemerisInterpolantWithOptions factor 1.0 unexpectedly succeeded")
+	if _, err := BuildPreciseEphemerisInterpolantV2(canonicalSamples, WithGapThresholdFactor(1.0)); err == nil {
+		t.Fatal("BuildPreciseEphemerisInterpolantV2 factor 1.0 unexpectedly succeeded")
 	}
 
-	interpDef, err := BuildPreciseEphemerisInterpolant(canonicalSamples)
+	interpDef, err := BuildPreciseEphemerisInterpolantV2(canonicalSamples)
 	if err != nil {
-		t.Fatalf("BuildPreciseEphemerisInterpolant default: %v", err)
+		t.Fatalf("BuildPreciseEphemerisInterpolantV2 default: %v", err)
 	}
 	t.Cleanup(func() { _ = interpDef.Close() })
 	iDefFactor, err := interpDef.GapThresholdFactor()
@@ -240,9 +312,9 @@ func TestSP3InterpolationPolicyFixture(t *testing.T) {
 	orbitalEqual(t, wantStatus)(interpStatesDef[0].ElementStatus, nil)
 	checkGap("interpolant", interpStatesDef[0].PositionECEFM)
 
-	interpWide, err := BuildPreciseEphemerisInterpolantWithOptions(canonicalSamples, SP3InterpolationOptions{GapThresholdFactor: 13.0})
+	interpWide, err := BuildPreciseEphemerisInterpolantV2(canonicalSamples, WithGapThresholdFactor(13.0))
 	if err != nil {
-		t.Fatalf("BuildPreciseEphemerisInterpolantWithOptions factor 13.0: %v", err)
+		t.Fatalf("BuildPreciseEphemerisInterpolantV2 factor 13.0: %v", err)
 	}
 	t.Cleanup(func() { _ = interpWide.Close() })
 	iWideFactor, err := interpWide.GapThresholdFactor()

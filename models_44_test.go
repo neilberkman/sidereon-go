@@ -1,4 +1,4 @@
-//go:build cgo && sidereon_use_system_lib && sidereon_4_4 && ((darwin && (amd64 || arm64)) || (linux && (amd64 || arm64)) || (windows && amd64))
+//go:build cgo && ((darwin && (amd64 || arm64)) || (linux && (amd64 || arm64) && (sidereon_use_system_lib || (sidereon_linux_glibc && !sidereon_linux_musl) || (sidereon_linux_musl && !sidereon_linux_glibc))) || (windows && amd64))
 
 package sidereon
 
@@ -8,6 +8,23 @@ import (
 	"slices"
 	"testing"
 )
+
+func TestAutomaticIntegrationFixture(t *testing.T) {
+	fx := readReferenceFields(t, "fits_and_reduced_orbit")
+	want := referenceField[[][][]referenceFloat](t, fx, "automatic")
+	orbitalEqual(t, PropagationIntegratorAutomatic)(DefaultIntegratorOptions().Integrator, nil)
+	config := orbitalResult[PropagationConfig](t)(DefaultPropagationConfig())
+	config.ForceModel = PropagationForceModelTwoBody
+	config.PositionKm = [3]float64{7000, 0, 0}
+	config.VelocityKmPerS = [3]float64{0, 7.5, .5}
+	for i, kind := range []PropagationIntegrator{PropagationIntegratorDP54, PropagationIntegratorRK4} {
+		config.Integrator = kind
+		eph := orbitalResource[*Ephemeris](t)(PropagateStateWithMethod(config, IntegrationMethodAutomatic, []float64{300}, PropagationEnvironment{}, nil))
+		states := orbitalResult[[]CartesianState](t)(eph.States())
+		checkReferenceFloats(t, "position", states[0].PositionKm[:], want[i][0])
+		checkReferenceFloats(t, "velocity", states[0].VelocityKmPerS[:], want[i][1])
+	}
+}
 
 func requireModelError(t *testing.T, err error, family EngineErrorFamily, kind string) {
 	t.Helper()
@@ -234,5 +251,14 @@ func TestPPPFilterUpdateFixture(t *testing.T) {
 			t.Errorf("state = %v, covariance = %v, want the prior", state, covariance)
 		}
 		requireModelError(t, err, EngineErrorFamilyPPPFilter, "singular_innovation")
+	})
+	t.Run("negative posterior variance", func(t *testing.T) {
+		state, covariance := []float64{1}, []float64{1}
+		// P = 1, H = 1 and R = -0.5 give an invertible innovation variance
+		// of 0.5 and a posterior variance of -1.
+		err := PPPFilterUpdate(state, covariance, []float64{1}, []float64{1}, []float64{-0.5})
+		requireOrbitalError[*PPPFilterError](t, err, StatusSolve, "negative_posterior_variance", `{"state_index":0}`)
+		orbitalEqual(t, 1.0)(state[0], nil)
+		orbitalEqual(t, 1.0)(covariance[0], nil)
 	})
 }

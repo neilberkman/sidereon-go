@@ -54,7 +54,7 @@ type SP3InterpolationOptions struct {
 	// consecutive nodes are treated as a coverage gap. A non-positive value
 	// (<= 0.0) selects the engine default of 1.5. Values in (0.0, 1.0] or non-finite
 	// values are rejected by the engine with an invalid argument error.
-	// With the 4.4 system library, default interpolation can span missing
+	// Default interpolation can span missing
 	// epochs when all eleven orbit nodes are present. An explicit non-default
 	// factor restricts interpolation to contiguous arcs.
 	GapThresholdFactor float64

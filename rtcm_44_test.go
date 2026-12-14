@@ -1,4 +1,4 @@
-//go:build cgo && sidereon_use_system_lib && sidereon_4_4 && ((darwin && (amd64 || arm64)) || (linux && (amd64 || arm64)) || (windows && amd64))
+//go:build cgo && ((darwin && (amd64 || arm64)) || (linux && (amd64 || arm64) && (sidereon_use_system_lib || (sidereon_linux_glibc && !sidereon_linux_musl) || (sidereon_linux_musl && !sidereon_linux_glibc))) || (windows && amd64))
 
 package sidereon
 
@@ -36,6 +36,28 @@ func TestRTCMGLONASSBroadcastRecordFixture(t *testing.T) {
 		check(orbitalResult[GLONASSRecord](t)(messages.GLONASSBroadcastRecord(0, reception)), referenceField[referenceFields](t, tc, "frame_record"))
 		check(orbitalResult[GLONASSRecord](t)(eph.ToBroadcastRecord(reception)), referenceField[referenceFields](t, tc, "detached_record"))
 	}
+	t.Run("encoded field widths", func(t *testing.T) {
+		for _, tc := range []struct {
+			name, variant string
+			set           func(*RTCMGLONASSEphemeris)
+		}{
+			{"position", "GlonassSignMagnitudeOutOfRange", func(e *RTCMGLONASSEphemeris) { e.XN = 1 << 26 }},
+			{"clock bias", "GlonassSignMagnitudeOutOfRange", func(e *RTCMGLONASSEphemeris) { e.TauN = 1 << 21 }},
+			{"age", "GlonassUnsignedOutOfRange", func(e *RTCMGLONASSEphemeris) { e.EN = 1 << 5 }},
+			{"accuracy", "GlonassUnsignedOutOfRange", func(e *RTCMGLONASSEphemeris) { e.MFT = 1 << 4 }},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				bad := eph
+				tc.set(&bad)
+				_, err := bad.ToBroadcastRecord(646315218)
+				var typed *RTCMError
+				if !errors.As(err, &typed) || typed.Class != RTCMErrorClassConversion ||
+					!strings.Contains(string(typed.Payload), `"variant":"`+tc.variant+`"`) {
+					t.Fatalf("out-of-range %s conversion error = %v", tc.name, err)
+				}
+			})
+		}
+	})
 	eph.FrequencyChannel = 32
 	_, err := eph.ToBroadcastRecord(646315218)
 	var typed *RTCMError

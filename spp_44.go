@@ -1,4 +1,4 @@
-//go:build cgo && sidereon_use_system_lib && sidereon_4_4 && ((darwin && (amd64 || arm64)) || (linux && (amd64 || arm64)) || (windows && amd64))
+//go:build cgo && ((darwin && (amd64 || arm64)) || (linux && (amd64 || arm64) && (sidereon_use_system_lib || (sidereon_linux_glibc && !sidereon_linux_musl) || (sidereon_linux_musl && !sidereon_linux_glibc))) || (windows && amd64))
 
 package sidereon
 
@@ -35,7 +35,8 @@ type RTCMSPPEpochTime struct {
 
 // SPPInputsFromRTCMMSM assembles mapped MSM epochs using RINEX 3.05 signal
 // priorities. Different reference stations produce separate epochs even when
-// their raw epoch tags match.
+// their raw epoch tags match. UTC receive labels can include valid positive
+// leap seconds. Skipped labels return a RINEXSPPError.
 // Close the returned inputs after use.
 func SPPInputsFromRTCMMSM(messages *RTCMMessages, broadcast *BroadcastEphemeris, options *RINEXSPPOptionsV2, times []RTCMSPPEpochTime) (*RINEXSPPInputs, error) {
 	if messages == nil || messages.handle == nil || broadcast == nil || broadcast.handle == nil {

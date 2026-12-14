@@ -38,27 +38,10 @@ while IFS= read -r source; do
 done < <(find . -type f -name '*.go' ! -name '*_test.go' ! -path './.git/*' | LC_ALL=C sort) \
 	| sort -u >"$work/direct-all"
 
-# The system library extends the bundled ABI. Each additional declaration
-# needs a direct call, separate from the pinned archive map.
 cut -f1 "$work/direct-all" | sort -u >"$work/all-call-symbols"
-grep -oE 'sidereon_[A-Za-z0-9_]+[[:space:]]*\(' internal/native/include/sidereon_4_4.h \
-	| sed -E 's/[[:space:]]*\($//' | sort -u >"$work/system"
-system_count=$(awk 'END { print NR }' "$work/system")
-comm -12 "$work/header" "$work/system" >"$work/duplicates"
-if [[ "$system_count" -ne 25 || -s "$work/duplicates" ]]; then
-    printf 'ABI coverage: expected 25 additional system library declarations\n' >&2
-    sed 's/^/  duplicate /' "$work/duplicates" >&2
-    exit 1
-fi
-comm -23 "$work/system" "$work/all-call-symbols" >"$work/missing-system"
-if [[ -s "$work/missing-system" ]]; then
-    printf 'ABI coverage: missing 4.4 system library calls\n' >&2
-    sed 's/^/  /' "$work/missing-system" >&2
-    exit 1
-fi
 
 # Require local definitions for private inline bridge helpers.
-comm -13 "$work/header" "$work/all-call-symbols" | comm -23 - "$work/system" >"$work/private-calls"
+comm -13 "$work/header" "$work/all-call-symbols" >"$work/private-calls"
 printf '%s\n' sidereon_enter_c_thread sidereon_get_c_thread_depth sidereon_leave_c_thread | sort >"$work/private-expected"
 if ! cmp -s "$work/private-expected" "$work/private-calls"; then
     printf 'ABI coverage: unexpected production calls outside the vendored header\n' >&2
@@ -131,9 +114,9 @@ composed_count=$(wc -l <"$work/composed" | tr -d ' ')
 excluded_count=$(wc -l <"$work/excluded" | tr -d ' ')
 
 # Each public header declaration has exactly one reviewed disposition.
-[[ "$header_count" == 2784 ]] || {
-	printf 'ABI coverage: expected 2784 pinned header declarations, found %s\n' "$header_count" >&2
-    exit 1
+[[ "$header_count" == 2809 ]] || {
+	printf 'ABI coverage: expected 2809 pinned header declarations, found %s\n' "$header_count" >&2
+	exit 1
 }
 
 for left in direct composed excluded; do
@@ -166,7 +149,7 @@ sort -u "$work/dispositions" -o "$work/dispositions"
 pin=$(sed '/^[[:space:]]*#/d' internal/native/lib/sidereon-c.ref | tr -d '[:space:]')
 {
 	printf '# Current C ABI implementation map\n\n'
-	printf 'This map is generated from the vendored header and production cgo calls for pinned public `sidereon-c` commit `%s`. Run `./scripts/check-abi-coverage.sh` to prove that every declaration has exactly one disposition.\n\n' "$pin"
+	printf 'This map records the disposition of each C declaration in `sidereon-c` `%s`. Run `./scripts/check-abi-coverage.sh` to verify the inventory.\n\n' "$pin"
 	printf 'Summary: **%s total = %s direct + %s composed + %s excluded**. Direct rows name production cgo calls. Composed rows describe manually reviewed Go recipes and native replacements; this checker verifies declared entries and replacement call sites, not semantic equivalence. Private inline thread helpers are accounted for separately. This is C-symbol coverage; canonical Rust API coverage is a separate audit.\n\n' "$header_count" "$direct_count" "$composed_count" "$excluded_count"
 	printf '| # | C symbol | Disposition | Implementation proof |\n'
 	printf '|---:|---|---|---|\n'
@@ -184,4 +167,3 @@ fi
 
 printf 'ABI coverage: %s total; %s direct, %s composed, %s excluded; map exact\n' \
 	"$header_count" "$direct_count" "$composed_count" "$excluded_count"
-printf 'ABI coverage: %s additional 4.4 system library calls\n' "$system_count"
