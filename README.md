@@ -98,8 +98,7 @@ CGO_ENABLED=1 \
 ```
 
 The bundled archives and the default system library ABI are 4.3.0.
-For the 4.4 development API, link the 4.4 `libsidereon` built with core
-`acf40d9bde05cb7f02484c0178839f543071ef49` and use both build tags
+The 4.4 API requires a 4.4.0 `libsidereon` and both build tags
 `sidereon_use_system_lib,sidereon_4_4`.
 
 ### Native archive rebuilding
@@ -126,7 +125,8 @@ The low-level range-rate API predicts pseudorange rate and solves receiver
 velocity and clock drift, with optional robust reweighting.
 With the 4.4 system library, `PPPFilterUpdate` applies a linearized epoch to
 a state vector and its covariance in place. Supply column-major matrices.
-An error leaves both outputs unchanged.
+An error leaves both outputs unchanged. `PPPFilterError` reports a singular
+innovation covariance or a negative posterior variance through `errors.As`.
 
 SSR bias records, application reports, aggregate status, phase-continuity
 tokens, `SsrPppBiasOptions`, and `with_ssr_biases` are not yet exposed by the C
@@ -306,19 +306,40 @@ HARDISP by default. Use `OceanTideLoadingARG2` for the eleven constituents.
 `GeodesicDirectDetailed` and `GeodesicInverseDetailed` include the auxiliary
 arc, reduced length and both geodesic scales. `TryFindLeapSeconds` checks
 UTC coverage from 1960 onward. `UTCToTAIJD` and `TAIToUTCJD` preserve the
-order of the two parts of a `JulianDate`.
+order of the two parts of a `JulianDate`. All three report a
+`TimeCoverageError` for a date before 1960, out of range or not finite, and
+`TimeScalesFromUTC` refuses UTC before 1960.
 
 Single-point positioning uses SciPy's unbounded trust-region reflective
-formulation with Reference BLAS/LAPACK 3.12.1. In 4.4 the settled selection
-uses RTKLIB's weighted least-squares step. For Galileo, RINEX and RTCM MSM
-assembly default to GPS Klobuchar. To select NeQuick-G with the 4.4 system
+formulation with Reference BLAS/LAPACK 3.12.1. With the 4.4 system library
+the settled selection uses RTKLIB's weighted least-squares step. For
+Galileo, RINEX and RTCM MSM assembly default to GPS Klobuchar. To select NeQuick-G with the 4.4 system
 library, enable ionosphere correction and pass the `RINEXSPPOptionsV2` from
 `options.WithGalileoIonosphere(GalileoNeQuickG)` to `SolveSPPFromRINEXObsV2`,
 `SPPInputsFromRINEXObsV2` or `SPPInputsFromRTCMMSM`. Both explicit Galileo
 selections require the 4.4 system library. Each RTCM receive time must match
 its civil label in J2000 seconds. Assembled inputs retain the
 broadcast GAL coefficients for each applicable epoch. Inspect them with
-`GalileoNeQuick` or call `Solve` on the inputs.
+`GalileoNeQuick` or call `Solve` on the inputs. `RINEXSPPError` reports an
+epoch with a Galileo pseudorange and no GAL coefficients. With a 4.3 library
+an explicit selection returns `UnsupportedGalileoIonosphereError`, which
+matches `errors.ErrUnsupported`.
+
+```go
+// base is the RINEXSPPOptions used with SolveSPPFromRINEXObs.
+base.Ionosphere = true
+options := base.WithGalileoIonosphere(sidereon.GalileoNeQuickG)
+
+solutions, err := sidereon.SolveSPPFromRINEXObsV2(broadcast, obs, &options, true, nil)
+if errors.Is(err, errors.ErrUnsupported) {
+	// The linked library is 4.3: solve with the default Galileo model.
+	solutions, err = sidereon.SolveSPPFromRINEXObs(broadcast, obs, &base, true, nil)
+}
+if err != nil {
+	panic(err)
+}
+defer solutions.Close()
+```
 
 `GLONASSBroadcastRecord` converts an RTCM 1020 message to a GLONASS state
 vector using its GPST reception time. Use `ToBroadcastRecord` for detached
@@ -334,6 +355,35 @@ Inspect `Solution` for the fix status, `State` and `Covariance` for the
 float estimate, and `ValidSatellite` for carrier validity. Use
 `RTKLIBSatelliteNumber` and `RTKLIBSatelliteSystem` to convert between
 one-based indices and system/PRN pairs. Close the filter after use.
+An `Update` error leaves the filter unchanged. `RelposError` identifies a
+refused configuration or epoch through `errors.As`.
+
+```go
+options := sidereon.DefaultRelposOptions()
+options.BaseECEFM = baseECEFM
+options.Dynamics = false
+options.GLONASSAmbiguityMode = sidereon.RelposGLONASSOff
+
+filter, err := sidereon.NewRTKLIBRelpos(options)
+if err != nil {
+	panic(err)
+}
+defer filter.Close()
+
+// epochs is a []sidereon.RelposEpoch built with NewRelposEpoch.
+for _, epoch := range epochs {
+	if _, err := filter.Update(epoch); err != nil {
+		panic(err)
+	}
+	solution, err := filter.Solution()
+	if err != nil {
+		panic(err)
+	}
+	if solution.Status == sidereon.RelposStatusFixed {
+		println(solution.FixedState[0], solution.FixedState[1], solution.FixedState[2])
+	}
+}
+```
 
 `RunARAIM` uses MAAST 0.4 MHSS up to `ARAIMAllocation.MaxFaultOrder`.
 `ARAIMWithAlgorithm` also accepts `ARAIMAlgorithmAddFirstPass` and
