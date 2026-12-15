@@ -34,9 +34,11 @@ type SP3CoverageSpan struct {
 	LastJ2000             float64
 }
 type SP3CoverageGap struct {
-	HasAfterIndex, HasBeforeIndex bool
-	AfterIndex, BeforeIndex       int
-	MissingEpochs                 int
+	HasAfterIndex  bool
+	AfterIndex     int
+	HasBeforeIndex bool
+	BeforeIndex    int
+	MissingEpochs  int
 }
 type SP3Coverage struct {
 	Grid       SP3CoverageGrid

@@ -99,12 +99,14 @@ type EphemerisSourceState struct {
 	HasGroupDelay bool
 	GroupDelayS   float64
 	Degraded      bool
+	DegradeReason uint32
 }
 
 type TransmitEpochClock struct {
-	HasClock bool
-	ClockS   float64
-	Degraded bool
+	HasClock      bool
+	ClockS        float64
+	Degraded      bool
+	DegradeReason uint32
 }
 
 type ClockRelativity struct {

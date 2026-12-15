@@ -18,7 +18,11 @@ type SP3State struct {
 	OrbitPredicted bool
 }
 
-type SP3PredictionSummary struct{}
+type SP3PredictionSummary struct {
+	EpochCount             int
+	ObservedThroughPresent bool
+	ObservedThroughJ2000S  float64
+}
 
 type SP3 struct{}
 
@@ -42,24 +46,64 @@ type SPPObservation struct {
 }
 
 type SPPConfig struct {
-	Observations    []SPPObservation
-	TRxJ2000S       float64
-	TRxSecondOfDayS float64
-	DayOfYear       float64
-	InitialGuess    [4]float64
-	Ionosphere      bool
-	Troposphere     bool
-	WithGeodetic    bool
-	Models          NativeSPPModelOptions
+	Observations     []SPPObservation
+	TRxJ2000S        float64
+	TRxSecondOfDayS  float64
+	DayOfYear        float64
+	InitialGuess     [4]float64
+	Ionosphere       bool
+	Troposphere      bool
+	WithGeodetic     bool
+	KlobucharAlpha   [4]float64
+	KlobucharBeta    [4]float64
+	PressureHPA      float64
+	TemperatureK     float64
+	RelativeHumidity float64
+	Models           NativeSPPModelOptions
+	Validation       *NativeSolutionValidationOptions
 }
 
 type NativeSPPModelOptions struct {
 	QZSSClock, TroposphereModel uint32
 }
 
-type SPPGeometryQuality struct{}
-type SPPMetadata struct{}
-type SPPSolution struct{}
+type SPPGeometryQuality struct {
+	Tier                uint32
+	Redundancy          int32
+	Rank                int
+	ConditionNumber     float64
+	GDOP                float64
+	RAIMCheckable       bool
+	CovarianceValidated bool
+}
+type SPPMetadata struct {
+	Iterations          int
+	Converged           bool
+	Status              uint32
+	IonosphereApplied   bool
+	TroposphereApplied  bool
+	OuterIterations     int
+	HasFinalRobustScale bool
+	FinalRobustScaleM   float64
+	UsedCount           int
+	SystemCount         int
+	Redundancy          int64
+	RAIMCheckable       bool
+	GeometryQuality     SPPGeometryQuality
+}
+type SPPSolution struct {
+	RTKLIBSingleClockDOP   *Dop
+	PositionM              [3]float64
+	ReceiverClockS         float64
+	UsedSatelliteCount     int
+	UsedSatelliteIDs       []string
+	ResidualsM             []float64
+	PseudorangeVariancesM2 []float64
+	Weights                []float64
+	DOP                    *Dop
+	Geodetic               *Geodetic
+	Metadata               SPPMetadata
+}
 type SppSolutionHandle struct{}
 
 type StaticPositionEpochInput struct {
@@ -110,7 +154,22 @@ type StaticPositionOptionsInput struct {
 	Robust           NativeSPPRobustConfig
 	Models           NativeSPPModelOptions
 }
-type RtkRinexStaticBaselineConfig struct{}
+type RtkRinexStaticBaselineConfig struct {
+	BaseM                [3]float64
+	ArcOptions           RtkRinexArcOptions
+	ReferenceMode        uint32
+	ReferenceSatellite   string
+	ReferencePerSystem   []RtkArcReferenceEntry
+	Model                RtkMeasurementModel
+	BaselinePriorSigmaM  float64
+	AmbiguityPriorSigmaM float64
+	InitialBaselineM     [3]float64
+	UpdateOptions        RtkArcUpdateOptions
+	Preprocessing        RtkArcPreprocessing
+	FloatOptions         RtkFloatOptions
+	FixedOptions         RtkFixedOptions
+	ResidualOptions      RtkResidualValidationOptions
+}
 type StaticReferenceStationRinexConfigInput struct {
 	ReferencePositionM [3]float64
 	EnableCodeDGNSS    bool
@@ -118,16 +177,107 @@ type StaticReferenceStationRinexConfigInput struct {
 	WithGeodetic       bool
 	Carrier            RtkRinexStaticBaselineConfig
 }
-type StaticPositionClockBias struct{}
-type StaticPositionEpochInfluence struct{}
-type StaticPositionMetadata struct{}
-type StaticPositionResidual struct{}
-type StaticPositionRejectedSat struct{}
-type StaticPositionSatelliteBatchInfluence struct{}
-type StaticPositionSatelliteInfluence struct{}
-type StaticReferenceEpochDiagnostic struct{}
-type StaticReferenceStationMetadata struct{}
-type StaticReferenceModeReport struct{}
+type StaticPositionClockBias struct {
+	EpochIndex int
+	System     uint32
+	ClockS     float64
+}
+type StaticPositionEpochInfluence struct {
+	EpochIndex           int
+	OmittedMeasurements  int
+	Status               uint32
+	HasPositionDelta     bool
+	PositionDeltaM       [3]float64
+	PositionDeltaNormM   float64
+	HasResidualRMS       bool
+	ResidualRMSM         float64
+	MinRobustWeightRatio float64
+}
+type StaticPositionMetadata struct {
+	Iterations          int
+	OuterIterations     int
+	UsedMeasurements    int
+	Parameters          int
+	Converged           bool
+	HasFinalRobustScale bool
+	Status              uint32
+	FinalRobustScaleM   float64
+	Redundancy          int64
+	GeometryQuality     SPPGeometryQuality
+}
+type StaticPositionResidual struct {
+	EpochIndex        int
+	SatelliteID       string
+	ResidualM         float64
+	BaseWeight        float64
+	EffectiveWeight   float64
+	RobustWeightRatio float64
+}
+type StaticPositionRejectedSat struct {
+	SatelliteID string
+	Reason      uint32
+}
+type StaticPositionSatelliteBatchInfluence struct {
+	SatelliteID          string
+	OmittedMeasurements  int
+	Status               uint32
+	HasPositionDelta     bool
+	PositionDeltaM       [3]float64
+	PositionDeltaNormM   float64
+	HasResidualRMS       bool
+	ResidualRMSM         float64
+	MinRobustWeightRatio float64
+}
+type StaticPositionSatelliteInfluence struct {
+	EpochIndex         int
+	SatelliteID        string
+	Status             uint32
+	HasPositionDelta   bool
+	PositionDeltaM     [3]float64
+	PositionDeltaNormM float64
+	HasResidualRMS     bool
+	ResidualRMSM       float64
+	ResidualM          float64
+	BaseWeight         float64
+	EffectiveWeight    float64
+	RobustWeightRatio  float64
+}
+type StaticReferenceEpochDiagnostic struct {
+	Mode                   int
+	EpochIndex             int
+	UsedSatelliteCount     int
+	RejectedSatelliteCount int
+	HasCodeResidualRMS     bool
+	HasPhaseResidualRMS    bool
+	HasResidualRMS         bool
+	CodeResidualRMSM       float64
+	PhaseResidualRMSM      float64
+	ResidualRMSM           float64
+}
+type StaticReferenceStationMetadata struct {
+	Mode                   uint32
+	FixStatus              uint32
+	HasGeodetic            bool
+	Geodetic               Geodetic
+	BaselineM              float64
+	HasCodeSolution        bool
+	HasCarrierSolution     bool
+	DiagnosticCount        int
+	ModeReportCount        int
+	CarrierIntegerStatus   uint32
+	HasCarrierIntegerRatio bool
+	CarrierIntegerRatio    float64
+	CodeDiagnosticCount    int
+	CarrierDiagnosticCount int
+}
+type StaticReferenceModeReport struct {
+	Mode             uint32
+	Status           uint32
+	UsedEpochs       int
+	SkippedEpochs    int
+	UsedMeasurements int
+	HasError         bool
+}
 type StaticPositionSolution struct{}
 type NativeSPPRejectedSatelliteV2 struct {
 	SatelliteID    string
@@ -220,11 +370,26 @@ func (s *StaticReferenceStationSolution) ModeReports() ([]StaticReferenceModeRep
 func (*SP3) Solve(SPPConfig) (SPPSolution, error) { return SPPSolution{}, unavailable() }
 
 type TLEMetadata struct {
-	CatalogNumber, Classification, InternationalDesignator       string
-	EpochYear, EphemerisType, ElementSetNumber, RevolutionNumber int
-	EpochDayOfYear, InclinationDeg, RAANDeg, Eccentricity        float64
-	ArgumentOfPerigeeDeg, MeanAnomalyDeg, MeanMotionRevPerDay    float64
-	MeanMotionDot, MeanMotionDoubleDot, BStar                    float64
+	CatalogNumber           string
+	Classification          string
+	InternationalDesignator string
+	EpochYear               int
+	EpochDayOfYear          float64
+	InclinationDeg          float64
+	RAANDeg                 float64
+	Eccentricity            float64
+	ArgumentOfPerigeeDeg    float64
+	MeanAnomalyDeg          float64
+	MeanMotionRevPerDay     float64
+	MeanMotionDot           float64
+	MeanMotionDoubleDot     float64
+	BStar                   float64
+	HasEphemerisType        bool
+	EphemerisType           int
+	HasElementSetNumber     bool
+	ElementSetNumber        int
+	HasRevolutionNumber     bool
+	RevolutionNumber        int
 }
 type TLELines struct{ Line1, Line2 string }
 type TEMEState struct {

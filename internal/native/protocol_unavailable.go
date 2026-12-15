@@ -162,19 +162,24 @@ type NativeStatedNavFields struct {
 	Orbit7Field4           float64
 }
 type NativeBroadcastRecord struct {
-	SatelliteID                        string
-	Message, Issue, IssueMessage, Week uint32
-	HasIssue                           bool
-	Toe, Toc                           NativeGnssWeekTow
-	Elements                           NativeKeplerianElements
-	Clock                              NativeClockPolynomial
-	GroupDelays                        NativeBroadcastGroupDelays
-	CNAV                               NativeBroadcastCNAV
-	SVHealth, SVAccuracyM              float64
-	HasSVAccuracyM                     bool
-	HasFitInterval                     bool
-	FitIntervalS                       float64
-	Stated                             NativeStatedNavFields
+	SatelliteID    string
+	Message        uint32
+	HasIssue       bool
+	Issue          uint32
+	IssueMessage   uint32
+	Week           uint32
+	Toe            NativeGnssWeekTow
+	Toc            NativeGnssWeekTow
+	Elements       NativeKeplerianElements
+	Clock          NativeClockPolynomial
+	GroupDelays    NativeBroadcastGroupDelays
+	CNAV           NativeBroadcastCNAV
+	SVHealth       float64
+	HasSVAccuracyM bool
+	SVAccuracyM    float64
+	HasFitInterval bool
+	FitIntervalS   float64
+	Stated         NativeStatedNavFields
 }
 type NativeBroadcastRecordInfo struct {
 	SatelliteID       string

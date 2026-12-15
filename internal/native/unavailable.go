@@ -2,7 +2,10 @@
 
 package native
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 // This build is intentionally link-free. Use cgo and, on Linux, select one of
 // sidereon_linux_glibc or sidereon_linux_musl. Use sidereon_use_system_lib
@@ -22,6 +25,7 @@ type StatusError struct {
 	Code            int
 	Text            string
 	Detail          string
+	QualityKind     uint32
 	Engine          *EngineError
 	SP3             *SP3Error
 	TerrainDatum    *TerrainDatumError
@@ -122,9 +126,11 @@ type Version struct {
 
 func LibraryVersion() Version { return Version{} }
 
-func unavailable() error {
-	return errors.New("sidereon: this platform or build configuration requires cgo and a supported native ABI selection")
-}
+// errUnavailableBuild keeps the build-selection advice and matches
+// ErrUnavailable through errors.Is.
+var errUnavailableBuild = fmt.Errorf("%w: this platform or build configuration requires cgo and a supported native ABI selection", ErrUnavailable)
+
+func unavailable() error { return errUnavailableBuild }
 
 func SecondOfDay(int, int, float64) (float64, error)              { return 0, unavailable() }
 func DayOfYear(int, int, int, int, int, float64) (float64, error) { return 0, unavailable() }

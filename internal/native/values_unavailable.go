@@ -292,3 +292,5 @@ func ITRSToGCRS([3]float64, TimeScales) ([3]float64, error) {
 func GCRSToTopocentric([3]float64, float64, float64, float64, TimeScales, bool) ([3]float64, error) {
 	return [3]float64{}, unavailableValue()
 }
+
+type matrix3 [3][3]float64
