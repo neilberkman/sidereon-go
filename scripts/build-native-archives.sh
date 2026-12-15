@@ -369,6 +369,9 @@ build_one() {
   (
     export RUSTUP_HOME="$std_home" RUSTC="$STD_SYSROOT/bin/rustc" RUSTC_BOOTSTRAP=1
     export CARGO_PROFILE_RELEASE_LTO=off
+    # One codegen unit per crate: each unit otherwise carries its own copies of generic code, and the
+    # seven archives must fit the Go module proxy's 500 MiB limit. Float semantics do not depend on it.
+    export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
     export RUSTFLAGS="$RUSTFLAGS -C embed-bitcode=no -C lto=off --remap-path-prefix=$STD_SYSROOT=__rust_sysroot__"
     if [[ "$mode" == "zig" ]]; then
       "$STD_SYSROOT/bin/cargo" zigbuild -Z build-std=std,panic_unwind \
@@ -412,6 +415,7 @@ render_manifest() {
     printf '# standard_library=source:std,panic_unwind\n'
     printf '# embed_bitcode=no\n'
     printf '# lto=off\n'
+    printf '# codegen_units=1\n'
     printf '# cargo=%s\n' "$cargo_version"
     printf '# rustc=%s\n' "$rustc_version"
     printf '# cargo_zigbuild=%s\n' "$cargo_zigbuild_version"
