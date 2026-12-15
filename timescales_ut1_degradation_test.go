@@ -16,16 +16,14 @@ func TestUT1DegradationSurvivesTimeScaleAndFrameRoutes(t *testing.T) {
 		{name: "before coverage", date: CivilDateTime{Year: 1900, Month: 1, Day: 1}, want: 1, reason: "before_coverage"},
 		{name: "after coverage", date: CivilDateTime{Year: 2500, Month: 1, Day: 1}, want: 2, reason: "after_coverage"},
 	}
-	if core44 {
-		_, err := TimeScalesFromUTC(tests[0].date)
-		var status *StatusError
-		if !errors.As(err, &status) || status.Code != StatusInvalidArgument ||
-			!strings.Contains(status.Detail, "leap_seconds: OutOfRange") {
-			t.Fatalf("pre-1960 UTC = %v", err)
-		}
-		// UTC exists in 1961, before the start of the UT1 table.
-		tests[0].date.Year = 1961
+	_, err := TimeScalesFromUTC(tests[0].date)
+	var status *StatusError
+	if !errors.As(err, &status) || status.Code != StatusInvalidArgument ||
+		!strings.Contains(status.Detail, "leap_seconds: OutOfRange") {
+		t.Fatalf("pre-1960 UTC = %v", err)
 	}
+	// UTC exists in 1961, before the start of the UT1 table.
+	tests[0].date.Year = 1961
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			scales, err := TimeScalesFromUTC(test.date)

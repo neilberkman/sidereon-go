@@ -1,6 +1,3 @@
 package sidereon
 
-const (
-	core44            = true
-	orbitalFixtureDir = "orbital/4.4/"
-)
+const orbitalFixtureDir = "orbital/4.4/"

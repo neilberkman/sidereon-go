@@ -659,17 +659,13 @@ func TestObservablesRoutesWithCommittedProducts(t *testing.T) {
 	if !hasG08 {
 		t.Fatal("SP3 fixture lost G08 used by the original public regression")
 	}
-	var receiver ECEF
-	var products referenceFields
-	if core44 {
-		products = readReferenceFile(t, "products.json")
-		xyz := decodeReferenceVector(t, products, "receiver")
-		receiver = ECEF{X: xyz[0], Y: xyz[1], Z: xyz[2]}
-		_, err := broadcast.PredictObservables(records[0].SatelliteID, ECEF{}, broadcastEpoch, nil)
-		var status *StatusError
-		if !errors.As(err, &status) || status.Code != StatusInvalidArgument {
-			t.Fatalf("undefined receiver frame error = %v", err)
-		}
+	products := readReferenceFile(t, "products.json")
+	xyz := decodeReferenceVector(t, products, "receiver")
+	receiver := ECEF{X: xyz[0], Y: xyz[1], Z: xyz[2]}
+	_, err = broadcast.PredictObservables(records[0].SatelliteID, ECEF{}, broadcastEpoch, nil)
+	var status *StatusError
+	if !errors.As(err, &status) || status.Code != StatusInvalidArgument {
+		t.Fatalf("undefined receiver frame error = %v", err)
 	}
 	sp3Rows, err := sp3.EmissionMediaBatch([]string{"G08"}, []float64{legacySP3Query}, receiver, nil)
 	if err != nil || len(sp3Rows) != 1 {
@@ -738,23 +734,16 @@ func TestObservablesRoutesWithCommittedProducts(t *testing.T) {
 			t.Fatalf("%s bits = %016x, want %016x", label, bits, expected)
 		}
 	}
-	assertMedia := func(label string, row EmissionMediaRow, expected [4]uint64) {
+	assertMedia := func(label string, row EmissionMediaRow) {
 		t.Helper()
 		if !row.HasPosition || !row.HasClock || !row.HasIonosphereSlantDelay || !row.HasTroposphereDelay || row.Status != EmissionMediaValid || row.ResultStatus != StatusOK {
 			t.Fatalf("%s presence/status = %+v", label, row)
 		}
-		if core44 {
-			checkReferenceFloats(t, label, []float64{row.PositionECEFM[0], row.PositionECEFM[1], row.PositionECEFM[2], row.ClockS},
-				referenceField[[]referenceFloat](t, products, label))
-			return
-		}
-		for index := range row.PositionECEFM {
-			assertBits(label+" position", row.PositionECEFM[index], expected[index])
-		}
-		assertBits(label+" clock", row.ClockS, expected[3])
+		checkReferenceFloats(t, label, []float64{row.PositionECEFM[0], row.PositionECEFM[1], row.PositionECEFM[2], row.ClockS},
+			referenceField[[]referenceFloat](t, products, label))
 	}
-	assertMedia("sp3", sp3Rows[0], [4]uint64{0x415b0f8f0f9db22d, 0xc17540ec987ef9db, 0x41678ed0e05a1cac, 0xbf0442e1be8b9d32})
-	assertMedia("broadcast", broadcastRows[0], [4]uint64{0x4174e5f16a0c82aa, 0x41812ab508561eea, 0xc12c036525890f14, 0xbf40e3fbdd7beaad})
+	assertMedia("sp3", sp3Rows[0])
+	assertMedia("broadcast", broadcastRows[0])
 	if sample[0].SatelliteID != records[0].SatelliteID || sample[0].Status != EphemerisSampleValid || !sample[0].HasPosition || !sample[0].HasClock || sample[1].Status != EphemerisSampleValid || !sample[1].HasPosition || !sample[1].HasClock {
 		t.Fatalf("sample presence/status = %+v", sample)
 	}
@@ -784,31 +773,13 @@ func TestObservablesRoutesWithCommittedProducts(t *testing.T) {
 	if !predicted.HasSatelliteClock || predicted != batch[0] || !accepted[0] {
 		t.Fatalf("predicted/batch = %+v, %+v, accepted=%v", predicted, batch[0], accepted)
 	}
-	if core44 {
-		orbitalEqual(t, referenceField[int64](t, products, "transmit_offset_us"))(predicted.TransmitOffsetUS, nil)
-		checkReferenceFloats(t, "prediction", []float64{predicted.GeometricRangeM, predicted.RangeRateMPerS, predicted.DopplerHz,
-			predicted.SatelliteClockS, predicted.ElevationDeg, predicted.AzimuthDeg, predicted.TransmitTimeJ2000S},
-			referenceField[[]referenceFloat](t, products, "prediction"))
-		checkReferenceVector(t, products, "los", predicted.LOSUnit)
-		checkReferenceVector(t, products, "position", predicted.SatellitePositionECEFM)
-		checkReferenceVector(t, products, "velocity", predicted.SatelliteVelocityMPerS)
-		return
-	}
-	orbitalEqual(t, int64(140618))(predicted.TransmitOffsetUS, nil)
-	for index, value := range []float64{predicted.GeometricRangeM, predicted.RangeRateMPerS, predicted.DopplerHz, predicted.SatelliteClockS, predicted.ElevationDeg, predicted.AzimuthDeg, predicted.TransmitTimeJ2000S} {
-		assertBits(fmt.Sprintf("predicted scalar[%d]", index), value, [...]uint64{0x41841a04123953f0, 0xbff1252865173d62, 0x4016864b831a3d43, 0xbf40e3fbd84ba469, 0x403f5203b2874418, 0x4056dd79f47ba28e, 0x41c342f04fee003c}[index])
-	}
-	for index, expected := range [][3]uint64{{0x3fe0a26383e1be54, 0x3feb53f08a085920, 0xbf964c12613259cb}, {0x4174e608821ba771, 0x41812aae03c39c3e, 0xc12c035843c6f304}} {
-		for coordinate := range expected {
-			var actual float64
-			if index == 0 {
-				actual = predicted.LOSUnit[coordinate]
-			} else {
-				actual = predicted.SatellitePositionECEFM[coordinate]
-			}
-			assertBits(fmt.Sprintf("predicted vector[%d]", coordinate), actual, expected[coordinate])
-		}
-	}
+	orbitalEqual(t, referenceField[int64](t, products, "transmit_offset_us"))(predicted.TransmitOffsetUS, nil)
+	checkReferenceFloats(t, "prediction", []float64{predicted.GeometricRangeM, predicted.RangeRateMPerS, predicted.DopplerHz,
+		predicted.SatelliteClockS, predicted.ElevationDeg, predicted.AzimuthDeg, predicted.TransmitTimeJ2000S},
+		referenceField[[]referenceFloat](t, products, "prediction"))
+	checkReferenceVector(t, products, "los", predicted.LOSUnit)
+	checkReferenceVector(t, products, "position", predicted.SatellitePositionECEFM)
+	checkReferenceVector(t, products, "velocity", predicted.SatelliteVelocityMPerS)
 }
 
 func TestRTCMFrameRoundTripAndDiagnostics(t *testing.T) {
