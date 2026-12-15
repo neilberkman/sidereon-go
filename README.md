@@ -26,7 +26,10 @@ Xcode Command Line Tools. On Linux, install GCC or Clang and the development
 headers for the selected libc. On Windows, use the GNU toolchain; the MSVC
 ABI is not a supported target for the bundled library. A build with
 `CGO_ENABLED=0` compiles, but every call that needs the native engine returns
-an error reporting that the native backend is unavailable.
+an error reporting that the native backend is unavailable. A call without an
+error result, such as `TDBFromTTJ2000Seconds` or `DefaultRelposOptions`,
+panics with that error instead of returning a value. `LibraryVersion` returns
+the zero `Version`.
 
 Install a released version with `go get` and cgo enabled (a branch or commit
 reference such as `@main` works the same way):
