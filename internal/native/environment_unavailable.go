@@ -412,7 +412,7 @@ type AtmosphereOutput struct {
 	TemperatureK float64
 }
 
-func AtmosphereInputDefault() AtmosphereInput { return AtmosphereInput{} }
+func AtmosphereInputDefault() AtmosphereInput { panic(unavailable()) }
 func AtmosphereNRLMSISE00(AtmosphereInput) (AtmosphereOutput, error) {
 	return AtmosphereOutput{}, unavailable()
 }

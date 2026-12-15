@@ -56,7 +56,7 @@ func BrouwerLyddanePropagatorPropagate(_ *BrouwerLyddanePropagator, _ float64) (
 	return CartesianState{}, ErrUnavailable
 }
 
-func CircularElementsEccentricity(_ CircularElements) float64 { return 0 }
+func CircularElementsEccentricity(_ CircularElements) float64 { panic(unavailable()) }
 
 func CircularElementsFromCartesian(_ AnalyticCartesian, _ float64) (CircularElements, error) {
 	return CircularElements{}, ErrUnavailable
@@ -106,17 +106,13 @@ func EcksteinHechlerPropagatorPropagate(_ *EcksteinHechlerPropagator, _ float64)
 	return CartesianState{}, ErrUnavailable
 }
 
-func MeanConversionOptionsBrouwerLyddaneDefault() MeanConversionOptions {
-	return MeanConversionOptions{}
-}
+func MeanConversionOptionsBrouwerLyddaneDefault() MeanConversionOptions { panic(unavailable()) }
 
-func MeanConversionOptionsEcksteinHechlerDefault() MeanConversionOptions {
-	return MeanConversionOptions{}
-}
+func MeanConversionOptionsEcksteinHechlerDefault() MeanConversionOptions { panic(unavailable()) }
 
-func ZonalHarmonicsDefault() ZonalHarmonics { return ZonalHarmonics{} }
+func ZonalHarmonicsDefault() ZonalHarmonics { panic(unavailable()) }
 
-func ZonalHarmonicsEarth() ZonalHarmonics { return ZonalHarmonics{} }
+func ZonalHarmonicsEarth() ZonalHarmonics { panic(unavailable()) }
 
 func ComputeBrouwerLyddaneMeanElementsWithOrekitTerms(_ AnalyticCartesian, _ ZonalHarmonics, _ MeanConversionOptions) (BrouwerLyddaneMeanElements, error) {
 	return BrouwerLyddaneMeanElements{}, ErrUnavailable

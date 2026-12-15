@@ -52,7 +52,7 @@ func StationTideDisplacement([3]float64, NativeStationTideEpoch, NativeStationTi
 func StationTideDisplacementBatch([3]float64, []NativeStationTideEpoch, NativeStationTideOptions) ([]NativeStationTideBatchRow, error) {
 	return nil, unavailable()
 }
-func StationTideConstantsDefault() uint32 { return StationTideConstantsConventions }
+func StationTideConstantsDefault() uint32 { panic(unavailable()) }
 func SolidEarthTideWithConstants([3]float64, int32, int32, int32, float64, [3]float64, [3]float64, uint32) ([3]float64, error) {
 	return [3]float64{}, unavailable()
 }

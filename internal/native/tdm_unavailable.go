@@ -85,24 +85,12 @@ const (
 	TDMLeniencyForgive                = uint32(1)
 )
 
-func TDMPolicyDefault() TDMPolicy {
-	return TDMPolicy{}
-}
-func TDMPolicyStrict() TDMPolicy {
-	return TDMPolicy{}
-}
-func TDMPolicyLenient() TDMPolicy {
-	return TDMPolicy{}
-}
-func TDMWritePolicyDefault() TDMWritePolicy {
-	return TDMWritePolicy{}
-}
-func TDMWritePolicyStrict() TDMWritePolicy {
-	return TDMWritePolicy{}
-}
-func TDMWritePolicyLenient() TDMWritePolicy {
-	return TDMWritePolicy{}
-}
+func TDMPolicyDefault() TDMPolicy           { panic(unavailable()) }
+func TDMPolicyStrict() TDMPolicy            { panic(unavailable()) }
+func TDMPolicyLenient() TDMPolicy           { panic(unavailable()) }
+func TDMWritePolicyDefault() TDMWritePolicy { panic(unavailable()) }
+func TDMWritePolicyStrict() TDMWritePolicy  { panic(unavailable()) }
+func TDMWritePolicyLenient() TDMWritePolicy { panic(unavailable()) }
 func CreateTDMFull(string) (*TDMFull, error) {
 	return nil, unavailable()
 }

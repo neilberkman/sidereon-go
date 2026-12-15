@@ -40,9 +40,9 @@ func ReadOrbitParameterFitSummary(_ *OrbitParameterFit) (OrbitParameterFitSummar
 
 func StateParameterName(_ uint64) (string, error) { return "", ErrUnavailable }
 
-func StateParameterNameCount() uint64 { return 0 }
+func StateParameterNameCount() uint64 { panic(unavailable()) }
 
-func OrbitParameterFitOptionsDefault() OrbitParameterFitOptions { return OrbitParameterFitOptions{} }
+func OrbitParameterFitOptionsDefault() OrbitParameterFitOptions { panic(unavailable()) }
 func FitInertialOrbitParameters([]InertialPositionSample, string, *CartesianState, OrbitParameterFitOptions, *bool) (*OrbitParameterFit, error) {
 	return nil, ErrUnavailable
 }
@@ -54,9 +54,9 @@ func OrbitParameterFitForceParameterAt(*OrbitParameterFit, uint64) (EstimatedFor
 	return EstimatedForceParameter{}, ErrUnavailable
 }
 
-func DefaultNormalizedQROptions() NormalizedQROptions                 { return NormalizedQROptions{} }
+func DefaultNormalizedQROptions() NormalizedQROptions                 { panic(unavailable()) }
 func NormalizedQROptionsEqual(_, _ NormalizedQROptions) (bool, error) { return false, ErrUnavailable }
-func DefaultOrbitParameterEstimator() OrbitParameterEstimator         { return OrbitParameterEstimator{} }
+func DefaultOrbitParameterEstimator() OrbitParameterEstimator         { panic(unavailable()) }
 func OrbitParameterEstimatorEqual(_, _ OrbitParameterEstimator) (bool, error) {
 	return false, ErrUnavailable
 }

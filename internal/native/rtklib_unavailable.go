@@ -16,7 +16,7 @@ func SP3PositionRTKLIB(_ *SP3, _ string, _ RTKLIBEpoch) (SP3State, error) {
 func SP3TransmitStateRTKLIB(_ *SP3, _ string, _ RTKLIBEpoch, _ float64) (RTKLIBEpoch, SP3State, error) {
 	return RTKLIBEpoch{}, SP3State{}, ErrUnavailable
 }
-func DefaultRTKLIBSPPOptions() RTKLIBSPPOptions { return RTKLIBSPPOptions{} }
+func DefaultRTKLIBSPPOptions() RTKLIBSPPOptions { panic(unavailable()) }
 func SolveRTKLIB(_ *BroadcastEphemeris, _ RTKLIBSPPInputs, _ RTKLIBEpoch, _ *RTKLIBSPPOptions) (RTKLIBSPPSolution, error) {
 	return RTKLIBSPPSolution{}, ErrUnavailable
 }

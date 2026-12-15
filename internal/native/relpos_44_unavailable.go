@@ -67,9 +67,7 @@ type RelposSolution struct {
 
 type RTKLIBRelpos struct{}
 
-func DefaultRelposOptions() RelposOptions {
-	return RelposOptions{}
-}
+func DefaultRelposOptions() RelposOptions { panic(unavailable()) }
 func RTKLIBSatelliteNumber(uint32, uint16) (uint64, error) {
 	return 0, unavailable()
 }

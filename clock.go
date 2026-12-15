@@ -210,9 +210,11 @@ type AllanInput struct {
 
 // NewAllanInput combines a series, sample interval, and copied options.
 func NewAllanInput(series AllanSeries, tau0S float64, options *AllanOptions) AllanInput {
-	value, _ := DefaultAllanOptions()
+	value, err := DefaultAllanOptions()
 	if options != nil {
 		value = AllanOptions{Estimators: options.Estimators, TauGrid: TauGrid{Kind: options.TauGrid.Kind, AveragingFactors: append([]int(nil), options.TauGrid.AveragingFactors...)}, GapPolicy: options.GapPolicy}
+	} else {
+		panicIfBackendUnavailable(err)
 	}
 	return AllanInput{Series: series, Tau0S: tau0S, Options: value}
 }

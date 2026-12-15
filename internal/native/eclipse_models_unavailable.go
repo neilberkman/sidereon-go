@@ -34,4 +34,4 @@ func EclipseStatusWithMoon(_ [3]float64, _ [3]float64, _ [3]float64) (uint32, er
 	return 0, ErrUnavailable
 }
 
-func IAU2015SolarRadiusKm() float64 { return 0 }
+func IAU2015SolarRadiusKm() float64 { panic(unavailable()) }
