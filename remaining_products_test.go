@@ -1,7 +1,9 @@
 package sidereon
 
 import (
+	"encoding/binary"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -85,6 +87,48 @@ func TestPreciseInterpolantArtifactRoundTripAndCloseRace(t *testing.T) {
 		t.Fatal(err)
 	}
 	wg.Wait()
+}
+
+// TestSP3ArtifactStoreVersion locks the store format that ArtifactBytes
+// writes. Sidereon core 4.4.0 starts each store with the magic PEMAP001 and
+// a little-endian u16 version at byte 8. Parsed products get version 3
+// (STORE_VERSION_PRODUCT), or version 6 (STORE_VERSION_CIVIL_GRID) when the
+// time scale uses civil leap labels, as UTC and GLONASS time do
+// (sp3/interpolant_store.rs and sp3/rtklib.rs). Readers before 4.4.0 open
+// only versions 1 and 2, so a new version needs a changelog entry.
+func TestSP3ArtifactStoreVersion(t *testing.T) {
+	data, err := os.ReadFile("testdata/trimmed.sp3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const gpsHeader = "cc GPS ccc"
+	if n := strings.Count(string(data), gpsHeader); n != 1 {
+		t.Fatalf("fixture has %d %q time system fields, want 1", n, gpsHeader)
+	}
+	for _, test := range []struct {
+		timeSystem string
+		version    uint16
+	}{{"GPS", 3}, {"UTC", 6}, {"GLO", 6}} {
+		t.Run(test.timeSystem, func(t *testing.T) {
+			product := strings.Replace(string(data), gpsHeader, "cc "+test.timeSystem+" ccc", 1)
+			sp3 := orbitalResource[*SP3](t)(LoadSP3([]byte(product)))
+			store, kind, err := sp3.ArtifactBytes()
+			if err != nil {
+				t.Fatalf("artifact error kind=%d: %v", kind, err)
+			}
+			if len(store) < 10 || string(store[:8]) != "PEMAP001" {
+				t.Fatalf("store header = %q", store[:min(len(store), 10)])
+			}
+			if got := binary.LittleEndian.Uint16(store[8:10]); got != test.version {
+				t.Fatalf("store version = %d, want %d", got, test.version)
+			}
+			artifact, kind, err := OpenPreciseInterpolantArtifact(store)
+			if err != nil {
+				t.Fatalf("reopen error kind=%d: %v", kind, err)
+			}
+			closeAfterTest(t, artifact)
+		})
+	}
 }
 
 func TestPreciseSamplesRejectInvalidShapes(t *testing.T) {
