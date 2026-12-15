@@ -2,7 +2,7 @@
 
 This map records the disposition of each C declaration in `sidereon-c` `v4.4.0`. Run `./scripts/check-abi-coverage.sh` to verify the inventory.
 
-Summary: **2809 total = 2598 direct + 49 composed + 162 excluded**. Direct rows name production cgo calls. Composed rows describe manually reviewed Go recipes and native replacements; this checker verifies declared entries and replacement call sites, not semantic equivalence. Private inline thread helpers are accounted for separately. This is C-symbol coverage; canonical Rust API coverage is a separate audit.
+Summary: **2809 total = 2723 direct + 49 composed + 37 excluded**. Direct rows name production cgo calls. Composed rows describe manually reviewed Go recipes and native replacements; this checker verifies declared entries and replacement call sites, not semantic equivalence. Private inline thread helpers are accounted for separately. This is C-symbol coverage; canonical Rust API coverage is a separate audit.
 
 | # | C symbol | Disposition | Implementation proof |
 |---:|---|---|---|
@@ -1317,7 +1317,7 @@ Summary: **2809 total = 2598 direct + 49 composed + 162 excluded**. Direct rows 
 | 1309 | `sidereon_ppp_auto_init_options_equal` | direct | `internal/native/ppp_value_equal_cgo.go` contains the production cgo call. |
 | 1310 | `sidereon_ppp_auto_init_options_init` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
 | 1311 | `sidereon_ppp_auto_init_strategy_default` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
-| 1312 | `sidereon_ppp_correct_kinematic_state` | excluded | Not exposed in the Go API. |
+| 1312 | `sidereon_ppp_correct_kinematic_state` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
 | 1313 | `sidereon_ppp_correction_lookup_code_bias` | direct | `internal/native/ppp_lookup_cgo.go` contains the production cgo call. |
 | 1314 | `sidereon_ppp_correction_lookup_default` | direct | `internal/native/ppp_lookup_cgo.go` contains the production cgo call. |
 | 1315 | `sidereon_ppp_correction_lookup_equal` | direct | `internal/native/ppp_lookup_cgo.go` contains the production cgo call. |
@@ -1341,23 +1341,23 @@ Summary: **2809 total = 2598 direct + 49 composed + 162 excluded**. Direct rows 
 | 1333 | `sidereon_ppp_corrections_sat_pcv` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
 | 1334 | `sidereon_ppp_corrections_tide` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
 | 1335 | `sidereon_ppp_corrections_windup` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
-| 1336 | `sidereon_ppp_cycle_slip_config_default` | excluded | Not exposed in the Go API. |
-| 1337 | `sidereon_ppp_cycle_slip_config_error_text` | excluded | Not exposed in the Go API. |
-| 1338 | `sidereon_ppp_cycle_slip_config_validate` | excluded | Not exposed in the Go API. |
-| 1339 | `sidereon_ppp_cycle_slip_detection_epoch_count` | excluded | Not exposed in the Go API. |
-| 1340 | `sidereon_ppp_cycle_slip_detection_epoch_exact_epoch` | excluded | Not exposed in the Go API. |
-| 1341 | `sidereon_ppp_cycle_slip_detection_epoch_info` | excluded | Not exposed in the Go API. |
-| 1342 | `sidereon_ppp_cycle_slip_detection_equal` | excluded | Not exposed in the Go API. |
-| 1343 | `sidereon_ppp_cycle_slip_detection_free` | excluded | Not exposed in the Go API. |
-| 1344 | `sidereon_ppp_cycle_slip_detection_observation_info` | excluded | Not exposed in the Go API. |
-| 1345 | `sidereon_ppp_cycle_slip_detection_observation_reason` | excluded | Not exposed in the Go API. |
-| 1346 | `sidereon_ppp_cycle_slip_detection_observation_satellite_id` | excluded | Not exposed in the Go API. |
-| 1347 | `sidereon_ppp_cycle_slip_error_from_carrier_phase` | excluded | Not exposed in the Go API. |
-| 1348 | `sidereon_ppp_cycle_slip_error_from_config` | excluded | Not exposed in the Go API. |
-| 1349 | `sidereon_ppp_cycle_slip_error_text` | excluded | Not exposed in the Go API. |
-| 1350 | `sidereon_ppp_detect_cycle_slips` | excluded | Not exposed in the Go API. |
-| 1351 | `sidereon_ppp_dual_frequency_epoch_equal` | excluded | Not exposed in the Go API. |
-| 1352 | `sidereon_ppp_dual_frequency_observation_equal` | excluded | Not exposed in the Go API. |
+| 1336 | `sidereon_ppp_cycle_slip_config_default` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1337 | `sidereon_ppp_cycle_slip_config_error_text` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1338 | `sidereon_ppp_cycle_slip_config_validate` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1339 | `sidereon_ppp_cycle_slip_detection_epoch_count` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1340 | `sidereon_ppp_cycle_slip_detection_epoch_exact_epoch` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1341 | `sidereon_ppp_cycle_slip_detection_epoch_info` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1342 | `sidereon_ppp_cycle_slip_detection_equal` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1343 | `sidereon_ppp_cycle_slip_detection_free` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1344 | `sidereon_ppp_cycle_slip_detection_observation_info` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1345 | `sidereon_ppp_cycle_slip_detection_observation_reason` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1346 | `sidereon_ppp_cycle_slip_detection_observation_satellite_id` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1347 | `sidereon_ppp_cycle_slip_error_from_carrier_phase` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1348 | `sidereon_ppp_cycle_slip_error_from_config` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1349 | `sidereon_ppp_cycle_slip_error_text` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1350 | `sidereon_ppp_detect_cycle_slips` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1351 | `sidereon_ppp_dual_frequency_epoch_equal` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1352 | `sidereon_ppp_dual_frequency_observation_equal` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
 | 1353 | `sidereon_ppp_epoch_equal` | direct | `internal/native/ppp_value_equal_cgo.go` contains the production cgo call. |
 | 1354 | `sidereon_ppp_filter_update` | direct | `internal/native/models_44.go` contains the production cgo call. |
 | 1355 | `sidereon_ppp_fixed_ambiguity_options_equal` | direct | `internal/native/ppp_value_equal_cgo.go` contains the production cgo call. |
@@ -1385,14 +1385,14 @@ Summary: **2809 total = 2598 direct + 49 composed + 162 excluded**. Direct rows 
 | 1377 | `sidereon_ppp_fixed_solution_used_ids` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
 | 1378 | `sidereon_ppp_fixed_solution_used_sat_ids` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
 | 1379 | `sidereon_ppp_float_config_v2_equal` | direct | `internal/native/ppp_value_equal_cgo.go` contains the production cgo call. |
-| 1380 | `sidereon_ppp_float_cycle_slip_epoch_equal` | excluded | Not exposed in the Go API. |
-| 1381 | `sidereon_ppp_float_cycle_slip_observation_equal` | excluded | Not exposed in the Go API. |
-| 1382 | `sidereon_ppp_float_cycle_slip_tagged_result_ambiguity_id` | excluded | Not exposed in the Go API. |
-| 1383 | `sidereon_ppp_float_cycle_slip_tagged_result_epoch_count` | excluded | Not exposed in the Go API. |
-| 1384 | `sidereon_ppp_float_cycle_slip_tagged_result_epoch_info` | excluded | Not exposed in the Go API. |
-| 1385 | `sidereon_ppp_float_cycle_slip_tagged_result_equal` | excluded | Not exposed in the Go API. |
-| 1386 | `sidereon_ppp_float_cycle_slip_tagged_result_free` | excluded | Not exposed in the Go API. |
-| 1387 | `sidereon_ppp_float_cycle_slip_tagged_result_satellite_id` | excluded | Not exposed in the Go API. |
+| 1380 | `sidereon_ppp_float_cycle_slip_epoch_equal` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1381 | `sidereon_ppp_float_cycle_slip_observation_equal` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1382 | `sidereon_ppp_float_cycle_slip_tagged_result_ambiguity_id` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1383 | `sidereon_ppp_float_cycle_slip_tagged_result_epoch_count` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1384 | `sidereon_ppp_float_cycle_slip_tagged_result_epoch_info` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1385 | `sidereon_ppp_float_cycle_slip_tagged_result_equal` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1386 | `sidereon_ppp_float_cycle_slip_tagged_result_free` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1387 | `sidereon_ppp_float_cycle_slip_tagged_result_satellite_id` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
 | 1388 | `sidereon_ppp_float_options_equal` | direct | `internal/native/ppp_value_equal_cgo.go` contains the production cgo call. |
 | 1389 | `sidereon_ppp_float_options_init` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
 | 1390 | `sidereon_ppp_float_solution_ambiguities` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
@@ -1417,99 +1417,99 @@ Summary: **2809 total = 2598 direct + 49 composed + 162 excluded**. Direct rows 
 | 1409 | `sidereon_ppp_float_solution_unplaced_observations_v2` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
 | 1410 | `sidereon_ppp_float_solution_used_ids` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
 | 1411 | `sidereon_ppp_float_solution_used_sat_ids` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
-| 1412 | `sidereon_ppp_geometry_free_m` | excluded | Not exposed in the Go API. |
-| 1413 | `sidereon_ppp_kinematic_config_default` | excluded | Not exposed in the Go API. |
-| 1414 | `sidereon_ppp_kinematic_config_equal` | excluded | Not exposed in the Go API. |
-| 1415 | `sidereon_ppp_kinematic_config_free` | excluded | Not exposed in the Go API. |
-| 1416 | `sidereon_ppp_kinematic_config_info` | excluded | Not exposed in the Go API. |
-| 1417 | `sidereon_ppp_kinematic_config_initial_state` | excluded | Not exposed in the Go API. |
-| 1418 | `sidereon_ppp_kinematic_config_set_dynamics` | excluded | Not exposed in the Go API. |
-| 1419 | `sidereon_ppp_kinematic_config_set_initial_state` | excluded | Not exposed in the Go API. |
-| 1420 | `sidereon_ppp_kinematic_config_set_measurement_config` | excluded | Not exposed in the Go API. |
-| 1421 | `sidereon_ppp_kinematic_result_ambiguity_id` | excluded | Not exposed in the Go API. |
-| 1422 | `sidereon_ppp_kinematic_result_ambiguity_m` | excluded | Not exposed in the Go API. |
-| 1423 | `sidereon_ppp_kinematic_result_epoch_count` | excluded | Not exposed in the Go API. |
-| 1424 | `sidereon_ppp_kinematic_result_epoch_info` | excluded | Not exposed in the Go API. |
-| 1425 | `sidereon_ppp_kinematic_result_equal` | excluded | Not exposed in the Go API. |
-| 1426 | `sidereon_ppp_kinematic_result_free` | excluded | Not exposed in the Go API. |
-| 1427 | `sidereon_ppp_kinematic_result_ssr_bias_exclusion` | excluded | Not exposed in the Go API. |
-| 1428 | `sidereon_ppp_kinematic_result_unplaced_observation` | excluded | Not exposed in the Go API. |
-| 1429 | `sidereon_ppp_kinematic_result_used_satellite` | excluded | Not exposed in the Go API. |
-| 1430 | `sidereon_ppp_kinematic_solve_error_text` | excluded | Not exposed in the Go API. |
-| 1431 | `sidereon_ppp_kinematic_state_ambiguity_id` | excluded | Not exposed in the Go API. |
-| 1432 | `sidereon_ppp_kinematic_state_ambiguity_m` | excluded | Not exposed in the Go API. |
-| 1433 | `sidereon_ppp_kinematic_state_covariance` | excluded | Not exposed in the Go API. |
-| 1434 | `sidereon_ppp_kinematic_state_default` | excluded | Not exposed in the Go API. |
-| 1435 | `sidereon_ppp_kinematic_state_equal` | excluded | Not exposed in the Go API. |
-| 1436 | `sidereon_ppp_kinematic_state_free` | excluded | Not exposed in the Go API. |
-| 1437 | `sidereon_ppp_kinematic_state_info` | excluded | Not exposed in the Go API. |
-| 1438 | `sidereon_ppp_kinematic_state_new` | excluded | Not exposed in the Go API. |
-| 1439 | `sidereon_ppp_kinematic_update_summary_equal` | excluded | Not exposed in the Go API. |
-| 1440 | `sidereon_ppp_kinematic_update_summary_free` | excluded | Not exposed in the Go API. |
-| 1441 | `sidereon_ppp_kinematic_update_summary_info` | excluded | Not exposed in the Go API. |
-| 1442 | `sidereon_ppp_kinematic_update_summary_ssr_bias_exclusion` | excluded | Not exposed in the Go API. |
-| 1443 | `sidereon_ppp_kinematic_update_summary_unplaced_observation` | excluded | Not exposed in the Go API. |
-| 1444 | `sidereon_ppp_kinematic_update_summary_used_satellite` | excluded | Not exposed in the Go API. |
+| 1412 | `sidereon_ppp_geometry_free_m` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1413 | `sidereon_ppp_kinematic_config_default` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1414 | `sidereon_ppp_kinematic_config_equal` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1415 | `sidereon_ppp_kinematic_config_free` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1416 | `sidereon_ppp_kinematic_config_info` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1417 | `sidereon_ppp_kinematic_config_initial_state` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1418 | `sidereon_ppp_kinematic_config_set_dynamics` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1419 | `sidereon_ppp_kinematic_config_set_initial_state` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1420 | `sidereon_ppp_kinematic_config_set_measurement_config` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1421 | `sidereon_ppp_kinematic_result_ambiguity_id` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1422 | `sidereon_ppp_kinematic_result_ambiguity_m` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1423 | `sidereon_ppp_kinematic_result_epoch_count` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1424 | `sidereon_ppp_kinematic_result_epoch_info` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1425 | `sidereon_ppp_kinematic_result_equal` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1426 | `sidereon_ppp_kinematic_result_free` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1427 | `sidereon_ppp_kinematic_result_ssr_bias_exclusion` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1428 | `sidereon_ppp_kinematic_result_unplaced_observation` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1429 | `sidereon_ppp_kinematic_result_used_satellite` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1430 | `sidereon_ppp_kinematic_solve_error_text` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1431 | `sidereon_ppp_kinematic_state_ambiguity_id` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1432 | `sidereon_ppp_kinematic_state_ambiguity_m` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1433 | `sidereon_ppp_kinematic_state_covariance` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1434 | `sidereon_ppp_kinematic_state_default` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1435 | `sidereon_ppp_kinematic_state_equal` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1436 | `sidereon_ppp_kinematic_state_free` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1437 | `sidereon_ppp_kinematic_state_info` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1438 | `sidereon_ppp_kinematic_state_new` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1439 | `sidereon_ppp_kinematic_update_summary_equal` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1440 | `sidereon_ppp_kinematic_update_summary_free` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1441 | `sidereon_ppp_kinematic_update_summary_info` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1442 | `sidereon_ppp_kinematic_update_summary_ssr_bias_exclusion` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1443 | `sidereon_ppp_kinematic_update_summary_unplaced_observation` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
+| 1444 | `sidereon_ppp_kinematic_update_summary_used_satellite` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
 | 1445 | `sidereon_ppp_measurement_weights_equal` | direct | `internal/native/ppp_value_equal_cgo.go` contains the production cgo call. |
 | 1446 | `sidereon_ppp_measurement_weights_init` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
-| 1447 | `sidereon_ppp_melbourne_wubbena_cycles` | excluded | Not exposed in the Go API. |
+| 1447 | `sidereon_ppp_melbourne_wubbena_cycles` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
 | 1448 | `sidereon_ppp_observation_equal` | direct | `internal/native/ppp_value_equal_cgo.go` contains the production cgo call. |
-| 1449 | `sidereon_ppp_predict_kinematic_state` | excluded | Not exposed in the Go API. |
+| 1449 | `sidereon_ppp_predict_kinematic_state` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
 | 1450 | `sidereon_ppp_predict_range_rate_m_s` | direct | `internal/native/ppp_velocity_cgo.go` contains the production cgo call. |
-| 1451 | `sidereon_ppp_prepare_widelane_fixed_epochs` | excluded | Not exposed in the Go API. |
-| 1452 | `sidereon_ppp_raim_config_default` | excluded | Not exposed in the Go API. |
-| 1453 | `sidereon_ppp_raim_error_text` | excluded | Not exposed in the Go API. |
-| 1454 | `sidereon_ppp_raim_fault_free_accuracy_bounds` | excluded | PPP snapshot RAIM is not an existing Go API area; the complete sidereon_ppp_raim_* family remains unbound. Standalone quality RAIM and ARAIM use different core types. |
-| 1455 | `sidereon_ppp_raim_fde_error_text` | excluded | Not exposed in the Go API. |
-| 1456 | `sidereon_ppp_raim_fde_float_epoch` | excluded | Not exposed in the Go API. |
-| 1457 | `sidereon_ppp_raim_fde_result_equal` | excluded | Not exposed in the Go API. |
-| 1458 | `sidereon_ppp_raim_fde_result_excluded_satellite` | excluded | Not exposed in the Go API. |
-| 1459 | `sidereon_ppp_raim_fde_result_free` | excluded | Not exposed in the Go API. |
-| 1460 | `sidereon_ppp_raim_fde_result_info` | excluded | Not exposed in the Go API. |
-| 1461 | `sidereon_ppp_raim_fde_result_raim` | excluded | Not exposed in the Go API. |
-| 1462 | `sidereon_ppp_raim_fde_result_solution` | excluded | Not exposed in the Go API. |
-| 1463 | `sidereon_ppp_raim_geometry_row_equal` | excluded | Not exposed in the Go API. |
-| 1464 | `sidereon_ppp_raim_global_test` | excluded | Not exposed in the Go API. |
-| 1465 | `sidereon_ppp_raim_global_test_with_geometry` | excluded | Not exposed in the Go API. |
-| 1466 | `sidereon_ppp_raim_identification_equal` | excluded | Not exposed in the Go API. |
-| 1467 | `sidereon_ppp_raim_identification_free` | excluded | Not exposed in the Go API. |
-| 1468 | `sidereon_ppp_raim_identification_info` | excluded | Not exposed in the Go API. |
-| 1469 | `sidereon_ppp_raim_identification_most_likely_fault` | excluded | Not exposed in the Go API. |
-| 1470 | `sidereon_ppp_raim_identification_satellite_id` | excluded | Not exposed in the Go API. |
-| 1471 | `sidereon_ppp_raim_identification_statistic` | excluded | Not exposed in the Go API. |
-| 1472 | `sidereon_ppp_raim_per_satellite_statistics` | excluded | Not exposed in the Go API. |
-| 1473 | `sidereon_ppp_raim_protection_levels` | excluded | Not exposed in the Go API. |
-| 1474 | `sidereon_ppp_raim_protection_levels_with_weights` | excluded | PPP snapshot RAIM is not an existing Go API area; the complete sidereon_ppp_raim_* family remains unbound. Standalone quality RAIM and ARAIM use different core types. |
-| 1475 | `sidereon_ppp_raim_result_equal` | excluded | Not exposed in the Go API. |
-| 1476 | `sidereon_ppp_raim_result_free` | excluded | Not exposed in the Go API. |
-| 1477 | `sidereon_ppp_raim_result_info` | excluded | Not exposed in the Go API. |
-| 1478 | `sidereon_ppp_raim_result_most_likely_fault` | excluded | Not exposed in the Go API. |
-| 1479 | `sidereon_ppp_raim_result_satellite_id` | excluded | Not exposed in the Go API. |
-| 1480 | `sidereon_ppp_raim_result_satellite_statistic` | excluded | Not exposed in the Go API. |
+| 1451 | `sidereon_ppp_prepare_widelane_fixed_epochs` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1452 | `sidereon_ppp_raim_config_default` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1453 | `sidereon_ppp_raim_error_text` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1454 | `sidereon_ppp_raim_fault_free_accuracy_bounds` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1455 | `sidereon_ppp_raim_fde_error_text` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1456 | `sidereon_ppp_raim_fde_float_epoch` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1457 | `sidereon_ppp_raim_fde_result_equal` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1458 | `sidereon_ppp_raim_fde_result_excluded_satellite` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1459 | `sidereon_ppp_raim_fde_result_free` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1460 | `sidereon_ppp_raim_fde_result_info` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1461 | `sidereon_ppp_raim_fde_result_raim` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1462 | `sidereon_ppp_raim_fde_result_solution` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1463 | `sidereon_ppp_raim_geometry_row_equal` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1464 | `sidereon_ppp_raim_global_test` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1465 | `sidereon_ppp_raim_global_test_with_geometry` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1466 | `sidereon_ppp_raim_identification_equal` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1467 | `sidereon_ppp_raim_identification_free` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1468 | `sidereon_ppp_raim_identification_info` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1469 | `sidereon_ppp_raim_identification_most_likely_fault` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1470 | `sidereon_ppp_raim_identification_satellite_id` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1471 | `sidereon_ppp_raim_identification_statistic` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1472 | `sidereon_ppp_raim_per_satellite_statistics` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1473 | `sidereon_ppp_raim_protection_levels` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1474 | `sidereon_ppp_raim_protection_levels_with_weights` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1475 | `sidereon_ppp_raim_result_equal` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1476 | `sidereon_ppp_raim_result_free` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1477 | `sidereon_ppp_raim_result_info` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1478 | `sidereon_ppp_raim_result_most_likely_fault` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1479 | `sidereon_ppp_raim_result_satellite_id` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1480 | `sidereon_ppp_raim_result_satellite_statistic` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
 | 1481 | `sidereon_ppp_range_corrections_equal` | direct | `internal/native/ppp_value_equal_cgo.go` contains the production cgo call. |
 | 1482 | `sidereon_ppp_range_corrections_init` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
 | 1483 | `sidereon_ppp_range_rate_prediction_equal` | direct | `internal/native/ppp_value_equal_cgo.go` contains the production cgo call. |
 | 1484 | `sidereon_ppp_receiver_velocity_state_equal` | direct | `internal/native/ppp_value_equal_cgo.go` contains the production cgo call. |
 | 1485 | `sidereon_ppp_receiver_velocity_state_stationary_at` | direct | `internal/native/ppp_velocity_cgo.go` contains the production cgo call. |
-| 1486 | `sidereon_ppp_running_mean_variance_equal` | excluded | Not exposed in the Go API. |
-| 1487 | `sidereon_ppp_running_mean_variance_free` | excluded | Not exposed in the Go API. |
-| 1488 | `sidereon_ppp_running_mean_variance_info` | excluded | Not exposed in the Go API. |
-| 1489 | `sidereon_ppp_running_mean_variance_new` | excluded | Not exposed in the Go API. |
-| 1490 | `sidereon_ppp_running_mean_variance_push` | excluded | Not exposed in the Go API. |
-| 1491 | `sidereon_ppp_satellite_cycle_slip_state_equal` | excluded | Not exposed in the Go API. |
-| 1492 | `sidereon_ppp_satellite_cycle_slip_state_free` | excluded | Not exposed in the Go API. |
-| 1493 | `sidereon_ppp_satellite_cycle_slip_state_info` | excluded | Not exposed in the Go API. |
-| 1494 | `sidereon_ppp_satellite_cycle_slip_state_new` | excluded | Not exposed in the Go API. |
-| 1495 | `sidereon_ppp_satellite_cycle_slip_state_previous_epoch` | excluded | Not exposed in the Go API. |
-| 1496 | `sidereon_ppp_satellite_cycle_slip_state_reset_arc` | excluded | Not exposed in the Go API. |
-| 1497 | `sidereon_ppp_solve_float_epoch_with_raim` | excluded | Not exposed in the Go API. |
-| 1498 | `sidereon_ppp_solve_kinematic_ppp` | excluded | Not exposed in the Go API. |
+| 1486 | `sidereon_ppp_running_mean_variance_equal` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1487 | `sidereon_ppp_running_mean_variance_free` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1488 | `sidereon_ppp_running_mean_variance_info` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1489 | `sidereon_ppp_running_mean_variance_new` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1490 | `sidereon_ppp_running_mean_variance_push` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1491 | `sidereon_ppp_satellite_cycle_slip_state_equal` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1492 | `sidereon_ppp_satellite_cycle_slip_state_free` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1493 | `sidereon_ppp_satellite_cycle_slip_state_info` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1494 | `sidereon_ppp_satellite_cycle_slip_state_new` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1495 | `sidereon_ppp_satellite_cycle_slip_state_previous_epoch` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1496 | `sidereon_ppp_satellite_cycle_slip_state_reset_arc` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1497 | `sidereon_ppp_solve_float_epoch_with_raim` | direct | `internal/native/ppp_raim_cgo.go` contains the production cgo call. |
+| 1498 | `sidereon_ppp_solve_kinematic_ppp` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
 | 1499 | `sidereon_ppp_solve_velocity_least_squares` | direct | `internal/native/ppp_velocity_cgo.go` contains the production cgo call. |
-| 1500 | `sidereon_ppp_split_float_cycle_slip_epochs` | excluded | Not exposed in the Go API. |
+| 1500 | `sidereon_ppp_split_float_cycle_slip_epochs` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
 | 1501 | `sidereon_ppp_troposphere_options_equal` | direct | `internal/native/ppp_value_equal_cgo.go` contains the production cgo call. |
 | 1502 | `sidereon_ppp_troposphere_options_init` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
-| 1503 | `sidereon_ppp_update_geometry_free` | excluded | Not exposed in the Go API. |
-| 1504 | `sidereon_ppp_update_melbourne_wubbena` | excluded | Not exposed in the Go API. |
+| 1503 | `sidereon_ppp_update_geometry_free` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1504 | `sidereon_ppp_update_melbourne_wubbena` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
 | 1505 | `sidereon_ppp_velocity_config_equal` | direct | `internal/native/ppp_value_equal_cgo.go` contains the production cgo call. |
 | 1506 | `sidereon_ppp_velocity_config_init` | direct | `internal/native/ppp_velocity_cgo.go` contains the production cgo call. |
 | 1507 | `sidereon_ppp_velocity_observation_equal` | direct | `internal/native/ppp_value_equal_cgo.go` contains the production cgo call. |
@@ -1520,24 +1520,24 @@ Summary: **2809 total = 2598 direct + 49 composed + 162 excluded**. Direct rows 
 | 1512 | `sidereon_ppp_velocity_solution_free` | direct | `internal/native/ppp_velocity_cgo.go` contains the production cgo call. |
 | 1513 | `sidereon_ppp_velocity_solution_used_sats` | direct | `internal/native/ppp_velocity_cgo.go` contains the production cgo call. |
 | 1514 | `sidereon_ppp_velocity_solution_values` | direct | `internal/native/ppp_velocity_cgo.go` contains the production cgo call. |
-| 1515 | `sidereon_ppp_wide_lane_prep_options_new` | excluded | Not exposed in the Go API. |
-| 1516 | `sidereon_ppp_wide_lane_prep_result_dropped_satellite` | excluded | Not exposed in the Go API. |
-| 1517 | `sidereon_ppp_wide_lane_prep_result_epoch_info` | excluded | Not exposed in the Go API. |
-| 1518 | `sidereon_ppp_wide_lane_prep_result_equal` | excluded | Not exposed in the Go API. |
-| 1519 | `sidereon_ppp_wide_lane_prep_result_free` | excluded | Not exposed in the Go API. |
-| 1520 | `sidereon_ppp_wide_lane_prep_result_info` | excluded | Not exposed in the Go API. |
-| 1521 | `sidereon_ppp_wide_lane_prep_result_observation_ambiguity_id` | excluded | Not exposed in the Go API. |
-| 1522 | `sidereon_ppp_wide_lane_prep_result_observation_info` | excluded | Not exposed in the Go API. |
-| 1523 | `sidereon_ppp_wide_lane_prep_result_observation_satellite_id` | excluded | Not exposed in the Go API. |
-| 1524 | `sidereon_ppp_wide_lane_prep_result_offset_key` | excluded | Not exposed in the Go API. |
-| 1525 | `sidereon_ppp_wide_lane_prep_result_offset_m` | excluded | Not exposed in the Go API. |
-| 1526 | `sidereon_ppp_wide_lane_prep_result_split_arc_ambiguity_id` | excluded | Not exposed in the Go API. |
-| 1527 | `sidereon_ppp_wide_lane_prep_result_split_arc_info` | excluded | Not exposed in the Go API. |
-| 1528 | `sidereon_ppp_wide_lane_prep_result_split_arc_satellite_id` | excluded | Not exposed in the Go API. |
-| 1529 | `sidereon_ppp_wide_lane_prep_result_wavelength_key` | excluded | Not exposed in the Go API. |
-| 1530 | `sidereon_ppp_wide_lane_prep_result_wavelength_m` | excluded | Not exposed in the Go API. |
-| 1531 | `sidereon_ppp_wide_lane_prep_result_wide_lane_cycles` | excluded | Not exposed in the Go API. |
-| 1532 | `sidereon_ppp_wide_lane_prep_result_wide_lane_key` | excluded | Not exposed in the Go API. |
+| 1515 | `sidereon_ppp_wide_lane_prep_options_new` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1516 | `sidereon_ppp_wide_lane_prep_result_dropped_satellite` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1517 | `sidereon_ppp_wide_lane_prep_result_epoch_info` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1518 | `sidereon_ppp_wide_lane_prep_result_equal` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1519 | `sidereon_ppp_wide_lane_prep_result_free` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1520 | `sidereon_ppp_wide_lane_prep_result_info` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1521 | `sidereon_ppp_wide_lane_prep_result_observation_ambiguity_id` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1522 | `sidereon_ppp_wide_lane_prep_result_observation_info` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1523 | `sidereon_ppp_wide_lane_prep_result_observation_satellite_id` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1524 | `sidereon_ppp_wide_lane_prep_result_offset_key` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1525 | `sidereon_ppp_wide_lane_prep_result_offset_m` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1526 | `sidereon_ppp_wide_lane_prep_result_split_arc_ambiguity_id` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1527 | `sidereon_ppp_wide_lane_prep_result_split_arc_info` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1528 | `sidereon_ppp_wide_lane_prep_result_split_arc_satellite_id` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1529 | `sidereon_ppp_wide_lane_prep_result_wavelength_key` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1530 | `sidereon_ppp_wide_lane_prep_result_wavelength_m` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1531 | `sidereon_ppp_wide_lane_prep_result_wide_lane_cycles` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
+| 1532 | `sidereon_ppp_wide_lane_prep_result_wide_lane_key` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
 | 1533 | `sidereon_precession_icrs_to_j2000_matrix` | direct | `internal/native/almanac_extra.go` contains the production cgo call. |
 | 1534 | `sidereon_precession_matrix` | direct | `internal/native/almanac_extra.go` contains the production cgo call. |
 | 1535 | `sidereon_precise_artifact_source_clock_relativity_at_epoch_query` | direct | `internal/native/exact_sources_cgo.go` contains the production cgo call. |
@@ -2624,26 +2624,26 @@ Summary: **2809 total = 2598 direct + 49 composed + 162 excluded**. Direct rows 
 | 2616 | `sidereon_tdm_write_policy_default` | direct | `internal/native/tdm_cgo.go` contains the production cgo call. |
 | 2617 | `sidereon_tdm_write_policy_lenient` | direct | `internal/native/tdm_cgo.go` contains the production cgo call. |
 | 2618 | `sidereon_tdm_write_policy_strict` | direct | `internal/native/tdm_cgo.go` contains the production cgo call. |
-| 2619 | `sidereon_tec_code_geometry_free_m` | excluded | Not exposed in the Go API. |
-| 2620 | `sidereon_tec_code_slant_estimate_ambiguity_id` | excluded | Not exposed in the Go API. |
-| 2621 | `sidereon_tec_code_slant_estimate_equal` | excluded | Not exposed in the Go API. |
-| 2622 | `sidereon_tec_code_slant_estimate_free` | excluded | Not exposed in the Go API. |
-| 2623 | `sidereon_tec_code_slant_estimate_info` | excluded | Not exposed in the Go API. |
-| 2624 | `sidereon_tec_code_slant_estimate_satellite_id` | excluded | Not exposed in the Go API. |
-| 2625 | `sidereon_tec_config_default` | excluded | Not exposed in the Go API. |
-| 2626 | `sidereon_tec_config_validate` | excluded | Not exposed in the Go API. |
-| 2627 | `sidereon_tec_epoch_equal` | excluded | Not exposed in the Go API. |
-| 2628 | `sidereon_tec_error_text` | excluded | Not exposed in the Go API. |
-| 2629 | `sidereon_tec_estimate` | excluded | Not exposed in the Go API. |
-| 2630 | `sidereon_tec_estimate_arc_ambiguity_id` | excluded | Not exposed in the Go API. |
-| 2631 | `sidereon_tec_estimate_arc_count` | excluded | Not exposed in the Go API. |
-| 2632 | `sidereon_tec_estimate_arc_info` | excluded | Not exposed in the Go API. |
-| 2633 | `sidereon_tec_estimate_arc_satellite_id` | excluded | Not exposed in the Go API. |
-| 2634 | `sidereon_tec_estimate_code_slant` | excluded | Not exposed in the Go API. |
-| 2635 | `sidereon_tec_estimate_equal` | excluded | Not exposed in the Go API. |
-| 2636 | `sidereon_tec_estimate_free` | excluded | Not exposed in the Go API. |
-| 2637 | `sidereon_tec_estimate_phase_slant` | excluded | Not exposed in the Go API. |
-| 2638 | `sidereon_tec_estimate_sample` | excluded | Not exposed in the Go API. |
+| 2619 | `sidereon_tec_code_geometry_free_m` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2620 | `sidereon_tec_code_slant_estimate_ambiguity_id` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2621 | `sidereon_tec_code_slant_estimate_equal` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2622 | `sidereon_tec_code_slant_estimate_free` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2623 | `sidereon_tec_code_slant_estimate_info` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2624 | `sidereon_tec_code_slant_estimate_satellite_id` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2625 | `sidereon_tec_config_default` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2626 | `sidereon_tec_config_validate` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2627 | `sidereon_tec_epoch_equal` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2628 | `sidereon_tec_error_text` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2629 | `sidereon_tec_estimate` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2630 | `sidereon_tec_estimate_arc_ambiguity_id` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2631 | `sidereon_tec_estimate_arc_count` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2632 | `sidereon_tec_estimate_arc_info` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2633 | `sidereon_tec_estimate_arc_satellite_id` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2634 | `sidereon_tec_estimate_code_slant` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2635 | `sidereon_tec_estimate_equal` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2636 | `sidereon_tec_estimate_free` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2637 | `sidereon_tec_estimate_phase_slant` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2638 | `sidereon_tec_estimate_sample` | excluded | Total electron content estimation is not exposed in the Go API. |
 | 2639 | `sidereon_tec_grid_dimensions` | direct | `internal/native/tec_grid_cgo.go` contains the production cgo call. |
 | 2640 | `sidereon_tec_grid_epochs_ns` | direct | `internal/native/tec_grid_cgo.go` contains the production cgo call. |
 | 2641 | `sidereon_tec_grid_free` | direct | `internal/native/tec_grid_cgo.go` contains the production cgo call. |
@@ -2660,26 +2660,26 @@ Summary: **2809 total = 2598 direct + 49 composed + 162 excluded**. Direct rows 
 | 2652 | `sidereon_tec_grid_values_tecu` | direct | `internal/native/tec_grid_cgo.go` contains the production cgo call. |
 | 2653 | `sidereon_tec_grid_vtec_at_pierce_point` | composed | `VTECAtPiercePoint` in `tec_grid.go`, through `internal/native/tec_grid_cgo.go`: The owned-result route passes identical grid/query arguments to the same core operation and returns the complete typed refusal and message in addition to all success values, optional presence and interpolation gaps. |
 | 2654 | `sidereon_tec_grid_vtec_at_pierce_point_result` | direct | `internal/native/tec_grid_cgo.go` contains the production cgo call. |
-| 2655 | `sidereon_tec_ionospheric_pierce_point` | excluded | Not exposed in the Go API. |
-| 2656 | `sidereon_tec_level_slant_arc` | excluded | Not exposed in the Go API. |
-| 2657 | `sidereon_tec_leveling_result_equal` | excluded | Not exposed in the Go API. |
-| 2658 | `sidereon_tec_leveling_result_free` | excluded | Not exposed in the Go API. |
-| 2659 | `sidereon_tec_leveling_result_info` | excluded | Not exposed in the Go API. |
-| 2660 | `sidereon_tec_leveling_result_samples` | excluded | Not exposed in the Go API. |
-| 2661 | `sidereon_tec_observation_equal` | excluded | Not exposed in the Go API. |
-| 2662 | `sidereon_tec_phase_geometry_free_m` | excluded | Not exposed in the Go API. |
-| 2663 | `sidereon_tec_phase_slant_estimate_ambiguity_id` | excluded | Not exposed in the Go API. |
-| 2664 | `sidereon_tec_phase_slant_estimate_equal` | excluded | Not exposed in the Go API. |
-| 2665 | `sidereon_tec_phase_slant_estimate_free` | excluded | Not exposed in the Go API. |
-| 2666 | `sidereon_tec_phase_slant_estimate_info` | excluded | Not exposed in the Go API. |
-| 2667 | `sidereon_tec_phase_slant_estimate_satellite_id` | excluded | Not exposed in the Go API. |
+| 2655 | `sidereon_tec_ionospheric_pierce_point` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2656 | `sidereon_tec_level_slant_arc` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2657 | `sidereon_tec_leveling_result_equal` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2658 | `sidereon_tec_leveling_result_free` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2659 | `sidereon_tec_leveling_result_info` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2660 | `sidereon_tec_leveling_result_samples` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2661 | `sidereon_tec_observation_equal` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2662 | `sidereon_tec_phase_geometry_free_m` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2663 | `sidereon_tec_phase_slant_estimate_ambiguity_id` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2664 | `sidereon_tec_phase_slant_estimate_equal` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2665 | `sidereon_tec_phase_slant_estimate_free` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2666 | `sidereon_tec_phase_slant_estimate_info` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2667 | `sidereon_tec_phase_slant_estimate_satellite_id` | excluded | Total electron content estimation is not exposed in the Go API. |
 | 2668 | `sidereon_tec_samples_result_free` | direct | `internal/native/ionex_metadata.go` contains the production cgo call. |
 | 2669 | `sidereon_tec_samples_result_get_message` | direct | `internal/native/ionex_metadata.go` contains the production cgo call. |
 | 2670 | `sidereon_tec_samples_result_get_outcome` | direct | `internal/native/ionex_metadata.go` contains the production cgo call. |
-| 2671 | `sidereon_tec_slant_from_code_geometry_free_m` | excluded | Not exposed in the Go API. |
-| 2672 | `sidereon_tec_slant_from_phase_geometry_free_m` | excluded | Not exposed in the Go API. |
-| 2673 | `sidereon_tec_thin_shell_mapping_function` | excluded | Not exposed in the Go API. |
-| 2674 | `sidereon_tec_vertical_from_slant` | excluded | Not exposed in the Go API. |
+| 2671 | `sidereon_tec_slant_from_code_geometry_free_m` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2672 | `sidereon_tec_slant_from_phase_geometry_free_m` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2673 | `sidereon_tec_thin_shell_mapping_function` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2674 | `sidereon_tec_vertical_from_slant` | excluded | Total electron content estimation is not exposed in the Go API. |
 | 2675 | `sidereon_terminator_latitude_deg` | direct | `internal/native/almanac_extra.go` contains the production cgo call. |
 | 2676 | `sidereon_terrain_geoid_model_label` | direct | `internal/native/terrain_dted.go` contains the production cgo call. |
 | 2677 | `sidereon_terrain_store_checksum64` | direct | `internal/native/terrain_dted.go` contains the production cgo call. |
