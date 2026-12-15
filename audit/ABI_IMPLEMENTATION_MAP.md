@@ -2,7 +2,7 @@
 
 This map records the disposition of each C declaration in `sidereon-c` `v4.4.0`. Run `./scripts/check-abi-coverage.sh` to verify the inventory.
 
-Summary: **2809 total = 2723 direct + 49 composed + 37 excluded**. Direct rows name production cgo calls. Composed rows describe manually reviewed Go recipes and native replacements; this checker verifies declared entries and replacement call sites, not semantic equivalence. Private inline thread helpers are accounted for separately. This is C-symbol coverage; canonical Rust API coverage is a separate audit.
+Summary: **2809 total = 2760 direct + 49 composed + 0 excluded**. Direct rows name production cgo calls. Composed rows describe manually reviewed Go recipes and native replacements; this checker verifies declared entries and replacement call sites, not semantic equivalence. Private inline thread helpers are accounted for separately. This is C-symbol coverage; canonical Rust API coverage is a separate audit.
 
 | # | C symbol | Disposition | Implementation proof |
 |---:|---|---|---|
@@ -2624,26 +2624,26 @@ Summary: **2809 total = 2723 direct + 49 composed + 37 excluded**. Direct rows n
 | 2616 | `sidereon_tdm_write_policy_default` | direct | `internal/native/tdm_cgo.go` contains the production cgo call. |
 | 2617 | `sidereon_tdm_write_policy_lenient` | direct | `internal/native/tdm_cgo.go` contains the production cgo call. |
 | 2618 | `sidereon_tdm_write_policy_strict` | direct | `internal/native/tdm_cgo.go` contains the production cgo call. |
-| 2619 | `sidereon_tec_code_geometry_free_m` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2620 | `sidereon_tec_code_slant_estimate_ambiguity_id` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2621 | `sidereon_tec_code_slant_estimate_equal` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2622 | `sidereon_tec_code_slant_estimate_free` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2623 | `sidereon_tec_code_slant_estimate_info` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2624 | `sidereon_tec_code_slant_estimate_satellite_id` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2625 | `sidereon_tec_config_default` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2626 | `sidereon_tec_config_validate` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2627 | `sidereon_tec_epoch_equal` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2628 | `sidereon_tec_error_text` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2629 | `sidereon_tec_estimate` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2630 | `sidereon_tec_estimate_arc_ambiguity_id` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2631 | `sidereon_tec_estimate_arc_count` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2632 | `sidereon_tec_estimate_arc_info` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2633 | `sidereon_tec_estimate_arc_satellite_id` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2634 | `sidereon_tec_estimate_code_slant` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2635 | `sidereon_tec_estimate_equal` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2636 | `sidereon_tec_estimate_free` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2637 | `sidereon_tec_estimate_phase_slant` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2638 | `sidereon_tec_estimate_sample` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2619 | `sidereon_tec_code_geometry_free_m` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2620 | `sidereon_tec_code_slant_estimate_ambiguity_id` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2621 | `sidereon_tec_code_slant_estimate_equal` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2622 | `sidereon_tec_code_slant_estimate_free` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2623 | `sidereon_tec_code_slant_estimate_info` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2624 | `sidereon_tec_code_slant_estimate_satellite_id` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2625 | `sidereon_tec_config_default` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2626 | `sidereon_tec_config_validate` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2627 | `sidereon_tec_epoch_equal` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2628 | `sidereon_tec_error_text` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2629 | `sidereon_tec_estimate` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2630 | `sidereon_tec_estimate_arc_ambiguity_id` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2631 | `sidereon_tec_estimate_arc_count` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2632 | `sidereon_tec_estimate_arc_info` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2633 | `sidereon_tec_estimate_arc_satellite_id` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2634 | `sidereon_tec_estimate_code_slant` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2635 | `sidereon_tec_estimate_equal` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2636 | `sidereon_tec_estimate_free` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2637 | `sidereon_tec_estimate_phase_slant` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2638 | `sidereon_tec_estimate_sample` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
 | 2639 | `sidereon_tec_grid_dimensions` | direct | `internal/native/tec_grid_cgo.go` contains the production cgo call. |
 | 2640 | `sidereon_tec_grid_epochs_ns` | direct | `internal/native/tec_grid_cgo.go` contains the production cgo call. |
 | 2641 | `sidereon_tec_grid_free` | direct | `internal/native/tec_grid_cgo.go` contains the production cgo call. |
@@ -2660,26 +2660,26 @@ Summary: **2809 total = 2723 direct + 49 composed + 37 excluded**. Direct rows n
 | 2652 | `sidereon_tec_grid_values_tecu` | direct | `internal/native/tec_grid_cgo.go` contains the production cgo call. |
 | 2653 | `sidereon_tec_grid_vtec_at_pierce_point` | composed | `VTECAtPiercePoint` in `tec_grid.go`, through `internal/native/tec_grid_cgo.go`: The owned-result route passes identical grid/query arguments to the same core operation and returns the complete typed refusal and message in addition to all success values, optional presence and interpolation gaps. |
 | 2654 | `sidereon_tec_grid_vtec_at_pierce_point_result` | direct | `internal/native/tec_grid_cgo.go` contains the production cgo call. |
-| 2655 | `sidereon_tec_ionospheric_pierce_point` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2656 | `sidereon_tec_level_slant_arc` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2657 | `sidereon_tec_leveling_result_equal` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2658 | `sidereon_tec_leveling_result_free` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2659 | `sidereon_tec_leveling_result_info` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2660 | `sidereon_tec_leveling_result_samples` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2661 | `sidereon_tec_observation_equal` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2662 | `sidereon_tec_phase_geometry_free_m` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2663 | `sidereon_tec_phase_slant_estimate_ambiguity_id` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2664 | `sidereon_tec_phase_slant_estimate_equal` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2665 | `sidereon_tec_phase_slant_estimate_free` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2666 | `sidereon_tec_phase_slant_estimate_info` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2667 | `sidereon_tec_phase_slant_estimate_satellite_id` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2655 | `sidereon_tec_ionospheric_pierce_point` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2656 | `sidereon_tec_level_slant_arc` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2657 | `sidereon_tec_leveling_result_equal` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2658 | `sidereon_tec_leveling_result_free` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2659 | `sidereon_tec_leveling_result_info` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2660 | `sidereon_tec_leveling_result_samples` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2661 | `sidereon_tec_observation_equal` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2662 | `sidereon_tec_phase_geometry_free_m` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2663 | `sidereon_tec_phase_slant_estimate_ambiguity_id` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2664 | `sidereon_tec_phase_slant_estimate_equal` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2665 | `sidereon_tec_phase_slant_estimate_free` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2666 | `sidereon_tec_phase_slant_estimate_info` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2667 | `sidereon_tec_phase_slant_estimate_satellite_id` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
 | 2668 | `sidereon_tec_samples_result_free` | direct | `internal/native/ionex_metadata.go` contains the production cgo call. |
 | 2669 | `sidereon_tec_samples_result_get_message` | direct | `internal/native/ionex_metadata.go` contains the production cgo call. |
 | 2670 | `sidereon_tec_samples_result_get_outcome` | direct | `internal/native/ionex_metadata.go` contains the production cgo call. |
-| 2671 | `sidereon_tec_slant_from_code_geometry_free_m` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2672 | `sidereon_tec_slant_from_phase_geometry_free_m` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2673 | `sidereon_tec_thin_shell_mapping_function` | excluded | Total electron content estimation is not exposed in the Go API. |
-| 2674 | `sidereon_tec_vertical_from_slant` | excluded | Total electron content estimation is not exposed in the Go API. |
+| 2671 | `sidereon_tec_slant_from_code_geometry_free_m` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2672 | `sidereon_tec_slant_from_phase_geometry_free_m` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2673 | `sidereon_tec_thin_shell_mapping_function` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
+| 2674 | `sidereon_tec_vertical_from_slant` | direct | `internal/native/tec_cgo.go` contains the production cgo call. |
 | 2675 | `sidereon_terminator_latitude_deg` | direct | `internal/native/almanac_extra.go` contains the production cgo call. |
 | 2676 | `sidereon_terrain_geoid_model_label` | direct | `internal/native/terrain_dted.go` contains the production cgo call. |
 | 2677 | `sidereon_terrain_store_checksum64` | direct | `internal/native/terrain_dted.go` contains the production cgo call. |

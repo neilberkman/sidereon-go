@@ -171,6 +171,44 @@ The Go surface follows the C binding's byte-oriented contracts. Names below
 show the package-level API used by the release examples; all input bytes may
 come from a file, an HTTP response, or another Go-owned reader.
 
+### Total electron content
+
+`EstimateTEC` turns time-ordered dual-frequency epochs into leveled slant and
+vertical TEC with a thin-shell pierce point for every sample. Observations
+group into arcs by satellite and ambiguity identifier, and every arc needs at
+least two samples.
+
+```go
+config, err := sidereon.DefaultTECConfig()
+if err != nil {
+	return err
+}
+estimate, err := sidereon.EstimateTEC(epochs, config)
+if err != nil {
+	var refusal *sidereon.TECError
+	if errors.As(err, &refusal) && refusal.Kind == sidereon.TECErrorInsufficientArcSamples {
+		// an arc had a single sample
+	}
+	return err
+}
+defer estimate.Close()
+arcs, err := estimate.Arcs()
+```
+
+The steps are also available on their own: `TECCodeGeometryFreeM`,
+`TECPhaseGeometryFreeM`, `SlantTECFromCodeGeometryFreeM`,
+`SlantTECFromPhaseGeometryFreeM`, `EstimateCodeSlantTEC`,
+`EstimatePhaseSlantTEC`, `ThinShellMappingFunction`,
+`VerticalTECFromSlantTEC`, `LevelSlantTECArc` and
+`TECIonosphericPiercePoint`. Angles are radians, TEC is TECU and lengths are
+metres. `TECEstimate`, `TECLevelingResult`, `TECCodeSlantEstimate` and
+`TECPhaseSlantEstimate` own native results: read detached copies with their
+accessors, compare them with `Equal`, and `Close` them. `TECConfig`,
+`TECEpoch`, `TECObservation`, `TECLevelingSample` and
+`PPPDualFrequencyObservation` are set by field name. A refusal is a
+`*StatusError` that unwraps to `*TECError`, whose `Kind` is one of the
+`TECErrorKind` values.
+
 ### CCSDS TDM
 
 `ParseTDMKVN` and `ParseTDMKVNWithPolicy` read CCSDS Tracking Data Messages.
