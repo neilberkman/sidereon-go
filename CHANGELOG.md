@@ -14,7 +14,9 @@ All notable changes to this module are documented here.
   `SolvePPPKinematic` returns a `PPPKinematicResult` of
   `PPPKinematicEpochSolution` values, and `PredictPPPKinematicState` and
   `CorrectPPPKinematicState` step a state and its covariance in place, the
-  latter returning a `PPPKinematicUpdateSummary`. Add
+  latter returning a `PPPKinematicUpdateSummary`. `NewPPPKinematicState`
+  accepts the ambiguities in any order and reads the covariance in that
+  order; `Values` returns them in ascending identifier order. Add
   `PPPKinematicDynamics`, `PPPKinematicMotionModel`,
   `PPPKinematicProcessNoise`, `PPPKinematicPositionProcessNoise`,
   `PPPKinematicConfigInfo`, `PPPKinematicStateValues`,
