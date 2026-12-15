@@ -10,7 +10,10 @@ import (
 	"reflect"
 	"runtime"
 	"strconv"
+	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 // tecBits is a double recorded as the hexadecimal form of its IEEE-754 bits.
@@ -802,4 +805,221 @@ func TestTECInputsRejectPositionalLiterals(t *testing.T) {
 			t.Errorf("%s permits positional literals", typ)
 		}
 	}
+}
+
+// Comparing two handles in both argument orders while both are being closed
+// always finishes: every comparison returns a value or ErrClosed.
+func TestTECHandleEqualInBothOrdersDuringClose(t *testing.T) {
+	reference := loadTECReference(t)
+	config := reference.Config.public()
+	epochs := tecReferenceEpochs(reference)
+	arc := tecReferenceArc(reference)
+	observation := reference.Observations[0].public()
+	type pair struct {
+		forward, backward     func() (bool, error)
+		closeLeft, closeRight func() error
+	}
+	kinds := map[string]func() (pair, error){
+		"code": func() (pair, error) {
+			a, err := EstimateCodeSlantTEC(observation)
+			if err != nil {
+				return pair{}, err
+			}
+			b, err := EstimateCodeSlantTEC(observation)
+			return pair{func() (bool, error) { return a.Equal(b) }, func() (bool, error) { return b.Equal(a) }, a.Close, b.Close}, err
+		},
+		"phase": func() (pair, error) {
+			a, err := EstimatePhaseSlantTEC(observation)
+			if err != nil {
+				return pair{}, err
+			}
+			b, err := EstimatePhaseSlantTEC(observation)
+			return pair{func() (bool, error) { return a.Equal(b) }, func() (bool, error) { return b.Equal(a) }, a.Close, b.Close}, err
+		},
+		"leveling": func() (pair, error) {
+			a, err := LevelSlantTECArc(arc, config)
+			if err != nil {
+				return pair{}, err
+			}
+			b, err := LevelSlantTECArc(arc, config)
+			return pair{func() (bool, error) { return a.Equal(b) }, func() (bool, error) { return b.Equal(a) }, a.Close, b.Close}, err
+		},
+		"estimate": func() (pair, error) {
+			a, err := EstimateTEC(epochs, config)
+			if err != nil {
+				return pair{}, err
+			}
+			b, err := EstimateTEC(epochs, config)
+			return pair{func() (bool, error) { return a.Equal(b) }, func() (bool, error) { return b.Equal(a) }, a.Close, b.Close}, err
+		},
+	}
+	for name, build := range kinds {
+		failures := make(chan error, 1)
+		report := func(err error) {
+			select {
+			case failures <- err:
+			default:
+			}
+		}
+		finished := make(chan struct{})
+		go func() {
+			defer close(finished)
+			for i := 0; i < 100; i++ {
+				handles, err := build()
+				if err != nil {
+					report(err)
+					return
+				}
+				var group, running sync.WaitGroup
+				compare := func(equal func() (bool, error)) {
+					defer group.Done()
+					for first := true; ; first = false {
+						same, err := equal()
+						if first {
+							running.Done()
+						}
+						if errors.Is(err, ErrClosed) {
+							return
+						}
+						if err != nil {
+							report(err)
+							return
+						}
+						if !same {
+							report(errors.New("handles of the same input compare unequal"))
+						}
+					}
+				}
+				shut := func(closeHandle func() error) {
+					defer group.Done()
+					running.Wait()
+					if err := closeHandle(); err != nil {
+						report(err)
+					}
+				}
+				for g := 0; g < 4; g++ {
+					group.Add(2)
+					running.Add(2)
+					go compare(handles.forward)
+					go compare(handles.backward)
+				}
+				group.Add(2)
+				go shut(handles.closeLeft)
+				go shut(handles.closeRight)
+				group.Wait()
+			}
+		}()
+		select {
+		case <-finished:
+		case <-time.After(60 * time.Second):
+			t.Fatalf("%s: comparisons and closes did not finish", name)
+		}
+		select {
+		case err := <-failures:
+			t.Errorf("%s: %v", name, err)
+		default:
+		}
+	}
+}
+
+// A leveled arc whose bias or leveled values leave the double range is
+// refused with the engine's non-finite TEC kind; finite results of large
+// inputs are still returned.
+func TestTECLevelingRefusesNonFiniteResults(t *testing.T) {
+	reference := loadTECReference(t)
+	config := reference.Config.public()
+	wantText, err := TECErrorNonFiniteTEC.Text()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, engineRefusal := SlantTECFromCodeGeometryFreeM(1e308, reference.Observations[0].public().F1Hz, reference.Observations[0].public().F2Hz)
+	var engineStatus *StatusError
+	if !errors.As(engineRefusal, &engineStatus) {
+		t.Fatalf("engine overflow refusal = %v", engineRefusal)
+	}
+	// The engine names the operation in its own refusals of the same calls.
+	// The engine names the operation and the entry point in its own refusals
+	// of the same calls.
+	type origin struct{ operation, entry string }
+	engineOrigin := func(err error) origin {
+		t.Helper()
+		var status *StatusError
+		var refusal *TECError
+		if !errors.As(err, &status) || !errors.As(err, &refusal) || refusal.Engine == nil {
+			t.Fatalf("engine refusal = %v", err)
+		}
+		entry, _, found := strings.Cut(status.Detail, ": ")
+		if !found {
+			t.Fatalf("engine refusal detail = %q", status.Detail)
+		}
+		return origin{refusal.Operation, entry}
+	}
+	_, emptyArc := LevelSlantTECArc(nil, config)
+	_, noEpochs := EstimateTEC(nil, config)
+	levelOrigin, estimateOrigin := engineOrigin(emptyArc), engineOrigin(noEpochs)
+	checkRefusal := func(label string, want origin, err error) {
+		t.Helper()
+		var status *StatusError
+		if !errors.As(err, &status) || status.Code != engineStatus.Code || status.Text != engineStatus.Text || status.Detail != want.entry+": "+wantText {
+			t.Errorf("%s: error = %v, want detail %q", label, err, want.entry+": "+wantText)
+			return
+		}
+		var refusal *TECError
+		if !errors.As(err, &refusal) || refusal.Kind != TECErrorNonFiniteTEC || refusal.Message != wantText || refusal.Operation != want.operation || refusal.Engine != nil {
+			t.Errorf("%s: refusal = %+v in %v, want operation %q", label, refusal, err, want.operation)
+		}
+	}
+	for label, samples := range map[string][]TECLevelingSample{
+		"sum of differences overflows": {
+			{CodeSlantTECU: 1.7e308, PhaseSlantTECU: 1, ElevationRad: 1},
+			{CodeSlantTECU: 1.7e308, PhaseSlantTECU: 1, ElevationRad: 1},
+		},
+		"difference overflows": {
+			{CodeSlantTECU: 1.7e308, PhaseSlantTECU: -1.7e308, ElevationRad: 1},
+			{CodeSlantTECU: 1.7e308, PhaseSlantTECU: -1.7e308, ElevationRad: 1},
+		},
+		"leveled sample overflows": {
+			{CodeSlantTECU: -1.7e308, PhaseSlantTECU: 0, ElevationRad: 1},
+			{CodeSlantTECU: -1.7e308, PhaseSlantTECU: -1.7e308, ElevationRad: 1},
+		},
+	} {
+		result, err := LevelSlantTECArc(samples, config)
+		if result != nil {
+			t.Errorf("%s: a result was returned", label)
+			_ = result.Close()
+		}
+		checkRefusal(label, levelOrigin, err)
+	}
+
+	large := []TECLevelingSample{
+		{CodeSlantTECU: 1e300, PhaseSlantTECU: 1, ElevationRad: 1},
+		{CodeSlantTECU: 1e300, PhaseSlantTECU: 1, ElevationRad: 1},
+	}
+	result, err := LevelSlantTECArc(large, config)
+	if err != nil {
+		t.Fatalf("large finite arc: %v", err)
+	}
+	defer result.Close()
+	bias, err := result.PhaseBiasTECU()
+	if err != nil || math.IsInf(bias, 0) || math.IsNaN(bias) {
+		t.Errorf("large finite arc bias = %v, %v", bias, err)
+	}
+
+	// A stream whose code slant TEC is finite but whose arc sum is not.
+	observation := reference.Observations[0].public()
+	perMetre, err := SlantTECFromCodeGeometryFreeM(1, observation.F1Hz, observation.F2Hz)
+	if err != nil {
+		t.Fatal(err)
+	}
+	observation.P1M = observation.P2M + 1.7e308/perMetre
+	if _, err := SlantTECFromCodeGeometryFreeM(observation.P1M-observation.P2M, observation.F1Hz, observation.F2Hz); err != nil {
+		t.Fatalf("code slant TEC of the stream is not finite: %v", err)
+	}
+	row := TECObservation{Observation: observation, ElevationRad: 1}
+	estimate, err := EstimateTEC([]TECEpoch{{TimeS: 0, Observations: []TECObservation{row}}, {TimeS: 30, Observations: []TECObservation{row}}}, config)
+	if estimate != nil {
+		t.Error("stream: an estimate was returned")
+		_ = estimate.Close()
+	}
+	checkRefusal("stream", estimateOrigin, err)
 }
