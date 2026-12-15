@@ -870,6 +870,9 @@ func (e *StatusError) Unwrap() error {
 		if typed := orbitEngineError(e.Engine, e.Detail); typed != nil {
 			details = append(details, typed)
 		}
+		if typed := tecEngineError(e.Engine); typed != nil {
+			details = append(details, typed)
+		}
 	}
 	if detail := e.TDMError(); detail != nil {
 		details = append(details, detail)

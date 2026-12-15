@@ -57,15 +57,6 @@ type PppCycleSlipConvertedError struct {
 	ConfigCause    uint32
 }
 
-type PppDualFrequencyObservation struct {
-	SatelliteID, AmbiguityID                     string
-	P1M, P2M, Phi1Cycles, Phi2Cycles, F1Hz, F2Hz float64
-	HasLLI1                                      bool
-	LLI1                                         int64
-	HasLLI2                                      bool
-	LLI2                                         int64
-}
-
 type PppDualFrequencyEpoch struct {
 	HasGapTimeS  bool
 	GapTimeS     float64
