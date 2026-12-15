@@ -2,6 +2,58 @@
 
 All notable changes to this module are documented here.
 
+## [Unreleased]
+
+### Added
+
+- Add kinematic PPP. `DefaultPPPKinematicConfig` returns a
+  `PPPKinematicConfig` with `Info`, `InitialState`, `SetDynamics`,
+  `SetInitialState`, `SetMeasurementConfig`, `Equal` and `Close`.
+  `DefaultPPPKinematicState` and `NewPPPKinematicState` build a
+  `PPPKinematicState` with `Values`, `Dimension`, `Equal` and `Close`.
+  `SolvePPPKinematic` returns a `PPPKinematicResult` of
+  `PPPKinematicEpochSolution` values, and `PredictPPPKinematicState` and
+  `CorrectPPPKinematicState` step a state and its covariance in place, the
+  latter returning a `PPPKinematicUpdateSummary`. Add
+  `PPPKinematicDynamics`, `PPPKinematicMotionModel`,
+  `PPPKinematicProcessNoise`, `PPPKinematicPositionProcessNoise`,
+  `PPPKinematicConfigInfo`, `PPPKinematicStateValues`,
+  `PPPKinematicUpdateSummaryValues`, `PPPKinematicEpochStatus` and
+  `PPPKinematicSolveErrorKind`.
+- Add PPP snapshot RAIM: `PPPRAIMGlobalTest`,
+  `PPPRAIMGlobalTestWithGeometry`, `PPPRAIMPerSatelliteStatistics`,
+  `ComputePPPRAIMProtectionLevels`,
+  `ComputePPPRAIMProtectionLevelsWithWeights`,
+  `PPPRAIMFaultFreeAccuracyBounds`, `PPPRAIMFDEFloatEpoch` and
+  `SolvePPPFloatEpochWithRAIM`, with `PPPRAIMConfig`,
+  `DefaultPPPRAIMConfig`, `PPPRAIMGeometryRow`, `PPPRAIMResult`,
+  `PPPRAIMResultValues`, `PPPRAIMIdentification`,
+  `PPPRAIMIdentificationValues`, `PPPRAIMSatelliteStatistic`,
+  `PPPRAIMProtectionLevels`, `PPPRAIMFDEResult`, `PPPRAIMStatus`,
+  `PPPRAIMFDEStatus`, `PPPRAIMErrorKind` and `PPPRAIMFDEErrorKind`.
+- Add dual-frequency PPP cycle-slip detection: `DetectPPPCycleSlips` and
+  `PPPCycleSlipDetection`, the stepwise `PPPSatelliteCycleSlipState` with
+  `UpdatePPPGeometryFree` and `UpdatePPPMelbourneWubbena`,
+  `PPPRunningMeanVariance`, the combinations `PPPGeometryFreeM` and
+  `PPPMelbourneWubbenaCycles`, and `PPPCycleSlipConfig` with
+  `DefaultPPPCycleSlipConfig` and `Validate`. Add
+  `PPPDualFrequencyObservation`, `PPPDualFrequencyEpoch`,
+  `PPPCycleSlipFlagEpoch`, `PPPCycleSlipFlagObservation`,
+  `PPPCycleSlipReason`, `PPPGeometryFreeUpdateOptions`,
+  `PPPGeometryFreeUpdate`, `PPPMelbourneWubbenaUpdate`,
+  `PPPRunningMeanVarianceInfo`, `PPPSatelliteCycleSlipStateInfo`,
+  `PPPCycleSlipErrorKind`, `PPPCycleSlipConfigErrorKind`,
+  `PPPCycleSlipCarrierPhaseErrorKind`, `PPPCycleSlipConvertedError`,
+  `PPPCycleSlipErrorFromConfig` and `PPPCycleSlipErrorFromCarrierPhase`.
+- Add float ambiguity tagging and wide-lane preparation:
+  `SplitPPPFloatCycleSlipEpochs` with `PPPFloatCycleSlipEpoch`,
+  `PPPFloatCycleSlipObservation`, `PPPFloatCycleSlipTags` and
+  `PPPFloatCycleSlipTag`, and `PreparePPPWideLaneFixedEpochs` with
+  `PPPWideLanePrepOptions`, `NewPPPWideLanePrepOptions`,
+  `PPPPrepCycleSlipPolicy`, `PPPWideLanePrep`, `PPPWideLanePrepValues`,
+  `PPPPreparedFloatEpoch`, `PPPPreparedFloatObservation`,
+  `PPPWideLaneInteger` and `PPPSplitArc`.
+
 ## [4.4.0] - 2026-12-14
 
 This release uses sidereon-c 4.4.0 and the Sidereon engine 4.4.0.
