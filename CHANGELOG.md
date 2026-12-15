@@ -55,6 +55,31 @@ All notable changes to this module are documented here.
   `PPPPrepCycleSlipPolicy`, `PPPWideLanePrep`, `PPPWideLanePrepValues`,
   `PPPPreparedFloatEpoch`, `PPPPreparedFloatObservation`,
   `PPPWideLaneInteger` and `PPPSplitArc`.
+- Add dual-frequency TEC estimation. `EstimateTEC` groups time-ordered
+  `TECEpoch` values into arcs by satellite and ambiguity identifier and
+  returns a `TECEstimate` whose `Arcs`, `Arc` and `ArcCount` give each arc's
+  phase bias and, per sample, the geometry-free combinations, code, phase and
+  leveled slant TEC, mapping function, vertical TEC and
+  `IonosphericPiercePoint`.
+- Add the single steps of that estimate: `TECCodeGeometryFreeM`,
+  `TECPhaseGeometryFreeM`, `SlantTECFromCodeGeometryFreeM`,
+  `SlantTECFromPhaseGeometryFreeM`, `EstimateCodeSlantTEC`,
+  `EstimatePhaseSlantTEC` (returning `TECCodeSlantEstimate` and
+  `TECPhaseSlantEstimate`, read through `Values` as `TECSlantValues`),
+  `ThinShellMappingFunction`, `VerticalTECFromSlantTEC`,
+  `TECIonosphericPiercePoint` and `LevelSlantTECArc`, which returns a
+  `TECLevelingResult` with `PhaseBiasTECU`, `Len` and `Samples`.
+- Add the inputs `TECObservation`, `TECEpoch`, `TECLevelingSample` and
+  `TECConfig` with `DefaultTECConfig` and `TECConfig.Validate`. The raw
+  observation of a `TECObservation` is the `PPPDualFrequencyObservation` of
+  cycle-slip detection. They are set by field name. `TECObservation.Equal`
+  and `TECEpoch.Equal` and the `Equal` method of each result handle use the
+  engine's value equality.
+- Add `TECError` and `TECErrorKind`. A refused TEC operation returns a
+  `*StatusError` that unwraps to `*TECError`; `TECErrorKind.String` gives the
+  engine's name for the kind and `TECErrorKind.Text` its message.
+- Add the constants `TECDefaultIonosphericShellHeightM`,
+  `TECElectronsPerTECUM2` and `TECGroupDelayCoefficient`.
 
 ## [4.4.0] - 2026-12-14
 

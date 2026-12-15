@@ -7,8 +7,8 @@ The C interface is from sidereon-c 4.4.0.
 ## C interface inventory
 
 The C header contains 2,809 unique function declarations. The
-`audit/ABI_IMPLEMENTATION_MAP.md` accounts for 2,723 direct
-calls, 49 composed operations, and 37 intentional exclusions with reasons.
+`audit/ABI_IMPLEMENTATION_MAP.md` accounts for 2,760 direct
+calls, 49 composed operations, and no intentional exclusions.
 
 The version macros identify 4.4.0. The source header checksum is recorded in
 `internal/native/lib/manifest.sha256` with the archive checksums.
