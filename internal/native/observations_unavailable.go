@@ -7,8 +7,12 @@ package native
 // behavior.
 
 type NativeCalendarEpoch struct {
-	Year, Month, Day, Hour, Minute int
-	Second                         float64
+	Year   int32
+	Month  int32
+	Day    int32
+	Hour   int32
+	Minute int32
+	Second float64
 }
 type NativeRinexObsHeader struct {
 	Version                                                           float64
@@ -1141,4 +1145,64 @@ func (*SSRCorrectionStore) ClockRelativityAtEpochQuery(*BroadcastEphemeris, stri
 }
 func (*SSRCorrectionStore) EphemerisVarianceAtEpochQueries(*BroadcastEphemeris, string, *ExactEpochQuery, *ExactEpochQuery, float64, uint32, bool, uint16, uint32) (float64, SSRCorrectedState, error) {
 	return 0, SSRCorrectedState{}, protocolUnavailable()
+}
+
+type NativeObservationQcSystemCycleSlip struct {
+	System                 uint32
+	Observations, Slips    int
+	HasObservationsPerSlip bool
+	ObservationsPerSlip    float64
+}
+
+type NativeObservationQcMpStats struct {
+	N    int
+	RMSM float64
+}
+
+type NativeObservationQcSatelliteMultipath struct {
+	SatelliteID string
+	HasMP1      bool
+	MP1         NativeObservationQcMpStats
+	HasMP2      bool
+	MP2         NativeObservationQcMpStats
+}
+
+type NativeObservationQcSystemMultipath struct {
+	System uint32
+	HasMP1 bool
+	MP1    NativeObservationQcMpStats
+	HasMP2 bool
+	MP2    NativeObservationQcMpStats
+}
+
+type NativeObservationQcSatellite struct {
+	SatelliteID                               string
+	EpochsWithObservations, ValueObservations int
+}
+
+type NativeObservationQcSignal struct {
+	SatelliteID             string
+	System                  uint32
+	Code                    string
+	ValueObservations       int
+	HasSSI                  bool
+	SSICounts               [10]uint64
+	HasSNR                  bool
+	SNRN                    int
+	SNRMean, SNRMin, SNRMax float64
+	HasSNRStd               bool
+	SNRStd                  float64
+}
+
+func (*ObservationQcReport) CycleSlipSystems() ([]NativeObservationQcSystemCycleSlip, error) {
+	return nil, unavailable()
+}
+func (*ObservationQcReport) Multipath(bool) (any, error) {
+	return nil, unavailable()
+}
+func (*ObservationQcReport) Satellites() ([]NativeObservationQcSatellite, error) {
+	return nil, unavailable()
+}
+func (*ObservationQcReport) Signals(bool) ([]NativeObservationQcSignal, error) {
+	return nil, unavailable()
 }

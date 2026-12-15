@@ -52,3 +52,39 @@ func SmoothCode([]ArcEpoch, *CycleSlipOptions, int) ([]SmoothCodeResult, error) 
 func SmoothIonoFreeCode([]ArcEpoch, *CycleSlipOptions, int) ([]IonoFreeSmoothResult, error) {
 	return nil, unavailable()
 }
+
+type PseudorangeObservation struct {
+	SatelliteID  string
+	PseudorangeM float64
+}
+
+type IonoFreeOverride struct {
+	System byte
+	Band1  string
+	Band2  string
+}
+
+type IonoFreeCombined struct {
+	SatelliteID  string
+	PseudorangeM float64
+}
+
+type IonoFreeDropped struct {
+	SatelliteID string
+	Reason      uint32
+}
+
+type IonoFreePseudoranges struct{}
+
+func CombineIonosphereFreePseudoranges([]PseudorangeObservation, []PseudorangeObservation, []IonoFreeOverride) (*IonoFreePseudoranges, error) {
+	return nil, unavailable()
+}
+func (*IonoFreePseudoranges) Close() error {
+	return nil
+}
+func (*IonoFreePseudoranges) Combined() ([]IonoFreeCombined, error) {
+	return nil, unavailable()
+}
+func (*IonoFreePseudoranges) Dropped() ([]IonoFreeDropped, error) {
+	return nil, unavailable()
+}

@@ -26,9 +26,14 @@ type NativeStationTideOptions struct {
 	Constants, ValidityMode  uint32
 }
 type NativeStationTideDisplacement struct {
-	ECEFM, SolidEarthTideECEFM, PoleTideECEFM, OceanLoadingECEFM [3]float64
-	HasSolidEarthTide, HasPoleTide, HasOceanLoading              bool
-	DegradeReason                                                uint32
+	ECEFM               [3]float64
+	HasSolidEarthTide   bool
+	SolidEarthTideECEFM [3]float64
+	HasPoleTide         bool
+	PoleTideECEFM       [3]float64
+	HasOceanLoading     bool
+	OceanLoadingECEFM   [3]float64
+	DegradeReason       uint32
 }
 type NativeStationTideError struct {
 	Kind, NestedKind, SunMoonCause, InputKind, DegradeReason uint32

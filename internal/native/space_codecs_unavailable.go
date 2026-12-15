@@ -8,23 +8,32 @@ type BiasEpoch struct {
 	SecondOfDay uint32
 }
 type BiasRecord struct {
-	Kind, TargetKind, System        uint32
-	HasSatelliteID                  bool
-	SatelliteID, Station, SVN, Obs1 string
-	HasObs2                         bool
-	Obs2                            string
-	HasValidFrom                    bool
-	ValidFrom                       BiasEpoch
-	HasValidUntil                   bool
-	ValidUntil                      BiasEpoch
-	Value                           float64
-	HasSigma                        bool
-	Sigma                           float64
-	HasSlope                        bool
-	Slope                           float64
-	HasSlopeSigma                   bool
-	SlopeSigma                      float64
-	IsPhase                         bool
+	Kind           uint32
+	TargetKind     uint32
+	System         uint32
+	HasSatelliteID bool
+	SatelliteID    string
+	Station        string
+	SVN            string
+	Obs1           string
+	HasObs2        bool
+	Obs2           string
+	HasValidFrom   bool
+	ValidFrom      BiasEpoch
+	HasValidUntil  bool
+	ValidUntil     BiasEpoch
+	Value          float64
+	HasSigma       bool
+	Sigma          float64
+	HasSlope       bool
+	Slope          float64
+	HasSlopeSigma  bool
+	SlopeSigma     float64
+	IsPhase        bool
+	Family         uint32
+	Unit           uint32
+	HasLine        bool
+	Line           uint64
 }
 type CodeDCBOptions struct {
 	Obs1, Obs2        string
