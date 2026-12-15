@@ -106,8 +106,11 @@ type PPPCycleSlipConvertedError struct {
 	ConfigCause PPPCycleSlipConfigErrorKind
 }
 
-// PPPDualFrequencyObservation is one raw dual-frequency observation.
+// PPPDualFrequencyObservation is one satellite's raw dual-frequency code and
+// carrier-phase observation. Set fields by name.
 type PPPDualFrequencyObservation struct {
+	_ struct{}
+
 	// SatelliteID is the satellite identifier, for example G01.
 	SatelliteID string
 	// AmbiguityID is the ambiguity-arc identifier.
