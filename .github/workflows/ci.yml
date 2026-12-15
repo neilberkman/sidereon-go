@@ -54,6 +54,16 @@ jobs:
         run: test -z "$(gofmt -l .)"
       - name: go vet
         run: go vet ./...
+      # Builds without cgo compile and report the native backend as
+      # unavailable.
+      - name: go vet without cgo
+        env:
+          CGO_ENABLED: "0"
+        run: go vet ./...
+      - name: tests without cgo
+        env:
+          CGO_ENABLED: "0"
+        run: go test ./...
       # The pinned linter binary is built with the module Go version and
       # refuses a newer toolchain, so lint once, on that version.
       - name: golangci-lint
