@@ -10,6 +10,10 @@ import (
 	"testing"
 )
 
+func TestRelposOptionsRequireKeyedLiterals(t *testing.T) {
+	requireKeyedLiterals(t, RelposOptions{Mode: RelposModeStatic})
+}
+
 func TestRTKLIBSatelliteNumbersFixture(t *testing.T) {
 	fx := readReferenceFields(t, "relpos")
 	type satelliteID struct {
