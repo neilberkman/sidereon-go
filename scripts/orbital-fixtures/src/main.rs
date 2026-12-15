@@ -1,5 +1,6 @@
 mod attitude;
 mod contracts;
+mod precise_positioning;
 mod reference_models;
 
 use serde_json::json;
@@ -55,6 +56,14 @@ fn main() -> Result<(), Box<dyn Error>> {
         println!(
             "{}",
             serde_json::to_string_pretty(&reference_models::section(&fixtures))?
+        );
+        return Ok(());
+    }
+    if std::env::args().nth(1).as_deref() == Some("--precise-positioning") {
+        let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata");
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&precise_positioning::section(&fixtures))?
         );
         return Ok(());
     }

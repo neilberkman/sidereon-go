@@ -1,0 +1,2177 @@
+{
+  "math_library": "linux-aarch64:glibc-libm@sha256:9f289abe6574516159267b261ee619a1952320c3b6a8fd152c3edc874c4c929a",
+  "core": "crates.io:sidereon-core@4.4.0",
+  "cycle_slip": {
+    "epochs": [
+      {
+        "gap_time_s": "0x0000000000000000",
+        "observations": [
+          {
+            "satellite_id": "G01",
+            "ambiguity_id": "G01",
+            "p1_m": "0x417343a42a000000",
+            "p2_m": "0x417343a443e0b60b",
+            "phi1_cycles": "0x41999a567bf00ba7",
+            "phi2_cycles": "0x419403e9937c7236",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          },
+          {
+            "satellite_id": "G02",
+            "ambiguity_id": "G02",
+            "p1_m": "0x4175ca9d30000000",
+            "p2_m": "0x4175ca9d49e0b60b",
+            "phi1_cycles": "0x419c91b16bc97e1f",
+            "phi2_cycles": "0x41963f9ca9a78c3e",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          },
+          {
+            "satellite_id": "G03",
+            "ambiguity_id": "G03",
+            "p1_m": "0x4176fbca34000000",
+            "p2_m": "0x4176fbca4de0b60b",
+            "phi1_cycles": "0x419e31e1c6628d62",
+            "phi2_cycles": "0x41978748e9e99ec8",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          }
+        ]
+      },
+      {
+        "gap_time_s": "0x403e000000000000",
+        "observations": [
+          {
+            "satellite_id": "G01",
+            "ambiguity_id": "G01",
+            "p1_m": "0x417346a99a3d70a4",
+            "p2_m": "0x417346a9b445e63e",
+            "phi1_cycles": "0x41999e4e97e0c931",
+            "phi2_cycles": "0x41940701594e83a6",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          },
+          {
+            "satellite_id": "G02",
+            "ambiguity_id": "G02",
+            "p1_m": "0x4175c5d0983d70a4",
+            "p2_m": "0x4175c5d0b245e63e",
+            "phi1_cycles": "0x419c8b6358086b24",
+            "phi2_cycles": "0x41963ab2f08b51a3",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          },
+          {
+            "satellite_id": "G03",
+            "ambiguity_id": "G03",
+            "p1_m": "0x4176fc6d903d70a4",
+            "p2_m": "0x4176fc6daa45e63e",
+            "phi1_cycles": "0x419e32b863772a74",
+            "phi2_cycles": "0x419787f024fc3681",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          }
+        ]
+      },
+      {
+        "gap_time_s": "0x404e000000000000",
+        "observations": [
+          {
+            "satellite_id": "G01",
+            "ambiguity_id": "G01",
+            "p1_m": "0x417349af0a7ae148",
+            "p2_m": "0x417349af24ab1670",
+            "phi1_cycles": "0x4199a246b3d186ba",
+            "phi2_cycles": "0x41940a191f209516",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          },
+          {
+            "satellite_id": "G02",
+            "ambiguity_id": "G02",
+            "p1_m": "0x4175c104007ae148",
+            "p2_m": "0x4175c1041aab1670",
+            "phi1_cycles": "0x419c85154447582a",
+            "phi2_cycles": "0x419635c9376f1709",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          },
+          {
+            "satellite_id": "G03",
+            "ambiguity_id": "G03",
+            "p1_m": "0x4176fd10ec7ae148",
+            "p2_m": "0x4176fd1106ab1670",
+            "phi1_cycles": "0x419e338f008bc788",
+            "phi2_cycles": "0x41978897600ece3b",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          }
+        ]
+      },
+      {
+        "gap_time_s": "0x4056800000000000",
+        "observations": [
+          {
+            "satellite_id": "G01",
+            "ambiguity_id": "G01",
+            "p1_m": "0x41734cb47ab851ec",
+            "p2_m": "0x41734cb4951046a2",
+            "phi1_cycles": "0x4199a63ecfc24443",
+            "phi2_cycles": "0x41940d30e4f2a686",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          },
+          {
+            "satellite_id": "G02",
+            "ambiguity_id": "G02",
+            "p1_m": "0x4175bc3768b851ec",
+            "p2_m": "0x4175bc37831046a2",
+            "phi1_cycles": "0x419c7ec74486452e",
+            "phi2_cycles": "0x419630df7652dc6f",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          },
+          {
+            "satellite_id": "G03",
+            "ambiguity_id": "G03",
+            "p1_m": "0x4176fdb448b851ec",
+            "p2_m": "0x4176fdb4631046a2",
+            "phi1_cycles": "0x419e34659da0649a",
+            "phi2_cycles": "0x4197893e9b2165f6",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          }
+        ]
+      },
+      {
+        "gap_time_s": "0x405e000000000000",
+        "observations": [
+          {
+            "satellite_id": "G01",
+            "ambiguity_id": "G01",
+            "p1_m": "0x41734fb9eaf5c28f",
+            "p2_m": "0x41734fba057576d4",
+            "phi1_cycles": "0x4199aa36ebb301cf",
+            "phi2_cycles": "0x41941048aac4b7f6",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          },
+          {
+            "satellite_id": "G02",
+            "ambiguity_id": "G02",
+            "p1_m": "0x4175b76ad0f5c28f",
+            "p2_m": "0x4175b76aeb7576d4",
+            "phi1_cycles": "0x419c787930c53235",
+            "phi2_cycles": "0x41962bf5bd36a1d5",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          },
+          {
+            "satellite_id": "G03",
+            "ambiguity_id": "G03",
+            "p1_m": "0x4176fe57a4f5c28f",
+            "p2_m": "0x4176fe57bf7576d4",
+            "phi1_cycles": "0x419e353c3ab501af",
+            "phi2_cycles": "0x419789e5d633fdaf",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          }
+        ]
+      },
+      {
+        "gap_time_s": "0x4062c00000000000",
+        "observations": [
+          {
+            "satellite_id": "G01",
+            "ambiguity_id": "G01",
+            "p1_m": "0x417352bf5b333333",
+            "p2_m": "0x417352bf75daa707",
+            "phi1_cycles": "0x4199ae2f07a3bf58",
+            "phi2_cycles": "0x419413607096c966",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          },
+          {
+            "satellite_id": "G02",
+            "ambiguity_id": "G02",
+            "p1_m": "0x4175b29e39333333",
+            "p2_m": "0x4175b29e53daa707",
+            "phi1_cycles": "0x419c722b1d041f3a",
+            "phi2_cycles": "0x4196270c041a673b",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          },
+          {
+            "satellite_id": "G03",
+            "ambiguity_id": "G03",
+            "p1_m": "0x4176fefb01333333",
+            "p2_m": "0x4176fefb1bdaa707",
+            "phi1_cycles": "0x419e3612d7c99ec3",
+            "phi2_cycles": "0x41978a8d11469569",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": 1,
+            "lli2": null
+          }
+        ]
+      },
+      {
+        "gap_time_s": "0x4082c00000000000",
+        "observations": [
+          {
+            "satellite_id": "G01",
+            "ambiguity_id": "G01",
+            "p1_m": "0x41738010eecccccd",
+            "p2_m": "0x417380110bc879f8",
+            "phi1_cycles": "0x4199e9b8aabeda6a",
+            "phi2_cycles": "0x419441c507e5cef4",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          },
+          {
+            "satellite_id": "G02",
+            "ambiguity_id": "G02",
+            "p1_m": "0x41756aa154cccccd",
+            "p2_m": "0x41756aa171c879f8",
+            "phi1_cycles": "0x419c1397f4b4028b",
+            "phi2_cycles": "0x4195dd5a2b72f832",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          },
+          {
+            "satellite_id": "G03",
+            "ambiguity_id": "G03",
+            "p1_m": "0x4177088d68cccccd",
+            "p2_m": "0x4177088d85c879f8",
+            "phi1_cycles": "0x419e42a60bfed2e3",
+            "phi2_cycles": "0x41979459875d794c",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          }
+        ]
+      },
+      {
+        "gap_time_s": "0x4083b00000000000",
+        "observations": [
+          {
+            "satellite_id": "G01",
+            "ambiguity_id": "G01",
+            "p1_m": "0x417383165f0a3d71",
+            "p2_m": "0x417383167c2daa2b",
+            "phi1_cycles": "0x4199edb0c6af97f3",
+            "phi2_cycles": "0x419444dccdb7e064",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          },
+          {
+            "satellite_id": "G02",
+            "ambiguity_id": "G02",
+            "p1_m": "0x417565d4bd0a3d71",
+            "p2_m": "0x417565d4da2daa2b",
+            "phi1_cycles": "0x419c0d49e0f2ef90",
+            "phi2_cycles": "0x4195d8707256bd98",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          },
+          {
+            "satellite_id": "G03",
+            "ambiguity_id": "G03",
+            "p1_m": "0x41770930c50a3d71",
+            "p2_m": "0x41770930e22daa2b",
+            "phi1_cycles": "0x419e437ca9136ff5",
+            "phi2_cycles": "0x41979500c2701105",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          }
+        ]
+      }
+    ],
+    "stepped_observation_index": 1,
+    "updates": [
+      {
+        "geometry_free_m": "0x40ca553094645800",
+        "melbourne_wubbena_cycles": "0x4018000000039c6b",
+        "update_melbourne_wubbena_cycles": "0x4018000000039c6b",
+        "melbourne_wubbena_slip": false,
+        "update_geometry_free_m": "0x40ca553094645800",
+        "geometry_free_slip": false,
+        "reset": false,
+        "sample_count": 1,
+        "mean": "0x4018000000039c6b",
+        "variance": "0x0000000000000000",
+        "standard_deviation": null,
+        "previous_epoch_time_s": "0x0000000000000000",
+        "previous_melbourne_wubbena_cycles": "0x4018000000039c6b",
+        "previous_geometry_free_m": "0x40ca553094645800"
+      },
+      {
+        "geometry_free_m": "0x40ca5531d260d000",
+        "melbourne_wubbena_cycles": "0x40180000004ddd2d",
+        "update_melbourne_wubbena_cycles": "0x40180000004ddd2d",
+        "melbourne_wubbena_slip": false,
+        "update_geometry_free_m": "0x40ca5531d260d000",
+        "geometry_free_slip": false,
+        "reset": false,
+        "sample_count": 2,
+        "mean": "0x401800000028bccc",
+        "variance": "0x3c65898089930400",
+        "standard_deviation": "0x3e2a409c5bc9c312",
+        "previous_epoch_time_s": "0x403e000000000000",
+        "previous_melbourne_wubbena_cycles": "0x40180000004ddd2d",
+        "previous_geometry_free_m": "0x40ca5531d260d000"
+      },
+      {
+        "geometry_free_m": "0x40ca5533105d4800",
+        "melbourne_wubbena_cycles": "0x4018000000e25eb2",
+        "update_melbourne_wubbena_cycles": "0x4018000000e25eb2",
+        "melbourne_wubbena_slip": false,
+        "update_geometry_free_m": "0x40ca5533105d4800",
+        "geometry_free_slip": false,
+        "reset": false,
+        "sample_count": 3,
+        "mean": "0x4018000000669d6e",
+        "variance": "0x3c89206b890c2680",
+        "standard_deviation": "0x3e3c5b16fef7b65b",
+        "previous_epoch_time_s": "0x404e000000000000",
+        "previous_melbourne_wubbena_cycles": "0x4018000000e25eb2",
+        "previous_geometry_free_m": "0x40ca5533105d4800"
+      },
+      {
+        "geometry_free_m": "0x40ca55ec9ca05000",
+        "melbourne_wubbena_cycles": "0x4029ffffff7597ff",
+        "update_melbourne_wubbena_cycles": "0x4029ffffff7597ff",
+        "melbourne_wubbena_slip": true,
+        "update_geometry_free_m": "0x40ca55ec9ca05000",
+        "geometry_free_slip": true,
+        "reset": false,
+        "sample_count": 4,
+        "mean": "0x401f00000007c212",
+        "variance": "0x40287ffffd68007c",
+        "standard_deviation": "0x400bfffffe849290",
+        "previous_epoch_time_s": "0x4056800000000000",
+        "previous_melbourne_wubbena_cycles": "0x4029ffffff7597ff",
+        "previous_geometry_free_m": "0x40ca55ec9ca05000"
+      },
+      {
+        "geometry_free_m": "0x40ca55edda9cc800",
+        "melbourne_wubbena_cycles": "0x402a000000545a46",
+        "update_melbourne_wubbena_cycles": "0x402a000000545a46",
+        "melbourne_wubbena_slip": false,
+        "update_geometry_free_m": "0x40ca55edda9cc800",
+        "geometry_free_slip": false,
+        "reset": false,
+        "sample_count": 5,
+        "mean": "0x4021999999ad92e2",
+        "variance": "0x402d6666651d655d",
+        "standard_deviation": "0x400eac268c074897",
+        "previous_epoch_time_s": "0x405e000000000000",
+        "previous_melbourne_wubbena_cycles": "0x402a000000545a46",
+        "previous_geometry_free_m": "0x40ca55edda9cc800"
+      },
+      {
+        "geometry_free_m": "0x40ca55ef18993800",
+        "melbourne_wubbena_cycles": "0x402a0000000a1984",
+        "update_melbourne_wubbena_cycles": "0x402a0000000a1984",
+        "melbourne_wubbena_slip": false,
+        "update_geometry_free_m": "0x40ca55ef18993800",
+        "geometry_free_slip": false,
+        "reset": false,
+        "sample_count": 6,
+        "mean": "0x40230000001253fd",
+        "variance": "0x402d666665515f80",
+        "standard_deviation": "0x400eac268c22659c",
+        "previous_epoch_time_s": "0x4062c00000000000",
+        "previous_melbourne_wubbena_cycles": "0x402a0000000a1984",
+        "previous_geometry_free_m": "0x40ca55ef18993800"
+      },
+      {
+        "geometry_free_m": "0x40ca5601ba63f800",
+        "melbourne_wubbena_cycles": "0x402a0000002f39e5",
+        "update_melbourne_wubbena_cycles": "0x402a0000002f39e5",
+        "melbourne_wubbena_slip": false,
+        "update_geometry_free_m": "0x40ca5601ba63f800",
+        "geometry_free_slip": false,
+        "reset": true,
+        "sample_count": 0,
+        "mean": "0x0000000000000000",
+        "variance": "0x0000000000000000",
+        "standard_deviation": null,
+        "previous_epoch_time_s": "0x4082c00000000000",
+        "previous_melbourne_wubbena_cycles": null,
+        "previous_geometry_free_m": "0x40ca5601ba63f800"
+      },
+      {
+        "geometry_free_m": "0x40ca5602f8606800",
+        "melbourne_wubbena_cycles": "0x4029ffffffe4f922",
+        "update_melbourne_wubbena_cycles": "0x4029ffffffe4f922",
+        "melbourne_wubbena_slip": false,
+        "update_geometry_free_m": "0x40ca5602f8606800",
+        "geometry_free_slip": false,
+        "reset": false,
+        "sample_count": 1,
+        "mean": "0x4029ffffffe4f922",
+        "variance": "0x0000000000000000",
+        "standard_deviation": null,
+        "previous_epoch_time_s": "0x4083b00000000000",
+        "previous_melbourne_wubbena_cycles": "0x4029ffffffe4f922",
+        "previous_geometry_free_m": "0x40ca5602f8606800"
+      }
+    ],
+    "flags": [
+      {
+        "gap_time_s": "0x0000000000000000",
+        "observations": [
+          {
+            "satellite_id": "G01",
+            "slip": false,
+            "reasons": []
+          },
+          {
+            "satellite_id": "G02",
+            "slip": false,
+            "reasons": []
+          },
+          {
+            "satellite_id": "G03",
+            "slip": false,
+            "reasons": []
+          }
+        ]
+      },
+      {
+        "gap_time_s": "0x403e000000000000",
+        "observations": [
+          {
+            "satellite_id": "G01",
+            "slip": false,
+            "reasons": []
+          },
+          {
+            "satellite_id": "G02",
+            "slip": false,
+            "reasons": []
+          },
+          {
+            "satellite_id": "G03",
+            "slip": false,
+            "reasons": []
+          }
+        ]
+      },
+      {
+        "gap_time_s": "0x404e000000000000",
+        "observations": [
+          {
+            "satellite_id": "G01",
+            "slip": false,
+            "reasons": []
+          },
+          {
+            "satellite_id": "G02",
+            "slip": false,
+            "reasons": []
+          },
+          {
+            "satellite_id": "G03",
+            "slip": false,
+            "reasons": []
+          }
+        ]
+      },
+      {
+        "gap_time_s": "0x4056800000000000",
+        "observations": [
+          {
+            "satellite_id": "G01",
+            "slip": false,
+            "reasons": []
+          },
+          {
+            "satellite_id": "G02",
+            "slip": true,
+            "reasons": [
+              "GeometryFree",
+              "MelbourneWubbena"
+            ]
+          },
+          {
+            "satellite_id": "G03",
+            "slip": true,
+            "reasons": [
+              "MelbourneWubbena"
+            ]
+          }
+        ]
+      },
+      {
+        "gap_time_s": "0x405e000000000000",
+        "observations": [
+          {
+            "satellite_id": "G01",
+            "slip": false,
+            "reasons": []
+          },
+          {
+            "satellite_id": "G02",
+            "slip": false,
+            "reasons": []
+          },
+          {
+            "satellite_id": "G03",
+            "slip": false,
+            "reasons": []
+          }
+        ]
+      },
+      {
+        "gap_time_s": "0x4062c00000000000",
+        "observations": [
+          {
+            "satellite_id": "G01",
+            "slip": false,
+            "reasons": []
+          },
+          {
+            "satellite_id": "G02",
+            "slip": false,
+            "reasons": []
+          },
+          {
+            "satellite_id": "G03",
+            "slip": true,
+            "reasons": [
+              "Lli"
+            ]
+          }
+        ]
+      },
+      {
+        "gap_time_s": "0x4082c00000000000",
+        "observations": [
+          {
+            "satellite_id": "G01",
+            "slip": false,
+            "reasons": []
+          },
+          {
+            "satellite_id": "G02",
+            "slip": false,
+            "reasons": []
+          },
+          {
+            "satellite_id": "G03",
+            "slip": false,
+            "reasons": []
+          }
+        ]
+      },
+      {
+        "gap_time_s": "0x4083b00000000000",
+        "observations": [
+          {
+            "satellite_id": "G01",
+            "slip": false,
+            "reasons": []
+          },
+          {
+            "satellite_id": "G02",
+            "slip": false,
+            "reasons": []
+          },
+          {
+            "satellite_id": "G03",
+            "slip": false,
+            "reasons": []
+          }
+        ]
+      }
+    ],
+    "tags": [
+      [
+        {
+          "satellite_id": "G01",
+          "ambiguity_id": "G01#1"
+        },
+        {
+          "satellite_id": "G02",
+          "ambiguity_id": "G02#1"
+        },
+        {
+          "satellite_id": "G03",
+          "ambiguity_id": "G03#1"
+        }
+      ],
+      [
+        {
+          "satellite_id": "G01",
+          "ambiguity_id": "G01#1"
+        },
+        {
+          "satellite_id": "G02",
+          "ambiguity_id": "G02#1"
+        },
+        {
+          "satellite_id": "G03",
+          "ambiguity_id": "G03#1"
+        }
+      ],
+      [
+        {
+          "satellite_id": "G01",
+          "ambiguity_id": "G01#1"
+        },
+        {
+          "satellite_id": "G02",
+          "ambiguity_id": "G02#1"
+        },
+        {
+          "satellite_id": "G03",
+          "ambiguity_id": "G03#1"
+        }
+      ],
+      [
+        {
+          "satellite_id": "G01",
+          "ambiguity_id": "G01#1"
+        },
+        {
+          "satellite_id": "G02",
+          "ambiguity_id": "G02#2"
+        },
+        {
+          "satellite_id": "G03",
+          "ambiguity_id": "G03#1"
+        }
+      ],
+      [
+        {
+          "satellite_id": "G01",
+          "ambiguity_id": "G01#1"
+        },
+        {
+          "satellite_id": "G02",
+          "ambiguity_id": "G02#2"
+        },
+        {
+          "satellite_id": "G03",
+          "ambiguity_id": "G03#1"
+        }
+      ],
+      [
+        {
+          "satellite_id": "G01",
+          "ambiguity_id": "G01#1"
+        },
+        {
+          "satellite_id": "G02",
+          "ambiguity_id": "G02#2"
+        },
+        {
+          "satellite_id": "G03",
+          "ambiguity_id": "G03#2"
+        }
+      ],
+      [
+        {
+          "satellite_id": "G01",
+          "ambiguity_id": "G01#2"
+        },
+        {
+          "satellite_id": "G02",
+          "ambiguity_id": "G02#3"
+        },
+        {
+          "satellite_id": "G03",
+          "ambiguity_id": "G03#3"
+        }
+      ],
+      [
+        {
+          "satellite_id": "G01",
+          "ambiguity_id": "G01#2"
+        },
+        {
+          "satellite_id": "G02",
+          "ambiguity_id": "G02#3"
+        },
+        {
+          "satellite_id": "G03",
+          "ambiguity_id": "G03#3"
+        }
+      ]
+    ],
+    "prepared_epochs": [
+      {
+        "gap_time_s": "0x0000000000000000",
+        "observations": [
+          {
+            "satellite_id": "G01",
+            "ambiguity_id": "G01",
+            "p1_m": "0x417343a42a000000",
+            "p2_m": "0x417343a443e0b60b",
+            "phi1_cycles": "0x41999a567bf00ba7",
+            "phi2_cycles": "0x419403e9937c7236",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          },
+          {
+            "satellite_id": "G02",
+            "ambiguity_id": "G02",
+            "p1_m": "0x4175ca9d30000000",
+            "p2_m": "0x4175ca9d49e0b60b",
+            "phi1_cycles": "0x419c91b16bc97e1f",
+            "phi2_cycles": "0x41963f9ca9a78c3e",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          }
+        ]
+      },
+      {
+        "gap_time_s": "0x403e000000000000",
+        "observations": [
+          {
+            "satellite_id": "G01",
+            "ambiguity_id": "G01",
+            "p1_m": "0x417346a99a3d70a4",
+            "p2_m": "0x417346a9b445e63e",
+            "phi1_cycles": "0x41999e4e97e0c931",
+            "phi2_cycles": "0x41940701594e83a6",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          },
+          {
+            "satellite_id": "G02",
+            "ambiguity_id": "G02",
+            "p1_m": "0x4175c5d0983d70a4",
+            "p2_m": "0x4175c5d0b245e63e",
+            "phi1_cycles": "0x419c8b6358086b24",
+            "phi2_cycles": "0x41963ab2f08b51a3",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          }
+        ]
+      },
+      {
+        "gap_time_s": "0x404e000000000000",
+        "observations": [
+          {
+            "satellite_id": "G01",
+            "ambiguity_id": "G01",
+            "p1_m": "0x417349af0a7ae148",
+            "p2_m": "0x417349af24ab1670",
+            "phi1_cycles": "0x4199a246b3d186ba",
+            "phi2_cycles": "0x41940a191f209516",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          },
+          {
+            "satellite_id": "G02",
+            "ambiguity_id": "G02",
+            "p1_m": "0x4175c104007ae148",
+            "p2_m": "0x4175c1041aab1670",
+            "phi1_cycles": "0x419c85154447582a",
+            "phi2_cycles": "0x419635c9376f1709",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          }
+        ]
+      },
+      {
+        "gap_time_s": "0x4056800000000000",
+        "observations": [
+          {
+            "satellite_id": "G01",
+            "ambiguity_id": "G01",
+            "p1_m": "0x41734cb47ab851ec",
+            "p2_m": "0x41734cb4951046a2",
+            "phi1_cycles": "0x4199a63ecfc24443",
+            "phi2_cycles": "0x41940d30e4f2a686",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          },
+          {
+            "satellite_id": "G02",
+            "ambiguity_id": "G02",
+            "p1_m": "0x4175bc3768b851ec",
+            "p2_m": "0x4175bc37831046a2",
+            "phi1_cycles": "0x419c7ec74486452e",
+            "phi2_cycles": "0x419630df7652dc6f",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          }
+        ]
+      },
+      {
+        "gap_time_s": "0x405e000000000000",
+        "observations": [
+          {
+            "satellite_id": "G01",
+            "ambiguity_id": "G01",
+            "p1_m": "0x41734fb9eaf5c28f",
+            "p2_m": "0x41734fba057576d4",
+            "phi1_cycles": "0x4199aa36ebb301cf",
+            "phi2_cycles": "0x41941048aac4b7f6",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          },
+          {
+            "satellite_id": "G02",
+            "ambiguity_id": "G02",
+            "p1_m": "0x4175b76ad0f5c28f",
+            "p2_m": "0x4175b76aeb7576d4",
+            "phi1_cycles": "0x419c787930c53235",
+            "phi2_cycles": "0x41962bf5bd36a1d5",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          }
+        ]
+      },
+      {
+        "gap_time_s": "0x4062c00000000000",
+        "observations": [
+          {
+            "satellite_id": "G01",
+            "ambiguity_id": "G01",
+            "p1_m": "0x417352bf5b333333",
+            "p2_m": "0x417352bf75daa707",
+            "phi1_cycles": "0x4199ae2f07a3bf58",
+            "phi2_cycles": "0x419413607096c966",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          },
+          {
+            "satellite_id": "G02",
+            "ambiguity_id": "G02",
+            "p1_m": "0x4175b29e39333333",
+            "p2_m": "0x4175b29e53daa707",
+            "phi1_cycles": "0x419c722b1d041f3a",
+            "phi2_cycles": "0x4196270c041a673b",
+            "f1_hz": "0x41d779c018000000",
+            "f2_hz": "0x41d24aec20000000",
+            "lli1": null,
+            "lli2": null
+          }
+        ]
+      }
+    ],
+    "wide_lane_min_epochs": 2,
+    "wide_lane_tolerance_cycles": "0x3fd0000000000000",
+    "drop_satellite": {
+      "epochs": [
+        {
+          "epoch_index": 0,
+          "observations": [
+            {
+              "satellite_id": "G01",
+              "ambiguity_id": "G01",
+              "code_m": "0x417343a402000001",
+              "phase_m": "0x417363e069804468"
+            }
+          ]
+        },
+        {
+          "epoch_index": 1,
+          "observations": [
+            {
+              "satellite_id": "G01",
+              "ambiguity_id": "G01",
+              "code_m": "0x417346a972000000",
+              "phase_m": "0x417366e5d980446a"
+            }
+          ]
+        },
+        {
+          "epoch_index": 2,
+          "observations": [
+            {
+              "satellite_id": "G01",
+              "ambiguity_id": "G01",
+              "code_m": "0x417349aee2000001",
+              "phase_m": "0x417369eb4980446a"
+            }
+          ]
+        },
+        {
+          "epoch_index": 3,
+          "observations": [
+            {
+              "satellite_id": "G01",
+              "ambiguity_id": "G01",
+              "code_m": "0x41734cb452000002",
+              "phase_m": "0x41736cf0b9804466"
+            }
+          ]
+        },
+        {
+          "epoch_index": 4,
+          "observations": [
+            {
+              "satellite_id": "G01",
+              "ambiguity_id": "G01",
+              "code_m": "0x41734fb9c1ffffff",
+              "phase_m": "0x41736ff62980446a"
+            }
+          ]
+        },
+        {
+          "epoch_index": 5,
+          "observations": [
+            {
+              "satellite_id": "G01",
+              "ambiguity_id": "G01",
+              "code_m": "0x417352bf31fffffe",
+              "phase_m": "0x417372fb9980446b"
+            }
+          ]
+        }
+      ],
+      "wavelengths_m": [
+        {
+          "id": "G01",
+          "value": "0x3fbb614bed5136b9"
+        }
+      ],
+      "offsets_m": [
+        {
+          "id": "G01",
+          "value": "0xc0052396dafcd1c7"
+        }
+      ],
+      "wide_lane_cycles": [
+        {
+          "id": "G01",
+          "cycles": -7
+        }
+      ],
+      "dropped_satellites": [
+        "G02"
+      ],
+      "split_arcs": []
+    },
+    "split_arc": {
+      "epochs": [
+        {
+          "epoch_index": 0,
+          "observations": [
+            {
+              "satellite_id": "G01",
+              "ambiguity_id": "G01",
+              "code_m": "0x417343a402000001",
+              "phase_m": "0x417363e069804468"
+            },
+            {
+              "satellite_id": "G02",
+              "ambiguity_id": "G02#1",
+              "code_m": "0x4175ca9d08000000",
+              "phase_m": "0x4175c41601978cae"
+            }
+          ]
+        },
+        {
+          "epoch_index": 1,
+          "observations": [
+            {
+              "satellite_id": "G01",
+              "ambiguity_id": "G01",
+              "code_m": "0x417346a972000000",
+              "phase_m": "0x417366e5d980446a"
+            },
+            {
+              "satellite_id": "G02",
+              "ambiguity_id": "G02#1",
+              "code_m": "0x4175c5d070000000",
+              "phase_m": "0x4175bf4969978cac"
+            }
+          ]
+        },
+        {
+          "epoch_index": 2,
+          "observations": [
+            {
+              "satellite_id": "G01",
+              "ambiguity_id": "G01",
+              "code_m": "0x417349aee2000001",
+              "phase_m": "0x417369eb4980446a"
+            },
+            {
+              "satellite_id": "G02",
+              "ambiguity_id": "G02#1",
+              "code_m": "0x4175c103d8000000",
+              "phase_m": "0x4175ba7cd1978cae"
+            }
+          ]
+        },
+        {
+          "epoch_index": 3,
+          "observations": [
+            {
+              "satellite_id": "G01",
+              "ambiguity_id": "G01",
+              "code_m": "0x41734cb452000002",
+              "phase_m": "0x41736cf0b9804466"
+            },
+            {
+              "satellite_id": "G02",
+              "ambiguity_id": "G02#2",
+              "code_m": "0x4175bc3740000000",
+              "phase_m": "0x4175b5b06c6d221c"
+            }
+          ]
+        },
+        {
+          "epoch_index": 4,
+          "observations": [
+            {
+              "satellite_id": "G01",
+              "ambiguity_id": "G01",
+              "code_m": "0x41734fb9c1ffffff",
+              "phase_m": "0x41736ff62980446a"
+            },
+            {
+              "satellite_id": "G02",
+              "ambiguity_id": "G02#2",
+              "code_m": "0x4175b76aa8000000",
+              "phase_m": "0x4175b0e3d46d221c"
+            }
+          ]
+        },
+        {
+          "epoch_index": 5,
+          "observations": [
+            {
+              "satellite_id": "G01",
+              "ambiguity_id": "G01",
+              "code_m": "0x417352bf31fffffe",
+              "phase_m": "0x417372fb9980446b"
+            },
+            {
+              "satellite_id": "G02",
+              "ambiguity_id": "G02#2",
+              "code_m": "0x4175b29e10000000",
+              "phase_m": "0x4175ac173c6d221c"
+            }
+          ]
+        }
+      ],
+      "wavelengths_m": [
+        {
+          "id": "G01",
+          "value": "0x3fbb614bed5136b9"
+        },
+        {
+          "id": "G02#1",
+          "value": "0x3fbb614bed5136b9"
+        },
+        {
+          "id": "G02#2",
+          "value": "0x3fbb614bed5136b9"
+        }
+      ],
+      "offsets_m": [
+        {
+          "id": "G01",
+          "value": "0xc0052396dafcd1c7"
+        },
+        {
+          "id": "G02#1",
+          "value": "0x40021e814dfd4618"
+        },
+        {
+          "id": "G02#2",
+          "value": "0x4013a10c147d0bf0"
+        }
+      ],
+      "wide_lane_cycles": [
+        {
+          "id": "G01",
+          "cycles": -7
+        },
+        {
+          "id": "G02#1",
+          "cycles": 6
+        },
+        {
+          "id": "G02#2",
+          "cycles": 13
+        }
+      ],
+      "dropped_satellites": [],
+      "split_arcs": [
+        {
+          "satellite_id": "G02",
+          "ambiguity_id": "G02#1",
+          "start_epoch_index": 0,
+          "end_epoch_index": 2,
+          "epoch_count": 3
+        },
+        {
+          "satellite_id": "G02",
+          "ambiguity_id": "G02#2",
+          "start_epoch_index": 3,
+          "end_epoch_index": 5,
+          "epoch_count": 3
+        }
+      ]
+    }
+  },
+  "raim": {
+    "lines_of_sight": [
+      [
+        "0x3fe44d08103f6ae6",
+        "0x3fddbb48a2b68c10",
+        "0x3fe3c54e50a24097"
+      ],
+      [
+        "0xbfe8970b2c187a58",
+        "0x3fdb31494f4f8e2a",
+        "0x3fdea000d257ac79"
+      ],
+      [
+        "0x3fd986a2c0827d2b",
+        "0xbfe8e0a8457ca503",
+        "0x3fdf205ce9574634"
+      ],
+      [
+        "0xbfe5f59bfbeab4a2",
+        "0xbfe0f8944a8e5d46",
+        "0x3fdfdc39bd027103"
+      ],
+      [
+        "0x3fe5ea72ff05495a",
+        "0xbfde4d3af44cea49",
+        "0x3fe1b9685c82cffd"
+      ],
+      [
+        "0xbfe0933f598254ca",
+        "0x3fe7bdb498977572",
+        "0x3fdb3fbb8d695d74"
+      ]
+    ],
+    "residuals": [
+      {
+        "satellite_id": "G01",
+        "code_m": "0x3fe999999999999a",
+        "phase_m": "0x3f70624dd2f1a9fc",
+        "code_weight": "0x3ff0000000000000",
+        "phase_weight": "0x4059000000000000"
+      },
+      {
+        "satellite_id": "G02",
+        "code_m": "0xbff199999999999a",
+        "phase_m": "0xbf7cac083126e979",
+        "code_weight": "0x3feccccccccccccd",
+        "phase_weight": "0x4057c00000000000"
+      },
+      {
+        "satellite_id": "G03",
+        "code_m": "0x3fd999999999999a",
+        "phase_m": "0x3f60624dd2f1a9fc",
+        "code_weight": "0x3ff199999999999a",
+        "phase_weight": "0x405a400000000000"
+      },
+      {
+        "satellite_id": "G04",
+        "code_m": "0x4007333333333333",
+        "phase_m": "0x3f86872b020c49ba",
+        "code_weight": "0x3fe999999999999a",
+        "phase_weight": "0x4056800000000000"
+      },
+      {
+        "satellite_id": "G05",
+        "code_m": "0xbfe3333333333333",
+        "phase_m": "0xbf689374bc6a7efa",
+        "code_weight": "0x3ff3333333333333",
+        "phase_weight": "0x405b800000000000"
+      },
+      {
+        "satellite_id": "G06",
+        "code_m": "0x3fd3333333333333",
+        "phase_m": "0x3f747ae147ae147b",
+        "code_weight": "0x3ff0000000000000",
+        "phase_weight": "0x4059000000000000"
+      }
+    ],
+    "faulted_index": 3,
+    "faulted_code_m": "0x4046800000000000",
+    "faulted_phase_m": "0x3fd0000000000000",
+    "scaled_measurement_sigma_m": "0x3ffc000000000000",
+    "scaled_chi_square_threshold": "0x4034000000000000",
+    "state_count": 5,
+    "global": {
+      "status": "Passed",
+      "detected": false,
+      "test_statistic": "0x400992cbae0beb91",
+      "threshold": "0x4034000000000000",
+      "redundancy": 7,
+      "satellite_statistics": [],
+      "most_likely_fault": null,
+      "hpl_m": null,
+      "vpl_m": null
+    },
+    "geometry": {
+      "status": "Passed",
+      "detected": false,
+      "test_statistic": "0x40239463f141205c",
+      "threshold": "0x402ba18a998fffa0",
+      "redundancy": 2,
+      "satellite_statistics": [
+        {
+          "satellite_id": "G01",
+          "code": "0x3fff47bb6055e42f",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3fff47bb6055e42f",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G02",
+          "code": "0x3ff555a8c1b79f2e",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3ff555a8c1b79f2e",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G03",
+          "code": "0x3fe7d51d527447ff",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3fe7d51d527447ff",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G04",
+          "code": "0x4011dadd6fb523c3",
+          "phase": "0x0000000000000000",
+          "statistic": "0x4011dadd6fb523c3",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G05",
+          "code": "0x3ff00d4fefd47d13",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3ff00d4fefd47d13",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G06",
+          "code": "0x3fe907cc7403f170",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3fe907cc7403f170",
+          "code_testable": true,
+          "phase_testable": false
+        }
+      ],
+      "most_likely_fault": "G04",
+      "hpl_m": null,
+      "vpl_m": null
+    },
+    "geometry_scaled": {
+      "status": "Passed",
+      "detected": false,
+      "test_statistic": "0x400992cbae0beb91",
+      "threshold": "0x4034000000000000",
+      "redundancy": 2,
+      "satellite_statistics": [
+        {
+          "satellite_id": "G01",
+          "code": "0x3ff1dfd8c9908ee3",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3ff1dfd8c9908ee3",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G02",
+          "code": "0x3fe861e56fb250e5",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3fe861e56fb250e5",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G03",
+          "code": "0x3fdb3cb3cc179ed9",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3fdb3cb3cc179ed9",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G04",
+          "code": "0x400467d87fd6b901",
+          "phase": "0x0000000000000000",
+          "statistic": "0x400467d87fd6b901",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G05",
+          "code": "0x3fe2585b5b3c0357",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3fe2585b5b3c0357",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G06",
+          "code": "0x3fdc9b32ce6feff3",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3fdc9b32ce6feff3",
+          "code_testable": true,
+          "phase_testable": false
+        }
+      ],
+      "most_likely_fault": "G04",
+      "hpl_m": null,
+      "vpl_m": null
+    },
+    "geometry_faulted": {
+      "status": "FaultDetected",
+      "detected": true,
+      "test_statistic": "0x409c36b594af4f0e",
+      "threshold": "0x402ba18a998fffa0",
+      "redundancy": 2,
+      "satellite_statistics": [
+        {
+          "satellite_id": "G01",
+          "code": "0x3fff47bb6055e42f",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3fff47bb6055e42f",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G02",
+          "code": "0x3ff555a8c1b79f2e",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3ff555a8c1b79f2e",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G03",
+          "code": "0x3fe7d51d527447ff",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3fe7d51d527447ff",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G04",
+          "code": "0x405150f371dab572",
+          "phase": "0x0000000000000000",
+          "statistic": "0x405150f371dab572",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G05",
+          "code": "0x3ff00d4fefd47d13",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3ff00d4fefd47d13",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G06",
+          "code": "0x3fe907cc7403f170",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3fe907cc7403f170",
+          "code_testable": true,
+          "phase_testable": false
+        }
+      ],
+      "most_likely_fault": "G04",
+      "hpl_m": null,
+      "vpl_m": null
+    },
+    "identification": {
+      "statistics": [
+        {
+          "satellite_id": "G01",
+          "code": "0x3fff47bb6055e42f",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3fff47bb6055e42f",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G02",
+          "code": "0x3ff555a8c1b79f2e",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3ff555a8c1b79f2e",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G03",
+          "code": "0x3fe7d51d527447ff",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3fe7d51d527447ff",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G04",
+          "code": "0x4011dadd6fb523c3",
+          "phase": "0x0000000000000000",
+          "statistic": "0x4011dadd6fb523c3",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G05",
+          "code": "0x3ff00d4fefd47d13",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3ff00d4fefd47d13",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G06",
+          "code": "0x3fe907cc7403f170",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3fe907cc7403f170",
+          "code_testable": true,
+          "phase_testable": false
+        }
+      ],
+      "most_likely_fault": "G04"
+    },
+    "identification_scaled": {
+      "statistics": [
+        {
+          "satellite_id": "G01",
+          "code": "0x3ff1dfd8c9908ee3",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3ff1dfd8c9908ee3",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G02",
+          "code": "0x3fe861e56fb250e5",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3fe861e56fb250e5",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G03",
+          "code": "0x3fdb3cb3cc179ed9",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3fdb3cb3cc179ed9",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G04",
+          "code": "0x400467d87fd6b901",
+          "phase": "0x0000000000000000",
+          "statistic": "0x400467d87fd6b901",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G05",
+          "code": "0x3fe2585b5b3c0357",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3fe2585b5b3c0357",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G06",
+          "code": "0x3fdc9b32ce6feff3",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3fdc9b32ce6feff3",
+          "code_testable": true,
+          "phase_testable": false
+        }
+      ],
+      "most_likely_fault": "G04"
+    },
+    "identification_faulted": {
+      "statistics": [
+        {
+          "satellite_id": "G01",
+          "code": "0x3fff47bb6055e42f",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3fff47bb6055e42f",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G02",
+          "code": "0x3ff555a8c1b79f2e",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3ff555a8c1b79f2e",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G03",
+          "code": "0x3fe7d51d527447ff",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3fe7d51d527447ff",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G04",
+          "code": "0x405150f371dab572",
+          "phase": "0x0000000000000000",
+          "statistic": "0x405150f371dab572",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G05",
+          "code": "0x3ff00d4fefd47d13",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3ff00d4fefd47d13",
+          "code_testable": true,
+          "phase_testable": false
+        },
+        {
+          "satellite_id": "G06",
+          "code": "0x3fe907cc7403f170",
+          "phase": "0x0000000000000000",
+          "statistic": "0x3fe907cc7403f170",
+          "code_testable": true,
+          "phase_testable": false
+        }
+      ],
+      "most_likely_fault": "G04"
+    }
+  },
+  "kinematic": {
+    "t_rx_j2000_s": "0x41c342aa00000000",
+    "observations": [
+      {
+        "satellite_id": "G08",
+        "code_m": "0x4176a1c5eb1f55cc",
+        "phase_m": "0x4176a1c6031f55cc",
+        "frequency1_hz": "0x41d779c018000000",
+        "frequency2_hz": "0x41d24aec20000000"
+      },
+      {
+        "satellite_id": "G10",
+        "code_m": "0x41758a44ea3d181b",
+        "phase_m": "0x41758a44f83d181b",
+        "frequency1_hz": "0x41d779c018000000",
+        "frequency2_hz": "0x41d24aec20000000"
+      },
+      {
+        "satellite_id": "G16",
+        "code_m": "0x41736c2ac06650fc",
+        "phase_m": "0x41736c2ac46650fc",
+        "frequency1_hz": "0x41d779c018000000",
+        "frequency2_hz": "0x41d24aec20000000"
+      },
+      {
+        "satellite_id": "G18",
+        "code_m": "0x4174d0a95b2cc2b8",
+        "phase_m": "0x4174d0a9552cc2b8",
+        "frequency1_hz": "0x41d779c018000000",
+        "frequency2_hz": "0x41d24aec20000000"
+      },
+      {
+        "satellite_id": "G20",
+        "code_m": "0x4174678edc697378",
+        "phase_m": "0x4174678ecc697378",
+        "frequency1_hz": "0x41d779c018000000",
+        "frequency2_hz": "0x41d24aec20000000"
+      },
+      {
+        "satellite_id": "G21",
+        "code_m": "0x4173cfdff4404c0e",
+        "phase_m": "0x4173cfdfda404c0e",
+        "frequency1_hz": "0x41d779c018000000",
+        "frequency2_hz": "0x41d24aec20000000"
+      }
+    ],
+    "batch": {
+      "initial": {
+        "position_m": [
+          "0x41512a8a80000000",
+          "0x411e843000000000",
+          "0x41512a8f80000000"
+        ],
+        "clock_m": "0x4008000000000000",
+        "ztd_residual_m": "0x3fc0000000000000",
+        "ambiguities": [],
+        "covariance_m2": [
+          "0x4197d78400000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x4197d78400000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x4197d78400000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x4197d78400000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x4197d78400000000"
+        ]
+      },
+      "solution": {
+        "position_m": [
+          "0x41512a87defd1ad3",
+          "0x411e847e3fe7ed99",
+          "0x41512a87be6b9903"
+        ],
+        "clock_m": "0xbfc9861761ca41f0",
+        "ztd_residual_m": "0x3fc0000000000000",
+        "ambiguities": [
+          {
+            "id": "G08",
+            "value": "0x3ff97313baa639a2"
+          },
+          {
+            "id": "G10",
+            "value": "0x3fe92326b621f399"
+          },
+          {
+            "id": "G16",
+            "value": "0xbf91300afc5e139b"
+          },
+          {
+            "id": "G18",
+            "value": "0xbfe19eb1d7181505"
+          },
+          {
+            "id": "G20",
+            "value": "0xbfea297e42862df8"
+          },
+          {
+            "id": "G21",
+            "value": "0xbff5dbcee4568c00"
+          }
+        ],
+        "position_covariance_m2": [
+          "0x40079c441fc4e907",
+          "0xbfddaa082f315f7d",
+          "0x3ff367398356f6e7",
+          "0xbfddaa082f315f7d",
+          "0x3fe4061fdb6b3817",
+          "0xbfb513d502695837",
+          "0x3ff367398356f6e7",
+          "0xbfb513d502695837",
+          "0x4001b3596f3845be"
+        ],
+        "used_satellites": [
+          "G08",
+          "G10",
+          "G16",
+          "G18",
+          "G20",
+          "G21"
+        ],
+        "innovation_rms_m": "0x40340ab61fb8742f",
+        "status": "Updated"
+      }
+    },
+    "stepwise": {
+      "velocity_m_s": [
+        "0x3fc0000000000000",
+        "0xbfd0000000000000",
+        "0x3fd8000000000000"
+      ],
+      "position_spectral_density": "0x3fd0000000000000",
+      "clock_white_m2_s": "0x4014000000000000",
+      "ztd_random_walk_m2_s": "0x3f1a36e2eb1c432d",
+      "ambiguity_hold_m2_s": "0x3f847ae147ae147b",
+      "new_ambiguity_variance_m2": "0x412e848000000000",
+      "dt_s": "0x403e000000000000",
+      "active_ambiguities": [
+        "G08",
+        "G10",
+        "G16",
+        "G18",
+        "G20",
+        "G21"
+      ],
+      "initial": {
+        "position_m": [
+          "0x41512a88c0000000",
+          "0x411e849000000000",
+          "0x41512a86c0000000"
+        ],
+        "clock_m": "0xc000000000000000",
+        "ztd_residual_m": "0x3fb0000000000000",
+        "ambiguities": [
+          {
+            "id": "G08",
+            "value": "0x3ff8000000000000"
+          },
+          {
+            "id": "G10",
+            "value": "0xc004000000000000"
+          }
+        ],
+        "covariance_m2": [
+          "0x4059000000000000",
+          "0x3ff0000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x3fe0000000000000",
+          "0x0000000000000000",
+          "0x3ff0000000000000",
+          "0x405b800000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x405e000000000000",
+          "0xbfe8000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0xbfe8000000000000",
+          "0x4049000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x3fd0000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x3f847ae147ae147b",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x3fe0000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x4039000000000000",
+          "0x4000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x3fd0000000000000",
+          "0x0000000000000000",
+          "0x4000000000000000",
+          "0x4042000000000000"
+        ]
+      },
+      "predicted": {
+        "position_m": [
+          "0x41512a89b0000000",
+          "0x411e847200000000",
+          "0x41512a8990000000"
+        ],
+        "clock_m": "0xc000000000000000",
+        "ztd_residual_m": "0x3fb0000000000000",
+        "ambiguities": [
+          {
+            "id": "G08",
+            "value": "0x3ff8000000000000"
+          },
+          {
+            "id": "G10",
+            "value": "0xc004000000000000"
+          },
+          {
+            "id": "G16",
+            "value": "0x0000000000000000"
+          },
+          {
+            "id": "G18",
+            "value": "0x0000000000000000"
+          },
+          {
+            "id": "G20",
+            "value": "0x0000000000000000"
+          },
+          {
+            "id": "G21",
+            "value": "0x0000000000000000"
+          }
+        ],
+        "covariance_m2": [
+          "0x40a25c0000000000",
+          "0x3ff0000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x3fe0000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x3ff0000000000000",
+          "0x40a2700000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x40a2840000000000",
+          "0xbfe8000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0xbfe8000000000000",
+          "0x4069000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x3fd0000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x3f8a9fbe76c8b43a",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x3fe0000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x40394ccccccccccd",
+          "0x4000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x3fd0000000000000",
+          "0x0000000000000000",
+          "0x4000000000000000",
+          "0x4042266666666666",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x412e84809999999a",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x412e84809999999a",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x412e84809999999a",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x412e84809999999a"
+        ]
+      },
+      "corrected": {
+        "position_m": [
+          "0x41512a87dda9ab92",
+          "0x411e847e34088f49",
+          "0x41512a87c35ba435"
+        ],
+        "clock_m": "0xbfc49e26a2c76ab8",
+        "ztd_residual_m": "0x3fb0000000000000",
+        "ambiguities": [
+          {
+            "id": "G08",
+            "value": "0x3ff97cd190d13cf2"
+          },
+          {
+            "id": "G10",
+            "value": "0x3fe6dbcb314e96e0"
+          },
+          {
+            "id": "G16",
+            "value": "0xbf8e3ccd2a180a1d"
+          },
+          {
+            "id": "G18",
+            "value": "0xbfe130ebc9b16179"
+          },
+          {
+            "id": "G20",
+            "value": "0xbfeb196fff28c2bb"
+          },
+          {
+            "id": "G21",
+            "value": "0xbff5c1b279879458"
+          }
+        ],
+        "covariance_m2": [
+          "0x40074173d5fd1f98",
+          "0xbfde5c38064a7ee2",
+          "0x3ff2f5c25a9ecb68",
+          "0x3fff76812b3ea0fb",
+          "0x0000000000000000",
+          "0xbfe5a2af711d9d39",
+          "0x3fc4092f2bacbf04",
+          "0x3fef578ffe093e49",
+          "0xbff07a36aaee6fe8",
+          "0xbf4bdc68b3f8ad34",
+          "0x3fe34486c3957934",
+          "0xbfde5c38064a7ee2",
+          "0x3fe3b8dbd84c600b",
+          "0xbfb60d64abc521f7",
+          "0xbfc8ba13f02f0868",
+          "0x0000000000000000",
+          "0xbfdd166e80798bea",
+          "0x3fba0497a03933bd",
+          "0xbfd50c112f1d13ec",
+          "0x3fdce740af4f9788",
+          "0x3fd1c335701228ba",
+          "0xbfa1621fc45be68b",
+          "0x3ff2f5c25a9ecb68",
+          "0xbfb60d64abc521f7",
+          "0x40015088f635cad5",
+          "0x3ffa2674f13ef0d0",
+          "0x0000000000000000",
+          "0xbfdf32144742d9bd",
+          "0xbfed4bd0009d6fd1",
+          "0x3fe602fcd3f6520e",
+          "0x3fc1ce7e42f84f92",
+          "0xbfbb852656accabd",
+          "0x3fe7778694fd2683",
+          "0x3fff76812b3ea0fb",
+          "0xbfc8ba13f02f0868",
+          "0x3ffa2674f13ef0d0",
+          "0x3ffeb001db0fe60d",
+          "0x0000000000000000",
+          "0xbfe9bd7576956730",
+          "0xbfe08e9afb1685a1",
+          "0x3fe3a95eaa02b102",
+          "0xbfe1982e029389a8",
+          "0xbfc6dc40bdb0cb32",
+          "0x3fdf48fe666939e9",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x3f8a9fbe76c8b43a",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0x0000000000000000",
+          "0xbfe5a2af711d9d39",
+          "0xbfdd166e80798bea",
+          "0xbfdf32144742d9bd",
+          "0xbfe9bd7576956730",
+          "0x0000000000000000",
+          "0x3fed71750aeef63c",
+          "0x3fac4c8796f211df",
+          "0x3fb84868844ea23e",
+          "0x3fb3b7b6d511c5dd",
+          "0xbfbdb3dbecbdcc79",
+          "0xbfb233b90fdbfaad",
+          "0x3fc4092f2bacbf04",
+          "0x3fba0497a03933bd",
+          "0xbfed4bd0009d6fd1",
+          "0xbfe08e9afb1685a1",
+          "0x0000000000000000",
+          "0x3fac4c8796f211df",
+          "0x3fe9f6974e07c8e3",
+          "0xbf91cb77acf98871",
+          "0xbfc05daa186c5a40",
+          "0x3fd505b8e90ac8df",
+          "0xbfb33c90a5b9a6cd",
+          "0x3fef578ffe093e49",
+          "0xbfd50c112f1d13ec",
+          "0x3fe602fcd3f6520e",
+          "0x3fe3a95eaa02b102",
+          "0x0000000000000000",
+          "0x3fb84868844ea23e",
+          "0xbf91cb77acf98871",
+          "0x3fe388fab61980a8",
+          "0xbfc637bb770d66a4",
+          "0x3fa78b66506c3b60",
+          "0x3fdc247d1ce7e662",
+          "0xbff07a36aaee6fe8",
+          "0x3fdce740af4f9788",
+          "0x3fc1ce7e42f84f92",
+          "0xbfe1982e029389a8",
+          "0x0000000000000000",
+          "0x3fb3b7b6d511c5dd",
+          "0xbfc05daa186c5a40",
+          "0xbfc637bb770d66a4",
+          "0x3fea97f89dfb2154",
+          "0x3fd0c32d62da3787",
+          "0x3fc087dc830a93da",
+          "0xbf4bdc68b3f8ad34",
+          "0x3fd1c335701228ba",
+          "0xbfbb852656accabd",
+          "0xbfc6dc40bdb0cb32",
+          "0x0000000000000000",
+          "0xbfbdb3dbecbdcc79",
+          "0x3fd505b8e90ac8df",
+          "0x3fa78b66506c3b60",
+          "0x3fd0c32d62da3787",
+          "0x3fd4b55b640e84ab",
+          "0x3fc35c5034a7eabf",
+          "0x3fe34486c3957934",
+          "0xbfa1621fc45be68b",
+          "0x3fe7778694fd2683",
+          "0x3fdf48fe666939e9",
+          "0x0000000000000000",
+          "0xbfb233b90fdbfaad",
+          "0xbfb33c90a5b9a6cd",
+          "0x3fdc247d1ce7e662",
+          "0x3fc087dc830a93da",
+          "0x3fc35c5034a7eabf",
+          "0x3fdbbaa169a7ea00"
+        ]
+      },
+      "innovation_rms_m": "0x4021e0754ca7c578",
+      "used_satellites": [
+        "G08",
+        "G10",
+        "G16",
+        "G18",
+        "G20",
+        "G21"
+      ]
+    }
+  }
+}
