@@ -2,6 +2,7 @@ package sidereon
 
 import (
 	"encoding/json"
+	"math"
 
 	"sidereon.dev/go/v4/internal/native"
 )
@@ -326,6 +327,11 @@ func (r *TECLevelingResult) native() *native.TecLevelingResult {
 // LevelSlantTECArc levels a continuous arc. The phase bias is the arc mean of
 // phase minus code slant TEC; each leveled sample is the phase slant TEC less
 // that bias. Close the result when done.
+//
+// The engine sums the differences before dividing, so an arc of finite inputs
+// near the limit of the double range can produce an infinite or NaN bias or
+// leveled value. Such a result is refused with TECErrorNonFiniteTEC, including
+// where the exact mean would still be representable.
 func LevelSlantTECArc(samples []TECLevelingSample, config TECConfig) (*TECLevelingResult, error) {
 	rows := make([]native.TecLevelingSample, len(samples))
 	for i, s := range samples {
@@ -335,7 +341,77 @@ func LevelSlantTECArc(samples []TECLevelingSample, config TECConfig) (*TECLeveli
 	if err != nil {
 		return nil, publicError(err)
 	}
+	if err := tecLevelingFinite(h); err != nil {
+		_ = h.Close()
+		return nil, err
+	}
 	return &TECLevelingResult{handle: h}, nil
+}
+
+func tecFinite(values ...float64) bool {
+	for _, value := range values {
+		if math.IsNaN(value) || math.IsInf(value, 0) {
+			return false
+		}
+	}
+	return true
+}
+
+// tecNonFiniteResult is the refusal of a native success that carries a
+// non-finite TEC value. It has the status, kind and text of the engine's own
+// non-finite TEC refusal, names the native entry as the engine does, and has
+// no engine record.
+func tecNonFiniteResult(operation string) error {
+	message, err := native.TecErrorText(uint32(TECErrorNonFiniteTEC))
+	if err != nil {
+		return publicError(err)
+	}
+	return &StatusError{Code: StatusInvalidArgument, Text: "invalid argument", Detail: operation + ": " + message,
+		tec: &TECError{Kind: TECErrorNonFiniteTEC, Operation: operation, Message: message}}
+}
+
+func tecLevelingFinite(h *native.TecLevelingResult) error {
+	bias, _, err := h.Info()
+	if err != nil {
+		return publicError(err)
+	}
+	rows, err := h.Samples()
+	if err != nil {
+		return publicError(err)
+	}
+	finite := tecFinite(bias)
+	for _, row := range rows {
+		finite = finite && tecFinite(row.LeveledSlantTECU, row.MappingFunction, row.VerticalTECU)
+	}
+	if !finite {
+		return tecNonFiniteResult("sidereon_tec_level_slant_arc")
+	}
+	return nil
+}
+
+func tecEstimateFinite(h *native.TecEstimate) error {
+	arcs, err := h.ArcCount()
+	if err != nil {
+		return publicError(err)
+	}
+	for arc := 0; arc < arcs; arc++ {
+		bias, count, err := h.ArcInfo(arc)
+		if err != nil {
+			return publicError(err)
+		}
+		finite := tecFinite(bias)
+		for i := 0; finite && i < count; i++ {
+			row, err := h.Sample(arc, i)
+			if err != nil {
+				return publicError(err)
+			}
+			finite = tecFinite(row.CodeSlantTECU, row.PhaseSlantTECU, row.LeveledSlantTECU, row.MappingFunction, row.VerticalTECU)
+		}
+		if !finite {
+			return tecNonFiniteResult("sidereon_tec_estimate")
+		}
+	}
+	return nil
 }
 
 // Close releases the result. It is safe to call more than once.
@@ -423,6 +499,10 @@ func (e *TECEstimate) native() *native.TecEstimate {
 // epochs. Observations group into arcs by satellite and ambiguity identifier,
 // ordered by that pair; every arc needs at least two samples. Close the
 // result when done.
+//
+// Arcs are leveled as LevelSlantTECArc levels them, with the same limit: an
+// estimate holding an infinite or NaN bias, slant or vertical TEC is refused
+// with TECErrorNonFiniteTEC.
 func EstimateTEC(epochs []TECEpoch, config TECConfig) (*TECEstimate, error) {
 	rows := make([]native.TecEpoch, len(epochs))
 	for i, epoch := range epochs {
@@ -431,6 +511,10 @@ func EstimateTEC(epochs []TECEpoch, config TECConfig) (*TECEstimate, error) {
 	h, err := native.EstimateTec(rows, config.native())
 	if err != nil {
 		return nil, publicError(err)
+	}
+	if err := tecEstimateFinite(h); err != nil {
+		_ = h.Close()
+		return nil, err
 	}
 	return &TECEstimate{handle: h}, nil
 }
@@ -574,6 +658,8 @@ func (k TECErrorKind) Text() (string, error) {
 
 // TECError is the typed refusal of a TEC operation. Functions in this family
 // return a *StatusError that unwraps to it, so errors.As finds it.
+// Engine is nil when LevelSlantTECArc or EstimateTEC refuses a non-finite
+// result that the engine returned as a success.
 type TECError struct {
 	// Kind identifies the refusal.
 	Kind TECErrorKind

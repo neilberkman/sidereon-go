@@ -78,6 +78,11 @@ All notable changes to this module are documented here.
 - Add `TECError` and `TECErrorKind`. A refused TEC operation returns a
   `*StatusError` that unwraps to `*TECError`; `TECErrorKind.String` gives the
   engine's name for the kind and `TECErrorKind.Text` its message.
+  `LevelSlantTECArc` and `EstimateTEC` also refuse, with
+  `TECErrorNonFiniteTEC` and a nil `TECError.Engine`, a result whose phase
+  bias or leveled values are infinite or NaN. The engine sums an arc's
+  differences before dividing, so this includes arcs of finite inputs near the
+  limit of the double range whose exact mean is representable.
 - Add the constants `TECDefaultIonosphericShellHeightM`,
   `TECElectronsPerTECUM2` and `TECGroupDelayCoefficient`.
 

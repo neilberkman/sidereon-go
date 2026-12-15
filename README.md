@@ -207,7 +207,9 @@ accessors, compare them with `Equal`, and `Close` them. `TECConfig`,
 `TECEpoch`, `TECObservation`, `TECLevelingSample` and
 `PPPDualFrequencyObservation` are set by field name. A refusal is a
 `*StatusError` that unwraps to `*TECError`, whose `Kind` is one of the
-`TECErrorKind` values.
+`TECErrorKind` values. `LevelSlantTECArc` and `EstimateTEC` return no
+infinite or NaN TEC: a result that leaves the double range is refused with
+`TECErrorNonFiniteTEC`.
 
 ### CCSDS TDM
 

@@ -100,6 +100,8 @@ type StatusError struct {
 	PreciseArtifact *PreciseArtifactError
 	// SGP4 carries typed propagation details captured on the same C call.
 	SGP4 *SGP4Error
+	// tec carries a TEC refusal raised on a non-finite native result.
+	tec *TECError
 }
 
 // QualityErrorKind identifies the core quality refusal captured from one
@@ -873,6 +875,9 @@ func (e *StatusError) Unwrap() error {
 		if typed := tecEngineError(e.Engine); typed != nil {
 			details = append(details, typed)
 		}
+	}
+	if e.tec != nil {
+		details = append(details, e.tec)
 	}
 	if detail := e.TDMError(); detail != nil {
 		details = append(details, detail)
