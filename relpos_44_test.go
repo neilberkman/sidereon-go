@@ -5,13 +5,129 @@ package sidereon
 import (
 	"errors"
 	"math"
+	"reflect"
 	"slices"
 	"strconv"
 	"testing"
+
+	"sidereon.dev/go/v4/internal/native"
 )
 
 func TestRelposOptionsRequireKeyedLiterals(t *testing.T) {
 	requireKeyedLiterals(t, RelposOptions{Mode: RelposModeStatic})
+}
+
+// exportedFields lists the exported fields of typ in declaration order.
+func exportedFields(typ reflect.Type) []reflect.StructField {
+	var fields []reflect.StructField
+	for i := range typ.NumField() {
+		if field := typ.Field(i); field.IsExported() {
+			fields = append(fields, field)
+		}
+	}
+	return fields
+}
+
+func TestRelposOptionsMatchNativeFields(t *testing.T) {
+	public := exportedFields(reflect.TypeFor[RelposOptions]())
+	engine := exportedFields(reflect.TypeFor[native.RelposOptions]())
+	if len(public) != len(engine) {
+		t.Errorf("public options have %d fields, native options have %d", len(public), len(engine))
+	}
+	for i := range min(len(public), len(engine)) {
+		if public[i].Name != engine[i].Name || public[i].Type != engine[i].Type {
+			t.Errorf("field %d: public %s %s, native %s %s", i, public[i].Name, public[i].Type, engine[i].Name, engine[i].Type)
+		}
+	}
+}
+
+// sameBits reports whether a and b hold the same value, comparing floats
+// by their bits.
+func sameBits(a, b reflect.Value) bool {
+	if !a.IsValid() || !b.IsValid() || a.Type() != b.Type() {
+		return false
+	}
+	switch a.Kind() {
+	case reflect.Array:
+		for i := range a.Len() {
+			if !sameBits(a.Index(i), b.Index(i)) {
+				return false
+			}
+		}
+		return true
+	case reflect.Float64:
+		return math.Float64bits(a.Float()) == math.Float64bits(b.Float())
+	default:
+		return a.Equal(b)
+	}
+}
+
+func requireSameRelposOptions(t *testing.T, public RelposOptions, engine native.RelposOptions) {
+	t.Helper()
+	p, e := reflect.ValueOf(public), reflect.ValueOf(engine)
+	for _, field := range exportedFields(p.Type()) {
+		got, want := p.FieldByIndex(field.Index), e.FieldByName(field.Name)
+		if !sameBits(got, want) {
+			t.Errorf("%s: public %v, native %v", field.Name, got, want)
+		}
+	}
+}
+
+func TestDefaultRelposOptionsMatchEngine(t *testing.T) {
+	requireSameRelposOptions(t, DefaultRelposOptions(), native.DefaultRelposOptions())
+}
+
+// fillDistinct gives every leaf of v a distinct nonzero value and sets
+// every boolean.
+func fillDistinct(t *testing.T, v reflect.Value, next *uint64) {
+	t.Helper()
+	switch {
+	case v.Kind() == reflect.Array:
+		for i := range v.Len() {
+			fillDistinct(t, v.Index(i), next)
+		}
+		return
+	case v.Kind() == reflect.Bool:
+		v.SetBool(true)
+	case v.CanInt():
+		v.SetInt(int64(*next))
+	case v.CanUint():
+		v.SetUint(*next)
+	case v.CanFloat():
+		v.SetFloat(float64(*next) + 0.25)
+	default:
+		t.Fatalf("no distinct value for kind %s", v.Kind())
+	}
+	*next++
+}
+
+func requireRelposOptionsRoundTrip(t *testing.T, public RelposOptions) {
+	t.Helper()
+	engine := relposOptionsToNative(public)
+	requireSameRelposOptions(t, public, engine)
+	requireSameRelposOptions(t, relposOptionsFromNative(engine), engine)
+}
+
+func TestRelposOptionsRoundTrip(t *testing.T) {
+	fields := exportedFields(reflect.TypeFor[RelposOptions]())
+	t.Run("every field", func(t *testing.T) {
+		var public RelposOptions
+		next := uint64(1)
+		value := reflect.ValueOf(&public).Elem()
+		for _, field := range fields {
+			fillDistinct(t, value.FieldByIndex(field.Index), &next)
+		}
+		requireRelposOptionsRoundTrip(t, public)
+	})
+	// One field at a time, so a dropped or crossed boolean also shows.
+	for _, field := range fields {
+		t.Run(field.Name, func(t *testing.T) {
+			var public RelposOptions
+			next := uint64(1)
+			fillDistinct(t, reflect.ValueOf(&public).Elem().FieldByIndex(field.Index), &next)
+			requireRelposOptionsRoundTrip(t, public)
+		})
+	}
 }
 
 func TestRTKLIBSatelliteNumbersFixture(t *testing.T) {

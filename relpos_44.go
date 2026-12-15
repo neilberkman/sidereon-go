@@ -166,7 +166,10 @@ type RelposOptions struct {
 // disable Dynamics and choose RelposGLONASSOff or RelposGLONASSOn for
 // the default systems before constructing the filter.
 func DefaultRelposOptions() RelposOptions {
-	v := native.DefaultRelposOptions()
+	return relposOptionsFromNative(native.DefaultRelposOptions())
+}
+
+func relposOptionsFromNative(v native.RelposOptions) RelposOptions {
 	return RelposOptions{
 		Mode: v.Mode, Dynamics: v.Dynamics, Frequencies: v.Frequencies, Systems: v.Systems,
 		ElevationMaskRad: v.ElevationMaskRad, AmbiguityMode: v.AmbiguityMode, GLONASSAmbiguityMode: v.GLONASSAmbiguityMode,
@@ -282,7 +285,15 @@ type RTKLIBRelpos struct {
 
 // NewRTKLIBRelpos creates a filter for the configured baseline.
 func NewRTKLIBRelpos(v RelposOptions) (*RTKLIBRelpos, error) {
-	h, err := native.NewRTKLIBRelpos(native.RelposOptions{
+	h, err := native.NewRTKLIBRelpos(relposOptionsToNative(v))
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return &RTKLIBRelpos{handle: h}, nil
+}
+
+func relposOptionsToNative(v RelposOptions) native.RelposOptions {
+	return native.RelposOptions{
 		Mode: v.Mode, Dynamics: v.Dynamics, Frequencies: v.Frequencies, Systems: v.Systems,
 		ElevationMaskRad: v.ElevationMaskRad, AmbiguityMode: v.AmbiguityMode, GLONASSAmbiguityMode: v.GLONASSAmbiguityMode,
 		BeiDouAmbiguities: v.BeiDouAmbiguities, AmbiguityFilter: v.AmbiguityFilter,
@@ -297,11 +308,7 @@ func NewRTKLIBRelpos(v RelposOptions) (*RTKLIBRelpos, error) {
 		SlipThresholdM: v.SlipThresholdM, HoldVarianceCycles2: v.HoldVarianceCycles2, MaxAgeS: v.MaxAgeS,
 		MaxInnovationM: v.MaxInnovationM, Iterations: v.Iterations, BaseECEFM: v.BaseECEFM,
 		SolidEarthTide: v.SolidEarthTide, AntennaOffsetENUM: v.AntennaOffsetENUM, AntennaDeltaENUM: v.AntennaDeltaENUM,
-	})
-	if err != nil {
-		return nil, publicError(err)
 	}
-	return &RTKLIBRelpos{handle: h}, nil
 }
 
 // Close releases the filter. Repeated calls are safe.
