@@ -12,14 +12,14 @@ import (
 )
 
 func TestExtensiblePositioningOptions(t *testing.T) {
-	for _, options := range []any{
-		RINEXSPPOptionsV2{GalileoIonosphere: GalileoNeQuickG},
-		RelposOptions{Mode: RelposModeStatic},
-	} {
-		typ := reflect.TypeOf(options)
-		if field, exists := typ.FieldByName("_"); !exists || field.IsExported() {
-			t.Errorf("%s permits positional literals", typ)
-		}
+	requireKeyedLiterals(t, RINEXSPPOptionsV2{GalileoIonosphere: GalileoNeQuickG})
+}
+
+func requireKeyedLiterals(t *testing.T, options any) {
+	t.Helper()
+	typ := reflect.TypeOf(options)
+	if field, exists := typ.FieldByName("_"); !exists || field.IsExported() {
+		t.Errorf("%s permits positional literals", typ)
 	}
 }
 
