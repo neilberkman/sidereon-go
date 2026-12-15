@@ -44,15 +44,9 @@ func OpenPreciseInterpolantArtifact([]byte) (*PreciseInterpolantArtifact, uint32
 func PreciseArtifactChecksum64([]byte) (uint64, error) {
 	return 0, unavailable()
 }
-func StalenessPolicyDays(float64) StalenessPolicy {
-	return StalenessPolicy{}
-}
-func StalenessPolicySeconds(float64) StalenessPolicy {
-	return StalenessPolicy{}
-}
-func StalenessPolicyDefault() StalenessPolicy {
-	return StalenessPolicy{}
-}
+func StalenessPolicyDays(float64) StalenessPolicy    { panic(unavailable()) }
+func StalenessPolicySeconds(float64) StalenessPolicy { panic(unavailable()) }
+func StalenessPolicyDefault() StalenessPolicy        { panic(unavailable()) }
 func (*PreciseEphemerisInterpolant) GapThresholdFactor() (float64, error) {
 	return 0, unavailable()
 }

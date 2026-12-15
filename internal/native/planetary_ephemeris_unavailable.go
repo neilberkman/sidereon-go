@@ -46,8 +46,8 @@ func SunMoonGCRSAt(_ time.Time) (SunMoon, error) { return SunMoon{}, ErrUnavaila
 
 func SunMoonGCRSAtTDBSeconds(_ float64) (SunMoon, error) { return SunMoon{}, ErrUnavailable }
 
-func TDBFromTTJ2000Seconds(_ float64) float64 { return 0 }
+func TDBFromTTJ2000Seconds(_ float64) float64 { panic(unavailable()) }
 
-func TDBMinusTTSeconds(_ float64) float64 { return 0 }
+func TDBMinusTTSeconds(_ float64) float64 { panic(unavailable()) }
 
-func TTFromTDBJ2000Seconds(_ float64) float64 { return 0 }
+func TTFromTDBJ2000Seconds(_ float64) float64 { panic(unavailable()) }

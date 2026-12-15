@@ -130,7 +130,14 @@ func LibraryVersion() Version { return Version{} }
 // ErrUnavailable through errors.Is.
 var errUnavailableBuild = fmt.Errorf("%w: this platform or build configuration requires cgo and a supported native ABI selection", ErrUnavailable)
 
+// unavailable returns the error that calls needing the native library report
+// in this build. Functions without an error result panic with it instead of
+// returning a value the engine did not compute.
 func unavailable() error { return errUnavailableBuild }
+
+// Unavailable returns the error that calls needing the native library report
+// in this build.
+func Unavailable() error { return unavailable() }
 
 func SecondOfDay(int, int, float64) (float64, error)              { return 0, unavailable() }
 func DayOfYear(int, int, int, int, int, float64) (float64, error) { return 0, unavailable() }

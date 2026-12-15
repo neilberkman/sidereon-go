@@ -359,13 +359,15 @@ func nativeOptionalOrbitScalar(value OptionalOrbitScalar) native.OptionalOrbitSc
 
 // String returns the display name of the orbital regime.
 func (regime OrbitRegime) String() string {
-	value, _ := OrbitRegimeText(regime)
+	value, err := OrbitRegimeText(regime)
+	panicIfBackendUnavailable(err)
 	return value
 }
 
 // String returns the role of the product in orbit scoring.
 func (product ScoredProduct) String() string {
-	value, _ := ScoredProductText(product)
+	value, err := ScoredProductText(product)
+	panicIfBackendUnavailable(err)
 	return value
 }
 

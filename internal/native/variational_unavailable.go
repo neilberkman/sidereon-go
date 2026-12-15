@@ -2,9 +2,9 @@
 
 package native
 
-func IntegratorOptionsDefault() IntegratorOptions { return IntegratorOptions{} }
+func IntegratorOptionsDefault() IntegratorOptions { panic(unavailable()) }
 
-func VariationalEpochFromTDBSeconds(_ float64, _ float64) VariationalEpoch { return VariationalEpoch{} }
+func VariationalEpochFromTDBSeconds(_ float64, _ float64) VariationalEpoch { panic(unavailable()) }
 
 func VariationalTrajectoryCount(_ *VariationalTrajectory) (uint64, error) { return 0, ErrUnavailable }
 

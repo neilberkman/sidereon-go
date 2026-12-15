@@ -6,7 +6,7 @@ func AccelerationPartialsPositionOnly(_ [3][3]float64) (AccelerationPartials, er
 	return AccelerationPartials{}, ErrUnavailable
 }
 
-func AccelerationPartialsZeros() AccelerationPartials { return AccelerationPartials{} }
+func AccelerationPartialsZeros() AccelerationPartials { panic(unavailable()) }
 
 func DragForceNew(_ DragParameters) (*ForceModel, error) { return nil, ErrUnavailable }
 
@@ -26,7 +26,7 @@ func EarthRadiationPressureWithMoonEclipse(_ *ForceModel, _ bool) (*ForceModel, 
 	return nil, ErrUnavailable
 }
 
-func ECOM1CoefficientCount() uint64 { return 0 }
+func ECOM1CoefficientCount() uint64 { panic(unavailable()) }
 
 func ECOM1CoefficientsFromArray(_ [9]float64) (ECOM1Coefficients, error) {
 	return ECOM1Coefficients{}, ErrUnavailable
@@ -100,7 +100,7 @@ func ECOM1SolarRadiationPressureWithShadowFunction(_ *ForceModel, _ ShadowFuncti
 	return nil, ErrUnavailable
 }
 
-func ECOM2D2B1CoefficientCount() uint64 { return 0 }
+func ECOM2D2B1CoefficientCount() uint64 { panic(unavailable()) }
 
 func ECOM2D2B1CoefficientsFromArray(_ [7]float64) (ECOM2D2B1Coefficients, error) {
 	return ECOM2D2B1Coefficients{}, ErrUnavailable
@@ -114,7 +114,7 @@ func ECOM2D2B1CoefficientsToArray(_ ECOM2D2B1Coefficients) ([7]float64, error) {
 	return [7]float64{}, ErrUnavailable
 }
 
-func ECOM2D4B1CoefficientCount() uint64 { return 0 }
+func ECOM2D4B1CoefficientCount() uint64 { panic(unavailable()) }
 
 func ECOM2D4B1CoefficientsFromArray(_ [9]float64) (ECOM2D4B1Coefficients, error) {
 	return ECOM2D4B1Coefficients{}, ErrUnavailable
@@ -272,7 +272,7 @@ func ForceModelParameterPartials(_ *ForceModel, _ CartesianState, _ []float64, _
 
 func J2GravityNew(_ float64, _ float64, _ float64) (*ForceModel, error) { return nil, ErrUnavailable }
 
-func RadiationShadowOptionsDefault() RadiationShadowOptions { return RadiationShadowOptions{} }
+func RadiationShadowOptionsDefault() RadiationShadowOptions { panic(unavailable()) }
 
 func RTNAxisAll() ([3]RTNAxis, error) { return [3]RTNAxis{}, ErrUnavailable }
 

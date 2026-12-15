@@ -165,9 +165,7 @@ func RangeFDE([]NativeRangeFDERow, NativeRangeFDEOptions) (*RangeFDEResult, erro
 func ARAIMSatelliteModelADDV30(uint32, float64, float64, float64, float64, float64) (NativeARAIMSatelliteModel, error) {
 	return NativeARAIMSatelliteModel{}, unavailable()
 }
-func DefaultARAIMAlgorithm() uint32 {
-	return 0
-}
+func DefaultARAIMAlgorithm() uint32 { panic(unavailable()) }
 func ARAIMWithAlgorithm(NativeARAIMGeometry, NativeARAIMISM, NativeARAIMAllocation, uint32) (*ARAIMResult, error) {
 	return nil, unavailable()
 }

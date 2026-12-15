@@ -203,7 +203,8 @@ func ZonalHarmonicsEarth() ZonalHarmonics {
 
 // String returns the display name of the analytic theory.
 func (theory AnalyticTheory) String() string {
-	value, _ := AnalyticTheoryText(theory)
+	value, err := AnalyticTheoryText(theory)
+	panicIfBackendUnavailable(err)
 	return value
 }
 

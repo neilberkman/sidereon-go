@@ -2,15 +2,15 @@
 
 package native
 
-func BeiDou2OnToYsBetaRad() float64 { return 0 }
+func BeiDou2OnToYsBetaRad() float64 { panic(unavailable()) }
 
-func BeiDou2YsToOnBetaRad() float64 { return 0 }
+func BeiDou2YsToOnBetaRad() float64 { panic(unavailable()) }
 
-func BeiDou3CASTIGSOTurn() CosineTurnParameters { return CosineTurnParameters{} }
+func BeiDou3CASTIGSOTurn() CosineTurnParameters { panic(unavailable()) }
 
-func BeiDou3CASTMEOTurn() CosineTurnParameters { return CosineTurnParameters{} }
+func BeiDou3CASTMEOTurn() CosineTurnParameters { panic(unavailable()) }
 
-func BeiDou3SECMBeta0Rad() float64 { return 0 }
+func BeiDou3SECMBeta0Rad() float64 { panic(unavailable()) }
 
 func BeiDouManufacturerCompare(_ BeiDouManufacturer, _ BeiDouManufacturer) (int32, error) {
 	return 0, ErrUnavailable
@@ -22,15 +22,15 @@ func BeiDouOrbitClassCompare(_ BeiDouOrbitClass, _ BeiDouOrbitClass) (int32, err
 
 func ComputeDYBAxes(_ [3]float64, _ [3]float64) (DYBAxes, error) { return DYBAxes{}, ErrUnavailable }
 
-func GalileoFOCTurn() CosineTurnParameters { return CosineTurnParameters{} }
+func GalileoFOCTurn() CosineTurnParameters { panic(unavailable()) }
 
-func GalileoIOVBetaXRad() float64 { return 0 }
+func GalileoIOVBetaXRad() float64 { panic(unavailable()) }
 
-func GalileoIOVBetaYRad() float64 { return 0 }
+func GalileoIOVBetaYRad() float64 { panic(unavailable()) }
 
-func GLONASSMDefaultYawRateRadS() float64 { return 0 }
+func GLONASSMDefaultYawRateRadS() float64 { panic(unavailable()) }
 
-func GLONASSMShadowLimitRad() float64 { return 0 }
+func GLONASSMShadowLimitRad() float64 { panic(unavailable()) }
 
 func GNSSAttitudeLawBeiDou3MEOUnknownManufacturer(_ CosineTurnParameters, _ float64) (*GNSSAttitudeLaw, error) {
 	return nil, ErrUnavailable
@@ -90,21 +90,21 @@ func GNSSBlockIGSName(_ GNSSBlock) (string, error) { return "", ErrUnavailable }
 
 func GNSSBlockSystem(_ GNSSBlock) (uint32, error) { return 0, ErrUnavailable }
 
-func GPSIIADefaultYawBiasRad() float64 { return 0 }
+func GPSIIADefaultYawBiasRad() float64 { panic(unavailable()) }
 
 func GPSIIADefaultYawRateRadS(_ uint8) (float64, error) { return 0, ErrUnavailable }
 
-func GPSIIFDefaultYawBiasRad() float64 { return 0 }
+func GPSIIFDefaultYawBiasRad() float64 { panic(unavailable()) }
 
-func GPSIIFDefaultYawRateRadS() float64 { return 0 }
+func GPSIIFDefaultYawRateRadS() float64 { panic(unavailable()) }
 
-func GPSIIIBetaXRad() float64 { return 0 }
+func GPSIIIBetaXRad() float64 { panic(unavailable()) }
 
-func GPSIIIBetaYRad() float64 { return 0 }
+func GPSIIIBetaYRad() float64 { panic(unavailable()) }
 
-func GPSIIRDefaultYawRateRadS() float64 { return 0 }
+func GPSIIRDefaultYawRateRadS() float64 { panic(unavailable()) }
 
-func GPSShadowLimitRad() float64 { return 0 }
+func GPSShadowLimitRad() float64 { panic(unavailable()) }
 
 func ComputeNominalYaw(_ AttitudeSample) (NominalYaw, error) { return NominalYaw{}, ErrUnavailable }
 
@@ -112,7 +112,7 @@ func GNSSAttitudeLawGalileoIOVYawRate(_ float64) (*GNSSAttitudeLaw, error) {
 	return nil, ErrUnavailable
 }
 
-func DefaultTurnTiming() uint32 { return 0 }
+func DefaultTurnTiming() uint32 { panic(unavailable()) }
 
 func GNSSAttitudeWithTurnTiming(_ *GNSSAttitudeLaw, _ *OrbitAttitudeTrajectory, _ float64, _ uint32) (GNSSAttitudeEvaluation, error) {
 	return GNSSAttitudeEvaluation{}, ErrUnavailable

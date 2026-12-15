@@ -265,7 +265,8 @@ func ComputeNominalYaw(sample AttitudeSample) (NominalYaw, error) {
 
 // String returns the IGS block name.
 func (block GNSSBlock) String() string {
-	value, _ := block.IGSName()
+	value, err := block.IGSName()
+	panicIfBackendUnavailable(err)
 	return value
 }
 

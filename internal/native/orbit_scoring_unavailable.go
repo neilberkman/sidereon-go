@@ -6,13 +6,13 @@ func BroadcastOrbitNew(_ *BroadcastEphemeris, _ NativeClockEpoch) (*OrbitSource,
 	return nil, ErrUnavailable
 }
 
-func DefaultVelocityHalfStepS() float64 { return 0 }
+func DefaultVelocityHalfStepS() float64 { panic(unavailable()) }
 
 func InertialVelocityFromEarthFixed(_ [3]float64, _ [3]float64) ([3]float64, error) {
 	return [3]float64{}, ErrUnavailable
 }
 
-func MinVelocityHalfStepS() float64 { return 0 }
+func MinVelocityHalfStepS() float64 { panic(unavailable()) }
 
 func OrbitRegimeFromInertialState(_ [3]float64, _ [3]float64) (*OrbitRegime, error) {
 	return nil, ErrUnavailable
@@ -107,9 +107,7 @@ func SISREWeightsWithClockM(_ SISREWeights, _ RTNComponents, _ float64) (float64
 func OrbitTrajectoryNew(string, NativeClockEpoch, []TrajectorySample) (*OrbitSource, error) {
 	return nil, ErrUnavailable
 }
-func OrbitScoreOptionsDefault(edges []float64) OrbitScoreOptions {
-	return OrbitScoreOptions{HorizonBinEdgesS: edges}
-}
+func OrbitScoreOptionsDefault([]float64) OrbitScoreOptions { panic(unavailable()) }
 func ScoreOrbit(*OrbitSource, *SP3, []string, OrbitScoreOptions) (*OrbitScoreReport, error) {
 	return nil, ErrUnavailable
 }

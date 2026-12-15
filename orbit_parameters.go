@@ -234,6 +234,9 @@ func fitSP3ECEFOrbitParameters(product *SP3, provider *IERS2010EarthOrientationP
 
 // StateParameterNames returns the six initial-state parameter names in covariance order.
 func StateParameterNames() ([]string, error) {
+	if err := backendUnavailable(); err != nil {
+		return nil, err
+	}
 	return orbitParameterNames(StateParameterNameCount(), StateParameterName)
 }
 
@@ -376,6 +379,7 @@ func (estimator OrbitParameterEstimator) Equal(other OrbitParameterEstimator) (b
 
 func (estimator OrbitParameterEstimator) equal(other OrbitParameterEstimator) bool {
 	equal, err := estimator.Equal(other)
+	panicIfBackendUnavailable(err)
 	return err == nil && equal
 }
 
