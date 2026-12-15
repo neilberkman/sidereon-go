@@ -133,7 +133,9 @@ Kinematic PPP runs an extended Kalman filter over ordered epochs.
 noise, initial condition and measurement inputs. `SolvePPPKinematic` returns
 one `PPPKinematicEpochSolution` per epoch. `PredictPPPKinematicState` and
 `CorrectPPPKinematicState` step a `PPPKinematicState` and its covariance in
-place, one epoch at a time.
+place, one epoch at a time. `NewPPPKinematicState` takes the ambiguities in
+any order with a row-major covariance in that order; `Values` returns them in
+ascending identifier order.
 
 PPP snapshot RAIM works on float residual rows. `PPPRAIMGlobalTest` runs the
 chi-square global test, `PPPRAIMGlobalTestWithGeometry` and

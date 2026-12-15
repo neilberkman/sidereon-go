@@ -116,7 +116,12 @@ type PPPKinematicConfigInfo struct {
 
 // PPPKinematicStateValues carries a kinematic state and its covariance. The
 // state order is position (3), receiver clock, residual zenith delay, then
-// one entry per ambiguity. Set fields by name.
+// one entry per ambiguity in the order of Ambiguities. Row and column
+// 5 + i of CovarianceM2 belong to Ambiguities[i]. Set fields by name.
+//
+// The engine keeps ambiguities in ascending identifier order. Values read
+// from a state are in that order. Values passed to NewPPPKinematicState may
+// list the ambiguities in any order.
 type PPPKinematicStateValues struct {
 	_ struct{}
 
@@ -126,9 +131,11 @@ type PPPKinematicStateValues struct {
 	ClockM float64
 	// ZTDResidualM is the residual zenith troposphere delay in metres.
 	ZTDResidualM float64
-	// Ambiguities lists the float ambiguities in metres in state order.
+	// Ambiguities lists the float ambiguities in metres. Their order defines
+	// the ambiguity part of the state order.
 	Ambiguities []PPPFloatMapEntry
-	// CovarianceM2 is the row-major state covariance in m², with (5 + len(Ambiguities))² entries.
+	// CovarianceM2 is the row-major state covariance in m², with
+	// (5 + len(Ambiguities))² entries, in the state order of this value.
 	CovarianceM2 []float64
 }
 
@@ -301,13 +308,82 @@ func DefaultPPPKinematicState() (*PPPKinematicState, error) {
 }
 
 // NewPPPKinematicState builds a state from every state field and a row-major
-// covariance. Close it after use.
+// covariance. The ambiguities may be listed in any order: the covariance is
+// read in the order of values.Ambiguities, and each ambiguity keeps its own
+// variance and correlations when the engine arranges the state in ascending
+// identifier order. Close it after use.
 func NewPPPKinematicState(values PPPKinematicStateValues) (*PPPKinematicState, error) {
-	handle, err := native.NewPppKinematicState(values.PositionM, values.ClockM, values.ZTDResidualM, nativePPPMapEntries(values.Ambiguities), values.CovarianceM2)
+	ambiguities := nativePPPMapEntries(values.Ambiguities)
+	handle, err := native.NewPppKinematicState(values.PositionM, values.ClockM, values.ZTDResidualM, ambiguities, values.CovarianceM2)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	dimension := pppKinematicFixedStates + len(ambiguities)
+	if len(ambiguities) < 2 || len(values.CovarianceM2) != dimension*dimension {
+		return &PPPKinematicState{handle: handle}, nil
+	}
+	stored, err := handle.Values()
+	if err != nil {
+		_ = handle.Close()
+		return nil, publicError(err)
+	}
+	source, reordered := pppKinematicStateOrder(ambiguities, stored.Ambiguities)
+	if !reordered {
+		return &PPPKinematicState{handle: handle}, nil
+	}
+	if err := handle.Close(); err != nil {
+		return nil, publicError(err)
+	}
+	ordered := make([]native.PppFloatMapEntry, len(ambiguities))
+	for index := range ordered {
+		ordered[index] = ambiguities[source[pppKinematicFixedStates+index]-pppKinematicFixedStates]
+	}
+	covariance := make([]float64, len(values.CovarianceM2))
+	for row := range dimension {
+		for column := range dimension {
+			covariance[row*dimension+column] = values.CovarianceM2[source[row]*dimension+source[column]]
+		}
+	}
+	handle, err = native.NewPppKinematicState(values.PositionM, values.ClockM, values.ZTDResidualM, ordered, covariance)
 	if err != nil {
 		return nil, publicError(err)
 	}
 	return &PPPKinematicState{handle: handle}, nil
+}
+
+// pppKinematicFixedStates is the number of states ahead of the ambiguities:
+// position (3), receiver clock and residual zenith delay.
+const pppKinematicFixedStates = 5
+
+// pppKinematicStateOrder maps each state index of the engine's arrangement to
+// the caller's state index. stored lists the ambiguities as the engine
+// arranged them. reordered is false when the two arrangements agree, or when
+// the identifiers do not pair one to one, which leaves the caller's
+// arrangement as given.
+func pppKinematicStateOrder(given, stored []native.PppFloatMapEntry) (source []int, reordered bool) {
+	if len(given) != len(stored) {
+		return nil, false
+	}
+	position := make(map[string]int, len(given))
+	for index, ambiguity := range given {
+		if _, duplicate := position[ambiguity.ID]; duplicate {
+			return nil, false
+		}
+		position[ambiguity.ID] = index
+	}
+	source = make([]int, pppKinematicFixedStates+len(stored))
+	for index := range pppKinematicFixedStates {
+		source[index] = index
+	}
+	for index, ambiguity := range stored {
+		from, known := position[ambiguity.ID]
+		if !known {
+			return nil, false
+		}
+		reordered = reordered || from != index
+		source[pppKinematicFixedStates+index] = pppKinematicFixedStates + from
+	}
+	return source, reordered
 }
 
 // Close releases the state and is safe to call repeatedly.
@@ -337,6 +413,8 @@ func (state *PPPKinematicState) Dimension() (int, error) {
 }
 
 // Values returns a detached copy of the state and its row-major covariance.
+// The ambiguities are in ascending identifier order, and the covariance rows
+// and columns follow that order.
 func (state *PPPKinematicState) Values() (PPPKinematicStateValues, error) {
 	if state == nil || state.handle == nil {
 		return PPPKinematicStateValues{}, ErrClosed

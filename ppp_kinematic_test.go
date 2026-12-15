@@ -444,3 +444,95 @@ func TestPPPKinematicHandlesCloseCleanly(t *testing.T) {
 		}
 	}
 }
+
+// pppLabelledCovariance lays named variances and covariances out row-major in
+// the given state order.
+func pppLabelledCovariance(order []string, entries map[[2]string]float64) []float64 {
+	index := make(map[string]int, len(order))
+	for position, label := range order {
+		index[label] = position
+	}
+	out := make([]float64, len(order)*len(order))
+	for pair, value := range entries {
+		row, column := index[pair[0]], index[pair[1]]
+		out[row*len(order)+column] = value
+		out[column*len(order)+row] = value
+	}
+	return out
+}
+
+func TestPPPKinematicStateKeepsCovarianceWithUnorderedAmbiguities(t *testing.T) {
+	entries := map[[2]string]float64{
+		{"x", "x"}: 4, {"y", "y"}: 5, {"z", "z"}: 6, {"clock", "clock"}: 7, {"ztd", "ztd"}: 8,
+		{"G21", "G21"}: 1, {"G08", "G08"}: 1e6, {"R05", "R05"}: 9,
+		{"G21", "G08"}: 0.5, {"G21", "R05"}: 0.25, {"G08", "R05"}: 2,
+		{"x", "G21"}: 0.125, {"clock", "G08"}: 0.75, {"ztd", "R05"}: -0.375,
+	}
+	fixed := []string{"x", "y", "z", "clock", "ztd"}
+	givenOrder := append(append([]string(nil), fixed...), "G21", "G08", "R05")
+	ascendingOrder := append(append([]string(nil), fixed...), "G08", "G21", "R05")
+	position := [3]float64{1, 2, 3}
+	unordered := PPPKinematicStateValues{
+		PositionM: position, ClockM: 4, ZTDResidualM: 5,
+		Ambiguities:  []PPPFloatMapEntry{{ID: "G21", Value: 11}, {ID: "G08", Value: 22}, {ID: "R05", Value: 33}},
+		CovarianceM2: pppLabelledCovariance(givenOrder, entries),
+	}
+	ascending := PPPKinematicStateValues{
+		PositionM: position, ClockM: 4, ZTDResidualM: 5,
+		Ambiguities:  []PPPFloatMapEntry{{ID: "G08", Value: 22}, {ID: "G21", Value: 11}, {ID: "R05", Value: 33}},
+		CovarianceM2: pppLabelledCovariance(ascendingOrder, entries),
+	}
+	given := append([]float64(nil), unordered.CovarianceM2...)
+	state, err := NewPPPKinematicState(unordered)
+	if err != nil {
+		t.Fatal(err)
+	}
+	closeAfterTest(t, state)
+	if !reflect.DeepEqual(unordered.CovarianceM2, given) || unordered.Ambiguities[0].ID != "G21" {
+		t.Fatal("construction changed the caller's values")
+	}
+	values, err := state.Values()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(values, ascending) {
+		t.Fatalf("state built from unordered ambiguities = %+v, want %+v", values, ascending)
+	}
+	reference, err := NewPPPKinematicState(ascending)
+	if err != nil {
+		t.Fatal(err)
+	}
+	closeAfterTest(t, reference)
+	if equal, err := state.Equal(reference); err != nil || !equal {
+		t.Fatalf("unordered and ascending constructions differ: %v, %v", equal, err)
+	}
+
+	// Dropping every ambiguity but G08 leaves G08 with the variance and the
+	// clock covariance the caller gave it.
+	config, err := DefaultPPPKinematicConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	closeAfterTest(t, config)
+	if err := PredictPPPKinematicState(state, 0, []string{"G08"}, config); err != nil {
+		t.Fatal(err)
+	}
+	kept, err := state.Values()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(kept.Ambiguities, []PPPFloatMapEntry{{ID: "G08", Value: 22}}) || len(kept.CovarianceM2) != 36 {
+		t.Fatalf("state after dropping ambiguities = %+v", kept)
+	}
+	if kept.CovarianceM2[5*6+5] != 1e6 || kept.CovarianceM2[3*6+5] != 0.75 || kept.CovarianceM2[5*6+3] != 0.75 {
+		t.Fatalf("G08 variance = %g, clock covariance = %g / %g, want 1e6 and 0.75", kept.CovarianceM2[5*6+5], kept.CovarianceM2[3*6+5], kept.CovarianceM2[5*6+3])
+	}
+
+	// A covariance of the wrong size is refused in either order.
+	short := unordered
+	short.CovarianceM2 = short.CovarianceM2[:63]
+	var status *StatusError
+	if _, err := NewPPPKinematicState(short); !errors.As(err, &status) || status.Code != StatusInvalidArgument {
+		t.Fatalf("short covariance error = %v", err)
+	}
+}
