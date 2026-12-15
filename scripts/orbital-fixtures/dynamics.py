@@ -11,7 +11,9 @@ from fixture_math import run_fixture
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--reference-models", action="store_true")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--reference-models", action="store_true")
+    selection.add_argument("--precise-positioning", action="store_true")
     options = parser.parse_args()
     manifest = Path(__file__).with_name("Cargo.toml")
     build = subprocess.check_output([
@@ -21,7 +23,8 @@ def main():
     artifacts = [json.loads(line) for line in build.splitlines()]
     binary, = [a["executable"] for a in artifacts
                if a["reason"] == "compiler-artifact" and a.get("executable")]
-    args = ["--reference-models"] if options.reference_models else []
+    args = [flag for flag, chosen in (("--reference-models", options.reference_models),
+                                      ("--precise-positioning", options.precise_positioning)) if chosen]
     sys.stdout.buffer.write(run_fixture(binary, *args))
 
 
