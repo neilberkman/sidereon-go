@@ -81,16 +81,10 @@ func TestSP3ScalarInterpolationFixture(t *testing.T) {
 func TestSP3InterpolationPolicyFixture(t *testing.T) {
 	fixture := readPositioningFixture(t, "GAP_G01_20201760000_15M.sp3")
 	const holeMidpointJ2000S = 646260300.0
-	var gap []referenceFloat
-	if core44 {
-		sp3 := referenceField[referenceFields](t, readReferenceFields(t, "rtklib"), "sp3")
-		gap = referenceField[[]referenceFloat](t, sp3, "gap_m")
-	}
+	gap := referenceField[[]referenceFloat](t, referenceField[referenceFields](t, readReferenceFields(t, "rtklib"), "sp3"), "gap_m")
 	checkGap := func(route string, position [3]float64) {
 		t.Helper()
-		if core44 {
-			checkReferenceFloats(t, route, position[:], gap)
-		}
+		checkReferenceFloats(t, route, position[:], gap)
 	}
 
 	// 1. Invalid gap threshold factor (1.0) must return error.
@@ -130,17 +124,12 @@ func TestSP3InterpolationPolicyFixture(t *testing.T) {
 	// The eleven-node RTKLIB stencil spans the missing product epochs.
 	midpoint, _, _, stateErr := sp3Default.ObservableState("G01", holeMidpointJ2000S)
 	points, _, count, interpErr := sp3Default.Interpolate("G01", []float64{holeMidpointJ2000S})
-	wantStatus := ObservableStateGap
-	if core44 {
-		wantStatus = ObservableStateValid
-		rtk := orbitalResult[SP3State](t)(sp3Default.PositionRTKLIB("G01", RTKLIBEpoch{WholeJ2000S: holeMidpointJ2000S}))
-		checkGap("RTKLIB", rtk.PositionM)
-		checkGap("parsed", orbitalResult[[3]float64](t)(midpoint, stateErr))
-		orbitalEqual(t, 1)(count, interpErr)
-		checkGap("interpolated", points[0])
-	} else if stateErr == nil || interpErr == nil {
-		t.Fatal("expected a gap at the missing epoch")
-	}
+	wantStatus := ObservableStateValid
+	rtk := orbitalResult[SP3State](t)(sp3Default.PositionRTKLIB("G01", RTKLIBEpoch{WholeJ2000S: holeMidpointJ2000S}))
+	checkGap("RTKLIB", rtk.PositionM)
+	checkGap("parsed", orbitalResult[[3]float64](t)(midpoint, stateErr))
+	orbitalEqual(t, 1)(count, interpErr)
+	checkGap("interpolated", points[0])
 
 	// 3. Wide factor (13.0) serves hole midpoint with finite position.
 	sp3Wide, err := LoadSP3(fixture, WithGapThresholdFactor(13.0))
@@ -369,11 +358,9 @@ func TestSP3InterpolationPolicyFixture(t *testing.T) {
 		t.Fatalf("expected default artifact factor 1.5, got %f", artDefFactor)
 	}
 
-	if core44 {
-		state := orbitalResult[SP3State](t)
-		checkGap("artifact", state(artDef.State("G01", holeMidpointJ2000S)).PositionM)
-		checkGap("wide artifact", state(artWide.State("G01", holeMidpointJ2000S)).PositionM)
-	}
+	state := orbitalResult[SP3State](t)
+	checkGap("artifact", state(artDef.State("G01", holeMidpointJ2000S)).PositionM)
+	checkGap("wide artifact", state(artWide.State("G01", holeMidpointJ2000S)).PositionM)
 
 	// 9. LoadExactSP3WithOptions with invalid factor vs valid factor.
 	request, err := NewExactSP3Request(2020, 6, 24, "", "01D", "15M", "GRGS")

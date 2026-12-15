@@ -400,9 +400,7 @@ func TestExplicitIntegrationMethodFixture(t *testing.T) {
 		}
 	}
 	t.Run("explicit DP853", func(t *testing.T) { checkVariational(t, explicit) })
-	if core44 {
-		t.Run("default automatic", func(t *testing.T) { checkVariational(t, options) })
-	}
+	t.Run("default automatic", func(t *testing.T) { checkVariational(t, options) })
 
 	_, err = PropagateStateWithMethod(config, IntegrationMethod(99), []float64{300}, PropagationEnvironment{}, nil)
 	requireReferenceStatus(t, err, StatusInvalidArgument, "sidereon_propagate_state_with_method: invalid integration method 99")
@@ -432,9 +430,7 @@ func TestOrbitFitIntegrationMethodsFixture(t *testing.T) {
 			{"rk4_fallback", PropagationIntegratorRK4, false, 0},
 			{"explicit_dp54", PropagationIntegratorRK4, true, IntegrationMethodDormandPrince54},
 			{"explicit_dp853", PropagationIntegratorRK4, true, IntegrationMethodDormandPrince853},
-		}
-		if core44 {
-			methods = append(methods, methodCase{"automatic", PropagationIntegratorDP54, true, IntegrationMethodAutomatic})
+			{"automatic", PropagationIntegratorDP54, true, IntegrationMethodAutomatic},
 		}
 		for _, test := range methods {
 			name := estimator.Kind() + "_" + test.name

@@ -360,19 +360,17 @@ func TestPPPCorrectionsStrictUT1StatusAndPermissiveDegradation(t *testing.T) {
 	receiver := [3]float64{4.5e6, 0.5e6, 4.5e6}
 	options := PPPCorrectionsOptions{SolidEarthTide: true}
 
-	if core44 {
-		for _, validity := range []PPPValidityMode{PPPValidityStrict, PPPValidityPermissive} {
-			corrections, err := BuildPPPCorrectionsWithValidityAndTideConstants(sp3, epochs, receiver, options, validity, StationTideConventions)
-			var status *StatusError
-			if corrections != nil || !errors.As(err, &status) || status.Code != StatusInvalidArgument ||
-				!strings.Contains(status.Detail, "leap_seconds: OutOfRange") {
-				t.Fatalf("pre-1960 UTC with validity %v = %v, %v", validity, corrections, err)
-			}
+	for _, validity := range []PPPValidityMode{PPPValidityStrict, PPPValidityPermissive} {
+		corrections, err := BuildPPPCorrectionsWithValidityAndTideConstants(sp3, epochs, receiver, options, validity, StationTideConventions)
+		var status *StatusError
+		if corrections != nil || !errors.As(err, &status) || status.Code != StatusInvalidArgument ||
+			!strings.Contains(status.Detail, "leap_seconds: OutOfRange") {
+			t.Fatalf("pre-1960 UTC with validity %v = %v, %v", validity, corrections, err)
 		}
-		// UTC exists in 1961, before the start of the UT1 table.
-		epochs[0].Epoch.Year = 1961
-		epochs[0].TRxJ2000S = orbitalResult[float64](t)(CivilToJ2000Seconds(epochs[0].Epoch))
 	}
+	// UTC exists in 1961, before the start of the UT1 table.
+	epochs[0].Epoch.Year = 1961
+	epochs[0].TRxJ2000S = orbitalResult[float64](t)(CivilToJ2000Seconds(epochs[0].Epoch))
 
 	strictBuilders := []struct {
 		name  string

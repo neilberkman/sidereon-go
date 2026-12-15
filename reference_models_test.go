@@ -45,12 +45,8 @@ func readReferenceFile(t *testing.T, name string) referenceFields {
 	if err := json.Unmarshal(contents, &all); err != nil {
 		t.Fatal(err)
 	}
-	var mathLibrary string
-	if core44 {
-		mathLibrary = referenceField[string](t, all, "math_library")
-	}
-	requireFixtureProvenance(t, referenceField[string](t, all, "core"), mathLibrary)
-	if core44 && name == "products.json" {
+	requireFixtureProvenance(t, referenceField[string](t, all, "core"), referenceField[string](t, all, "math_library"))
+	if name == "products.json" {
 		orbitalEqual(t, "git:sidereon-c@"+strings.TrimSpace(productCRevision))(referenceField[string](t, all, "native"), nil)
 	}
 	return all

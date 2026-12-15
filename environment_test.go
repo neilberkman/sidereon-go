@@ -665,12 +665,7 @@ func TestEnvironmentGeoidFixtures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if core44 {
-		checkReferenceFloats(t, "EGM96", batch, referenceField[[]referenceFloat](t, readReferenceFile(t, "products.json"), "egm96"))
-	} else {
-		assertFloatBits(t, batch[0], "-33.35")
-		assertFloatBits(t, batch[1], "0x4034cbf5c28f5c29")
-	}
+	checkReferenceFloats(t, "EGM96", batch, referenceField[[]referenceFloat](t, readReferenceFile(t, "products.json"), "egm96"))
 	runEnvironmentReads(t, 8, func() error {
 		_, err := GeoidUndulationsDeg([]GeoidPointDeg{{LatitudeDeg: 0, LongitudeDeg: 0}})
 		return err

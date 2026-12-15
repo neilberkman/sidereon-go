@@ -86,23 +86,20 @@ func TestSourceQualityFixture(t *testing.T) {
 	if !deficient {
 		t.Fatal("timing geometry no longer exercises the 4.3 pivot threshold")
 	}
-	singular := sensors
-	if core44 {
-		fx := readReferenceFile(t, "products.json")
-		position := []float64{200, 300, 400}
-		dop := orbitalResult[DOP](t)(SourceDOP(sensors, position, 299792458))
-		bound := orbitalResult[SourceCRLBResult](t)(SourceCRLB(sensors, position, 299792458, 1e-9))
-		want := referenceField[[]referenceFloat](t, fx, "source_dop")
-		checkReferenceDOP(t, "source DOP", dop, want)
-		checkReferenceDOP(t, "source CRLB DOP", bound.DOP, want)
-		cov := bound.Covariance
-		orbitalEqual(t, true)(cov.HasOriginTimeS2, nil)
-		checkReferenceFloats(t, "state", cov.State[:], referenceField[[]referenceFloat](t, fx, "source_state"))
-		checkReferenceFloats(t, "position", cov.PositionM2[:], referenceField[[]referenceFloat](t, fx, "source_position"))
-		checkReferenceFloats(t, "time", []float64{cov.OriginTimeS2}, referenceField[[]referenceFloat](t, fx, "source_time"))
-		singular = append([]SourceSensor(nil), sensors...)
-		singular[3] = singular[0]
-	}
+	fx := readReferenceFile(t, "products.json")
+	position := []float64{200, 300, 400}
+	dop := orbitalResult[DOP](t)(SourceDOP(sensors, position, 299792458))
+	bound := orbitalResult[SourceCRLBResult](t)(SourceCRLB(sensors, position, 299792458, 1e-9))
+	want := referenceField[[]referenceFloat](t, fx, "source_dop")
+	checkReferenceDOP(t, "source DOP", dop, want)
+	checkReferenceDOP(t, "source CRLB DOP", bound.DOP, want)
+	cov := bound.Covariance
+	orbitalEqual(t, true)(cov.HasOriginTimeS2, nil)
+	checkReferenceFloats(t, "state", cov.State[:], referenceField[[]referenceFloat](t, fx, "source_state"))
+	checkReferenceFloats(t, "position", cov.PositionM2[:], referenceField[[]referenceFloat](t, fx, "source_position"))
+	checkReferenceFloats(t, "time", []float64{cov.OriginTimeS2}, referenceField[[]referenceFloat](t, fx, "source_time"))
+	singular := append([]SourceSensor(nil), sensors...)
+	singular[3] = singular[0]
 	for _, call := range []func() error{
 		func() error { _, err := SourceDOP(singular, []float64{200, 300, 400}, 299792458); return err },
 		func() error { _, err := SourceCRLB(singular, []float64{200, 300, 400}, 299792458, 1e-9); return err },

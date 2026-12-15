@@ -106,12 +106,8 @@ func TestNavigationRemainingSmoke(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Klobuchar delay = %v, %v", klobucharDelay, err)
 	}
-	if core44 {
-		fx := readReferenceFile(t, "products.json")
-		checkReferenceFloats(t, "Klobuchar delay", []float64{klobucharDelay}, referenceField[[]referenceFloat](t, fx, "klobuchar_default_m"))
-	} else if math.Abs(klobucharDelay-2.02544581304128) > 1e-14 {
-		t.Fatalf("Klobuchar delay = %v", klobucharDelay)
-	}
+	fx := readReferenceFile(t, "products.json")
+	checkReferenceFloats(t, "Klobuchar delay", []float64{klobucharDelay}, referenceField[[]referenceFloat](t, fx, "klobuchar_default_m"))
 }
 
 func equalBytes(a, b []byte) bool {

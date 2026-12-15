@@ -1,9 +1,6 @@
 package sidereon
 
-import (
-	"math"
-	"testing"
-)
+import "testing"
 
 func TestSSRStoreVTECEvaluationAndAgePolicy(t *testing.T) {
 	messages, err := BuildRTCMSSRVTEC(RTCMSSRVTECInfo{
@@ -95,17 +92,10 @@ func TestSSRStoreRTCMReadingRetainsResyncAndVTEC(t *testing.T) {
 
 func checkSSRStoreVTECResult(t *testing.T, query SSRVTECQueryResult, layer SSRVTECLayerEvaluation) {
 	t.Helper()
-	if core44 {
-		fx := readReferenceFields(t, "ssr_vtec")
-		checkReferenceFloats(t, "VTEC result", []float64{query.STECTECU, query.PseudorangeDelayM, query.PhaseRangeAdvanceM},
-			referenceField[[]referenceFloat](t, fx, "result"))
-		checkReferenceFloats(t, "VTEC layer", []float64{layer.PierceLatitudeRad, layer.PierceLongitudeRad,
-			layer.SunFixedLongitudeRad, layer.VTECTECU, layer.MappingFactor, layer.STECTECU},
-			referenceField[[]referenceFloat](t, fx, "layer"))
-		return
-	}
-	wantSTEC := 0.5 + math.Sqrt(3)
-	if math.Abs(query.STECTECU-wantSTEC) > 1e-12 || math.Abs(layer.STECTECU-wantSTEC) > 1e-12 {
-		t.Fatalf("SSR VTEC STEC query=%g layer=%g, want %g", query.STECTECU, layer.STECTECU, wantSTEC)
-	}
+	fx := readReferenceFields(t, "ssr_vtec")
+	checkReferenceFloats(t, "VTEC result", []float64{query.STECTECU, query.PseudorangeDelayM, query.PhaseRangeAdvanceM},
+		referenceField[[]referenceFloat](t, fx, "result"))
+	checkReferenceFloats(t, "VTEC layer", []float64{layer.PierceLatitudeRad, layer.PierceLongitudeRad,
+		layer.SunFixedLongitudeRad, layer.VTECTECU, layer.MappingFactor, layer.STECTECU},
+		referenceField[[]referenceFloat](t, fx, "layer"))
 }
