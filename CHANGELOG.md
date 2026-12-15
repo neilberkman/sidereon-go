@@ -95,6 +95,18 @@ All notable changes to this module are documented here.
   rejects stores written by 4.4.0. Follows core
   `Sp3::precise_interpolant_store_bytes`.
 
+### Fixed
+
+- Builds with `CGO_ENABLED=0` compile. In 4.4.0 they stopped at a deliberate
+  compile error, and many types and functions, among them the PPP and TEC
+  APIs, had no definition without the native library. Such a build now has
+  the same public API, and every call that needs the native library returns
+  an error reporting that the native backend is unavailable. Constructors
+  without an error result, such as `DefaultRelposOptions` and
+  `DefaultTDMPolicy`, return zero values in that build. A Galileo
+  ionosphere selection for RINEX single-point assembly still returns
+  `UnsupportedGalileoIonosphereError`.
+
 ## [4.4.0] - 2026-12-14
 
 This release uses sidereon-c 4.4.0 and the Sidereon engine 4.4.0.

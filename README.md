@@ -24,7 +24,9 @@ Detached record, rejection and error details can be compared with
 The binding requires cgo and a C compiler on the host. On macOS, install the
 Xcode Command Line Tools. On Linux, install GCC or Clang and the development
 headers for the selected libc. On Windows, use the GNU toolchain; the MSVC
-ABI is not a supported target for the bundled library.
+ABI is not a supported target for the bundled library. A build with
+`CGO_ENABLED=0` compiles, but every call that needs the native engine returns
+an error reporting that the native backend is unavailable.
 
 Install a released version with `go get` and cgo enabled (a branch or commit
 reference such as `@main` works the same way):

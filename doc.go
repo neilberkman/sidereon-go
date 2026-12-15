@@ -11,6 +11,9 @@
 // constraints cannot safely identify the C library ABI. The
 // sidereon_use_system_lib tag selects a system library without a bundled-libc
 // tag; in that mode the consumer must provide the library through CGO_LDFLAGS.
+// A build with CGO_ENABLED=0 still compiles; there, every call that needs the
+// native engine returns an error reporting that the native backend is
+// unavailable.
 //
 // Returned value structs, strings, and slices are detached Go-owned copies.
 // Opaque handle values own native resources, must not be copied after first
