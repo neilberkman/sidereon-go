@@ -39,16 +39,19 @@ func (h *tecOwned) with(fn func(unsafe.Pointer) error) error {
 	return err
 }
 
+// tecOwnedPair locks both handles in the module's canonical address order, so
+// comparisons in either argument order cannot block each other while a close
+// is pending on both handles.
 func tecOwnedPair(left, right *tecOwned, fn func(a, b unsafe.Pointer) error) error {
 	if left == nil || right == nil || left.resource == nil || right.resource == nil {
 		return ErrClosed
 	}
-	if left.resource == right.resource {
-		return left.with(func(p unsafe.Pointer) error { return fn(p, p) })
-	}
-	return left.with(func(a unsafe.Pointer) error {
-		return right.with(func(b unsafe.Pointer) error { return fn(a, b) })
+	err := withNativeHandles([]nativeHandleInput{{resource: left.resource}, {resource: right.resource}}, func(pointers []unsafe.Pointer) error {
+		return fn(pointers[0], pointers[1])
 	})
+	runtime.KeepAlive(left)
+	runtime.KeepAlive(right)
+	return err
 }
 
 func tecEqual(call func(*C.bool) C.enum_SidereonStatus) (bool, error) {
