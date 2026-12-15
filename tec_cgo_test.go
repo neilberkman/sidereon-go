@@ -999,7 +999,11 @@ func TestTECLevelingRefusesNonFiniteResults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("large finite arc: %v", err)
 	}
-	defer result.Close()
+	t.Cleanup(func() {
+		if err := result.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	bias, err := result.PhaseBiasTECU()
 	if err != nil || math.IsInf(bias, 0) || math.IsNaN(bias) {
 		t.Errorf("large finite arc bias = %v, %v", bias, err)
