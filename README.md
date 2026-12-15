@@ -127,6 +127,40 @@ a state vector and its covariance in place. Supply column-major matrices.
 An error leaves both outputs unchanged. `PPPFilterError` reports a singular
 innovation covariance or a negative posterior variance through `errors.As`.
 
+Kinematic PPP runs an extended Kalman filter over ordered epochs.
+`DefaultPPPKinematicConfig` returns the configuration; `SetDynamics`,
+`SetInitialState` and `SetMeasurementConfig` change its motion model, process
+noise, initial condition and measurement inputs. `SolvePPPKinematic` returns
+one `PPPKinematicEpochSolution` per epoch. `PredictPPPKinematicState` and
+`CorrectPPPKinematicState` step a `PPPKinematicState` and its covariance in
+place, one epoch at a time.
+
+PPP snapshot RAIM works on float residual rows. `PPPRAIMGlobalTest` runs the
+chi-square global test, `PPPRAIMGlobalTestWithGeometry` and
+`PPPRAIMPerSatelliteStatistics` add per-satellite statistics and fault
+identification, and `ComputePPPRAIMProtectionLevels`,
+`ComputePPPRAIMProtectionLevelsWithWeights` and
+`PPPRAIMFaultFreeAccuracyBounds` return horizontal and vertical bounds.
+`PPPRAIMFDEFloatEpoch` and `SolvePPPFloatEpochWithRAIM` solve one epoch with
+fault detection and exclusion and return the final solution, RAIM result and
+excluded satellites.
+
+Dual-frequency preprocessing starts from `PPPDualFrequencyEpoch` values.
+`DetectPPPCycleSlips` flags slips with loss-of-lock, data-gap, geometry-free
+and Melbourne-Wübbena tests; `PPPSatelliteCycleSlipState` with
+`UpdatePPPGeometryFree` and `UpdatePPPMelbourneWubbena` runs the same detectors
+one observation at a time. `SplitPPPFloatCycleSlipEpochs` assigns new
+ambiguity identifiers after a slip, and `PreparePPPWideLaneFixedEpochs` fixes
+wide-lane integers and forms the ionosphere-free observations, wavelengths and
+offsets of a fixed solve.
+
+Each of these calls reports a refusal as a `StatusError` whose `EngineError`
+carries the family (`EngineErrorFamilyPPPKinematic`, `EngineErrorFamilyPPPRaim`,
+`EngineErrorFamilyPPPCycleSlip`, `EngineErrorFamilyPPPPrep`), the kind and the
+refused field. Option structs such as `PPPRAIMConfig` and `PPPCycleSlipConfig`
+take their defaults from the matching `Default...` function and are filled by
+field name.
+
 SSR bias records, application reports, aggregate status, phase-continuity
 tokens, `SsrPppBiasOptions`, and `with_ssr_biases` are not yet exposed by the C
 library and therefore are not available in this Go binding.
@@ -607,8 +641,6 @@ major version from 2 onward, so the module path is
 `sidereon.dev/go/v4` and each later major version moves
 the suffix with it (`/v5`, ...), whether or not the Go API itself changed.
 The package name stays `sidereon`.
-
-PPP snapshot RAIM is unavailable.
 
 ## License
 
