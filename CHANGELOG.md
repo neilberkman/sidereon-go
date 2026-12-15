@@ -86,6 +86,15 @@ All notable changes to this module are documented here.
 - Add the constants `TECDefaultIonosphericShellHeightM`,
   `TECElectronsPerTECUM2` and `TECGroupDelayCoefficient`.
 
+### Changed
+
+- Since 4.4.0, `SP3.ArtifactBytes` writes version 3 precise-interpolant
+  stores, or version 6 for products in UTC or GLONASS time, where 4.3.0
+  wrote version 2. `OpenPreciseInterpolantArtifact` in 4.4.0 and later opens
+  versions 1 through 6. The 4.3.0 reader opens only versions 1 and 2, so it
+  rejects stores written by 4.4.0. Follows core
+  `Sp3::precise_interpolant_store_bytes`.
+
 ## [4.4.0] - 2026-12-14
 
 This release uses sidereon-c 4.4.0 and the Sidereon engine 4.4.0.
