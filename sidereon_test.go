@@ -41,7 +41,7 @@ func TestVendoredHeaderMatchesPinnedPublicHeader(t *testing.T) {
 
 func TestLibraryVersionAndCalendarValues(t *testing.T) {
 	version := LibraryVersion()
-	if version.Major != 4 || version.Minor != 4 || version.Patch != 0 || version.String != "4.4.0" {
+	if version.Major != 4 || version.Minor != 5 || version.Patch != 0 || version.String != "4.5.0" {
 		t.Fatalf("unexpected library version: %+v", version)
 	}
 

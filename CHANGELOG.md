@@ -2,7 +2,9 @@
 
 All notable changes to this module are documented here.
 
-## [Unreleased]
+## [4.5.0] - 2026-12-18
+
+This release uses sidereon-c 4.5.0 and the Sidereon engine 4.5.0.
 
 ### Added
 
@@ -85,6 +87,10 @@ All notable changes to this module are documented here.
   limit of the double range whose exact mean is representable.
 - Add the constants `TECDefaultIonosphericShellHeightM`,
   `TECElectronsPerTECUM2` and `TECGroupDelayCoefficient`.
+- `RINEXSPPError` reports engine kind `undefined_receive_time` with
+  `epoch_index`, `observation_scale` and `target_scale` fields when a RINEX
+  receive epoch has no label in GPS time or in the ephemeris time scale.
+  Follows core `RinexSppError::UndefinedReceiveTime`.
 
 ### Changed
 
@@ -92,8 +98,76 @@ All notable changes to this module are documented here.
   stores, or version 6 for products in UTC or GLONASS time, where 4.3.0
   wrote version 2. `OpenPreciseInterpolantArtifact` in 4.4.0 and later opens
   versions 1 through 6. The 4.3.0 reader opens only versions 1 and 2, so it
-  rejects stores written by 4.4.0. Follows core
-  `Sp3::precise_interpolant_store_bytes`.
+  rejects stores written by 4.4.0. In 4.5.0, newly written version 3 stores
+  for GPS-labelled SP3 with default interpolation use time-scale tag 12 and
+  require a reader newer than 4.4.0; earlier stores remain readable, and
+  rebuilding them from the original GPS-labelled SP3 enables precise
+  placement. Follows core `Sp3::precise_interpolant_store_bytes`.
+- Default single-point solves (`SolveSPP`, `SolveSPPV2`,
+  `SolveSPPV2AtExactEpoch`, `SolveSPPBatch*`, `SolveBroadcast`,
+  `SolveBroadcastV2AtExactEpoch`, `SolveWithFallback`, `SolveSPPFromRINEXObs*`,
+  `RINEXSPPInputs.Solve` and dependent Doppler, validation and PPP
+  initialization calls) use RTKLIB demo5 `pntpos` (`75a2e562`) `estpos`
+  iteration for every ephemeris source, apply `valsol`'s GDOP ceiling of 30
+  for native broadcast or precise placement, and report DOP from the angles
+  and lines of sight before the final receiver update. Native RTKLIB placement
+  validates all observations and considers the first 96 rows. Default
+  broadcast RINEX solves preserve the civil receive-time fraction for
+  satellite placement. Follows the core 4.5.0 single-point positioning
+  entries.
+- Without robust reweighting, `SolveFDEBroadcast` uses RTKLIB demo5 `estpos`
+  and `raim_fde` for its full solve and leave-one-out search, and single-epoch
+  unweighted `SolveStaticPositionBroadcast` applies the same GDOP check and
+  returns the `estpos` solution and covariance. Multi-epoch
+  `SolveStaticPositionSP3` and `SolveStaticPositionBroadcast` use SciPy
+  1.18.0's dense trust-region reflective solver built without floating-point
+  contraction and compute GDOP from the thin SVD of the stacked design matrix.
+  `SolveStaticReferenceStationRINEX` excludes satellites with unusable
+  reference code or carrier observations, reports raw rover placement and
+  residual RMS from accepted code rows, and falls back to the reference
+  position when the rover has no code solution. Follows the core `fde_spp`,
+  `solve_static` and `solve_static_reference_station_rinex` entries.
+- `SPPInputsFromRINEXObs`, `SPPInputsFromRINEXObsV2` and
+  `SolveSPPFromRINEXObs*` convert RINEX receive epochs from every observation
+  time scale (including UTC, GLONASST, BDT and GAL) to GPS time for broadcast
+  ephemerides and to the product time scale for SP3 sources, rejecting
+  undefined labels with `RINEXSPPError` (`undefined_receive_time`).
+  `SPPInputsFromRTCMMSM` respects the `Satellites` allow-list. Follows the
+  core RINEX and RTCM assembly entries.
+- `SolveSPPWithDopplerVelocity` and `SolveBroadcastWithDopplerVelocity` use
+  RTKLIB demo5 `estvel` at the SPP position, and `SolveVelocity` /
+  `SolveVelocityBroadcast` evaluate split-epoch satellite velocities at the
+  transmission instant. `SolveDGNSSPosition` places the base receiver with
+  RTKLIB `timeadd` and propagates the base-station ephemeris variance. Follows
+  the core Doppler velocity and DGNSS entries.
+- State-only precise orbit fits (`FitSP3PreciseOrbit*`,
+  `FitSP3ECEFPreciseOrbit*`, `FitPreciseEphemerisSamples*`) default to Orekit
+  13.1.10's `BatchLSEstimator` normalized Gauss–Newton QR with six Cartesian
+  drivers and Dormand–Prince 8(5,3). Normalized QR fits use each sample's
+  stored TDB epoch for frame and force queries, retain split TT in drag
+  partials, and can buffer Dormand–Prince 8(5,3) integration by one second on
+  either side of the measurement span. Follows the core orbit-fit and
+  normalized QR entries.
+- `BuildEncounterFrame`, `EncounterPlaneCovariance` and `CollisionProbability`
+  match Orekit 13.1.10 / Hipparchus 4.0.3 arithmetic, including
+  `PCMethodAlfano2005`, `PCMethodFosterNumerical` and zero-extent covariance
+  handling. `FindTCACandidates`, `FindTCAConjunctions*` and `ScreenTCA*`
+  match Skyfield 1.54 TEME range minima. Follows the core encounter-frame,
+  collision-probability and TCA entries.
+- `LocateSource`, `LocateSourceWith`, `SourceDOP` and `SourceCRLB` use SciPy
+  1.18.0 `least_squares` without floating-point contraction, column-scaled
+  rank checks, bounding-box midpoint seeds for TDOA/FDOA and quadratic
+  residuals. `SBASProtectionLevels` uses SciPy/LAPACK DGESV and DSYEVD with an
+  explicit rank check. `SmoothCode` and `SmoothIonoFreeCode` match Orekit
+  13.1.10's `HatchFilter`. Follows the core source-localization, SBAS
+  protection-level and Hatch-filter entries.
+- `FrameGeodeticFromECEFProj` returns `+0.0` longitude on the polar axis.
+  `IONEX.SlantDelay*` rejects carrier frequencies below `1.2e-145` Hz and
+  `KlobucharNative` refuses overflowing frequencies. SP3 interpolation falls
+  back across short-run gaps when a shorter valid stencil exists.
+  `GnssAttitude` / `GNSSAttitudeWithTurnTiming` avoid wrapping into a
+  preceding half-orbit when locating turn boundaries. Follows the core
+  geodetic, IONEX, Klobuchar, SP3 and GNSS attitude entries.
 
 ### Fixed
 
@@ -109,6 +183,20 @@ All notable changes to this module are documented here.
   `ScoredProduct`, panic with that error. `LibraryVersion` returns the zero
   `Version`. A Galileo ionosphere selection for RINEX single-point assembly
   still returns `UnsupportedGalileoIonosphereError`.
+- `.github/workflows/native-archives.yml` reads `SIDEREON_RELEASE_VERSION`
+  from the checked-out ref's archive manifest and C source pin and fails on
+  any version mismatch against the vendored header or requested tag, instead
+  of fixing one release version for every dispatch.
+- Inherit engine 4.5.0 fixes across orbit fitting, static positioning, time
+  scales and Earth orientation: state-only normalized QR fits report the first
+  sample's stored TDB epoch and preserve near-midnight UTC and GLONASST
+  Julian-date labels; `SolveStaticPosition*` fixes measurement weight scaling
+  and ENU covariance validation; `TimeScales` conversions validate leap labels
+  in the governing UTC minute, shift GLONASST labels by three hours without
+  losing fractional seconds, and validate custom tables; and extreme-value
+  overflow and underflow recovery prevents spurious non-finite failures in
+  residual diagnostics, carrier combinations, Earth-orientation interpolation,
+  Helmert transforms and frame velocities.
 
 ## [4.4.0] - 2026-12-14
 

@@ -63,10 +63,10 @@ the supported conditional builds.
 
 ### C binding and engine crates
 
-- `sidereon-c` 4.4.0 — MIT; C ABI and static library.
-- `sidereon` 4.4.0 — MIT; ergonomic engine facade.
-- `sidereon-core` 4.4.0 — MIT; numerical engine.
-- `trust-region-least-squares` 0.12.0 — MIT; statically linked numerical
+- `sidereon-c` 4.5.0 — MIT; C ABI and static library.
+- `sidereon` 4.5.0 — MIT; ergonomic engine facade.
+- `sidereon-core` 4.5.0 — MIT; numerical engine.
+- `trust-region-least-squares` 0.13.0 — MIT; statically linked numerical
   dependency.
 
 ### Statically linked registry crates
@@ -186,8 +186,8 @@ The full official notice is reproduced in
 `LICENSES/IERS-Conventions-Software-License.txt` from the official
 [`DEHANTTIDEINEL.F`](https://iers-conventions.obspm.fr/content/chapter7/software/dehanttideinel/DEHANTTIDEINEL.F)
 source. The exact public non-test tide sources from the statically linked
-[sidereon-core 4.4.0 source](https://github.com/neilberkman/sidereon/tree/v4.4.0/crates/sidereon-core/src/tides)
-are distributed under `third_party_source/sidereon-core-4.4.0/tides/`.
+[sidereon-core 4.5.0 source](https://github.com/neilberkman/sidereon/tree/v4.5.0/crates/sidereon-core/src/tides)
+are distributed under `third_party_source/sidereon-core-4.5.0/tides/`.
 The source comments retain the derivation, renamed routines, IERS
 acknowledgment, and difference-from-original text.
 Published results obtained with these routines should acknowledge use of the
