@@ -412,7 +412,13 @@ RTCM receive time must match its civil label in J2000 seconds. Assembled
 inputs retain the broadcast GAL coefficients for each applicable epoch.
 Inspect them with `GalileoNeQuick` or call `Solve` on the inputs.
 `RINEXSPPError` reports assembly failures such as an epoch with a Galileo
-pseudorange and no GAL coefficients (`missing_galileo_nequick_coefficients`).
+pseudorange and no GAL coefficients (`missing_galileo_nequick_coefficients`) or
+a receive epoch with no label in the target time scale
+(`undefined_receive_time`, carrying `epoch_index`, `observation_scale` and
+`target_scale`). Query source time scales with `QueryTimeScale` and
+`RINEXSPPReceiveTimeScale`, and evaluate split-epoch transmission velocities
+with `VelocitySelectedAtEpochQuery` and
+`BroadcastEphemeris.RecordVelocityAtEpochQueries`.
 
 ```go
 // base is the RINEXSPPOptions used with SolveSPPFromRINEXObs.
@@ -512,7 +518,7 @@ the estimator default for orbit fits. `DefaultPropagationConfig` and
 Dormand–Prince 8(5,3), set `AbsTol` to the position tolerance in kilometres.
 
 Use `Equal` to compare `PropagationConfig`, `OrbitFitOptions`,
-`OrbitParameterFitOptions`, and `TCAForceOptions`. It compares enabled
+`OrbitFitOptionsV2`, `OrbitParameterFitOptions`, and `TCAForceOptions`. It compares enabled
 force components and ignores the payloads of disabled components.
 
 `NewCompositeForceModel` combines concrete force handles in evaluation order.
@@ -531,6 +537,11 @@ Orekit 13.1.10's batch least-squares estimator on reference fits with the same
 force models and ephemerides. State-only orbit fits default to normalized
 Gauss–Newton with QR and Dormand–Prince 8(5,3) and recover through trust
 region on error; non-default solver tolerances select trust region directly.
+Use `OrbitFitOptionsV2` (`OrbitFitOptionsV2Defaults` or
+`OrbitFitOptionsV2TrustRegion`) with `FitSP3PreciseOrbitV2`,
+`FitSP3ECEFPreciseOrbitV2`, `FitSP3ECEFPreciseOrbitsV2`,
+`FitAllSP3ECEFPreciseOrbitsV2` or `FitPreciseEphemerisSamplesV2` to select
+`OrbitFitEstimator`, `TrustRegionSolve` or an explicit integration method.
 `DefaultOrbitParameterFitOptions` selects normalized Gauss–Newton with QR,
 a limit of 40 Gauss–Newton steps, and Dormand–Prince 8(5,3) with a 1 µm
 position tolerance. When `HasMethod` is set, `IntegratorOptions.Method` takes
@@ -651,9 +662,13 @@ original handles close. Requests beyond orbit, Earth orientation or Sun
 coverage return a typed `GNSSAttitudeError` with kind
 `trajectory_unavailable`. Some laws also sample around the requested epoch.
 
-`GNSSAttitudeWithTurnTiming` selects geometric or single-epoch Orekit timing.
-`OrekitGNSSAttitudeProvider.Attitude` retains turn spans between calls.
-Call it in the desired sequence and close the provider when done.
+`GNSSAttitudeWithTurnTiming`, `GNSSAttitudeBatch` and
+`GNSSAttitudeBatchWithTurnTiming` evaluate single or batched epochs with
+geometric or single-epoch Orekit timing. `GNSSAttitudeProvider` caches solved
+geometric turn windows across single and batch calls (`ClearCache` resets it
+before changing trajectories), and `OrekitGNSSAttitudeProvider` retains Orekit
+turn spans across `Attitude` and `AttitudeBatch` calls.
+Call them in the desired sequence and close providers when done.
 Both operations expose optional nominal yaw and orbit angle alongside the
 body axes. `GNSSAttitudeLawGalileoIOVYawRate` selects the Galileo IOV law
 with an explicit yaw rate.

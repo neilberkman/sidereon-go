@@ -87,6 +87,43 @@ This release uses sidereon-c 4.5.0 and the Sidereon engine 4.5.0.
   limit of the double range whose exact mean is representable.
 - Add the constants `TECDefaultIonosphericShellHeightM`,
   `TECElectronsPerTECUM2` and `TECGroupDelayCoefficient`.
+- Add ephemeris query time-scale accessors (`QueryTimeScale` on
+  `BroadcastEphemeris`, `SP3`, `PreciseEphemerisInterpolant`,
+  `PreciseInterpolantArtifact`, `SBASCorrectionStore` and
+  `SSRCorrectionStore`). Follows core `EphemerisSource::query_time_scale`.
+- Add RINEX SPP receive time-scale accessors (`RINEXSPPReceiveTimeScale` on
+  `BroadcastEphemeris` and `SP3`) and report core
+  `RinexSppError::UndefinedReceiveTime` through `RINEXSPPError` with
+  `StatusInvalidArgument`, kind `undefined_receive_time`, and fields
+  `epoch_index`, `observation_scale` and `target_scale`. Follows core
+  `RinexSppAssemblySource::rinex_spp_receive_time_scale` and
+  `RinexSppError::UndefinedReceiveTime`.
+- Add GNSS attitude batch evaluation and stateful geometric turn-window
+  caching: `GNSSAttitudeBatch`, `GNSSAttitudeBatchWithTurnTiming`,
+  `GNSSAttitudeProvider` (`NewGNSSAttitudeProvider`, `Law`, `ClearCache`,
+  `Attitude`, `AttitudeBatch`, `Evaluation`, `EvaluationBatch` and `Close`),
+  and `OrekitGNSSAttitudeProvider.AttitudeBatch`. Follows core
+  `GnssAttitudeProvider`, `gnss_attitude_batch`,
+  `gnss_attitude_batch_with_turn_timing` and
+  `OrekitGnssAttitudeProvider::attitude_batch`.
+- Add state-only orbit-fit estimator and trust-region solver selection:
+  `OrbitFitEstimator` (`OrbitFitEstimatorAuto`,
+  `OrbitFitEstimatorNormalizedQR`, `OrbitFitEstimatorTrustRegion`,
+  `DefaultOrbitFitEstimator`), `TrustRegionSolve`
+  (`TrustRegionSolveNalgebraLU`, `TrustRegionSolveOwnedGaussianFirstTie`,
+  `DefaultTrustRegionSolve`), `OrbitFitOptionsV2` (`OrbitFitOptionsV2Defaults`,
+  `OrbitFitOptionsV2TrustRegion`, `Equal`), and `FitSP3PreciseOrbitV2`,
+  `FitSP3ECEFPreciseOrbitV2`, `FitSP3ECEFPreciseOrbitsV2`,
+  `FitAllSP3ECEFPreciseOrbitsV2` and `FitPreciseEphemerisSamplesV2`. Follows
+  core `OrbitFitEstimator`, `OrbitFitOptions::estimator` and
+  `OrbitFitOptions::trust_region`.
+- Add split-epoch satellite velocity queries (`VelocitySelectedAtEpochQuery` on
+  `BroadcastEphemeris`, `SP3`, `PreciseEphemerisInterpolant`,
+  `PreciseEphemerisSamples`, `PreciseInterpolantArtifact`,
+  `SBASCorrectionStore` and `SSRCorrectionStore`, and
+  `BroadcastEphemeris.RecordVelocityAtEpochQueries`). Follows core
+  `ObservableEphemerisSource::velocity_selected_at_epoch_query` and
+  `IssueAwareBroadcast::record_velocity_at_epoch_query`.
 
 ### Changed
 
@@ -99,6 +136,17 @@ This release uses sidereon-c 4.5.0 and the Sidereon engine 4.5.0.
   require a reader newer than 4.4.0; earlier stores remain readable, and
   rebuilding them from the original GPS-labelled SP3 enables precise
   placement. Follows core `Sp3::precise_interpolant_store_bytes`.
+- `BuildPreciseEphemerisSamples`, `BuildPreciseEphemerisInterpolant` (including
+  their `WithOptions` and `WithAccuracy` variants) and
+  `FitPreciseEphemerisSamples*` split each scalar `PreciseEphemerisSample` and
+  `PreciseEphemerisAccuracySample` `EpochJ2000S` at the civil midnight that
+  opens its day instead of at J2000 noon, matching sidereon-c 4.5.0. Whole-second
+  samples reproduce parsed SP3 record splits bit for bit; non-whole-second sample
+  nodes can move by a few picoseconds, changing last bits of interpolated
+  positions, clocks, ranges and orbit fits.
+- The scenario determinism fingerprint from `ScenarioSimulation.Summary` and the
+  JSON bytes from `ScenarioSimulation.JSON` include the engine version and
+  change with 4.5.0 for identical scenario inputs.
 - Default single-point solves (`SolveSPP`, `SolveSPPV2`,
   `SolveSPPV2AtExactEpoch`, `SolveSPPBatch*`, `SolveBroadcast`,
   `SolveBroadcastV2AtExactEpoch`, `SolveWithFallback`, `SolveSPPFromRINEXObs*`,
