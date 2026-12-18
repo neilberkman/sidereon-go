@@ -406,13 +406,13 @@ the `RINEXSPPOptionsV2` from `options.WithGalileoIonosphere(GalileoNeQuickG)`
 to `SolveSPPFromRINEXObsV2`, `SPPInputsFromRINEXObsV2` or
 `SPPInputsFromRTCMMSM`. RINEX assembly converts receive epochs from the
 observation file's declared time system to GPS time for broadcast and model
-arguments and to the product time scale for SP3 and precise interpolants. Each
+arguments and to the product time scale for SP3 and precise interpolants,
+refusing receive epochs that have no label in the target time scale. Each
 RTCM receive time must match its civil label in J2000 seconds. Assembled
 inputs retain the broadcast GAL coefficients for each applicable epoch.
 Inspect them with `GalileoNeQuick` or call `Solve` on the inputs.
 `RINEXSPPError` reports assembly failures such as an epoch with a Galileo
-pseudorange and no GAL coefficients (`missing_galileo_nequick_coefficients`)
-or an undefined receive epoch conversion (`undefined_receive_time`).
+pseudorange and no GAL coefficients (`missing_galileo_nequick_coefficients`).
 
 ```go
 // base is the RINEXSPPOptions used with SolveSPPFromRINEXObs.
@@ -542,12 +542,12 @@ algorithm, set `Estimator` to `OrbitParameterEstimatorColumnScaled()`,
 `OrbitParameterEstimatorNormalizedQR` to customize the position tolerance,
 driver scales, thresholds, and evaluation budget.
 
-Conjunction screening (`FindTCACandidates`, `FindTCAConjunctions`, and the
+Conjunction screening (`FindTCACandidates`, `FindTCAConjunctions*`, and the
 `ScreenTCA*` entry points) defaults to Skyfield 1.54 TEME range minima when
-`TCAFinderOptions` fields are zero. `BuildEncounterFrame`,
-`EncounterPlaneCovariance`, and `CollisionProbability` follow Orekit 13.1.10
-and Hipparchus 4.0.3, and `SmoothCode` and `SmoothIonoFreeCode` follow
-Orekit 13.1.10's `HatchFilter`.
+`TCAFinderOptions` fields are zero (as `DefaultTCAFinderOptions` now returns).
+`BuildEncounterFrame`, `EncounterPlaneCovariance`, and `CollisionProbability`
+follow Orekit 13.1.10 and Hipparchus 4.0.3, and `SmoothCode` and
+`SmoothIonoFreeCode` follow Orekit 13.1.10's `HatchFilter`.
 
 The `WithFormalCovariance` fit functions return an owned
 `FormalOrbitParameterFit`. Its `FormalCovariance` accessor provides the
