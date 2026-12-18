@@ -419,3 +419,206 @@ func TestSplitEpochVelocityQueriesFixture(t *testing.T) {
 		t.Fatalf("nil selectionEpoch RecordVelocityAtEpochQueries = %v, want ErrClosed", err)
 	}
 }
+
+func TestEngine45DefaultBehaviorAndErrorContracts(t *testing.T) {
+	t.Run("SP3GeometryVisibleRejectsNonFiniteEpochWhenFilteredEmpty", func(t *testing.T) {
+		sp3 := orbitalResource[*SP3](t)(LoadSP3(readPositioningFixture(t, "trimmed.sp3")))
+		receiver := ECEF{X: 6_378_137.0, Y: 0, Z: 0}
+		for _, epoch := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
+			for _, systems := range [][]GNSSSystem{nil, {GNSSSystemBeiDou}} {
+				_, err := sp3.GeometryVisible(receiver, epoch, 0, systems)
+				var statusErr *StatusError
+				if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument {
+					t.Fatalf("GeometryVisible(epoch=%v, systems=%v) err = %v, want StatusInvalidArgument", epoch, systems, err)
+				}
+				if !strings.Contains(err.Error(), "t_rx_j2000_s") {
+					t.Fatalf("GeometryVisible(epoch=%v, systems=%v) err = %v, want t_rx_j2000_s", epoch, systems, err)
+				}
+			}
+		}
+	})
+
+	t.Run("WeightVectorSigmasAndPseudorangeVariance", func(t *testing.T) {
+		tinyOpts := PseudorangeVarianceOptions{AM: 1e-160, BM: 0, Model: PseudorangeVarianceElevation}
+		entries := []WeightEntry{{SatelliteID: "G01", ElevationDeg: 45}}
+		weights, err := WeightVector(entries, tinyOpts)
+		if err != nil {
+			t.Fatalf("WeightVector tiny variance: %v", err)
+		}
+		if len(weights) != 1 || weights[0].Present {
+			t.Fatalf("WeightVector tiny variance = %+v, want omitted (Present=false)", weights)
+		}
+		sigmas, err := PseudorangeSigmas(entries, tinyOpts)
+		if err != nil {
+			t.Fatalf("PseudorangeSigmas tiny variance: %v", err)
+		}
+		if len(sigmas) != 1 || !sigmas[0].Present || math.IsNaN(sigmas[0].Value) || math.IsInf(sigmas[0].Value, 0) || sigmas[0].Value <= 0 {
+			t.Fatalf("PseudorangeSigmas tiny variance = %+v, want Present=true finite positive", sigmas)
+		}
+
+		tinyElOpts := PseudorangeVarianceOptions{AM: 0, BM: 1e-200, Model: PseudorangeVarianceElevation}
+		tinyElVar, err := PseudorangeVariance(1e-200, tinyElOpts)
+		if err != nil || math.IsNaN(tinyElVar) || math.IsInf(tinyElVar, 0) || tinyElVar <= 0 {
+			t.Fatalf("PseudorangeVariance tiny elevation = %g, %v", tinyElVar, err)
+		}
+
+		cn0Opts := PseudorangeVarianceOptions{
+			AM:         0,
+			BM:         1.5e-162,
+			Model:      PseudorangeVarianceElevationCN0,
+			HasCN0:     true,
+			CN0DBHz:    10,
+			CN0ScaleM2: math.Float64frombits(3),
+		}
+		subnormalVar, err := PseudorangeVariance(90, cn0Opts)
+		if err != nil || subnormalVar != math.SmallestNonzeroFloat64 {
+			t.Fatalf("PseudorangeVariance subnormal C/N0 = %g, %v, want %g", subnormalVar, err, math.SmallestNonzeroFloat64)
+		}
+		cn0Sigmas, err := PseudorangeSigmas([]WeightEntry{{SatelliteID: "G01", ElevationDeg: 90, HasCN0: true, CN0DBHz: 10}}, cn0Opts)
+		if err != nil || len(cn0Sigmas) != 1 || !cn0Sigmas[0].Present || cn0Sigmas[0].Value != math.Sqrt(math.SmallestNonzeroFloat64) {
+			t.Fatalf("PseudorangeSigmas subnormal C/N0 = %+v, %v", cn0Sigmas, err)
+		}
+
+		within := PseudorangeVarianceOptions{AM: 9.953428270123432e153, BM: 8.983238789976544e153, Model: PseudorangeVarianceElevation}
+		maxVar, err := PseudorangeVariance(90, within)
+		if err != nil || math.Float64bits(maxVar) != math.Float64bits(math.MaxFloat64) {
+			t.Fatalf("PseudorangeVariance upper limit = %g, %v, want MaxFloat64", maxVar, err)
+		}
+		beyond := PseudorangeVarianceOptions{AM: 4.920730328023019e153, BM: 1.2472198143274747e154, Model: PseudorangeVarianceElevation}
+		if _, err := PseudorangeVariance(90, beyond); err == nil {
+			t.Fatal("PseudorangeVariance accepted overflowing sum")
+		}
+	})
+
+	t.Run("CarrierCombinationsCycleSlipsAndHatchOverflow", func(t *testing.T) {
+		phase, err := PhaseMeters(1e-300, 1e-308)
+		if err != nil || math.IsNaN(phase) || math.IsInf(phase, 0) || phase <= 0 {
+			t.Fatalf("PhaseMeters overflowing wavelength = %g, %v", phase, err)
+		}
+		gamma, err := IonosphericGamma(1e200, 2e200)
+		if err != nil || math.IsNaN(gamma) || math.IsInf(gamma, 0) {
+			t.Fatalf("IonosphericGamma extreme frequencies = %g, %v", gamma, err)
+		}
+		amp, err := IonosphereFreeNoiseAmplification(1e200, 2e200)
+		if err != nil || math.IsNaN(amp) || math.IsInf(amp, 0) {
+			t.Fatalf("IonosphereFreeNoiseAmplification extreme frequencies = %g, %v", amp, err)
+		}
+		if _, err := IonosphereFreePhaseCycles(1e308, 0, 2.0, 1.0); err == nil {
+			t.Fatal("IonosphereFreePhaseCycles accepted result exceeding binary64 range")
+		}
+
+		const l1 = 1575.42e6
+		slipOpts, err := CycleSlipOptionsDefault()
+		if err != nil {
+			t.Fatalf("CycleSlipOptionsDefault: %v", err)
+		}
+		slips, err := DetectCycleSlips([]ArcEpoch{
+			{Phi1Cycles: 1e300, Phi2Cycles: 2e300, P1M: math.NaN(), P2M: math.NaN(), F1Hz: 1, F2Hz: 2, GapTimeS: 0},
+			{Phi1Cycles: 1e300, Phi2Cycles: 2e300, P1M: math.NaN(), P2M: math.NaN(), F1Hz: 1, F2Hz: 2, GapTimeS: 1},
+		}, &slipOpts)
+		if err != nil {
+			t.Fatalf("DetectCycleSlips overflowing metre phases: %v", err)
+		}
+		if len(slips) != 2 || math.IsNaN(slips[1].GFM) || math.IsInf(slips[1].GFM, 0) {
+			t.Fatalf("DetectCycleSlips overflowing metre phases = %+v, want finite GF", slips)
+		}
+
+		smoothed, err := SmoothCode([]ArcEpoch{
+			{Phi1Cycles: 100, Phi2Cycles: math.NaN(), P1M: 5, P2M: math.NaN(), F1Hz: l1, F2Hz: math.NaN(), GapTimeS: 0},
+			{Phi1Cycles: 100, Phi2Cycles: math.NaN(), P1M: 5, P2M: math.NaN(), F1Hz: l1, F2Hz: math.NaN(), GapTimeS: 1},
+			{Phi1Cycles: 100, Phi2Cycles: math.NaN(), P1M: 2, P2M: math.NaN(), F1Hz: l1, F2Hz: math.NaN(), GapTimeS: 2},
+		}, &slipOpts, 10)
+		if err != nil {
+			t.Fatalf("SmoothCode Orekit order: %v", err)
+		}
+		if len(smoothed) != 3 || smoothed[2].PSmoothM != 4.0 {
+			t.Fatalf("SmoothCode window 3 = %.17g, want exact 4.0", smoothed[2].PSmoothM)
+		}
+
+		const cMS = 299792458.0
+		q := math.Float64frombits(0x7fc0_0000_0000_0000)
+		wantBits := uint64(0x7fe0_0000_0000_0000)
+		hatchOpts := slipOpts
+		hatchOpts.MWThresholdCycles = math.MaxFloat64
+		overflowArc := []ArcEpoch{
+			{Phi1Cycles: 1, Phi2Cycles: 0.5, P1M: 5 * q, P2M: 5 * q, F1Hz: cMS, F2Hz: cMS / 2, GapTimeS: math.NaN()},
+			{Phi1Cycles: 1, Phi2Cycles: 0.5, P1M: 5 * q, P2M: 5 * q, F1Hz: cMS, F2Hz: cMS / 2, GapTimeS: math.NaN()},
+			{Phi1Cycles: 1, Phi2Cycles: 0.5, P1M: 2 * q, P2M: 2 * q, F1Hz: cMS, F2Hz: cMS / 2, GapTimeS: math.NaN()},
+		}
+		largeSmooth, err := SmoothCode(overflowArc, &hatchOpts, 100)
+		if err != nil || len(largeSmooth) != 3 || math.Float64bits(largeSmooth[2].PSmoothM) != wantBits {
+			t.Fatalf("SmoothCode overflowing numerator = %+v, %v, want bits %#x", largeSmooth, err, wantBits)
+		}
+		largeIFSmooth, err := SmoothIonoFreeCode(overflowArc, &hatchOpts, 100)
+		if err != nil || len(largeIFSmooth) != 3 || math.Float64bits(largeIFSmooth[2].PSmoothM) != wantBits {
+			t.Fatalf("SmoothIonoFreeCode overflowing numerator = %+v, %v, want bits %#x", largeIFSmooth, err, wantBits)
+		}
+		if _, err := SmoothCode([]ArcEpoch{
+			{Phi1Cycles: 0.5, Phi2Cycles: math.NaN(), P1M: math.MaxFloat64, P2M: math.NaN(), F1Hz: cMS, F2Hz: math.NaN(), GapTimeS: 0},
+			{Phi1Cycles: 1e308, Phi2Cycles: math.NaN(), P1M: math.MaxFloat64, P2M: math.NaN(), F1Hz: cMS, F2Hz: math.NaN(), GapTimeS: 30},
+		}, &slipOpts, 100); err == nil {
+			t.Fatal("SmoothCode accepted update exceeding binary64 range")
+		}
+	})
+
+	t.Run("FrameMatrixTEMETerrestrialAndEarthOrientation", func(t *testing.T) {
+		mv, err := MatrixVectorMultiply(Matrix3{{1e308, -1e308, 0}, {0, 0, 0}, {0, 0, 0}}, [3]float64{2, 2, 0})
+		if err != nil || mv != ([3]float64{0, 0, 0}) {
+			t.Fatalf("MatrixVectorMultiply cancelling overflow = %v, %v, want [0 0 0]", mv, err)
+		}
+
+		scales, err := TimeScalesFromUTC(CivilDateTime{Year: 2020, Month: 6, Day: 25, Hour: 12})
+		if err != nil {
+			t.Fatalf("TimeScalesFromUTC: %v", err)
+		}
+		teme, err := FrameTEMEToGCRS([3]float64{7000, 0, 0}, [3]float64{2e300, 0, 0}, scales, true)
+		if err != nil {
+			t.Fatalf("FrameTEMEToGCRS AU conversion overflow: %v", err)
+		}
+		for i, v := range teme.VelocityKmPerS {
+			if math.IsNaN(v) || math.IsInf(v, 0) {
+				t.Fatalf("FrameTEMEToGCRS velocity[%d] = %g, want finite", i, v)
+			}
+		}
+
+		propagated, err := PropagateTerrestrialPosition(
+			TerrestrialPosition{PositionM: [3]float64{1, 2, 3}},
+			TerrestrialVelocity{VelocityMPerYear: [3]float64{0, 0, 0}},
+			-1e308, 1e308,
+		)
+		if err != nil || propagated.PositionM != ([3]float64{1, 2, 3}) {
+			t.Fatalf("PropagateTerrestrialPosition overflowing dt = %+v, %v, want [1 2 3]", propagated, err)
+		}
+
+		rotZero := orbitalResource[*IAU2006Rotation](t)(IAU2006RotationFromUTC(
+			[2]float64{2451544.5, 0.5},
+			IERS2010EopSample{MJDUTC: 51544},
+			IERS2010EopSample{MJDUTC: 51545},
+		))
+		rotExtreme := orbitalResource[*IAU2006Rotation](t)(IAU2006RotationFromUTC(
+			[2]float64{2451544.5, 0.5},
+			IERS2010EopSample{MJDUTC: 51544, Ut1MinusUTCS: 1e308},
+			IERS2010EopSample{MJDUTC: 51545, Ut1MinusUTCS: -1e308},
+		))
+		zeroMat, err := rotZero.CIRSToITRSMatrix()
+		if err != nil {
+			t.Fatalf("rotZero.CIRSToITRSMatrix: %v", err)
+		}
+		extremeMat, err := rotExtreme.CIRSToITRSMatrix()
+		if err != nil {
+			t.Fatalf("rotExtreme.CIRSToITRSMatrix: %v", err)
+		}
+		if extremeMat != zeroMat {
+			t.Fatalf("IAU2006RotationFromUTC extreme opposite DUT1 = %v, want %v", extremeMat, zeroMat)
+		}
+
+		// IERS2010EarthOrientationProvider still checks MJD ordering before EOP finiteness.
+		_, err = NewIERS2010EarthOrientationProvider([]IERS2010EopSample{
+			{MJDUTC: 59025, XpArcsec: math.NaN()},
+			{MJDUTC: 59024},
+		})
+		if err == nil || !strings.Contains(err.Error(), "strictly increasing") {
+			t.Fatalf("NewIERS2010EarthOrientationProvider out-of-order NaN err = %v, want strictly increasing", err)
+		}
+	})
+}
