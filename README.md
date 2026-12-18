@@ -35,7 +35,7 @@ Install a released version with `go get` and cgo enabled (a branch or commit
 reference such as `@main` works the same way):
 
 ```sh
-CGO_ENABLED=1 go get sidereon.dev/go/v4@v4.4.0
+CGO_ENABLED=1 go get sidereon.dev/go/v4@v4.5.0
 ```
 
 On Linux, select the matching bundled libc explicitly. For the usual glibc
@@ -43,7 +43,7 @@ distribution:
 
 ```sh
 CGO_ENABLED=1 GOFLAGS='-tags=sidereon_linux_glibc' \
-  go get sidereon.dev/go/v4@v4.4.0
+  go get sidereon.dev/go/v4@v4.5.0
 ```
 
 Use `sidereon_linux_musl` instead when building with a musl C toolchain.
@@ -93,8 +93,8 @@ does not make an archive for a different libc usable.
 ### Using a system library
 
 The `sidereon_use_system_lib` build tag links against a separately installed
-`libsidereon`. Use the [sidereon-c v4.4.0 release](https://github.com/neilberkman/sidereon-c/releases/tag/v4.4.0),
-which uses the Sidereon engine 4.4.0. To build the library from that release's
+`libsidereon`. Use the [sidereon-c v4.5.0 release](https://github.com/neilberkman/sidereon-c/releases/tag/v4.5.0),
+which uses the Sidereon engine 4.5.0. To build the library from that release's
 source, run `cargo build --locked --release -p sidereon-c` in its checkout.
 Supply the library search and link flags through `CGO_LDFLAGS`.
 
@@ -106,8 +106,10 @@ CGO_ENABLED=1 \
 
 ### Native archive rebuilding
 
-The bundled archives use sidereon-c v4.4.0 and require Rust 1.98.1. To
-rebuild them from source with the matching C header, run
+The bundled archives use sidereon-c v4.5.0 and require Rust 1.98.1. They are
+compiled with one codegen unit per crate so the module stays within the Go
+module proxy's 500 MiB limit. To rebuild them from source with the matching C
+header, run
 
 ```sh
 ./scripts/build-native-archives.sh
@@ -391,17 +393,26 @@ order of the two parts of a `JulianDate`. All three report a
 `TimeCoverageError` for a date before 1960, out of range or not finite, and
 `TimeScalesFromUTC` refuses UTC before 1960.
 
-Single-point positioning uses SciPy's unbounded trust-region reflective
-formulation with Reference BLAS/LAPACK 3.12.1. The settled selection uses
-RTKLIB's weighted least-squares step. For Galileo, RINEX and RTCM MSM assembly
-default to GPS Klobuchar. To select NeQuick-G, enable ionosphere correction
-and pass the `RINEXSPPOptionsV2` from
-`options.WithGalileoIonosphere(GalileoNeQuickG)` to `SolveSPPFromRINEXObsV2`,
-`SPPInputsFromRINEXObsV2` or `SPPInputsFromRTCMMSM`. Each RTCM receive time must match
-its civil label in J2000 seconds. Assembled inputs retain the
-broadcast GAL coefficients for each applicable epoch. Inspect them with
-`GalileoNeQuick` or call `Solve` on the inputs. `RINEXSPPError` reports an
-epoch with a Galileo pseudorange and no GAL coefficients.
+Single-point positioning defaults to RTKLIB demo5 `pntpos` `estpos` iteration
+with `satposs` placement for broadcast ephemerides, `valsol` GDOP validation
+(rejecting zero or GDOP above 30 for native broadcast and precise placement),
+and DOP from the last pre-update geometry. Robust solves start from the
+`estpos` result and apply trust-region reweighting with SciPy 1.18.0 and
+Reference BLAS/LAPACK 3.12.1 built without contraction. Doppler velocity
+solves (`SolveSPPWithDopplerVelocity` and `SolveBroadcastWithDopplerVelocity`)
+use RTKLIB demo5 `estvel`. For Galileo, RINEX and RTCM MSM assembly default
+to GPS Klobuchar. To select NeQuick-G, enable ionosphere correction and pass
+the `RINEXSPPOptionsV2` from `options.WithGalileoIonosphere(GalileoNeQuickG)`
+to `SolveSPPFromRINEXObsV2`, `SPPInputsFromRINEXObsV2` or
+`SPPInputsFromRTCMMSM`. RINEX assembly converts receive epochs from the
+observation file's declared time system to GPS time for broadcast and model
+arguments and to the product time scale for SP3 and precise interpolants. Each
+RTCM receive time must match its civil label in J2000 seconds. Assembled
+inputs retain the broadcast GAL coefficients for each applicable epoch.
+Inspect them with `GalileoNeQuick` or call `Solve` on the inputs.
+`RINEXSPPError` reports assembly failures such as an epoch with a Galileo
+pseudorange and no GAL coefficients (`missing_galileo_nequick_coefficients`)
+or an undefined receive epoch conversion (`undefined_receive_time`).
 
 ```go
 // base is the RINEXSPPOptions used with SolveSPPFromRINEXObs.
@@ -515,8 +526,11 @@ in fit order. Compare `EstimatedForceParameter` values with `==`.
 `OrbitParameterFit.Sigma(name)` reads the standard deviation from the
 a-posteriori scaled covariance.
 
-The default orbit-parameter fit agrees with Orekit 13.1.10's batch least-squares
-estimator on reference fits with the same force models and ephemerides.
+The default orbit-parameter fit and state-only SP3 orbit fit agree with
+Orekit 13.1.10's batch least-squares estimator on reference fits with the same
+force models and ephemerides. State-only orbit fits default to normalized
+Gauss–Newton with QR and Dormand–Prince 8(5,3) and recover through trust
+region on error; non-default solver tolerances select trust region directly.
 `DefaultOrbitParameterFitOptions` selects normalized Gauss–Newton with QR,
 a limit of 40 Gauss–Newton steps, and Dormand–Prince 8(5,3) with a 1 µm
 position tolerance. When `HasMethod` is set, `IntegratorOptions.Method` takes
@@ -527,6 +541,13 @@ algorithm, set `Estimator` to `OrbitParameterEstimatorColumnScaled()`,
 `25`. These settings select Dormand–Prince 5(4). Use
 `OrbitParameterEstimatorNormalizedQR` to customize the position tolerance,
 driver scales, thresholds, and evaluation budget.
+
+Conjunction screening (`FindTCACandidates`, `FindTCAConjunctions`, and the
+`ScreenTCA*` entry points) defaults to Skyfield 1.54 TEME range minima when
+`TCAFinderOptions` fields are zero. `BuildEncounterFrame`,
+`EncounterPlaneCovariance`, and `CollisionProbability` follow Orekit 13.1.10
+and Hipparchus 4.0.3, and `SmoothCode` and `SmoothIonoFreeCode` follow
+Orekit 13.1.10's `HatchFilter`.
 
 The `WithFormalCovariance` fit functions return an owned
 `FormalOrbitParameterFit`. Its `FormalCovariance` accessor provides the
@@ -682,8 +703,8 @@ if errors.As(err, &statusErr) {
 ## Versioning
 
 Go, C, and the canonical Sidereon engine release in lockstep: a published
-`v4.4.0` Go module uses the matching C header macros and static library for
-`4.4.0`. Go semantic import versioning requires the module path to carry the
+`v4.5.0` Go module uses the matching C header macros and static library for
+`4.5.0`. Go semantic import versioning requires the module path to carry the
 major version from 2 onward, so the module path is
 `sidereon.dev/go/v4` and each later major version moves
 the suffix with it (`/v5`, ...), whether or not the Go API itself changed.
