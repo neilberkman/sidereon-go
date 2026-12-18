@@ -159,14 +159,19 @@ This release uses sidereon-c 4.5.0 and the Sidereon engine 4.5.0.
   the first 96 rows. Default broadcast RINEX solves preserve the civil
   receive-time fraction for satellite placement. Robust solves and the
   trust-region SPP stage use SciPy 1.18.0 with netlib built without
-  floating-point contraction. Follows the core 4.5.0 single-point positioning
-  entries.
+  floating-point contraction. `SPPConfig.Validation`
+  (`sidereon_validate_receiver_solution`, and `SPPSolvePolicy` validation)
+  applies recovered residual RMS and geocentric radius values to its
+  plausibility limits (`MinPlausibleRadiusM`, `MaxPlausibleRadiusM`,
+  `MaxConvergedResidualRMSM`). Follows the core 4.5.0 single-point
+  positioning and receiver-validation entries.
 - Without robust reweighting (including a robust budget of one solve),
   `SolveFDEBroadcast` uses RTKLIB demo5 `estpos` and `raim_fde` for its full
   solve and leave-one-out search, and `FDEResult.RAIM` (core
   `raim_for_solution` under `RaimWeights::Solution`) matches the last
   pre-update residuals by satellite ID, whitens them with the current
-  variances, and uses RTKLIB `valsol`'s reverse-order dot product.
+  variances, uses RTKLIB `valsol`'s reverse-order dot product, and returns
+  `QualityErrorInvalidResiduals` if that statistic is non-finite.
   Single-epoch unweighted `SolveStaticPositionBroadcast` applies the same
   GDOP check and returns the `estpos` solution and covariance. Multi-epoch
   `SolveStaticPositionSP3` and `SolveStaticPositionBroadcast` use SciPy
@@ -233,10 +238,10 @@ This release uses sidereon-c 4.5.0 and the Sidereon engine 4.5.0.
   1.18.0 `least_squares` with Jacobian scaling and netlib built without
   floating-point contraction, column-scaled timing-design rank checks (with
   reconciled TDOA near-cancelling differences), sensor bounding-box midpoint
-  seeds, closed-form initial seeds (`closed_form_initial_guess` /
-  `chan_ho_initial_guess`) that retain the quadratic term for large layouts
-  and use relative ToA timestamps, NumPy summation order for TDOA origin
-  times and SciPy inverse-half-power Huber and soft-L1 weights.
+  seeds, closed-form initial seeds (`ClosedFormInitialGuess` and
+  `ChanHOInitialGuess` / `ChanHoInitialGuess`) that retain the quadratic term
+  for large layouts and use relative ToA timestamps, NumPy summation order for
+  TDOA origin times and SciPy inverse-half-power Huber and soft-L1 weights.
   `SBASProtectionLevels` uses SciPy/LAPACK DGESV and DSYEVD with an explicit
   rank check. `SmoothCode` and `SmoothIonoFreeCode` match Orekit 13.1.10's
   `HatchFilter`. Follows the core source-localization, SBAS protection-level
@@ -282,10 +287,49 @@ This release uses sidereon-c 4.5.0 and the Sidereon engine 4.5.0.
   elapsed time through insertions (and the time before insertion at the last
   ordinary UTC tick) while lenient `RINEXClock.Write` carries a UTC leap
   label to midnight when the nearest microsecond reaches the end of a
-  fractional insertion; and `TimeScales` / `IERS2010EarthOrientationProvider`
-  recover finite UT1 dates and rotations across extreme DUT1 and polar-motion
-  samples on covered intervals. Follows the core `TimeScales`, bias, IONEX,
-  RINEX clock and Earth-orientation entries.
+  fractional insertion; `TimeScales` (`TimeScalesFromUTC*`,
+  `TimeScalesFromScale*`) and `IAU2006RotationFromUTC` recover finite UT1
+  dates and rotations across extreme DUT1 and polar-motion samples on covered
+  intervals (strict custom tables report `OutsideCoverage` before delta-T
+  evaluation, permissive tables retain representable extrapolations, and
+  extreme polar-motion inputs can change recovered angles and terrestrial
+  rotation near a zero crossing); and `IERS2010EarthOrientationProvider`
+  applies the updated UTC/GLONASST leap-label and 1960 UTC segment handling
+  for instant lookups. Follows the core `TimeScales`, bias, IONEX, RINEX
+  clock and Earth-orientation entries.
+- `SP3.GeometryVisible` now returns an invalid-input error (`t_rx_j2000_s`)
+  for a non-finite reception epoch even when the satellite selection is empty
+  or filtered to no satellites (where 4.4.0 returned an empty slice).
+  `WeightVector` omits a satellite (`Present == false`) when the reciprocal of
+  its finite variance overflows (where 4.4.0 returned `+Inf` with
+  `Present == true`), while `PseudorangeSigmas` and `PseudorangeVariance`
+  retain representable entries at tiny nonzero elevations and near the
+  subnormal floor (with the C/N0 term able to raise a tiny variance to the
+  first positive subnormal, keeping its sigma available) and check complete
+  sums near the upper binary64 limit. `PhaseMeters`, dual-frequency carrier
+  and ionosphere-free combinations (`CodeMinusCarrier`, `MelbourneWubbena`,
+  `NarrowLaneCode`, `WideLaneCycles`, `IonosphericGamma`,
+  `IonosphereFreeNoiseAmplification`, `IonosphereFreePseudorange`,
+  `IonosphereFreePhaseCycles`, `IonosphereFreePhaseMeters`,
+  `CombineIonosphereFreePseudoranges`), `DetectCycleSlips`, and both Hatch
+  smoothers (`SmoothCode`, `SmoothIonoFreeCode`) retain finite representable
+  outputs across intermediate overflow or underflow (including `PhaseMeters`
+  when the wavelength overflows, extreme frequency pairs in
+  `IonosphericGamma` and `IonosphereFreeNoiseAmplification`, subnormal phases
+  before amplification in cycle combinations, geometry-free and wide-lane
+  differences in `DetectCycleSlips` across metre overflow, and propagated
+  codes and numerators in `SmoothCode` and `SmoothIonoFreeCode`), and report
+  an invalid-observation error when a cycle combination or Hatch update result
+  exceeds binary64 range. `MatrixVectorMultiply` returns finite results after
+  intermediate overflow with cancellation; `FrameTEMEToGCRS` retains
+  representable positions and velocities across astronomical-unit conversion
+  overflow; and `PropagateTerrestrialPosition`, `TransformTerrestrialState`
+  and `TransformTerrestrialFromEpoch` follow the updated terrestrial epoch
+  update (returning finite results after cancellation across overflowing epoch
+  differences or rates) and `HelmertTransform` overflow handling (including
+  `InvalidInput` for `epoch_delta_years` when both the epoch difference and an
+  updated parameter exceed binary64 range). Follows the core visibility,
+  weighting, carrier-combination and frame overflow entries.
 
 ### Fixed
 
@@ -305,16 +349,22 @@ This release uses sidereon-c 4.5.0 and the Sidereon engine 4.5.0.
   from the checked-out ref's archive manifest and C source pin and fails on
   any version mismatch against the vendored header or requested tag, instead
   of fixing one release version for every dispatch.
-- Inherit engine 4.5.0 fixes across orbit fitting, static positioning, time
-  scales and Earth orientation: state-only normalized QR fits report the first
-  sample's stored TDB epoch and preserve near-midnight UTC and GLONASST
-  Julian-date labels; `SolveStaticPosition*` fixes measurement weight scaling
-  and ENU covariance validation; `TimeScales` conversions validate leap labels
-  in the governing UTC minute, shift GLONASST labels by three hours without
-  losing fractional seconds, and validate custom tables; and extreme-value
-  overflow and underflow recovery prevents spurious non-finite failures in
-  residual diagnostics, carrier combinations, Earth-orientation interpolation,
-  Helmert transforms and frame velocities.
+- Inherit engine 4.5.0 fixes across precise ephemeris sampling, orbit
+  fitting, RTCM assembly, conjunctions, static positioning, source
+  localization and time scales: `BuildPreciseEphemeris*` aligns copied SP3
+  whole-second samples to product nodes and returns exact-epoch clocks after
+  a missing preceding clock; `SPPInputsFromRTCMMSM` filters `Satellites`
+  before empty-epoch skipping and Galileo NeQuick-G checks; normalized QR
+  orbit fits accept frame and space-weather tables bounded to the observed
+  arc, recover finite covariance on full-rank short arcs with positive
+  redundancy, report the first sample's stored TDB epoch and preserve
+  near-midnight UTC and GLONASST Julian-date labels; `BuildEncounterFrame`,
+  `CollisionProbability`, multi-epoch `SolveStaticPosition*` and
+  `LocateSource*` apply power-of-two scaling across intermediate overflow,
+  and `SolveStaticPosition*` validates ENU covariance before reporting
+  validated geometry; and `TimeScales` conversions validate leap labels in
+  the governing UTC minute, shift GLONASST labels by three hours without
+  losing fractional seconds, and validate custom tables.
 
 ## [4.4.0] - 2026-12-14
 
