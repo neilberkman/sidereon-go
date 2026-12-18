@@ -29,7 +29,6 @@ jobs:
     # host OS, so the other five targets cross-compile the same way from here.
     runs-on: macos-15
     env:
-      SIDEREON_RELEASE_VERSION: 4.4.0
       SIDEREON_GLIBC_FLOOR: 2.17
       CARGO_ZIGBUILD_VERSION: 0.23.3
       CARGO_HOME: ${{ github.workspace }}/.cargo-home
@@ -57,6 +56,74 @@ jobs:
         env:
           EXPECTED_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.ref_name }}
         run: ./scripts/check-release.sh "$EXPECTED_REF"
+
+      - name: Resolve release version
+        shell: bash
+        env:
+          REQUESTED_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.ref_name }}
+        run: |
+          set -Eeuo pipefail
+          manifest=internal/native/lib/manifest.sha256
+          ref_file=internal/native/lib/sidereon-c.ref
+          header=internal/native/include/sidereon.h
+          manifest_version=$(awk -F= '$1 == "# release_target" { print $2; exit }' "$manifest")
+          [[ "$manifest_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "native-archives: invalid or missing release_target in $manifest: $manifest_version" >&2
+            exit 1
+          }
+          c_ref=$(sed -e 's/[[:space:]]*#.*$//' -e '/^[[:space:]]*$/d' "$ref_file" | awk 'NR == 1 { value=$0 } NR > 1 { exit 1 } END { print value }')
+          c_ref=$(printf '%s' "$c_ref" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+          header_macro() {
+            awk -v wanted="$1" '$1 == "#define" && $2 == wanted { value=$3; count++ } END { if (count != 1) exit 1; print value }' "$header"
+          }
+          h_major=$(header_macro SIDEREON_VERSION_MAJOR)
+          h_minor=$(header_macro SIDEREON_VERSION_MINOR)
+          h_patch=$(header_macro SIDEREON_VERSION_PATCH)
+          h_string=$(header_macro SIDEREON_VERSION_STRING)
+          h_string=${h_string#\"}
+          h_string=${h_string%\"}
+          [[ "$h_string" == "$h_major.$h_minor.$h_patch" ]] || {
+            echo "native-archives: header version macros disagree in $header: $h_string vs $h_major.$h_minor.$h_patch" >&2
+            exit 1
+          }
+          requested_tag=${REQUESTED_REF#refs/tags/}
+          if [[ "$c_ref" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            release_version="${BASH_REMATCH[1]}"
+            [[ "$h_string" == "$release_version" ]] || {
+              echo "native-archives: C source ref $c_ref disagrees with vendored header version $h_string" >&2
+              exit 1
+            }
+            if [[ "$requested_tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+              [[ "${BASH_REMATCH[1]}" == "$release_version" ]] || {
+                echo "native-archives: requested tag $REQUESTED_REF disagrees with C source ref $c_ref" >&2
+                exit 1
+              }
+              [[ "$manifest_version" == "$release_version" ]] || {
+                echo "native-archives: manifest release_target $manifest_version disagrees with tag $REQUESTED_REF" >&2
+                exit 1
+              }
+            fi
+          elif [[ "$c_ref" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            release_version="$manifest_version"
+            if [[ "$requested_tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+              [[ "${BASH_REMATCH[1]}" == "$release_version" ]] || {
+                echo "native-archives: requested tag $REQUESTED_REF disagrees with manifest release_target $release_version" >&2
+                exit 1
+              }
+              [[ "$h_string" == "$release_version" ]] || {
+                echo "native-archives: vendored header version $h_string disagrees with manifest release_target $release_version" >&2
+                exit 1
+              }
+            elif [[ "$h_string" != "1.2.0" && "$h_string" != "$release_version" ]]; then
+              echo "native-archives: vendored header version $h_string disagrees with manifest release_target $release_version" >&2
+              exit 1
+            fi
+          else
+            echo "native-archives: invalid C source ref in $ref_file: $c_ref" >&2
+            exit 1
+          fi
+          echo "SIDEREON_RELEASE_VERSION=$release_version" >> "$GITHUB_ENV"
+          echo "native-archives: resolved SIDEREON_RELEASE_VERSION=$release_version (manifest=$manifest_version, header=$h_string, c_ref=$c_ref)"
 
       - uses: actions/setup-go@v7.0.0
         with:
@@ -147,6 +214,67 @@ jobs:
         env:
           EXPECTED_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.ref_name }}
         run: ./scripts/check-release.sh "$EXPECTED_REF"
+
+      - name: Resolve release version
+        shell: bash
+        env:
+          REQUESTED_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.ref_name }}
+        run: |
+          set -Eeuo pipefail
+          manifest=internal/native/lib/manifest.sha256
+          ref_file=internal/native/lib/sidereon-c.ref
+          header=internal/native/include/sidereon.h
+          manifest_version=$(awk -F= '$1 == "# release_target" { print $2; exit }' "$manifest")
+          [[ "$manifest_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "native-archives: invalid or missing release_target in $manifest: $manifest_version" >&2
+            exit 1
+          }
+          c_ref=$(sed -e 's/[[:space:]]*#.*$//' -e '/^[[:space:]]*$/d' "$ref_file" | awk 'NR == 1 { value=$0 } NR > 1 { exit 1 } END { print value }')
+          c_ref=$(printf '%s' "$c_ref" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+          header_macro() {
+            awk -v wanted="$1" '$1 == "#define" && $2 == wanted { value=$3; count++ } END { if (count != 1) exit 1; print value }' "$header"
+          }
+          h_major=$(header_macro SIDEREON_VERSION_MAJOR)
+          h_minor=$(header_macro SIDEREON_VERSION_MINOR)
+          h_patch=$(header_macro SIDEREON_VERSION_PATCH)
+          h_string=$(header_macro SIDEREON_VERSION_STRING)
+          h_string=${h_string#\"}
+          h_string=${h_string%\"}
+          [[ "$h_string" == "$h_major.$h_minor.$h_patch" ]] || {
+            echo "native-archives: header version macros disagree in $header: $h_string vs $h_major.$h_minor.$h_patch" >&2
+            exit 1
+          }
+          if [[ "$c_ref" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            [[ "$manifest_version" == "${BASH_REMATCH[1]}" ]] || {
+              echo "native-archives: manifest release_target $manifest_version disagrees with C source ref $c_ref" >&2
+              exit 1
+            }
+            [[ "$h_string" == "$manifest_version" ]] || {
+              echo "native-archives: vendored header version $h_string disagrees with manifest release_target $manifest_version" >&2
+              exit 1
+            }
+          elif [[ "$c_ref" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            if [[ "$h_string" != "1.2.0" && "$h_string" != "$manifest_version" ]]; then
+              echo "native-archives: vendored header version $h_string disagrees with manifest release_target $manifest_version" >&2
+              exit 1
+            fi
+          else
+            echo "native-archives: invalid C source ref in $ref_file: $c_ref" >&2
+            exit 1
+          fi
+          requested_tag=${REQUESTED_REF#refs/tags/}
+          if [[ "$requested_tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            [[ "${BASH_REMATCH[1]}" == "$manifest_version" ]] || {
+              echo "native-archives: requested tag $REQUESTED_REF disagrees with manifest release_target $manifest_version" >&2
+              exit 1
+            }
+            [[ "$h_string" == "$manifest_version" ]] || {
+              echo "native-archives: vendored header version $h_string disagrees with tag $REQUESTED_REF" >&2
+              exit 1
+            }
+          fi
+          echo "SIDEREON_RELEASE_VERSION=$manifest_version" >> "$GITHUB_ENV"
+          echo "native-archives: resolved SIDEREON_RELEASE_VERSION=$manifest_version (header=$h_string, c_ref=$c_ref)"
 
       - uses: actions/setup-go@v7.0.0
         with:

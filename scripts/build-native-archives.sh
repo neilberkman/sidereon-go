@@ -35,7 +35,7 @@ SIDEREON_C_REF=$(awk '
 SIDEREON_C_REF=$(printf '%s' "$SIDEREON_C_REF" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
 SIDEREON_C_REPOSITORY="${SIDEREON_C_REPOSITORY:-https://github.com/neilberkman/sidereon-c.git}"
 SIDEREON_C_SOURCE="${SIDEREON_C_SOURCE:-}"
-RELEASE_VERSION="${SIDEREON_RELEASE_VERSION:-4.4.0}"
+RELEASE_VERSION="${SIDEREON_RELEASE_VERSION:-4.5.0}"
 GLIBC_FLOOR="${SIDEREON_GLIBC_FLOOR:-2.17}"
 CARGO_ZIGBUILD_VERSION="0.23.3"
 
@@ -333,6 +333,7 @@ verify_version_rules() {
   [[ "$ref" == "$SIDEREON_C_REF" ]] || die "manifest source_ref $ref disagrees with $C_REF_FILE"
   if [[ "$ref" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
     [[ "$version" == "${BASH_REMATCH[1]}" ]] || die "tag $ref requires matching header macros; found $version"
+    [[ "$release" == "${BASH_REMATCH[1]}" ]] || die "tag $ref requires matching release_target; found $release"
     note "release tag $ref has matching header version $version"
   else
     note "pre-release source ref $ref has pinned header version $version; release target is $release"
@@ -496,6 +497,7 @@ build_all() {
 
   if [[ "$SIDEREON_C_REF" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
     [[ "$HEADER_VERSION" == "${BASH_REMATCH[1]}" ]] || die "tag $SIDEREON_C_REF requires matching header macros; found $HEADER_VERSION"
+    [[ "$RELEASE_VERSION" == "${BASH_REMATCH[1]}" ]] || die "tag $SIDEREON_C_REF requires matching release_target; found $RELEASE_VERSION"
     note "release tag $SIDEREON_C_REF has matching header version $HEADER_VERSION"
   else
     note "pre-release source ref $SIDEREON_C_REF reports header version $HEADER_VERSION; release target remains $RELEASE_VERSION"
