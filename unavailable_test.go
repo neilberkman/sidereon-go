@@ -55,6 +55,8 @@ func TestUnavailableBuildReturnsUnavailable(t *testing.T) {
 		{"fusion", func() error { _, err := DefaultFusionFilterConfig(); return err }},
 		{"integrity", func() error { _, err := RunARAIM(ARAIMGeometry{}, ARAIMISM{}, ARAIMAllocation{}); return err }},
 		{"orbit parameter names", func() error { _, err := StateParameterNames(); return err }},
+		{"orbit fit v2 options", func() error { _, err := OrbitFitOptionsV2Defaults(); return err }},
+		{"GNSS attitude provider", func() error { _, err := NewGNSSAttitudeProvider(nil); return err }},
 	}
 	for _, c := range calls {
 		t.Run(c.family, func(t *testing.T) {
@@ -116,6 +118,8 @@ func TestUnavailableBuildPanicsWithoutErrorResult(t *testing.T) {
 		{"OrbitParameterFitOptions.Equal", func() { _ = OrbitParameterFitOptions{}.Equal(OrbitParameterFitOptions{}) }},
 		{"DefaultNormalizedQROptions", func() { _ = DefaultNormalizedQROptions() }},
 		{"DefaultOrbitParameterEstimator", func() { _ = DefaultOrbitParameterEstimator() }},
+		{"DefaultOrbitFitEstimator", func() { _ = DefaultOrbitFitEstimator() }},
+		{"DefaultTrustRegionSolve", func() { _ = DefaultTrustRegionSolve() }},
 		{"OrbitParameterEstimatorNormalizedQR", func() { _ = OrbitParameterEstimatorNormalizedQR(nil) }},
 		{"OrbitParameterEstimator.NormalizedQROptions", func() { _, _ = OrbitParameterEstimator{}.NormalizedQROptions() }},
 		{"DefaultVelocityHalfStepS", func() { _ = DefaultVelocityHalfStepS() }},

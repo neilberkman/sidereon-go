@@ -104,6 +104,35 @@ func (s *SP3) EphemerisVarianceAtEpochQueries(stateEpoch, selectionEpoch *ExactE
 	return value, publicError(err)
 }
 
+// QueryTimeScale reports the time scale this SP3 source is queried in when defined.
+func (s *SP3) QueryTimeScale() (TimeScale, bool, error) {
+	if s == nil || s.handle == nil {
+		return 0, false, ErrClosed
+	}
+	scale, ok, err := s.handle.QueryTimeScale()
+	return TimeScale(scale), ok, publicError(err)
+}
+
+// RINEXSPPReceiveTimeScale reports the receive time scale RINEX SPP assembly uses
+// with this SP3 product when defined.
+func (s *SP3) RINEXSPPReceiveTimeScale() (TimeScale, bool, error) {
+	if s == nil || s.handle == nil {
+		return 0, false, ErrClosed
+	}
+	scale, ok, err := s.handle.RINEXSPPReceiveTimeScale()
+	return TimeScale(scale), ok, publicError(err)
+}
+
+// VelocitySelectedAtEpochQuery evaluates ECEF satellite velocity in m/s at a
+// split transmission epoch from this SP3 source.
+func (s *SP3) VelocitySelectedAtEpochQuery(epoch *ExactEpochQuery, satellite string, selectionJ2000S float64) ([3]float64, error) {
+	if s == nil || s.handle == nil || epoch == nil || epoch.handle == nil {
+		return [3]float64{}, ErrClosed
+	}
+	value, err := s.handle.VelocitySelectedAtEpochQuery(epoch.handle, satellite, selectionJ2000S)
+	return value, publicError(err)
+}
+
 // SourceStateAtEpochQueries evaluates the interpolant using exact state and selection epochs.
 func (i *PreciseEphemerisInterpolant) SourceStateAtEpochQueries(stateEpoch, selectionEpoch *ExactEpochQuery, satellite string) (EphemerisSourceState, error) {
 	if i == nil || i.handle == nil || stateEpoch == nil || stateEpoch.handle == nil || selectionEpoch == nil || selectionEpoch.handle == nil {
@@ -137,6 +166,25 @@ func (i *PreciseEphemerisInterpolant) EphemerisVarianceAtEpochQueries(stateEpoch
 		return 0, ErrClosed
 	}
 	value, err := i.handle.EphemerisVarianceAtEpochQueries(stateEpoch.handle, selectionEpoch.handle, satellite)
+	return value, publicError(err)
+}
+
+// QueryTimeScale reports the time scale this precise-ephemeris interpolant is queried in when defined.
+func (i *PreciseEphemerisInterpolant) QueryTimeScale() (TimeScale, bool, error) {
+	if i == nil || i.handle == nil {
+		return 0, false, ErrClosed
+	}
+	scale, ok, err := i.handle.QueryTimeScale()
+	return TimeScale(scale), ok, publicError(err)
+}
+
+// VelocitySelectedAtEpochQuery evaluates ECEF satellite velocity in m/s at a
+// split transmission epoch from this precise-ephemeris interpolant.
+func (i *PreciseEphemerisInterpolant) VelocitySelectedAtEpochQuery(epoch *ExactEpochQuery, satellite string, selectionJ2000S float64) ([3]float64, error) {
+	if i == nil || i.handle == nil || epoch == nil || epoch.handle == nil {
+		return [3]float64{}, ErrClosed
+	}
+	value, err := i.handle.VelocitySelectedAtEpochQuery(epoch.handle, satellite, selectionJ2000S)
 	return value, publicError(err)
 }
 
@@ -176,6 +224,25 @@ func (a *PreciseInterpolantArtifact) EphemerisVarianceAtEpochQueries(stateEpoch,
 	return value, publicError(err)
 }
 
+// QueryTimeScale reports the time scale this mapped precise-interpolant artifact is queried in when defined.
+func (a *PreciseInterpolantArtifact) QueryTimeScale() (TimeScale, bool, error) {
+	if a == nil || a.handle == nil {
+		return 0, false, ErrClosed
+	}
+	scale, ok, err := a.handle.QueryTimeScale()
+	return TimeScale(scale), ok, publicError(err)
+}
+
+// VelocitySelectedAtEpochQuery evaluates ECEF satellite velocity in m/s at a
+// split transmission epoch from this mapped precise-interpolant artifact.
+func (a *PreciseInterpolantArtifact) VelocitySelectedAtEpochQuery(epoch *ExactEpochQuery, satellite string, selectionJ2000S float64) ([3]float64, error) {
+	if a == nil || a.handle == nil || epoch == nil || epoch.handle == nil {
+		return [3]float64{}, ErrClosed
+	}
+	value, err := a.handle.VelocitySelectedAtEpochQuery(epoch.handle, satellite, selectionJ2000S)
+	return value, publicError(err)
+}
+
 // SourceStateAtEpochQueries evaluates broadcast state at exact epochs.
 func (b *BroadcastEphemeris) SourceStateAtEpochQueries(stateEpoch, selectionEpoch *ExactEpochQuery, satellite string) (EphemerisSourceState, error) {
 	if b == nil || b.handle == nil || stateEpoch == nil || stateEpoch.handle == nil || selectionEpoch == nil || selectionEpoch.handle == nil {
@@ -209,6 +276,46 @@ func (b *BroadcastEphemeris) EphemerisVarianceAtEpochQueries(stateEpoch, selecti
 		return 0, ErrClosed
 	}
 	value, err := b.handle.EphemerisVarianceAtEpochQueries(stateEpoch.handle, selectionEpoch.handle, satellite)
+	return value, publicError(err)
+}
+
+// QueryTimeScale reports the time scale this broadcast ephemeris source is queried in when defined.
+func (b *BroadcastEphemeris) QueryTimeScale() (TimeScale, bool, error) {
+	if b == nil || b.handle == nil {
+		return 0, false, ErrClosed
+	}
+	scale, ok, err := b.handle.QueryTimeScale()
+	return TimeScale(scale), ok, publicError(err)
+}
+
+// RINEXSPPReceiveTimeScale reports the receive time scale RINEX SPP assembly uses
+// with this broadcast ephemeris source when defined.
+func (b *BroadcastEphemeris) RINEXSPPReceiveTimeScale() (TimeScale, bool, error) {
+	if b == nil || b.handle == nil {
+		return 0, false, ErrClosed
+	}
+	scale, ok, err := b.handle.RINEXSPPReceiveTimeScale()
+	return TimeScale(scale), ok, publicError(err)
+}
+
+// VelocitySelectedAtEpochQuery evaluates ECEF satellite velocity in m/s at a
+// split transmission epoch for the broadcast record selected at selectionJ2000S.
+func (b *BroadcastEphemeris) VelocitySelectedAtEpochQuery(epoch *ExactEpochQuery, satellite string, selectionJ2000S float64) ([3]float64, error) {
+	if b == nil || b.handle == nil || epoch == nil || epoch.handle == nil {
+		return [3]float64{}, ErrClosed
+	}
+	value, err := b.handle.VelocitySelectedAtEpochQuery(epoch.handle, satellite, selectionJ2000S)
+	return value, publicError(err)
+}
+
+// RecordVelocityAtEpochQueries evaluates broadcast ECEF satellite velocity in m/s
+// at a split transmission epoch for the record selected at selectionEpoch and,
+// when iode is non-nil, by GPS IODE.
+func (b *BroadcastEphemeris) RecordVelocityAtEpochQueries(epoch, selectionEpoch *ExactEpochQuery, satellite string, iode *uint8) ([3]float64, error) {
+	if b == nil || b.handle == nil || epoch == nil || epoch.handle == nil || selectionEpoch == nil || selectionEpoch.handle == nil {
+		return [3]float64{}, ErrClosed
+	}
+	value, err := b.handle.RecordVelocityAtEpochQueries(epoch.handle, selectionEpoch.handle, satellite, iode)
 	return value, publicError(err)
 }
 
@@ -259,6 +366,31 @@ func (s *SBASCorrectionStore) EphemerisVarianceAtEpochQueries(broadcast *Broadca
 		return 0, err
 	}
 	value, err := s.handle.EphemerisVarianceAtEpochQueries(broadcast.handle, geo, uint32(mode), satellite, stateEpoch.handle, selectionEpoch.handle)
+	return value, publicError(err)
+}
+
+// QueryTimeScale reports the time scale this SBAS-corrected source is queried in when defined.
+func (s *SBASCorrectionStore) QueryTimeScale(broadcast *BroadcastEphemeris, geo string, mode SBASSolveMode) (TimeScale, bool, error) {
+	if s == nil || s.handle == nil || broadcast == nil || broadcast.handle == nil {
+		return 0, false, ErrClosed
+	}
+	if err := validateSBASSolveMode(mode); err != nil {
+		return 0, false, err
+	}
+	scale, ok, err := s.handle.QueryTimeScale(broadcast.handle, geo, uint32(mode))
+	return TimeScale(scale), ok, publicError(err)
+}
+
+// VelocitySelectedAtEpochQuery evaluates ECEF satellite velocity in m/s at a
+// split transmission epoch from this SBAS-corrected source.
+func (s *SBASCorrectionStore) VelocitySelectedAtEpochQuery(broadcast *BroadcastEphemeris, geo string, mode SBASSolveMode, satellite string, epoch *ExactEpochQuery, selectionJ2000S float64) ([3]float64, error) {
+	if s == nil || s.handle == nil || broadcast == nil || broadcast.handle == nil || epoch == nil || epoch.handle == nil {
+		return [3]float64{}, ErrClosed
+	}
+	if err := validateSBASSolveMode(mode); err != nil {
+		return [3]float64{}, err
+	}
+	value, err := s.handle.VelocitySelectedAtEpochQuery(broadcast.handle, geo, uint32(mode), satellite, epoch.handle, selectionJ2000S)
 	return value, publicError(err)
 }
 
@@ -351,6 +483,45 @@ func (s *SSRCorrectionStore) EphemerisVarianceAtEpochQueries(broadcast *Broadcas
 	}
 	if policy.StrictRefusal {
 		return value, result, &SSRCorrectionSizeRefusalError{Satellite: satellite, StateEpoch: stateEpoch, SelectionEpoch: selectionEpoch, Size: result.Size}
+	}
+	return value, result, nil
+}
+
+// QueryTimeScale reports the time scale this SSR-corrected source is queried in when defined.
+func (s *SSRCorrectionStore) QueryTimeScale(broadcast *BroadcastEphemeris, stalenessSeconds float64, missing SSRMissingCorrectionAction, allowRegionalProvider bool, regionalProviderID uint16, sizePolicy SSRCorrectionSizePolicy) (TimeScale, bool, error) {
+	if s == nil || s.handle == nil || broadcast == nil || broadcast.handle == nil {
+		return 0, false, ErrClosed
+	}
+	if err := validateSSRMissingAction(missing); err != nil {
+		return 0, false, err
+	}
+	if sizePolicy != SSRCorrectionSizeStrict && sizePolicy != SSRCorrectionSizeLenient {
+		return 0, false, invalidArgument("invalid SSR correction size policy")
+	}
+	scale, ok, err := s.handle.QueryTimeScale(broadcast.handle, stalenessSeconds, uint32(missing), allowRegionalProvider, regionalProviderID, uint32(sizePolicy))
+	return TimeScale(scale), ok, publicError(err)
+}
+
+// VelocitySelectedAtEpochQuery evaluates ECEF satellite velocity in m/s at a
+// split transmission epoch from this SSR-corrected source and returns its
+// correction-policy diagnostics.
+func (s *SSRCorrectionStore) VelocitySelectedAtEpochQuery(broadcast *BroadcastEphemeris, satellite string, epoch *ExactEpochQuery, selectionJ2000S float64, stalenessSeconds float64, missing SSRMissingCorrectionAction, allowRegionalProvider bool, regionalProviderID uint16, sizePolicy SSRCorrectionSizePolicy) ([3]float64, SSRCorrectedState, error) {
+	if s == nil || s.handle == nil || broadcast == nil || broadcast.handle == nil || epoch == nil || epoch.handle == nil {
+		return [3]float64{}, SSRCorrectedState{}, ErrClosed
+	}
+	if err := validateSSRMissingAction(missing); err != nil {
+		return [3]float64{}, SSRCorrectedState{}, err
+	}
+	if sizePolicy != SSRCorrectionSizeStrict && sizePolicy != SSRCorrectionSizeLenient {
+		return [3]float64{}, SSRCorrectedState{}, invalidArgument("invalid SSR correction size policy")
+	}
+	value, policy, err := s.handle.VelocitySelectedAtEpochQuery(broadcast.handle, satellite, epoch.handle, selectionJ2000S, stalenessSeconds, uint32(missing), allowRegionalProvider, regionalProviderID, uint32(sizePolicy))
+	result := publicSSRSourceState(policy)
+	if err != nil {
+		return [3]float64{}, result, publicError(err)
+	}
+	if policy.StrictRefusal {
+		return value, result, &SSRCorrectionSizeRefusalError{Satellite: satellite, StateEpoch: epoch, SelectionEpoch: epoch, Size: result.Size}
 	}
 	return value, result, nil
 }

@@ -16,6 +16,14 @@ type OrbitFitOptions struct {
 	Drag                                             DragParameters
 }
 
+type OrbitFitOptionsV2 struct {
+	Base              OrbitFitOptions
+	Estimator         uint32
+	LinearSolve       uint32
+	HasExplicitMethod bool
+	ExplicitMethod    uint32
+}
+
 type OrbitFitCovariance struct {
 	Kind   uint32
 	Matrix [36]float64
@@ -67,6 +75,23 @@ func FitPreciseEphemerisSamples([]PreciseEphemerisSample, string, *OrbitFitOptio
 }
 func OrbitFitOptionsDefaults() (OrbitFitOptions, error) {
 	return OrbitFitOptions{}, unavailable()
+}
+func DefaultOrbitFitEstimator() uint32 { panic(unavailable()) }
+func DefaultTrustRegionSolve() uint32  { panic(unavailable()) }
+func OrbitFitOptionsV2Defaults() (OrbitFitOptionsV2, error) {
+	return OrbitFitOptionsV2{}, unavailable()
+}
+func OrbitFitOptionsV2TrustRegion(uint32) (OrbitFitOptionsV2, error) {
+	return OrbitFitOptionsV2{}, unavailable()
+}
+func FitSP3PreciseOrbitV2(*SP3, string, *OrbitFitOptionsV2, bool, PropagationEnvironment) (*OrbitFitReport, error) {
+	return nil, unavailable()
+}
+func FitSP3ECEFPreciseOrbitsV2(*SP3, []string, *OrbitFitOptionsV2, bool, PropagationEnvironment) (*OrbitFitReport, error) {
+	return nil, unavailable()
+}
+func FitPreciseEphemerisSamplesV2([]PreciseEphemerisSample, string, *OrbitFitOptionsV2, PropagationEnvironment) (*OrbitFitReport, error) {
+	return nil, unavailable()
 }
 func (*OrbitFitReport) ArcSpan() (OrbitArcSpan, error) {
 	return OrbitArcSpan{}, unavailable()

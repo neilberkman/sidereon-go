@@ -415,3 +415,148 @@ func FitPreciseEphemerisSamplesWithContext(samples []PreciseEphemerisSample, sat
 	value, err := native.FitPreciseEphemerisSamplesWithContext(orbitMap(samples, nativePreciseSample), satellite, input, forceEnvironment)
 	return publicOrbitFit(value), publicError(err)
 }
+
+// OrbitFitEstimator selects the least-squares estimator for a state-only precise-orbit fit.
+type OrbitFitEstimator uint32
+
+const (
+	// OrbitFitEstimatorAuto tries normalized QR and falls back to trust region
+	// when needed, or selects trust region directly when non-default trust-region
+	// stopping tolerances or linear solver are configured.
+	OrbitFitEstimatorAuto OrbitFitEstimator = iota
+	// OrbitFitEstimatorNormalizedQR uses normalized Gauss-Newton iteration with
+	// six Cartesian drivers and returns an error if that fit fails.
+	OrbitFitEstimatorNormalizedQR
+	// OrbitFitEstimatorTrustRegion uses the Levenberg-damped solver with a
+	// finite-difference Jacobian.
+	OrbitFitEstimatorTrustRegion
+)
+
+// DefaultOrbitFitEstimator returns the engine's default state-only orbit-fit estimator.
+func DefaultOrbitFitEstimator() OrbitFitEstimator {
+	return OrbitFitEstimator(native.DefaultOrbitFitEstimator())
+}
+
+// TrustRegionSolve selects the dense subproblem solver used by trust-region least squares.
+type TrustRegionSolve uint32
+
+const (
+	// TrustRegionSolveNalgebraLU selects dense LU factorization.
+	TrustRegionSolveNalgebraLU TrustRegionSolve = iota
+	// TrustRegionSolveOwnedGaussianFirstTie selects deterministic fixed-order
+	// Gaussian elimination with partial pivoting.
+	TrustRegionSolveOwnedGaussianFirstTie
+)
+
+// DefaultTrustRegionSolve returns the engine's default trust-region linear solver.
+func DefaultTrustRegionSolve() TrustRegionSolve {
+	return TrustRegionSolve(native.DefaultTrustRegionSolve())
+}
+
+// OrbitFitOptionsV2 extends OrbitFitOptions with estimator selection,
+// trust-region linear solver selection, and an optional explicit integration method.
+// Use Equal to compare values.
+type OrbitFitOptionsV2 struct {
+	// Base holds force-model, integrator, tolerance, and residual-ledger settings.
+	Base OrbitFitOptions
+	// Estimator selects the state-only orbit-fit estimator.
+	Estimator OrbitFitEstimator
+	// LinearSolve selects the dense trust-region subproblem solver.
+	LinearSolve TrustRegionSolve
+	// HasExplicitMethod reports whether ExplicitMethod overrides Base.Integrator.
+	HasExplicitMethod bool
+	// ExplicitMethod selects the numerical integration method when HasExplicitMethod is true.
+	ExplicitMethod IntegrationMethod
+}
+
+// Equal compares extended orbit-fit settings, ignoring ExplicitMethod when HasExplicitMethod is false.
+func (value OrbitFitOptionsV2) Equal(other OrbitFitOptionsV2) bool {
+	return value.Base.Equal(other.Base) &&
+		value.Estimator == other.Estimator &&
+		value.LinearSolve == other.LinearSolve &&
+		equalOptionalValue(value.HasExplicitMethod, value.ExplicitMethod, other.HasExplicitMethod, other.ExplicitMethod)
+}
+
+func nativeOrbitFitOptionsV2(value OrbitFitOptionsV2) native.OrbitFitOptionsV2 {
+	return native.OrbitFitOptionsV2{
+		Base:              nativeOrbitFitOptions(value.Base),
+		Estimator:         uint32(value.Estimator),
+		LinearSolve:       uint32(value.LinearSolve),
+		HasExplicitMethod: value.HasExplicitMethod,
+		ExplicitMethod:    uint32(value.ExplicitMethod),
+	}
+}
+
+func publicOrbitFitOptionsV2(value native.OrbitFitOptionsV2) OrbitFitOptionsV2 {
+	return OrbitFitOptionsV2{
+		Base:              publicOrbitFitOptions(value.Base),
+		Estimator:         OrbitFitEstimator(value.Estimator),
+		LinearSolve:       TrustRegionSolve(value.LinearSolve),
+		HasExplicitMethod: value.HasExplicitMethod,
+		ExplicitMethod:    IntegrationMethod(value.ExplicitMethod),
+	}
+}
+
+// OrbitFitOptionsV2Defaults returns extended orbit-fit options initialized with
+// core defaults (OrbitFitEstimatorAuto).
+func OrbitFitOptionsV2Defaults() (OrbitFitOptionsV2, error) {
+	value, err := native.OrbitFitOptionsV2Defaults()
+	return publicOrbitFitOptionsV2(value), publicError(err)
+}
+
+// OrbitFitOptionsV2TrustRegion returns extended orbit-fit options configured for
+// the damped finite-difference trust-region estimator with the selected linear solver.
+func OrbitFitOptionsV2TrustRegion(linearSolve TrustRegionSolve) (OrbitFitOptionsV2, error) {
+	value, err := native.OrbitFitOptionsV2TrustRegion(uint32(linearSolve))
+	return publicOrbitFitOptionsV2(value), publicError(err)
+}
+
+func orbitFitEnvironmentV2(options *OrbitFitOptionsV2, environment PropagationEnvironment) (*native.OrbitFitOptionsV2, native.PropagationEnvironment) {
+	if options == nil {
+		return nil, nativePropagationEnvironment(ForceModelComponents{}, environment)
+	}
+	value := nativeOrbitFitOptionsV2(*options)
+	return &value, nativePropagationEnvironment(options.Base.ForceComponents, environment)
+}
+
+// FitSP3PreciseOrbitV2 fits one satellite from a parsed SP3 product using
+// extended orbit-fit options and an optional force environment.
+func FitSP3PreciseOrbitV2(sp3 *SP3, satellite string, options *OrbitFitOptionsV2, environment PropagationEnvironment) (*OrbitFitReport, error) {
+	input, forceEnvironment := orbitFitEnvironmentV2(options, environment)
+	value, err := native.FitSP3PreciseOrbitV2(nativeSP3Handle(sp3), satellite, input, false, forceEnvironment)
+	return publicOrbitFit(value), publicError(err)
+}
+
+// FitSP3ECEFPreciseOrbitV2 fits one satellite from a parsed ECEF SP3 product
+// using extended orbit-fit options and an optional force environment.
+func FitSP3ECEFPreciseOrbitV2(sp3 *SP3, satellite string, options *OrbitFitOptionsV2, environment PropagationEnvironment) (*OrbitFitReport, error) {
+	input, forceEnvironment := orbitFitEnvironmentV2(options, environment)
+	value, err := native.FitSP3PreciseOrbitV2(nativeSP3Handle(sp3), satellite, input, true, forceEnvironment)
+	return publicOrbitFit(value), publicError(err)
+}
+
+// FitSP3ECEFPreciseOrbitsV2 fits selected satellites from a parsed ECEF SP3
+// product using extended orbit-fit options and an optional force environment.
+func FitSP3ECEFPreciseOrbitsV2(sp3 *SP3, satellites []string, options *OrbitFitOptionsV2, environment PropagationEnvironment) (*OrbitFitReport, error) {
+	return fitSP3ECEFPreciseOrbitsV2(sp3, satellites, options, false, environment)
+}
+
+// FitAllSP3ECEFPreciseOrbitsV2 fits every satellite from a parsed ECEF SP3
+// product using extended orbit-fit options and an optional force environment.
+func FitAllSP3ECEFPreciseOrbitsV2(sp3 *SP3, options *OrbitFitOptionsV2, environment PropagationEnvironment) (*OrbitFitReport, error) {
+	return fitSP3ECEFPreciseOrbitsV2(sp3, nil, options, true, environment)
+}
+
+func fitSP3ECEFPreciseOrbitsV2(sp3 *SP3, satellites []string, options *OrbitFitOptionsV2, all bool, environment PropagationEnvironment) (*OrbitFitReport, error) {
+	input, forceEnvironment := orbitFitEnvironmentV2(options, environment)
+	value, err := native.FitSP3ECEFPreciseOrbitsV2(nativeSP3Handle(sp3), satellites, input, all, forceEnvironment)
+	return publicOrbitFit(value), publicError(err)
+}
+
+// FitPreciseEphemerisSamplesV2 fits one satellite from canonical precise-ephemeris
+// samples using extended orbit-fit options and an optional force environment.
+func FitPreciseEphemerisSamplesV2(samples []PreciseEphemerisSample, satellite string, options *OrbitFitOptionsV2, environment PropagationEnvironment) (*OrbitFitReport, error) {
+	input, forceEnvironment := orbitFitEnvironmentV2(options, environment)
+	value, err := native.FitPreciseEphemerisSamplesV2(orbitMap(samples, nativePreciseSample), satellite, input, forceEnvironment)
+	return publicOrbitFit(value), publicError(err)
+}

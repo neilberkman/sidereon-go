@@ -28,6 +28,14 @@ type OrbitFitOptions struct {
 	Drag                                             DragParameters
 }
 
+type OrbitFitOptionsV2 struct {
+	Base              OrbitFitOptions
+	Estimator         uint32
+	LinearSolve       uint32
+	HasExplicitMethod bool
+	ExplicitMethod    uint32
+}
+
 type PreciseEphemerisSample struct {
 	Satellite     string
 	TimeScale     uint32
@@ -551,6 +559,190 @@ func OrbitFitOptionsDefaults() (OrbitFitOptions, error) {
 		return OrbitFitOptions{}, err
 	}
 	return orbitFitOptionsFromC(out)
+}
+
+func DefaultOrbitFitEstimator() uint32 {
+	return uint32(C.sidereon_orbit_fit_estimator_default())
+}
+
+func DefaultTrustRegionSolve() uint32 {
+	return uint32(C.sidereon_trust_region_solve_default())
+}
+
+func cOrbitFitOptionsV2(value OrbitFitOptionsV2) (C.SidereonOrbitFitOptionsV2, error) {
+	base, err := cOrbitFitOptions(value.Base)
+	if err != nil {
+		return C.SidereonOrbitFitOptionsV2{}, err
+	}
+	return C.SidereonOrbitFitOptionsV2{
+		base:                base,
+		estimator:           C.uint32_t(value.Estimator),
+		linear_solve:        C.uint32_t(value.LinearSolve),
+		has_explicit_method: C.bool(value.HasExplicitMethod),
+		explicit_method:     C.uint32_t(value.ExplicitMethod),
+	}, nil
+}
+
+func orbitFitOptionsV2FromC(value C.SidereonOrbitFitOptionsV2) (OrbitFitOptionsV2, error) {
+	base, err := orbitFitOptionsFromC(value.base)
+	if err != nil {
+		return OrbitFitOptionsV2{}, err
+	}
+	return OrbitFitOptionsV2{
+		Base:              base,
+		Estimator:         uint32(value.estimator),
+		LinearSolve:       uint32(value.linear_solve),
+		HasExplicitMethod: bool(value.has_explicit_method),
+		ExplicitMethod:    uint32(value.explicit_method),
+	}, nil
+}
+
+func OrbitFitOptionsV2Defaults() (OrbitFitOptionsV2, error) {
+	var out C.SidereonOrbitFitOptionsV2
+	err := callStatus(func() uint32 { return uint32(C.sidereon_orbit_fit_options_v2_init(&out)) })
+	if err != nil {
+		return OrbitFitOptionsV2{}, err
+	}
+	return orbitFitOptionsV2FromC(out)
+}
+
+func OrbitFitOptionsV2TrustRegion(linearSolve uint32) (OrbitFitOptionsV2, error) {
+	var out C.SidereonOrbitFitOptionsV2
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_orbit_fit_options_v2_trust_region(C.uint32_t(linearSolve), &out))
+	})
+	if err != nil {
+		return OrbitFitOptionsV2{}, err
+	}
+	return orbitFitOptionsV2FromC(out)
+}
+
+func FitSP3PreciseOrbitV2(sp3 *SP3, satID string, options *OrbitFitOptionsV2, ecef bool, environment PropagationEnvironment) (*OrbitFitReport, error) {
+	if sp3 == nil || sp3.handle == nil {
+		return nil, ErrClosed
+	}
+	if err := rejectEmbeddedNUL(satID, "orbit-fit satellite ID"); err != nil {
+		return nil, err
+	}
+	if len(satID) == 0 {
+		return nil, invalidArgument("orbit-fit satellite ID must not be empty")
+	}
+	var cOptions C.SidereonOrbitFitOptionsV2
+	var optionsPtr *C.SidereonOrbitFitOptionsV2
+	if options != nil {
+		var err error
+		cOptions, err = cOrbitFitOptionsV2(*options)
+		if err != nil {
+			return nil, err
+		}
+		optionsPtr = &cOptions
+	}
+	var out *C.SidereonOrbitFitReport
+	return withPropagationEnvironment([]*positioningHandle{sp3.handle}, environment, func(pointers []unsafe.Pointer, raw *C.SidereonStatePropagationEnvironment) (*OrbitFitReport, error) {
+		err := withString(satID, func(value *C.char) uint32 {
+			if ecef {
+				return uint32(C.sidereon_fit_sp3_ecef_precise_orbit_v2((*C.SidereonSp3)(pointers[0]), value, optionsPtr, raw, &out))
+			}
+			return uint32(C.sidereon_fit_sp3_precise_orbit_v2((*C.SidereonSp3)(pointers[0]), value, optionsPtr, raw, &out))
+		})
+		return adoptOrbitFitReport(out, err)
+	})
+}
+
+func FitSP3ECEFPreciseOrbitsV2(sp3 *SP3, satellites []string, options *OrbitFitOptionsV2, all bool, environment PropagationEnvironment) (*OrbitFitReport, error) {
+	if sp3 == nil || sp3.handle == nil {
+		return nil, ErrClosed
+	}
+	satCopy := append([]string(nil), satellites...)
+	if all && len(satCopy) != 0 {
+		return nil, invalidArgument("all-satellites fit does not accept a satellite list")
+	}
+	if !all && len(satCopy) == 0 {
+		return nil, invalidArgument("selected-satellite fit requires at least one satellite")
+	}
+	if _, err := checkedNativeAllocationSize(len(satCopy), unsafe.Sizeof(C.SidereonSatelliteToken{})); err != nil {
+		return nil, err
+	}
+	tokens := make([]C.SidereonSatelliteToken, len(satCopy))
+	for i, value := range satCopy {
+		if value == "" {
+			return nil, invalidArgument("orbit-fit satellite ID must not be empty")
+		}
+		var err error
+		tokens[i], err = tokenToC(value)
+		if err != nil {
+			return nil, err
+		}
+		if err := rejectEmbeddedNUL(value, "orbit-fit satellite ID"); err != nil {
+			return nil, err
+		}
+	}
+	var cOptions C.SidereonOrbitFitOptionsV2
+	var optionsPtr *C.SidereonOrbitFitOptionsV2
+	if options != nil {
+		var err error
+		cOptions, err = cOrbitFitOptionsV2(*options)
+		if err != nil {
+			return nil, err
+		}
+		optionsPtr = &cOptions
+	}
+	var tokenPtr *C.SidereonSatelliteToken
+	if len(tokens) > 0 {
+		tokenPtr = &tokens[0]
+	}
+	var out *C.SidereonOrbitFitReport
+	return withPropagationEnvironment([]*positioningHandle{sp3.handle}, environment, func(pointers []unsafe.Pointer, raw *C.SidereonStatePropagationEnvironment) (*OrbitFitReport, error) {
+		err := callStatus(func() uint32 {
+			if all {
+				return uint32(C.sidereon_fit_all_sp3_ecef_precise_orbits_v2((*C.SidereonSp3)(pointers[0]), optionsPtr, raw, &out))
+			}
+			return uint32(C.sidereon_fit_sp3_ecef_precise_orbits_v2((*C.SidereonSp3)(pointers[0]), tokenPtr, C.size_t(len(tokens)), optionsPtr, raw, &out))
+		})
+		return adoptOrbitFitReport(out, err)
+	})
+}
+
+func FitPreciseEphemerisSamplesV2(samples []PreciseEphemerisSample, satID string, options *OrbitFitOptionsV2, environment PropagationEnvironment) (*OrbitFitReport, error) {
+	if err := rejectEmbeddedNUL(satID, "orbit-fit satellite ID"); err != nil {
+		return nil, err
+	}
+	if satID == "" {
+		return nil, invalidArgument("orbit-fit satellite ID must not be empty")
+	}
+	if len(samples) == 0 {
+		return nil, invalidArgument("precise-ephemeris samples must not be empty")
+	}
+	if _, err := checkedNativeAllocationSize(len(samples), unsafe.Sizeof(C.SidereonPreciseEphemerisSample{})); err != nil {
+		return nil, err
+	}
+	values := make([]C.SidereonPreciseEphemerisSample, len(samples))
+	for i, sample := range samples {
+		var err error
+		values[i], err = cPreciseSample(sample)
+		if err != nil {
+			return nil, err
+		}
+	}
+	var cOptions C.SidereonOrbitFitOptionsV2
+	var optionsPtr *C.SidereonOrbitFitOptionsV2
+	if options != nil {
+		var err error
+		cOptions, err = cOrbitFitOptionsV2(*options)
+		if err != nil {
+			return nil, err
+		}
+		optionsPtr = &cOptions
+	}
+	var out *C.SidereonOrbitFitReport
+	report, err := withPropagationEnvironment(nil, environment, func(_ []unsafe.Pointer, raw *C.SidereonStatePropagationEnvironment) (*OrbitFitReport, error) {
+		err := withString(satID, func(value *C.char) uint32 {
+			return uint32(C.sidereon_fit_precise_ephemeris_sample_orbit_v2(unsafe.SliceData(values), C.size_t(len(values)), value, optionsPtr, raw, &out))
+		})
+		return adoptOrbitFitReport(out, err)
+	})
+	runtime.KeepAlive(values)
+	return report, err
 }
 
 func adoptOrbitFitReport(value *C.SidereonOrbitFitReport, err error) (*OrbitFitReport, error) {

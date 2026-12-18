@@ -42,16 +42,20 @@ func (trajectory *OrbitAttitudeTrajectory) WithVelocityHalfStepS(halfStepS float
 	return publicError(trajectory.nativeHandle().WithVelocityHalfStepS(halfStepS))
 }
 
-// GnssAttitude evaluates a GNSS yaw law at TDB seconds past J2000 and returns
-// body and DYB axes in GCRF. Some laws also require coverage around the epoch.
-func GnssAttitude(law *GNSSAttitudeLaw, trajectory *OrbitAttitudeTrajectory, tdbSeconds float64) (GNSSAttitude, error) {
-	value, err := native.GnssAttitude(nativeGNSSAttitudeLawHandle(law), trajectory.nativeHandle(), tdbSeconds)
+func publicGNSSAttitude(value native.GNSSAttitude) GNSSAttitude {
 	return GNSSAttitude{
 		Mode: AttitudeMode(value.Mode), YawRad: value.YawRad, NominalYawRad: value.NominalYawRad,
 		BetaRad: value.BetaRad, OrbitAngleRad: value.OrbitAngleRad,
 		BodyX: value.BodyX, BodyY: value.BodyY, BodyZ: value.BodyZ,
 		HasDYB: value.HasDYB, DYB: publicDYBAxes(value.DYB),
-	}, publicError(err)
+	}
+}
+
+// GnssAttitude evaluates a GNSS yaw law at TDB seconds past J2000 and returns
+// body and DYB axes in GCRF. Some laws also require coverage around the epoch.
+func GnssAttitude(law *GNSSAttitudeLaw, trajectory *OrbitAttitudeTrajectory, tdbSeconds float64) (GNSSAttitude, error) {
+	value, err := native.GnssAttitude(nativeGNSSAttitudeLawHandle(law), trajectory.nativeHandle(), tdbSeconds)
+	return publicGNSSAttitude(value), publicError(err)
 }
 
 // DenseOutput owns the continuous output of a DP5(4) numerical propagation.
@@ -239,4 +243,114 @@ func (provider *OrekitGNSSAttitudeProvider) Close() error {
 func (provider *OrekitGNSSAttitudeProvider) Attitude(trajectory *OrbitAttitudeTrajectory, tdbSeconds float64) (GNSSAttitudeEvaluation, error) {
 	value, err := provider.nativeHandle().Attitude(trajectory.nativeHandle(), tdbSeconds)
 	return publicGNSSAttitudeEvaluation(value), publicError(err)
+}
+
+// AttitudeBatch evaluates the law at every epoch in tdbSeconds (TDB seconds past
+// J2000), retaining Orekit turn spans across calls in order.
+func (provider *OrekitGNSSAttitudeProvider) AttitudeBatch(trajectory *OrbitAttitudeTrajectory, tdbSeconds []float64) ([]GNSSAttitudeEvaluation, error) {
+	values, err := provider.nativeHandle().AttitudeBatch(trajectory.nativeHandle(), tdbSeconds)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return orbitMap(values, publicGNSSAttitudeEvaluation), nil
+}
+
+// GNSSAttitudeBatch evaluates a GNSS yaw law at every epoch in tdbSeconds
+// (TDB seconds past J2000) using geometric turn timing and reusing solved turn
+// windows across epochs on trajectory.
+func GNSSAttitudeBatch(law *GNSSAttitudeLaw, trajectory *OrbitAttitudeTrajectory, tdbSeconds []float64) ([]GNSSAttitude, error) {
+	values, err := native.GNSSAttitudeBatch(nativeGNSSAttitudeLawHandle(law), trajectory.nativeHandle(), tdbSeconds)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return orbitMap(values, publicGNSSAttitude), nil
+}
+
+// GNSSAttitudeBatchWithTurnTiming evaluates a GNSS yaw law at every epoch in
+// tdbSeconds (TDB seconds past J2000) with an explicit turn-timing convention.
+func GNSSAttitudeBatchWithTurnTiming(law *GNSSAttitudeLaw, trajectory *OrbitAttitudeTrajectory, tdbSeconds []float64, timing TurnTiming) ([]GNSSAttitudeEvaluation, error) {
+	values, err := native.GNSSAttitudeBatchWithTurnTiming(nativeGNSSAttitudeLawHandle(law), trajectory.nativeHandle(), tdbSeconds, uint32(timing))
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return orbitMap(values, publicGNSSAttitudeEvaluation), nil
+}
+
+// GNSSAttitudeProvider retains solved geometric turn windows across calls.
+// Its methods serialize cache access. Call ClearCache before reusing a provider
+// with a different trajectory. It must not be copied after first use.
+type GNSSAttitudeProvider struct {
+	_      noCopy
+	handle *native.GNSSAttitudeProvider
+}
+
+// NewGNSSAttitudeProvider creates a stateful geometric GNSS attitude provider
+// with an empty turn cache for the supplied law.
+func NewGNSSAttitudeProvider(law *GNSSAttitudeLaw) (*GNSSAttitudeProvider, error) {
+	handle, err := native.NewGNSSAttitudeProvider(nativeGNSSAttitudeLawHandle(law))
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return &GNSSAttitudeProvider{handle: handle}, nil
+}
+
+func (provider *GNSSAttitudeProvider) nativeHandle() *native.GNSSAttitudeProvider {
+	if provider == nil {
+		return nil
+	}
+	return provider.handle
+}
+
+// Close releases the provider. It is safe to call more than once.
+func (provider *GNSSAttitudeProvider) Close() error {
+	return publicError(provider.nativeHandle().Close())
+}
+
+// Law copies the attitude law configured on the provider. Close the returned law after use.
+func (provider *GNSSAttitudeProvider) Law() (*GNSSAttitudeLaw, error) {
+	value, err := provider.nativeHandle().Law()
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return publicGNSSAttitudeLaw(value), nil
+}
+
+// ClearCache clears all cached half-orbit and turn solutions on the provider.
+func (provider *GNSSAttitudeProvider) ClearCache() error {
+	return publicError(provider.nativeHandle().ClearCache())
+}
+
+// Attitude evaluates the law at TDB seconds past J2000, reusing and updating
+// the provider's geometric turn cache.
+func (provider *GNSSAttitudeProvider) Attitude(trajectory *OrbitAttitudeTrajectory, tdbSeconds float64) (GNSSAttitude, error) {
+	value, err := provider.nativeHandle().Attitude(trajectory.nativeHandle(), tdbSeconds)
+	return publicGNSSAttitude(value), publicError(err)
+}
+
+// AttitudeBatch evaluates the law at every epoch in tdbSeconds (TDB seconds past
+// J2000), reusing solved geometric turn windows across calls.
+func (provider *GNSSAttitudeProvider) AttitudeBatch(trajectory *OrbitAttitudeTrajectory, tdbSeconds []float64) ([]GNSSAttitude, error) {
+	values, err := provider.nativeHandle().AttitudeBatch(trajectory.nativeHandle(), tdbSeconds)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return orbitMap(values, publicGNSSAttitude), nil
+}
+
+// Evaluation evaluates the law with optional nominal yaw and orbit angle at TDB
+// seconds past J2000, reusing and updating the provider's geometric turn cache.
+func (provider *GNSSAttitudeProvider) Evaluation(trajectory *OrbitAttitudeTrajectory, tdbSeconds float64) (GNSSAttitudeEvaluation, error) {
+	value, err := provider.nativeHandle().Evaluation(trajectory.nativeHandle(), tdbSeconds)
+	return publicGNSSAttitudeEvaluation(value), publicError(err)
+}
+
+// EvaluationBatch evaluates the law with optional nominal yaw and orbit angle at
+// every epoch in tdbSeconds (TDB seconds past J2000), reusing solved geometric
+// turn windows across calls.
+func (provider *GNSSAttitudeProvider) EvaluationBatch(trajectory *OrbitAttitudeTrajectory, tdbSeconds []float64) ([]GNSSAttitudeEvaluation, error) {
+	values, err := provider.nativeHandle().EvaluationBatch(trajectory.nativeHandle(), tdbSeconds)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return orbitMap(values, publicGNSSAttitudeEvaluation), nil
 }
