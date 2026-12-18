@@ -87,9 +87,15 @@ func TestBroadcastSelectAndComparisonRoutes(t *testing.T) {
 	if err != nil || solution.UsedSatelliteCount < 4 {
 		t.Fatalf("synthetic SolveBroadcast used=%d err=%v", solution.UsedSatelliteCount, err)
 	}
+	zeroDopplers := make([]SPPDopplerObservation, len(synthetic.Observations))
 	dopplers := make([]SPPDopplerObservation, len(synthetic.Observations))
 	for i, observation := range synthetic.Observations {
-		dopplers[i] = SPPDopplerObservation{SatelliteID: observation.SatelliteID, CarrierHz: 1.57542e9}
+		zeroDopplers[i] = SPPDopplerObservation{SatelliteID: observation.SatelliteID, CarrierHz: 1.57542e9}
+		dopplers[i] = SPPDopplerObservation{SatelliteID: observation.SatelliteID, DopplerHz: 100, CarrierHz: 1.57542e9}
+	}
+	zeroDopplerSolution, err := SolveBroadcastWithDopplerVelocity(broadcast, synthetic, zeroDopplers)
+	if err != nil || zeroDopplerSolution.HasVelocity || zeroDopplerSolution.VelocityErrorKind != SPPDopplerVelocityTooFewSatellites {
+		t.Fatalf("zero-Doppler solve = hasVelocity:%v kind:%d err:%v", zeroDopplerSolution.HasVelocity, zeroDopplerSolution.VelocityErrorKind, err)
 	}
 	dopplerSolution, err := SolveBroadcastWithDopplerVelocity(broadcast, synthetic, dopplers)
 	if err != nil || dopplerSolution.Receiver.UsedSatelliteCount < 4 {

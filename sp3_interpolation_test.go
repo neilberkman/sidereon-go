@@ -56,6 +56,7 @@ func TestSP3RebuiltInterpolationFixture(t *testing.T) {
 
 func TestSP3ScalarInterpolationFixture(t *testing.T) {
 	fixture := readPositioningFixture(t, "GAP_G01_20201760000_15M.sp3")
+	gap := referenceField[[]referenceFloat](t, referenceField[referenceFields](t, readReferenceFields(t, "rtklib"), "sp3"), "gap_m")
 	product := orbitalResource[*SP3](t)(LoadSP3(fixture))
 	values := orbitalResult[[]PreciseEphemerisSample](t)(product.PreciseSamples())
 	samples := orbitalResource[*PreciseEphemerisSamples](t)(BuildPreciseEphemerisSamples(values))
@@ -69,13 +70,9 @@ func TestSP3ScalarInterpolationFixture(t *testing.T) {
 			if len(rows) != 1 || rows[0].ElementStatus != ObservableStateValid {
 				t.Fatalf("gap query returned %+v", rows)
 			}
-			// Regression lock for the default interpolation after scalar epoch conversion.
-			want := [3]uint64{0xc17027d8deb41a4e, 0xc16b3800ea3baa94, 0xc16cdd464f736caa}
-			for axis, position := range rows[0].PositionECEFM {
-				if got := math.Float64bits(position); got != want[axis] {
-					t.Errorf("position[%d] bits = %#016x, want %#016x", axis, got, want[axis])
-				}
-			}
+			// Whole-second scalar samples split at civil midnight and reproduce
+			// the parsed SP3 product's RTKLIB position bit for bit.
+			checkReferenceFloats(t, route.name, rows[0].PositionECEFM[:], gap)
 		})
 	}
 }

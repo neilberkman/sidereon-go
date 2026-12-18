@@ -921,6 +921,18 @@ func (*BroadcastEphemeris) ClockRelativityAtEpochQuery(*ExactEpochQuery, string,
 func (*BroadcastEphemeris) EphemerisVarianceAtEpochQueries(*ExactEpochQuery, *ExactEpochQuery, string) (float64, error) {
 	return 0, protocolUnavailable()
 }
+func (*BroadcastEphemeris) QueryTimeScale() (uint32, bool, error) {
+	return 0, false, protocolUnavailable()
+}
+func (*BroadcastEphemeris) RINEXSPPReceiveTimeScale() (uint32, bool, error) {
+	return 0, false, protocolUnavailable()
+}
+func (*BroadcastEphemeris) VelocitySelectedAtEpochQuery(*ExactEpochQuery, string, float64) ([3]float64, error) {
+	return [3]float64{}, protocolUnavailable()
+}
+func (*BroadcastEphemeris) RecordVelocityAtEpochQueries(*ExactEpochQuery, *ExactEpochQuery, string, *uint8) ([3]float64, error) {
+	return [3]float64{}, protocolUnavailable()
+}
 
 type NativeObservablesOptions struct {
 	CarrierHz         float64
@@ -1104,6 +1116,12 @@ func (*SBASCorrectionStore) ClockRelativityAtEpochQuery(*BroadcastEphemeris, str
 func (*SBASCorrectionStore) EphemerisVarianceAtEpochQueries(*BroadcastEphemeris, string, uint32, string, *ExactEpochQuery, *ExactEpochQuery) (float64, error) {
 	return 0, protocolUnavailable()
 }
+func (*SBASCorrectionStore) QueryTimeScale(*BroadcastEphemeris, string, uint32) (uint32, bool, error) {
+	return 0, false, protocolUnavailable()
+}
+func (*SBASCorrectionStore) VelocitySelectedAtEpochQuery(*BroadcastEphemeris, string, uint32, string, *ExactEpochQuery, float64) ([3]float64, error) {
+	return [3]float64{}, protocolUnavailable()
+}
 func NewSSRStore(uint32) (*SSRCorrectionStore, error) { return nil, protocolUnavailable() }
 func NewSSRStoreFromRTCM([]byte, NativeGnssWeekTow) (*SSRCorrectionStore, error) {
 	return nil, protocolUnavailable()
@@ -1145,6 +1163,12 @@ func (*SSRCorrectionStore) ClockRelativityAtEpochQuery(*BroadcastEphemeris, stri
 }
 func (*SSRCorrectionStore) EphemerisVarianceAtEpochQueries(*BroadcastEphemeris, string, *ExactEpochQuery, *ExactEpochQuery, float64, uint32, bool, uint16, uint32) (float64, SSRCorrectedState, error) {
 	return 0, SSRCorrectedState{}, protocolUnavailable()
+}
+func (*SSRCorrectionStore) QueryTimeScale(*BroadcastEphemeris, float64, uint32, bool, uint16, uint32) (uint32, bool, error) {
+	return 0, false, protocolUnavailable()
+}
+func (*SSRCorrectionStore) VelocitySelectedAtEpochQuery(*BroadcastEphemeris, string, *ExactEpochQuery, float64, float64, uint32, bool, uint16, uint32) ([3]float64, SSRCorrectedState, error) {
+	return [3]float64{}, SSRCorrectedState{}, protocolUnavailable()
 }
 
 type NativeObservationQcSystemCycleSlip struct {

@@ -10,6 +10,7 @@ package native
 import "C"
 
 import (
+	"runtime"
 	"unsafe"
 )
 
@@ -356,4 +357,232 @@ func (provider *OrekitGNSSAttitudeProvider) Attitude(trajectory *OrbitAttitudeTr
 		})
 	})
 	return gnssAttitudeEvaluationFromC(value), err
+}
+
+func gnssAttitudeFromC(value C.SidereonGnssAttitude) GNSSAttitude {
+	return GNSSAttitude{
+		Mode: AttitudeMode(value.mode), YawRad: float64(value.yaw_rad), NominalYawRad: float64(value.nominal_yaw_rad),
+		BetaRad: float64(value.beta_rad), OrbitAngleRad: float64(value.orbit_angle_rad),
+		BodyX: cDouble3FromC(value.body_x), BodyY: cDouble3FromC(value.body_y), BodyZ: cDouble3FromC(value.body_z),
+		HasDYB: bool(value.has_dyb), DYB: orbitDYBAxesFromC(value.dyb),
+	}
+}
+
+func gnssAttitudeBatchCall(inputs []nativeHandleInput, tdbSeconds []float64, call func([]unsafe.Pointer, *C.double, C.size_t, *C.SidereonGnssAttitude) uint32) ([]GNSSAttitude, error) {
+	epochs := append([]float64(nil), tdbSeconds...)
+	count, err := checkedNativeSize(len(epochs))
+	if err != nil {
+		return nil, err
+	}
+	var epochPtr *C.double
+	var outPtr *C.SidereonGnssAttitude
+	var raw []C.SidereonGnssAttitude
+	if len(epochs) > 0 {
+		if _, err := checkedNativeAllocationSize(len(epochs), unsafe.Sizeof(C.SidereonGnssAttitude{})); err != nil {
+			return nil, err
+		}
+		raw = make([]C.SidereonGnssAttitude, len(epochs))
+		epochPtr = (*C.double)(unsafe.Pointer(&epochs[0]))
+		outPtr = &raw[0]
+	}
+	err = withNativeHandles(inputs, func(pointers []unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return call(pointers, epochPtr, count, outPtr)
+		})
+	})
+	runtime.KeepAlive(epochs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]GNSSAttitude, len(raw))
+	for i := range raw {
+		out[i] = gnssAttitudeFromC(raw[i])
+	}
+	return out, nil
+}
+
+func gnssAttitudeEvaluationBatchCall(inputs []nativeHandleInput, tdbSeconds []float64, call func([]unsafe.Pointer, *C.double, C.size_t, *C.SidereonGnssAttitudeEvaluation) uint32) ([]GNSSAttitudeEvaluation, error) {
+	epochs := append([]float64(nil), tdbSeconds...)
+	count, err := checkedNativeSize(len(epochs))
+	if err != nil {
+		return nil, err
+	}
+	var epochPtr *C.double
+	var outPtr *C.SidereonGnssAttitudeEvaluation
+	var raw []C.SidereonGnssAttitudeEvaluation
+	if len(epochs) > 0 {
+		if _, err := checkedNativeAllocationSize(len(epochs), unsafe.Sizeof(C.SidereonGnssAttitudeEvaluation{})); err != nil {
+			return nil, err
+		}
+		raw = make([]C.SidereonGnssAttitudeEvaluation, len(epochs))
+		epochPtr = (*C.double)(unsafe.Pointer(&epochs[0]))
+		outPtr = &raw[0]
+	}
+	err = withNativeHandles(inputs, func(pointers []unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return call(pointers, epochPtr, count, outPtr)
+		})
+	})
+	runtime.KeepAlive(epochs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]GNSSAttitudeEvaluation, len(raw))
+	for i := range raw {
+		out[i] = gnssAttitudeEvaluationFromC(raw[i])
+	}
+	return out, nil
+}
+
+func GNSSAttitudeBatch(law *GNSSAttitudeLaw, trajectory *OrbitAttitudeTrajectory, tdbSeconds []float64) ([]GNSSAttitude, error) {
+	inputs := []nativeHandleInput{
+		{positioning: law.orbitHandle()},
+		{positioning: trajectory.orbitHandle()},
+	}
+	return gnssAttitudeBatchCall(inputs, tdbSeconds, func(pointers []unsafe.Pointer, epochPtr *C.double, count C.size_t, outPtr *C.SidereonGnssAttitude) uint32 {
+		return uint32(C.sidereon_gnss_attitude_batch(
+			(*C.SidereonGnssAttitudeLaw)(pointers[0]),
+			(*C.SidereonOrbitAttitudeTrajectory)(pointers[1]),
+			epochPtr, count, outPtr,
+		))
+	})
+}
+
+func GNSSAttitudeBatchWithTurnTiming(law *GNSSAttitudeLaw, trajectory *OrbitAttitudeTrajectory, tdbSeconds []float64, timing uint32) ([]GNSSAttitudeEvaluation, error) {
+	inputs := []nativeHandleInput{
+		{positioning: law.orbitHandle()},
+		{positioning: trajectory.orbitHandle()},
+	}
+	return gnssAttitudeEvaluationBatchCall(inputs, tdbSeconds, func(pointers []unsafe.Pointer, epochPtr *C.double, count C.size_t, outPtr *C.SidereonGnssAttitudeEvaluation) uint32 {
+		return uint32(C.sidereon_gnss_attitude_batch_with_turn_timing(
+			(*C.SidereonGnssAttitudeLaw)(pointers[0]),
+			(*C.SidereonOrbitAttitudeTrajectory)(pointers[1]),
+			epochPtr, count, C.uint32_t(timing), outPtr,
+		))
+	})
+}
+
+func (provider *OrekitGNSSAttitudeProvider) AttitudeBatch(trajectory *OrbitAttitudeTrajectory, tdbSeconds []float64) ([]GNSSAttitudeEvaluation, error) {
+	inputs := []nativeHandleInput{
+		{positioning: provider.orbitHandle(), exclusive: true},
+		{positioning: trajectory.orbitHandle()},
+	}
+	return gnssAttitudeEvaluationBatchCall(inputs, tdbSeconds, func(pointers []unsafe.Pointer, epochPtr *C.double, count C.size_t, outPtr *C.SidereonGnssAttitudeEvaluation) uint32 {
+		return uint32(C.sidereon_orekit_gnss_attitude_provider_attitude_batch(
+			(*C.SidereonOrekitGnssAttitudeProvider)(pointers[0]),
+			(*C.SidereonOrbitAttitudeTrajectory)(pointers[1]),
+			epochPtr, count, outPtr,
+		))
+	})
+}
+
+type GNSSAttitudeProvider struct {
+	handle *positioningHandle
+}
+
+func NewGNSSAttitudeProvider(law *GNSSAttitudeLaw) (*GNSSAttitudeProvider, error) {
+	var value *C.SidereonGnssAttitudeProvider
+	err := law.orbitHandle().with(func(pointer unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return uint32(C.sidereon_gnss_attitude_provider_new((*C.SidereonGnssAttitudeLaw)(pointer), &value))
+		})
+	})
+	handle, err := adoptOrbitHandle(unsafe.Pointer(value), err, func(pointer unsafe.Pointer) {
+		C.sidereon_gnss_attitude_provider_free((*C.SidereonGnssAttitudeProvider)(pointer))
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &GNSSAttitudeProvider{handle: handle}, nil
+}
+
+func (provider *GNSSAttitudeProvider) orbitHandle() *positioningHandle {
+	if provider == nil {
+		return nil
+	}
+	return provider.handle
+}
+
+func (provider *GNSSAttitudeProvider) Close() error { return provider.orbitHandle().close() }
+
+func (provider *GNSSAttitudeProvider) Law() (*GNSSAttitudeLaw, error) {
+	var value *C.SidereonGnssAttitudeLaw
+	err := provider.orbitHandle().with(func(pointer unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return uint32(C.sidereon_gnss_attitude_provider_law((*C.SidereonGnssAttitudeProvider)(pointer), &value))
+		})
+	})
+	return newOrbitGNSSAttitudeLaw(value, err)
+}
+
+func (provider *GNSSAttitudeProvider) ClearCache() error {
+	return provider.orbitHandle().withExclusive(func(pointer unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return uint32(C.sidereon_gnss_attitude_provider_clear_cache((*C.SidereonGnssAttitudeProvider)(pointer)))
+		})
+	})
+}
+
+func (provider *GNSSAttitudeProvider) Attitude(trajectory *OrbitAttitudeTrajectory, tdbSeconds float64) (GNSSAttitude, error) {
+	var value C.SidereonGnssAttitude
+	inputs := []nativeHandleInput{
+		{positioning: provider.orbitHandle(), exclusive: true},
+		{positioning: trajectory.orbitHandle()},
+	}
+	err := withNativeHandles(inputs, func(pointers []unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return uint32(C.sidereon_gnss_attitude_provider_attitude(
+				(*C.SidereonGnssAttitudeProvider)(pointers[0]),
+				(*C.SidereonOrbitAttitudeTrajectory)(pointers[1]),
+				C.double(tdbSeconds), &value,
+			))
+		})
+	})
+	return gnssAttitudeFromC(value), err
+}
+
+func (provider *GNSSAttitudeProvider) AttitudeBatch(trajectory *OrbitAttitudeTrajectory, tdbSeconds []float64) ([]GNSSAttitude, error) {
+	inputs := []nativeHandleInput{
+		{positioning: provider.orbitHandle(), exclusive: true},
+		{positioning: trajectory.orbitHandle()},
+	}
+	return gnssAttitudeBatchCall(inputs, tdbSeconds, func(pointers []unsafe.Pointer, epochPtr *C.double, count C.size_t, outPtr *C.SidereonGnssAttitude) uint32 {
+		return uint32(C.sidereon_gnss_attitude_provider_attitude_batch(
+			(*C.SidereonGnssAttitudeProvider)(pointers[0]),
+			(*C.SidereonOrbitAttitudeTrajectory)(pointers[1]),
+			epochPtr, count, outPtr,
+		))
+	})
+}
+
+func (provider *GNSSAttitudeProvider) Evaluation(trajectory *OrbitAttitudeTrajectory, tdbSeconds float64) (GNSSAttitudeEvaluation, error) {
+	var value C.SidereonGnssAttitudeEvaluation
+	inputs := []nativeHandleInput{
+		{positioning: provider.orbitHandle(), exclusive: true},
+		{positioning: trajectory.orbitHandle()},
+	}
+	err := withNativeHandles(inputs, func(pointers []unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return uint32(C.sidereon_gnss_attitude_provider_evaluation(
+				(*C.SidereonGnssAttitudeProvider)(pointers[0]),
+				(*C.SidereonOrbitAttitudeTrajectory)(pointers[1]),
+				C.double(tdbSeconds), &value,
+			))
+		})
+	})
+	return gnssAttitudeEvaluationFromC(value), err
+}
+
+func (provider *GNSSAttitudeProvider) EvaluationBatch(trajectory *OrbitAttitudeTrajectory, tdbSeconds []float64) ([]GNSSAttitudeEvaluation, error) {
+	inputs := []nativeHandleInput{
+		{positioning: provider.orbitHandle(), exclusive: true},
+		{positioning: trajectory.orbitHandle()},
+	}
+	return gnssAttitudeEvaluationBatchCall(inputs, tdbSeconds, func(pointers []unsafe.Pointer, epochPtr *C.double, count C.size_t, outPtr *C.SidereonGnssAttitudeEvaluation) uint32 {
+		return uint32(C.sidereon_gnss_attitude_provider_evaluation_batch(
+			(*C.SidereonGnssAttitudeProvider)(pointers[0]),
+			(*C.SidereonOrbitAttitudeTrajectory)(pointers[1]),
+			epochPtr, count, outPtr,
+		))
+	})
 }

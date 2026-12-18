@@ -197,9 +197,18 @@ func TestSPPV2AndBatchFixture(t *testing.T) {
 	if combined.VelocityErrorKind != SPPDopplerVelocityNoError || combined.Velocity != nil {
 		t.Fatalf("empty Doppler result = %#v", combined)
 	}
+	zeroRows := make([]SPPDopplerObservation, 0, len(detached.UsedSatelliteIDs))
 	rows := make([]SPPDopplerObservation, 0, len(detached.UsedSatelliteIDs))
 	for _, id := range detached.UsedSatelliteIDs {
-		rows = append(rows, SPPDopplerObservation{SatelliteID: id, CarrierHz: 1575420000})
+		zeroRows = append(zeroRows, SPPDopplerObservation{SatelliteID: id, CarrierHz: 1575420000})
+		rows = append(rows, SPPDopplerObservation{SatelliteID: id, DopplerHz: 1000, CarrierHz: 1575420000})
+	}
+	zeroSkipped, err := SolveSPPWithDopplerVelocity(sp3, v2Fixture(), zeroRows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if zeroSkipped.HasVelocity || zeroSkipped.VelocityErrorKind != SPPDopplerVelocityTooFewSatellites {
+		t.Fatalf("zero-Doppler result = %#v", zeroSkipped)
 	}
 	tooFew, err := SolveSPPWithDopplerVelocity(sp3, v2Fixture(), rows[:1])
 	if err != nil {
@@ -242,40 +251,15 @@ func TestSPPV2AndBatchFixture(t *testing.T) {
 		t.Fatalf("precise Doppler receiver = %#v", withVelocity.Receiver)
 	}
 	velocity := withVelocity.Velocity
-	wantVelocity := [3]float64{374.16081325843055, 357.21615594463066, 815.9244622545307}
-	for i, want := range wantVelocity {
-		if delta := math.Abs(velocity.VelocityMPerS[i] - want); delta > 1e-3 {
-			t.Fatalf("precise Doppler velocity[%d] = %.12f m/s, reference %.12f (delta %.6g)", i, velocity.VelocityMPerS[i], want, delta)
-		}
-	}
-	wantClockDrift := 2.342812750204259e-6
-	if delta := math.Abs(velocity.ClockDriftSPerS - wantClockDrift); delta > 1e-9 {
-		t.Fatalf("precise Doppler clock drift = %.12g s/s, reference %.12g (delta %.6g)", velocity.ClockDriftSPerS, wantClockDrift, delta)
-	}
-	wantSpeed := 966.0913126363438
-	if delta := math.Abs(velocity.SpeedMPerS - wantSpeed); delta > 1e-3 {
-		t.Fatalf("precise Doppler speed = %.12f m/s, reference %.12f (delta %.6g)", velocity.SpeedMPerS, wantSpeed, delta)
-	}
+	dopplerRef := referenceField[referenceFields](t, readReferenceFields(t, "api_45"), "spp_doppler_sp3")
+	checkReferenceVector(t, dopplerRef, "velocity_m_s", velocity.VelocityMPerS)
+	checkReferenceFloats(t, "clock_drift_s_s", []float64{velocity.ClockDriftSPerS}, []referenceFloat{referenceField[referenceFloat](t, dopplerRef, "clock_drift_s_s")})
+	checkReferenceFloats(t, "speed_m_s", []float64{velocity.SpeedMPerS}, []referenceFloat{referenceField[referenceFloat](t, dopplerRef, "speed_m_s")})
 	if velocity.UsedSatelliteCount != 8 || !reflect.DeepEqual(velocity.UsedSatelliteIDs, wantIDs) || len(velocity.ResidualsMPerS) != 8 {
 		t.Fatalf("precise Doppler velocity metadata = %#v", velocity)
 	}
-	wantCovariance := [16]float64{
-		2.3138501017544186, -0.29724975927256736, 1.2165889147076194, 6.133727144216087e-9,
-		-0.2972497592725672, 0.5131862947784953, 0.028365868180528164, -3.957493709844634e-10,
-		1.2165889147076197, 0.028365868180528025, 2.031984130228662, 5.512462423179669e-9,
-		6.133727144216088e-9, -3.9574937098446403e-10, 5.512462423179669e-9, 2.1426104425222244e-17,
-	}
-	for i, want := range wantCovariance {
-		if delta := math.Abs(velocity.StateCovariance[i] - want); delta > 1e-3 {
-			t.Fatalf("precise Doppler covariance[%d] = %.12g, reference %.12g (delta %.6g)", i, velocity.StateCovariance[i], want, delta)
-		}
-	}
-	wantVelocityResiduals := [8]float64{-68.51573566095942, 262.04753747815585, 73.03222080511456, -290.10242157914473, 283.9549884028327, 64.72320251877179, -564.4995356713007, 239.35974370652858}
-	for i, want := range wantVelocityResiduals {
-		if delta := math.Abs(velocity.ResidualsMPerS[i] - want); delta > 0.05 {
-			t.Fatalf("precise Doppler residual[%d] = %.12f m/s, reference %.12f (delta %.6g)", i, velocity.ResidualsMPerS[i], want, delta)
-		}
-	}
+	checkReferenceFloats(t, "state_covariance", velocity.StateCovariance[:], referenceField[[]referenceFloat](t, dopplerRef, "state_covariance"))
+	checkReferenceFloats(t, "residuals_m_s", velocity.ResidualsMPerS, referenceField[[]referenceFloat](t, dopplerRef, "residuals_m_s"))
 }
 
 func TestSPPDopplerErrorPayloadRemainsOwned(t *testing.T) {
@@ -294,7 +278,7 @@ func TestSPPDopplerErrorPayloadRemainsOwned(t *testing.T) {
 	if err != nil || len(detached.UsedSatelliteIDs) < 4 {
 		t.Fatalf("position solution satellites = %v, %v", detached.UsedSatelliteIDs, err)
 	}
-	result, err := SolveSPPWithDopplerVelocity(sp3, v2Fixture(), []SPPDopplerObservation{{SatelliteID: detached.UsedSatelliteIDs[0], CarrierHz: 1575420000}})
+	result, err := SolveSPPWithDopplerVelocity(sp3, v2Fixture(), []SPPDopplerObservation{{SatelliteID: detached.UsedSatelliteIDs[0], DopplerHz: 1000, CarrierHz: 1575420000}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3184,5 +3184,1773 @@
         "0x40a4f4204f3365f8"
       ]
     }
+  },
+  "api_45": {
+    "time_scales": {
+      "broadcast_query": 4,
+      "broadcast_rinex_rx": 4,
+      "sp3_gps_query": 4,
+      "sp3_gps_rinex_rx": 4,
+      "sp3_glo_query": 7,
+      "sp3_glo_rinex_rx": 7,
+      "interpolant_query": 4,
+      "artifact_query": 4,
+      "sbas_query": 4,
+      "ssr_query": 4
+    },
+    "undefined_receive_time": {
+      "epoch_index": 0,
+      "observation_scale": "UTC",
+      "target_scale": "GPST"
+    },
+    "attitude_batch": {
+      "epochs": [
+        "0xc082c00000000000",
+        "0x0000000000000000",
+        "0x4079000000000000",
+        "0x4089000000000000"
+      ],
+      "batch": [
+        {
+          "mode": 0,
+          "yaw_rad": "0x3f55dcfd45bc0695",
+          "nominal_yaw_rad": "0x3f55dcfd45bc0695",
+          "beta_rad": "0xbf1c4340da4f8000",
+          "orbit_angle_rad": "0x40087c55cae0c72c",
+          "body_x": [
+            "0x3fefd6ff7d0ed430",
+            "0x3fb79ae08fc0019a",
+            "0x3fa3b7ac67292f28"
+          ],
+          "body_y": [
+            "0xbf55bf46873a4da0",
+            "0x3fd97186447dd588",
+            "0xbfed5ccc2c80d279"
+          ],
+          "body_z": [
+            "0xbfb9942be53d68d4",
+            "0x3fed36c19b9a562b",
+            "0x3fd952edbfd3487c"
+          ],
+          "dyb": [
+            [
+              "0x3fc70a0fa6b4ff97",
+              "0xbfece1422c08f508",
+              "0xbfd90abd817129fa"
+            ],
+            [
+              "0xbf55bf46873a449c",
+              "0x3fd97186447dd58b",
+              "0xbfed5ccc2c80d277"
+            ],
+            [
+              "0x3fef7a329d8fa50d",
+              "0x3fc534f2d7eb0c60",
+              "0x3fb203169e98f9c9"
+            ]
+          ]
+        },
+        {
+          "mode": 1,
+          "yaw_rad": "0x3fd08290631cf685",
+          "nominal_yaw_rad": "0x4009000debbf93ef",
+          "beta_rad": "0xbf1c51e98f54c000",
+          "orbit_angle_rad": "0xc00914a09759723a",
+          "body_x": [
+            "0x3fee65f328dfb4bf",
+            "0x3fd11532819d15e8",
+            "0xbfc4c802b353983a"
+          ],
+          "body_y": [
+            "0xbfd00a65b943bc77",
+            "0x3fd5d0aa434a0de6",
+            "0xbfecfead0a8e0386"
+          ],
+          "body_z": [
+            "0xbfc7df9f7054a467",
+            "0x3fecd87a9c4cdba8",
+            "0x3fd901331416a8fa"
+          ],
+          "dyb": [
+            [
+              "0x3fc70d88dd61a392",
+              "0xbfece11cd6f9844c",
+              "0xbfd90a9d222a13d3"
+            ],
+            [
+              "0xbf90abf29dde5b5a",
+              "0xbfd9a1192bef2951",
+              "0x3fed514508b66193"
+            ],
+            [
+              "0xbfef78f1381192c8",
+              "0xbfc44e12343d9e27",
+              "0xbfb639903c66b37b"
+            ]
+          ]
+        },
+        {
+          "mode": 1,
+          "yaw_rad": "0x3ffa77bc63ae8228",
+          "nominal_yaw_rad": "0x40091e91a17dd48f",
+          "beta_rad": "0xbf1c488bf7968000",
+          "orbit_angle_rad": "0xc0089d4b122977b6",
+          "body_x": [
+            "0xbfb4b0b053e37da4",
+            "0x3fd82bda196d8894",
+            "0xbfed84549085315a"
+          ],
+          "body_y": [
+            "0xbfeeedd1361f2f65",
+            "0xbfd05e8277768ea5",
+            "0xbf9484709dce2990"
+          ],
+          "body_z": [
+            "0xbfcf2aa5d52bfb3f",
+            "0x3fec7a28442361b2",
+            "0x3fd8af6db7cb4e98"
+          ],
+          "dyb": [
+            [
+              "0x3fc70fd9a4da4ed8",
+              "0xbfece103f0b2c11c",
+              "0xbfd90a878ac23ddc"
+            ],
+            [
+              "0xbf5aa570fa9d4932",
+              "0xbfd979a68793dade",
+              "0x3fed5b082dabf626"
+            ],
+            [
+              "0xbfef79edd8380124",
+              "0xbfc5131e305eac9a",
+              "0xbfb2bc3e8146cb02"
+            ]
+          ]
+        },
+        {
+          "mode": 1,
+          "yaw_rad": "0x4008676a574ae358",
+          "nominal_yaw_rad": "0x4009203007a310bd",
+          "beta_rad": "0xbf1c305e8b51c000",
+          "orbit_angle_rad": "0xc00825f58be7c54b",
+          "body_x": [
+            "0xbfee672fbda3020d",
+            "0xbfce69bf766a2da4",
+            "0xbfc9dfe7050172d6"
+          ],
+          "body_y": [
+            "0xbfb638d6b7363743",
+            "0xbfdaf2514401d1af",
+            "0x3fece4625587a02b"
+          ],
+          "body_z": [
+            "0xbfd32d41e3afa51b",
+            "0x3fec03058984aa1e",
+            "0x3fd84824cccfdbe3"
+          ],
+          "dyb": [
+            [
+              "0x3fc7122abe34366b",
+              "0xbfece0eb0466b9f2",
+              "0xbfd90a71ee1a7466"
+            ],
+            [
+              "0xbf4bd68e067e4230",
+              "0xbfd97784e1e06f51",
+              "0x3fed5b80bbd8f487"
+            ],
+            [
+              "0xbfef79d4bae61fb2",
+              "0xbfc51f8adb76a4d5",
+              "0xbfb28e9b8e8c9f75"
+            ]
+          ]
+        }
+      ],
+      "batch_geometric": [
+        {
+          "mode": 0,
+          "dyb": [
+            [
+              "0x3fc70a0fa6b4ff97",
+              "0xbfece1422c08f508",
+              "0xbfd90abd817129fa"
+            ],
+            [
+              "0xbf55bf46873a449c",
+              "0x3fd97186447dd58b",
+              "0xbfed5ccc2c80d277"
+            ],
+            [
+              "0x3fef7a329d8fa50d",
+              "0x3fc534f2d7eb0c60",
+              "0x3fb203169e98f9c9"
+            ]
+          ],
+          "yaw_rad": "0x3f55dcfd45bc0695",
+          "nominal_yaw_rad": "0x3f55dcfd45bc0695",
+          "beta_rad": "0xbf1c4340da4f8000",
+          "orbit_angle_rad": "0x40087c55cae0c72c",
+          "body_x": [
+            "0x3fefd6ff7d0ed430",
+            "0x3fb79ae08fc0019a",
+            "0x3fa3b7ac67292f28"
+          ],
+          "body_y": [
+            "0xbf55bf46873a4da0",
+            "0x3fd97186447dd588",
+            "0xbfed5ccc2c80d279"
+          ],
+          "body_z": [
+            "0xbfb9942be53d68d4",
+            "0x3fed36c19b9a562b",
+            "0x3fd952edbfd3487c"
+          ]
+        },
+        {
+          "mode": 1,
+          "dyb": [
+            [
+              "0x3fc70d88dd61a392",
+              "0xbfece11cd6f9844c",
+              "0xbfd90a9d222a13d3"
+            ],
+            [
+              "0xbf90abf29dde5b5a",
+              "0xbfd9a1192bef2951",
+              "0x3fed514508b66193"
+            ],
+            [
+              "0xbfef78f1381192c8",
+              "0xbfc44e12343d9e27",
+              "0xbfb639903c66b37b"
+            ]
+          ],
+          "yaw_rad": "0x3fd08290631cf685",
+          "nominal_yaw_rad": "0x4009000debbf93ef",
+          "beta_rad": "0xbf1c51e98f54c000",
+          "orbit_angle_rad": "0xc00914a09759723a",
+          "body_x": [
+            "0x3fee65f328dfb4bf",
+            "0x3fd11532819d15e8",
+            "0xbfc4c802b353983a"
+          ],
+          "body_y": [
+            "0xbfd00a65b943bc77",
+            "0x3fd5d0aa434a0de6",
+            "0xbfecfead0a8e0386"
+          ],
+          "body_z": [
+            "0xbfc7df9f7054a467",
+            "0x3fecd87a9c4cdba8",
+            "0x3fd901331416a8fa"
+          ]
+        },
+        {
+          "mode": 1,
+          "dyb": [
+            [
+              "0x3fc70fd9a4da4ed8",
+              "0xbfece103f0b2c11c",
+              "0xbfd90a878ac23ddc"
+            ],
+            [
+              "0xbf5aa570fa9d4932",
+              "0xbfd979a68793dade",
+              "0x3fed5b082dabf626"
+            ],
+            [
+              "0xbfef79edd8380124",
+              "0xbfc5131e305eac9a",
+              "0xbfb2bc3e8146cb02"
+            ]
+          ],
+          "yaw_rad": "0x3ffa77bc63ae8228",
+          "nominal_yaw_rad": "0x40091e91a17dd48f",
+          "beta_rad": "0xbf1c488bf7968000",
+          "orbit_angle_rad": "0xc0089d4b122977b6",
+          "body_x": [
+            "0xbfb4b0b053e37da4",
+            "0x3fd82bda196d8894",
+            "0xbfed84549085315a"
+          ],
+          "body_y": [
+            "0xbfeeedd1361f2f65",
+            "0xbfd05e8277768ea5",
+            "0xbf9484709dce2990"
+          ],
+          "body_z": [
+            "0xbfcf2aa5d52bfb3f",
+            "0x3fec7a28442361b2",
+            "0x3fd8af6db7cb4e98"
+          ]
+        },
+        {
+          "mode": 1,
+          "dyb": [
+            [
+              "0x3fc7122abe34366b",
+              "0xbfece0eb0466b9f2",
+              "0xbfd90a71ee1a7466"
+            ],
+            [
+              "0xbf4bd68e067e4230",
+              "0xbfd97784e1e06f51",
+              "0x3fed5b80bbd8f487"
+            ],
+            [
+              "0xbfef79d4bae61fb2",
+              "0xbfc51f8adb76a4d5",
+              "0xbfb28e9b8e8c9f75"
+            ]
+          ],
+          "yaw_rad": "0x4008676a574ae358",
+          "nominal_yaw_rad": "0x4009203007a310bd",
+          "beta_rad": "0xbf1c305e8b51c000",
+          "orbit_angle_rad": "0xc00825f58be7c54b",
+          "body_x": [
+            "0xbfee672fbda3020d",
+            "0xbfce69bf766a2da4",
+            "0xbfc9dfe7050172d6"
+          ],
+          "body_y": [
+            "0xbfb638d6b7363743",
+            "0xbfdaf2514401d1af",
+            "0x3fece4625587a02b"
+          ],
+          "body_z": [
+            "0xbfd32d41e3afa51b",
+            "0x3fec03058984aa1e",
+            "0x3fd84824cccfdbe3"
+          ]
+        }
+      ],
+      "batch_orekit_single": [
+        {
+          "mode": 0,
+          "dyb": [
+            [
+              "0x3fc70a0fa6b4ff97",
+              "0xbfece1422c08f508",
+              "0xbfd90abd817129fa"
+            ],
+            [
+              "0xbf55bf46873a449c",
+              "0x3fd97186447dd58b",
+              "0xbfed5ccc2c80d277"
+            ],
+            [
+              "0x3fef7a329d8fa50d",
+              "0x3fc534f2d7eb0c60",
+              "0x3fb203169e98f9c9"
+            ]
+          ],
+          "yaw_rad": "0x3f55dcfd45bc0695",
+          "nominal_yaw_rad": "0x3f55dcfd45bc0695",
+          "beta_rad": "0xbf1c4340da4f8000",
+          "orbit_angle_rad": "0x40087c55cae0c72c",
+          "body_x": [
+            "0x3fefd6ff7d0ed430",
+            "0x3fb79ae08fc0019a",
+            "0x3fa3b7ac67292f28"
+          ],
+          "body_y": [
+            "0xbf55bf46873a4da0",
+            "0x3fd97186447dd588",
+            "0xbfed5ccc2c80d279"
+          ],
+          "body_z": [
+            "0xbfb9942be53d68d4",
+            "0x3fed36c19b9a562b",
+            "0x3fd952edbfd3487c"
+          ]
+        },
+        {
+          "mode": 1,
+          "dyb": [
+            [
+              "0x3fc70d88dd61a392",
+              "0xbfece11cd6f9844c",
+              "0xbfd90a9d222a13d3"
+            ],
+            [
+              "0xbf90abf29dde5b5a",
+              "0xbfd9a1192bef2951",
+              "0x3fed514508b66193"
+            ],
+            [
+              "0xbfef78f1381192c8",
+              "0xbfc44e12343d9e27",
+              "0xbfb639903c66b37b"
+            ]
+          ],
+          "yaw_rad": "0x3fd07dc66f09fd46",
+          "nominal_yaw_rad": "0x4009000debbf93ef",
+          "beta_rad": "0xbf1c51e98f54c000",
+          "orbit_angle_rad": "0xc00914a09759723a",
+          "body_x": [
+            "0x3fee668cb52e369c",
+            "0x3fd1139094326791",
+            "0xbfc4bf54ff825356"
+          ],
+          "body_y": [
+            "0xbfd005d917260d4d",
+            "0x3fd5d1f16e87ffdc",
+            "0xbfecff107aab6c8b"
+          ],
+          "body_z": [
+            "0xbfc7df9f7054a468",
+            "0x3fecd87a9c4cdba7",
+            "0x3fd901331416a900"
+          ]
+        },
+        {
+          "mode": 0,
+          "dyb": [
+            [
+              "0x3fc70fd9a4da4ed8",
+              "0xbfece103f0b2c11c",
+              "0xbfd90a878ac23ddc"
+            ],
+            [
+              "0xbf5aa570fa9d4932",
+              "0xbfd979a68793dade",
+              "0x3fed5b082dabf626"
+            ],
+            [
+              "0xbfef79edd8380124",
+              "0xbfc5131e305eac9a",
+              "0xbfb2bc3e8146cb02"
+            ]
+          ],
+          "yaw_rad": "0x40091e91a17dd48f",
+          "nominal_yaw_rad": "0x40091e91a17dd48f",
+          "beta_rad": "0xbf1c488bf7968000",
+          "orbit_angle_rad": "0xc0089d4b122977b6",
+          "body_x": [
+            "0xbfef097088b5fdf1",
+            "0xbfcc82c15f10961e",
+            "0xbfb92ea6ef66d6aa"
+          ],
+          "body_y": [
+            "0xbf5aa570fa9d54c0",
+            "0xbfd979a68793dae0",
+            "0x3fed5b082dabf628"
+          ],
+          "body_z": [
+            "0xbfcf2aa5d52bfb43",
+            "0x3fec7a28442361b4",
+            "0x3fd8af6db7cb4ea4"
+          ]
+        },
+        {
+          "mode": 0,
+          "dyb": [
+            [
+              "0x3fc7122abe34366b",
+              "0xbfece0eb0466b9f2",
+              "0xbfd90a71ee1a7466"
+            ],
+            [
+              "0xbf4bd68e067e4230",
+              "0xbfd97784e1e06f51",
+              "0x3fed5b80bbd8f487"
+            ],
+            [
+              "0xbfef79d4bae61fb2",
+              "0xbfc51f8adb76a4d5",
+              "0xbfb28e9b8e8c9f75"
+            ]
+          ],
+          "yaw_rad": "0x4009203007a310bd",
+          "nominal_yaw_rad": "0x4009203007a310bd",
+          "beta_rad": "0xbf1c305e8b51c000",
+          "orbit_angle_rad": "0xc00825f58be7c54b",
+          "body_x": [
+            "0xbfee8799c45b5dc6",
+            "0xbfd19291a3feb684",
+            "0xbfbeb6b38c512ec8"
+          ],
+          "body_y": [
+            "0xbf4bd68e067e3b00",
+            "0xbfd97784e1e06f4c",
+            "0x3fed5b80bbd8f488"
+          ],
+          "body_z": [
+            "0xbfd32d41e3afa51c",
+            "0x3fec03058984aa20",
+            "0x3fd84824cccfdbe8"
+          ]
+        }
+      ],
+      "provider_attitude": [
+        {
+          "mode": 0,
+          "yaw_rad": "0x3f55dcfd45bc0695",
+          "nominal_yaw_rad": "0x3f55dcfd45bc0695",
+          "beta_rad": "0xbf1c4340da4f8000",
+          "orbit_angle_rad": "0x40087c55cae0c72c",
+          "body_x": [
+            "0x3fefd6ff7d0ed430",
+            "0x3fb79ae08fc0019a",
+            "0x3fa3b7ac67292f28"
+          ],
+          "body_y": [
+            "0xbf55bf46873a4da0",
+            "0x3fd97186447dd588",
+            "0xbfed5ccc2c80d279"
+          ],
+          "body_z": [
+            "0xbfb9942be53d68d4",
+            "0x3fed36c19b9a562b",
+            "0x3fd952edbfd3487c"
+          ],
+          "dyb": [
+            [
+              "0x3fc70a0fa6b4ff97",
+              "0xbfece1422c08f508",
+              "0xbfd90abd817129fa"
+            ],
+            [
+              "0xbf55bf46873a449c",
+              "0x3fd97186447dd58b",
+              "0xbfed5ccc2c80d277"
+            ],
+            [
+              "0x3fef7a329d8fa50d",
+              "0x3fc534f2d7eb0c60",
+              "0x3fb203169e98f9c9"
+            ]
+          ]
+        },
+        {
+          "mode": 1,
+          "yaw_rad": "0x3fd08290631cf685",
+          "nominal_yaw_rad": "0x4009000debbf93ef",
+          "beta_rad": "0xbf1c51e98f54c000",
+          "orbit_angle_rad": "0xc00914a09759723a",
+          "body_x": [
+            "0x3fee65f328dfb4bf",
+            "0x3fd11532819d15e8",
+            "0xbfc4c802b353983a"
+          ],
+          "body_y": [
+            "0xbfd00a65b943bc77",
+            "0x3fd5d0aa434a0de6",
+            "0xbfecfead0a8e0386"
+          ],
+          "body_z": [
+            "0xbfc7df9f7054a467",
+            "0x3fecd87a9c4cdba8",
+            "0x3fd901331416a8fa"
+          ],
+          "dyb": [
+            [
+              "0x3fc70d88dd61a392",
+              "0xbfece11cd6f9844c",
+              "0xbfd90a9d222a13d3"
+            ],
+            [
+              "0xbf90abf29dde5b5a",
+              "0xbfd9a1192bef2951",
+              "0x3fed514508b66193"
+            ],
+            [
+              "0xbfef78f1381192c8",
+              "0xbfc44e12343d9e27",
+              "0xbfb639903c66b37b"
+            ]
+          ]
+        },
+        {
+          "mode": 1,
+          "yaw_rad": "0x3ffa77bc63ae8228",
+          "nominal_yaw_rad": "0x40091e91a17dd48f",
+          "beta_rad": "0xbf1c488bf7968000",
+          "orbit_angle_rad": "0xc0089d4b122977b6",
+          "body_x": [
+            "0xbfb4b0b053e37da4",
+            "0x3fd82bda196d8894",
+            "0xbfed84549085315a"
+          ],
+          "body_y": [
+            "0xbfeeedd1361f2f65",
+            "0xbfd05e8277768ea5",
+            "0xbf9484709dce2990"
+          ],
+          "body_z": [
+            "0xbfcf2aa5d52bfb3f",
+            "0x3fec7a28442361b2",
+            "0x3fd8af6db7cb4e98"
+          ],
+          "dyb": [
+            [
+              "0x3fc70fd9a4da4ed8",
+              "0xbfece103f0b2c11c",
+              "0xbfd90a878ac23ddc"
+            ],
+            [
+              "0xbf5aa570fa9d4932",
+              "0xbfd979a68793dade",
+              "0x3fed5b082dabf626"
+            ],
+            [
+              "0xbfef79edd8380124",
+              "0xbfc5131e305eac9a",
+              "0xbfb2bc3e8146cb02"
+            ]
+          ]
+        },
+        {
+          "mode": 1,
+          "yaw_rad": "0x4008676a574ae358",
+          "nominal_yaw_rad": "0x4009203007a310bd",
+          "beta_rad": "0xbf1c305e8b51c000",
+          "orbit_angle_rad": "0xc00825f58be7c54b",
+          "body_x": [
+            "0xbfee672fbda3020d",
+            "0xbfce69bf766a2da4",
+            "0xbfc9dfe7050172d6"
+          ],
+          "body_y": [
+            "0xbfb638d6b7363743",
+            "0xbfdaf2514401d1af",
+            "0x3fece4625587a02b"
+          ],
+          "body_z": [
+            "0xbfd32d41e3afa51b",
+            "0x3fec03058984aa1e",
+            "0x3fd84824cccfdbe3"
+          ],
+          "dyb": [
+            [
+              "0x3fc7122abe34366b",
+              "0xbfece0eb0466b9f2",
+              "0xbfd90a71ee1a7466"
+            ],
+            [
+              "0xbf4bd68e067e4230",
+              "0xbfd97784e1e06f51",
+              "0x3fed5b80bbd8f487"
+            ],
+            [
+              "0xbfef79d4bae61fb2",
+              "0xbfc51f8adb76a4d5",
+              "0xbfb28e9b8e8c9f75"
+            ]
+          ]
+        }
+      ],
+      "provider_evaluation": [
+        {
+          "mode": 0,
+          "dyb": [
+            [
+              "0x3fc70a0fa6b4ff97",
+              "0xbfece1422c08f508",
+              "0xbfd90abd817129fa"
+            ],
+            [
+              "0xbf55bf46873a449c",
+              "0x3fd97186447dd58b",
+              "0xbfed5ccc2c80d277"
+            ],
+            [
+              "0x3fef7a329d8fa50d",
+              "0x3fc534f2d7eb0c60",
+              "0x3fb203169e98f9c9"
+            ]
+          ],
+          "yaw_rad": "0x3f55dcfd45bc0695",
+          "nominal_yaw_rad": "0x3f55dcfd45bc0695",
+          "beta_rad": "0xbf1c4340da4f8000",
+          "orbit_angle_rad": "0x40087c55cae0c72c",
+          "body_x": [
+            "0x3fefd6ff7d0ed430",
+            "0x3fb79ae08fc0019a",
+            "0x3fa3b7ac67292f28"
+          ],
+          "body_y": [
+            "0xbf55bf46873a4da0",
+            "0x3fd97186447dd588",
+            "0xbfed5ccc2c80d279"
+          ],
+          "body_z": [
+            "0xbfb9942be53d68d4",
+            "0x3fed36c19b9a562b",
+            "0x3fd952edbfd3487c"
+          ]
+        },
+        {
+          "mode": 1,
+          "dyb": [
+            [
+              "0x3fc70d88dd61a392",
+              "0xbfece11cd6f9844c",
+              "0xbfd90a9d222a13d3"
+            ],
+            [
+              "0xbf90abf29dde5b5a",
+              "0xbfd9a1192bef2951",
+              "0x3fed514508b66193"
+            ],
+            [
+              "0xbfef78f1381192c8",
+              "0xbfc44e12343d9e27",
+              "0xbfb639903c66b37b"
+            ]
+          ],
+          "yaw_rad": "0x3fd08290631cf685",
+          "nominal_yaw_rad": "0x4009000debbf93ef",
+          "beta_rad": "0xbf1c51e98f54c000",
+          "orbit_angle_rad": "0xc00914a09759723a",
+          "body_x": [
+            "0x3fee65f328dfb4bf",
+            "0x3fd11532819d15e8",
+            "0xbfc4c802b353983a"
+          ],
+          "body_y": [
+            "0xbfd00a65b943bc77",
+            "0x3fd5d0aa434a0de6",
+            "0xbfecfead0a8e0386"
+          ],
+          "body_z": [
+            "0xbfc7df9f7054a467",
+            "0x3fecd87a9c4cdba8",
+            "0x3fd901331416a8fa"
+          ]
+        },
+        {
+          "mode": 1,
+          "dyb": [
+            [
+              "0x3fc70fd9a4da4ed8",
+              "0xbfece103f0b2c11c",
+              "0xbfd90a878ac23ddc"
+            ],
+            [
+              "0xbf5aa570fa9d4932",
+              "0xbfd979a68793dade",
+              "0x3fed5b082dabf626"
+            ],
+            [
+              "0xbfef79edd8380124",
+              "0xbfc5131e305eac9a",
+              "0xbfb2bc3e8146cb02"
+            ]
+          ],
+          "yaw_rad": "0x3ffa77bc63ae8228",
+          "nominal_yaw_rad": "0x40091e91a17dd48f",
+          "beta_rad": "0xbf1c488bf7968000",
+          "orbit_angle_rad": "0xc0089d4b122977b6",
+          "body_x": [
+            "0xbfb4b0b053e37da4",
+            "0x3fd82bda196d8894",
+            "0xbfed84549085315a"
+          ],
+          "body_y": [
+            "0xbfeeedd1361f2f65",
+            "0xbfd05e8277768ea5",
+            "0xbf9484709dce2990"
+          ],
+          "body_z": [
+            "0xbfcf2aa5d52bfb3f",
+            "0x3fec7a28442361b2",
+            "0x3fd8af6db7cb4e98"
+          ]
+        },
+        {
+          "mode": 1,
+          "dyb": [
+            [
+              "0x3fc7122abe34366b",
+              "0xbfece0eb0466b9f2",
+              "0xbfd90a71ee1a7466"
+            ],
+            [
+              "0xbf4bd68e067e4230",
+              "0xbfd97784e1e06f51",
+              "0x3fed5b80bbd8f487"
+            ],
+            [
+              "0xbfef79d4bae61fb2",
+              "0xbfc51f8adb76a4d5",
+              "0xbfb28e9b8e8c9f75"
+            ]
+          ],
+          "yaw_rad": "0x4008676a574ae358",
+          "nominal_yaw_rad": "0x4009203007a310bd",
+          "beta_rad": "0xbf1c305e8b51c000",
+          "orbit_angle_rad": "0xc00825f58be7c54b",
+          "body_x": [
+            "0xbfee672fbda3020d",
+            "0xbfce69bf766a2da4",
+            "0xbfc9dfe7050172d6"
+          ],
+          "body_y": [
+            "0xbfb638d6b7363743",
+            "0xbfdaf2514401d1af",
+            "0x3fece4625587a02b"
+          ],
+          "body_z": [
+            "0xbfd32d41e3afa51b",
+            "0x3fec03058984aa1e",
+            "0x3fd84824cccfdbe3"
+          ]
+        }
+      ],
+      "provider_attitude_batch": [
+        {
+          "mode": 0,
+          "yaw_rad": "0x3f55dcfd45bc0695",
+          "nominal_yaw_rad": "0x3f55dcfd45bc0695",
+          "beta_rad": "0xbf1c4340da4f8000",
+          "orbit_angle_rad": "0x40087c55cae0c72c",
+          "body_x": [
+            "0x3fefd6ff7d0ed430",
+            "0x3fb79ae08fc0019a",
+            "0x3fa3b7ac67292f28"
+          ],
+          "body_y": [
+            "0xbf55bf46873a4da0",
+            "0x3fd97186447dd588",
+            "0xbfed5ccc2c80d279"
+          ],
+          "body_z": [
+            "0xbfb9942be53d68d4",
+            "0x3fed36c19b9a562b",
+            "0x3fd952edbfd3487c"
+          ],
+          "dyb": [
+            [
+              "0x3fc70a0fa6b4ff97",
+              "0xbfece1422c08f508",
+              "0xbfd90abd817129fa"
+            ],
+            [
+              "0xbf55bf46873a449c",
+              "0x3fd97186447dd58b",
+              "0xbfed5ccc2c80d277"
+            ],
+            [
+              "0x3fef7a329d8fa50d",
+              "0x3fc534f2d7eb0c60",
+              "0x3fb203169e98f9c9"
+            ]
+          ]
+        },
+        {
+          "mode": 1,
+          "yaw_rad": "0x3fd08290631cf685",
+          "nominal_yaw_rad": "0x4009000debbf93ef",
+          "beta_rad": "0xbf1c51e98f54c000",
+          "orbit_angle_rad": "0xc00914a09759723a",
+          "body_x": [
+            "0x3fee65f328dfb4bf",
+            "0x3fd11532819d15e8",
+            "0xbfc4c802b353983a"
+          ],
+          "body_y": [
+            "0xbfd00a65b943bc77",
+            "0x3fd5d0aa434a0de6",
+            "0xbfecfead0a8e0386"
+          ],
+          "body_z": [
+            "0xbfc7df9f7054a467",
+            "0x3fecd87a9c4cdba8",
+            "0x3fd901331416a8fa"
+          ],
+          "dyb": [
+            [
+              "0x3fc70d88dd61a392",
+              "0xbfece11cd6f9844c",
+              "0xbfd90a9d222a13d3"
+            ],
+            [
+              "0xbf90abf29dde5b5a",
+              "0xbfd9a1192bef2951",
+              "0x3fed514508b66193"
+            ],
+            [
+              "0xbfef78f1381192c8",
+              "0xbfc44e12343d9e27",
+              "0xbfb639903c66b37b"
+            ]
+          ]
+        },
+        {
+          "mode": 1,
+          "yaw_rad": "0x3ffa77bc63ae8228",
+          "nominal_yaw_rad": "0x40091e91a17dd48f",
+          "beta_rad": "0xbf1c488bf7968000",
+          "orbit_angle_rad": "0xc0089d4b122977b6",
+          "body_x": [
+            "0xbfb4b0b053e37da4",
+            "0x3fd82bda196d8894",
+            "0xbfed84549085315a"
+          ],
+          "body_y": [
+            "0xbfeeedd1361f2f65",
+            "0xbfd05e8277768ea5",
+            "0xbf9484709dce2990"
+          ],
+          "body_z": [
+            "0xbfcf2aa5d52bfb3f",
+            "0x3fec7a28442361b2",
+            "0x3fd8af6db7cb4e98"
+          ],
+          "dyb": [
+            [
+              "0x3fc70fd9a4da4ed8",
+              "0xbfece103f0b2c11c",
+              "0xbfd90a878ac23ddc"
+            ],
+            [
+              "0xbf5aa570fa9d4932",
+              "0xbfd979a68793dade",
+              "0x3fed5b082dabf626"
+            ],
+            [
+              "0xbfef79edd8380124",
+              "0xbfc5131e305eac9a",
+              "0xbfb2bc3e8146cb02"
+            ]
+          ]
+        },
+        {
+          "mode": 1,
+          "yaw_rad": "0x4008676a574ae358",
+          "nominal_yaw_rad": "0x4009203007a310bd",
+          "beta_rad": "0xbf1c305e8b51c000",
+          "orbit_angle_rad": "0xc00825f58be7c54b",
+          "body_x": [
+            "0xbfee672fbda3020d",
+            "0xbfce69bf766a2da4",
+            "0xbfc9dfe7050172d6"
+          ],
+          "body_y": [
+            "0xbfb638d6b7363743",
+            "0xbfdaf2514401d1af",
+            "0x3fece4625587a02b"
+          ],
+          "body_z": [
+            "0xbfd32d41e3afa51b",
+            "0x3fec03058984aa1e",
+            "0x3fd84824cccfdbe3"
+          ],
+          "dyb": [
+            [
+              "0x3fc7122abe34366b",
+              "0xbfece0eb0466b9f2",
+              "0xbfd90a71ee1a7466"
+            ],
+            [
+              "0xbf4bd68e067e4230",
+              "0xbfd97784e1e06f51",
+              "0x3fed5b80bbd8f487"
+            ],
+            [
+              "0xbfef79d4bae61fb2",
+              "0xbfc51f8adb76a4d5",
+              "0xbfb28e9b8e8c9f75"
+            ]
+          ]
+        }
+      ],
+      "provider_evaluation_batch": [
+        {
+          "mode": 0,
+          "dyb": [
+            [
+              "0x3fc70a0fa6b4ff97",
+              "0xbfece1422c08f508",
+              "0xbfd90abd817129fa"
+            ],
+            [
+              "0xbf55bf46873a449c",
+              "0x3fd97186447dd58b",
+              "0xbfed5ccc2c80d277"
+            ],
+            [
+              "0x3fef7a329d8fa50d",
+              "0x3fc534f2d7eb0c60",
+              "0x3fb203169e98f9c9"
+            ]
+          ],
+          "yaw_rad": "0x3f55dcfd45bc0695",
+          "nominal_yaw_rad": "0x3f55dcfd45bc0695",
+          "beta_rad": "0xbf1c4340da4f8000",
+          "orbit_angle_rad": "0x40087c55cae0c72c",
+          "body_x": [
+            "0x3fefd6ff7d0ed430",
+            "0x3fb79ae08fc0019a",
+            "0x3fa3b7ac67292f28"
+          ],
+          "body_y": [
+            "0xbf55bf46873a4da0",
+            "0x3fd97186447dd588",
+            "0xbfed5ccc2c80d279"
+          ],
+          "body_z": [
+            "0xbfb9942be53d68d4",
+            "0x3fed36c19b9a562b",
+            "0x3fd952edbfd3487c"
+          ]
+        },
+        {
+          "mode": 1,
+          "dyb": [
+            [
+              "0x3fc70d88dd61a392",
+              "0xbfece11cd6f9844c",
+              "0xbfd90a9d222a13d3"
+            ],
+            [
+              "0xbf90abf29dde5b5a",
+              "0xbfd9a1192bef2951",
+              "0x3fed514508b66193"
+            ],
+            [
+              "0xbfef78f1381192c8",
+              "0xbfc44e12343d9e27",
+              "0xbfb639903c66b37b"
+            ]
+          ],
+          "yaw_rad": "0x3fd08290631cf685",
+          "nominal_yaw_rad": "0x4009000debbf93ef",
+          "beta_rad": "0xbf1c51e98f54c000",
+          "orbit_angle_rad": "0xc00914a09759723a",
+          "body_x": [
+            "0x3fee65f328dfb4bf",
+            "0x3fd11532819d15e8",
+            "0xbfc4c802b353983a"
+          ],
+          "body_y": [
+            "0xbfd00a65b943bc77",
+            "0x3fd5d0aa434a0de6",
+            "0xbfecfead0a8e0386"
+          ],
+          "body_z": [
+            "0xbfc7df9f7054a467",
+            "0x3fecd87a9c4cdba8",
+            "0x3fd901331416a8fa"
+          ]
+        },
+        {
+          "mode": 1,
+          "dyb": [
+            [
+              "0x3fc70fd9a4da4ed8",
+              "0xbfece103f0b2c11c",
+              "0xbfd90a878ac23ddc"
+            ],
+            [
+              "0xbf5aa570fa9d4932",
+              "0xbfd979a68793dade",
+              "0x3fed5b082dabf626"
+            ],
+            [
+              "0xbfef79edd8380124",
+              "0xbfc5131e305eac9a",
+              "0xbfb2bc3e8146cb02"
+            ]
+          ],
+          "yaw_rad": "0x3ffa77bc63ae8228",
+          "nominal_yaw_rad": "0x40091e91a17dd48f",
+          "beta_rad": "0xbf1c488bf7968000",
+          "orbit_angle_rad": "0xc0089d4b122977b6",
+          "body_x": [
+            "0xbfb4b0b053e37da4",
+            "0x3fd82bda196d8894",
+            "0xbfed84549085315a"
+          ],
+          "body_y": [
+            "0xbfeeedd1361f2f65",
+            "0xbfd05e8277768ea5",
+            "0xbf9484709dce2990"
+          ],
+          "body_z": [
+            "0xbfcf2aa5d52bfb3f",
+            "0x3fec7a28442361b2",
+            "0x3fd8af6db7cb4e98"
+          ]
+        },
+        {
+          "mode": 1,
+          "dyb": [
+            [
+              "0x3fc7122abe34366b",
+              "0xbfece0eb0466b9f2",
+              "0xbfd90a71ee1a7466"
+            ],
+            [
+              "0xbf4bd68e067e4230",
+              "0xbfd97784e1e06f51",
+              "0x3fed5b80bbd8f487"
+            ],
+            [
+              "0xbfef79d4bae61fb2",
+              "0xbfc51f8adb76a4d5",
+              "0xbfb28e9b8e8c9f75"
+            ]
+          ],
+          "yaw_rad": "0x4008676a574ae358",
+          "nominal_yaw_rad": "0x4009203007a310bd",
+          "beta_rad": "0xbf1c305e8b51c000",
+          "orbit_angle_rad": "0xc00825f58be7c54b",
+          "body_x": [
+            "0xbfee672fbda3020d",
+            "0xbfce69bf766a2da4",
+            "0xbfc9dfe7050172d6"
+          ],
+          "body_y": [
+            "0xbfb638d6b7363743",
+            "0xbfdaf2514401d1af",
+            "0x3fece4625587a02b"
+          ],
+          "body_z": [
+            "0xbfd32d41e3afa51b",
+            "0x3fec03058984aa1e",
+            "0x3fd84824cccfdbe3"
+          ]
+        }
+      ],
+      "provider_after_clear_cache": {
+        "mode": 0,
+        "yaw_rad": "0xbffa82898e3fc49c",
+        "nominal_yaw_rad": "0xbffa82898e3fc49c",
+        "beta_rad": "0x3fe0932b5c31a26c",
+        "orbit_angle_rad": "0xbfa92f9722280500",
+        "body_x": [
+          "0x3fde17608bbd5804",
+          "0xbfe6311df2ad9172",
+          "0x3fe177f14263679b"
+        ],
+        "body_y": [
+          "0xbfec2c559ab261a6",
+          "0xbfd4d1a05af81836",
+          "0x3fd61545495e180a"
+        ],
+        "body_z": [
+          "0xbfaf98f9658d5990",
+          "0xbfe4922b7892ac9f",
+          "0xbfe86ea80f5a620c"
+        ],
+        "dyb": [
+          [
+            "0x3fc70c487058db93",
+            "0xbfece0e75219b9f4",
+            "0xbfd90bddb8bdabca"
+          ],
+          [
+            "0xbfec2c559ab261a5",
+            "0xbfd4d1a05af81838",
+            "0x3fd61545495e180b"
+          ],
+          [
+            "0xbfdc138ff276f9fe",
+            "0x3fd213246216f3c1",
+            "0xbfeb4ca206b1c400"
+          ]
+        ]
+      },
+      "orekit_batch": [
+        {
+          "mode": 0,
+          "dyb": [
+            [
+              "0x3fc70a0fa6b4ff97",
+              "0xbfece1422c08f508",
+              "0xbfd90abd817129fa"
+            ],
+            [
+              "0xbf55bf46873a449c",
+              "0x3fd97186447dd58b",
+              "0xbfed5ccc2c80d277"
+            ],
+            [
+              "0x3fef7a329d8fa50d",
+              "0x3fc534f2d7eb0c60",
+              "0x3fb203169e98f9c9"
+            ]
+          ],
+          "yaw_rad": "0x3f55dcfd45bc0695",
+          "nominal_yaw_rad": "0x3f55dcfd45bc0695",
+          "beta_rad": "0xbf1c4340da4f8000",
+          "orbit_angle_rad": "0x40087c55cae0c72c",
+          "body_x": [
+            "0x3fefd6ff7d0ed430",
+            "0x3fb79ae08fc0019a",
+            "0x3fa3b7ac67292f28"
+          ],
+          "body_y": [
+            "0xbf55bf46873a4da0",
+            "0x3fd97186447dd588",
+            "0xbfed5ccc2c80d279"
+          ],
+          "body_z": [
+            "0xbfb9942be53d68d4",
+            "0x3fed36c19b9a562b",
+            "0x3fd952edbfd3487c"
+          ]
+        },
+        {
+          "mode": 1,
+          "dyb": [
+            [
+              "0x3fc70d88dd61a392",
+              "0xbfece11cd6f9844c",
+              "0xbfd90a9d222a13d3"
+            ],
+            [
+              "0xbf90abf29dde5b5a",
+              "0xbfd9a1192bef2951",
+              "0x3fed514508b66193"
+            ],
+            [
+              "0xbfef78f1381192c8",
+              "0xbfc44e12343d9e27",
+              "0xbfb639903c66b37b"
+            ]
+          ],
+          "yaw_rad": "0x3fd07dc66f09fd46",
+          "nominal_yaw_rad": "0x4009000debbf93ef",
+          "beta_rad": "0xbf1c51e98f54c000",
+          "orbit_angle_rad": "0xc00914a09759723a",
+          "body_x": [
+            "0x3fee668cb52e369c",
+            "0x3fd1139094326791",
+            "0xbfc4bf54ff825356"
+          ],
+          "body_y": [
+            "0xbfd005d917260d4d",
+            "0x3fd5d1f16e87ffdc",
+            "0xbfecff107aab6c8b"
+          ],
+          "body_z": [
+            "0xbfc7df9f7054a468",
+            "0x3fecd87a9c4cdba7",
+            "0x3fd901331416a900"
+          ]
+        },
+        {
+          "mode": 1,
+          "dyb": [
+            [
+              "0x3fc70fd9a4da4ed8",
+              "0xbfece103f0b2c11c",
+              "0xbfd90a878ac23ddc"
+            ],
+            [
+              "0xbf5aa570fa9d4932",
+              "0xbfd979a68793dade",
+              "0x3fed5b082dabf626"
+            ],
+            [
+              "0xbfef79edd8380124",
+              "0xbfc5131e305eac9a",
+              "0xbfb2bc3e8146cb02"
+            ]
+          ],
+          "yaw_rad": "0x3ffa72a43775e7aa",
+          "nominal_yaw_rad": "0x40091e91a17dd48f",
+          "beta_rad": "0xbf1c488bf7968000",
+          "orbit_angle_rad": "0xc0089d4b122977b6",
+          "body_x": [
+            "0xbfb461e6ec0a3240",
+            "0x3fd8310f2374ace6",
+            "0xbfed841ece6a47a8"
+          ],
+          "body_y": [
+            "0xbfeeeea273eba86d",
+            "0xbfd056cf6a7029ec",
+            "0xbf95b12dde857890"
+          ],
+          "body_z": [
+            "0xbfcf2aa5d52bfb3a",
+            "0x3fec7a28442361b4",
+            "0x3fd8af6db7cb4e98"
+          ]
+        },
+        {
+          "mode": 1,
+          "dyb": [
+            [
+              "0x3fc7122abe34366b",
+              "0xbfece0eb0466b9f2",
+              "0xbfd90a71ee1a7466"
+            ],
+            [
+              "0xbf4bd68e067e4230",
+              "0xbfd97784e1e06f51",
+              "0x3fed5b80bbd8f487"
+            ],
+            [
+              "0xbfef79d4bae61fb2",
+              "0xbfc51f8adb76a4d5",
+              "0xbfb28e9b8e8c9f75"
+            ]
+          ],
+          "yaw_rad": "0x4008020a6489917f",
+          "nominal_yaw_rad": "0x4009203007a310bd",
+          "beta_rad": "0xbf1c305e8b51c000",
+          "orbit_angle_rad": "0xc00825f58be7c54b",
+          "body_x": [
+            "0xbfee3a77e80471ed",
+            "0xbfcbb590a9128a06",
+            "0xbfcf8fa86b3f037e"
+          ],
+          "body_y": [
+            "0xbfc11d5bdac21fd8",
+            "0xbfdbaa7bff4603be",
+            "0x3fec89636a04d948"
+          ],
+          "body_z": [
+            "0xbfd32d41e3afa51d",
+            "0x3fec03058984aa20",
+            "0x3fd84824cccfdbf0"
+          ]
+        }
+      ]
+    },
+    "orbit_fit_v2": {
+      "default_estimator": 0,
+      "default_trust_region_solve": 0,
+      "options_default": {
+        "estimator": 0,
+        "linear_solve": 1,
+        "abs_tol": "0x3e112e0be826d695",
+        "rel_tol": "0x3d719799812dea11",
+        "solver_gtol": "0x3d719799812dea11",
+        "solver_ftol": "0x3d719799812dea11",
+        "solver_xtol": "0x3d719799812dea11",
+        "solver_max_nfev": 500,
+        "min_ledger_samples": 3,
+        "has_explicit_method": false,
+        "explicit_method": 3
+      },
+      "options_trust_region_lu": {
+        "estimator": 2,
+        "linear_solve": 0,
+        "abs_tol": "0x3e112e0be826d695",
+        "rel_tol": "0x3d719799812dea11",
+        "solver_gtol": "0x3d719799812dea11",
+        "solver_ftol": "0x3d719799812dea11",
+        "solver_xtol": "0x3d719799812dea11",
+        "solver_max_nfev": 500,
+        "min_ledger_samples": 3,
+        "has_explicit_method": false,
+        "explicit_method": 3
+      },
+      "options_trust_region_gaussian": {
+        "estimator": 2,
+        "linear_solve": 1,
+        "abs_tol": "0x3e112e0be826d695",
+        "rel_tol": "0x3d719799812dea11",
+        "solver_gtol": "0x3d719799812dea11",
+        "solver_ftol": "0x3d719799812dea11",
+        "solver_xtol": "0x3d719799812dea11",
+        "solver_max_nfev": 500,
+        "min_ledger_samples": 3,
+        "has_explicit_method": false,
+        "explicit_method": 3
+      },
+      "sp3_g08_normalized_qr": {
+        "fits": [
+          {
+            "satellite": "G08",
+            "epoch_tdb_s": "0x41c3429f8d9796f8",
+            "position_km": [
+              "0x40d998951b60bbc6",
+              "0xc0a78c07be3ecb77",
+              "0xc0957c851e73583c"
+            ],
+            "velocity_km_s": [
+              "0x3fdac379299f4597",
+              "0x40016383e845edae",
+              "0x4009a318e2336a19"
+            ],
+            "seed_rms_3d_m": "0x403c283664d29aac",
+            "fit_rms_3d_m": "0x4017080475df0846",
+            "iterations": 3
+          }
+        ]
+      },
+      "sp3_g08_trust_region_lu": {
+        "fits": [
+          {
+            "satellite": "G08",
+            "epoch_tdb_s": "0x41c3429f8d9796f8",
+            "position_km": [
+              "0x40d998951b614406",
+              "0xc0a78c07be3c402a",
+              "0xc0957c851e6d0630"
+            ],
+            "velocity_km_s": [
+              "0x3fdac3792997e8ac",
+              "0x40016383e84597eb",
+              "0x4009a318e232f99d"
+            ],
+            "seed_rms_3d_m": "0x4064cd2d2cb25e5f",
+            "fit_rms_3d_m": "0x401708046aa9e80a",
+            "iterations": 4
+          }
+        ]
+      },
+      "sp3_g08_trust_region_gaussian": {
+        "fits": [
+          {
+            "satellite": "G08",
+            "epoch_tdb_s": "0x41c3429f8d9796f8",
+            "position_km": [
+              "0x40d998951b614406",
+              "0xc0a78c07be3c402a",
+              "0xc0957c851e6d0630"
+            ],
+            "velocity_km_s": [
+              "0x3fdac3792997e8ac",
+              "0x40016383e84597eb",
+              "0x4009a318e232f99d"
+            ],
+            "seed_rms_3d_m": "0x4064cd2d2cb25e5f",
+            "fit_rms_3d_m": "0x401708046aa9e80a",
+            "iterations": 4
+          }
+        ]
+      },
+      "sp3_ecef_g08_normalized_qr": {
+        "fits": [
+          {
+            "satellite": "G08",
+            "epoch_tdb_s": "0x41c3429f8d9796f8",
+            "position_km": [
+              "0x40d998951b60c02a",
+              "0xc0a78c07be3d79b4",
+              "0xc0957c851e734d22"
+            ],
+            "velocity_km_s": [
+              "0x3fdac379299f1d57",
+              "0x40016383e845ca8b",
+              "0x4009a318e23366f4"
+            ],
+            "seed_rms_3d_m": "0x403c2343908175b8",
+            "fit_rms_3d_m": "0x40170807841d53f5",
+            "iterations": 3
+          }
+        ]
+      },
+      "sp3_ecef_g08_trust_region_lu": {
+        "fits": [
+          {
+            "satellite": "G08",
+            "epoch_tdb_s": "0x41c3429f8d9796f8",
+            "position_km": [
+              "0x40d998951b60bfc6",
+              "0xc0a78c07be3d792b",
+              "0xc0957c851e7342ed"
+            ],
+            "velocity_km_s": [
+              "0x3fdac379299fd581",
+              "0x40016383e845c714",
+              "0x4009a318e2336385"
+            ],
+            "seed_rms_3d_m": "0x4064cd2d2e7673c6",
+            "fit_rms_3d_m": "0x401708077912ff6d",
+            "iterations": 5
+          }
+        ]
+      },
+      "sp3_ecef_selected_normalized_qr": {
+        "fits": [
+          {
+            "satellite": "G08",
+            "epoch_tdb_s": "0x41c3429f8d9796f8",
+            "position_km": [
+              "0x40d998951b60c02a",
+              "0xc0a78c07be3d79b4",
+              "0xc0957c851e734d22"
+            ],
+            "velocity_km_s": [
+              "0x3fdac379299f1d57",
+              "0x40016383e845ca8b",
+              "0x4009a318e23366f4"
+            ],
+            "seed_rms_3d_m": "0x403c2343908175b8",
+            "fit_rms_3d_m": "0x40170807841d53f5",
+            "iterations": 3
+          },
+          {
+            "satellite": "G10",
+            "epoch_tdb_s": "0x41c3429f8d9796f8",
+            "position_km": [
+              "0xc0712c841bb8b29b",
+              "0x40d60c67ae2bf92d",
+              "0xc0cb83a87c507563"
+            ],
+            "velocity_km_s": [
+              "0xc004d150aedc244c",
+              "0x3ff821926c0399dc",
+              "0x40036f2239e10b48"
+            ],
+            "seed_rms_3d_m": "0x40397df77f343eae",
+            "fit_rms_3d_m": "0x401018f1fb4decfa",
+            "iterations": 3
+          }
+        ]
+      },
+      "sp3_ecef_all_normalized_qr": {
+        "fits": [
+          {
+            "satellite": "G08",
+            "epoch_tdb_s": "0x41c3429f8d9796f8",
+            "position_km": [
+              "0x40d998951b60c02a",
+              "0xc0a78c07be3d79b4",
+              "0xc0957c851e734d22"
+            ],
+            "velocity_km_s": [
+              "0x3fdac379299f1d57",
+              "0x40016383e845ca8b",
+              "0x4009a318e23366f4"
+            ],
+            "seed_rms_3d_m": "0x403c2343908175b8",
+            "fit_rms_3d_m": "0x40170807841d53f5",
+            "iterations": 3
+          },
+          {
+            "satellite": "G10",
+            "epoch_tdb_s": "0x41c3429f8d9796f8",
+            "position_km": [
+              "0xc0712c841bb8b29b",
+              "0x40d60c67ae2bf92d",
+              "0xc0cb83a87c507563"
+            ],
+            "velocity_km_s": [
+              "0xc004d150aedc244c",
+              "0x3ff821926c0399dc",
+              "0x40036f2239e10b48"
+            ],
+            "seed_rms_3d_m": "0x40397df77f343eae",
+            "fit_rms_3d_m": "0x401018f1fb4decfa",
+            "iterations": 3
+          },
+          {
+            "satellite": "G16",
+            "epoch_tdb_s": "0x41c3429f8d9796f8",
+            "position_km": [
+              "0x40cda528c74db89d",
+              "0x40a5db60343b1299",
+              "0x40d4d5a5dfdbab8b"
+            ],
+            "velocity_km_s": [
+              "0xbff95841bbc063f3",
+              "0x400c03a32fa97f85",
+              "0x3fe6871d89786889"
+            ],
+            "seed_rms_3d_m": "0x4041bdd71ade31fc",
+            "fit_rms_3d_m": "0x4018487f021217e8",
+            "iterations": 3
+          },
+          {
+            "satellite": "G18",
+            "epoch_tdb_s": "0x41c3429f8d9796f8",
+            "position_km": [
+              "0xc085763a7a4c5b42",
+              "0x40d42072633fd0f7",
+              "0x40d059e1526c16ec"
+            ],
+            "velocity_km_s": [
+              "0xc0063e1be0f99eff",
+              "0xbffc2005b975173f",
+              "0x40005d75fc1519a9"
+            ],
+            "seed_rms_3d_m": "0x4032160276f251ac",
+            "fit_rms_3d_m": "0x400a5b6f80aede25",
+            "iterations": 3
+          },
+          {
+            "satellite": "G20",
+            "epoch_tdb_s": "0x41c3429f8d9796f8",
+            "position_km": [
+              "0xc0b8c8092bc36445",
+              "0x40d9267f1f0c86aa",
+              "0xc0a7565964edde54"
+            ],
+            "velocity_km_s": [
+              "0xc00281aec2241258",
+              "0xbfcc25ca93283030",
+              "0x40089b54e48c5e7d"
+            ],
+            "seed_rms_3d_m": "0x40403983002d18ba",
+            "fit_rms_3d_m": "0x4012541ba799a133",
+            "iterations": 3
+          },
+          {
+            "satellite": "G21",
+            "epoch_tdb_s": "0x41c3429f8d9796f8",
+            "position_km": [
+              "0x40c2ffa97f76dc0e",
+              "0x40d69ab796e6e6a8",
+              "0x40c19335e997b96d"
+            ],
+            "velocity_km_s": [
+              "0xc0045ffac509bf89",
+              "0x3fa8a6c5e01163d3",
+              "0x40073086bf18e8e4"
+            ],
+            "seed_rms_3d_m": "0x4024478dacdec2a8",
+            "fit_rms_3d_m": "0x3ff2fdf9d24de098",
+            "iterations": 2
+          },
+          {
+            "satellite": "G26",
+            "epoch_tdb_s": "0x41c3429f8d9796f8",
+            "position_km": [
+              "0x40c16f792d3d85c4",
+              "0x40cda6e384a7c49b",
+              "0x40d3710cfaf04508"
+            ],
+            "velocity_km_s": [
+              "0xc0020f52de58131f",
+              "0x40074d52296a7e58",
+              "0xbff2f4a3380cfa79"
+            ],
+            "seed_rms_3d_m": "0x4046f7626b421a13",
+            "fit_rms_3d_m": "0x4018ad4c0a29f6e2",
+            "iterations": 3
+          },
+          {
+            "satellite": "G27",
+            "epoch_tdb_s": "0x41c3429f8d9796f8",
+            "position_km": [
+              "0x40d7db1b36d364e3",
+              "0x40b127efa1b8195c",
+              "0x40c13d55073e1a8b"
+            ],
+            "velocity_km_s": [
+              "0xbff739e8327bf0ce",
+              "0x4000bef09464b544",
+              "0x4007afde43587457"
+            ],
+            "seed_rms_3d_m": "0x40382a6770b046df",
+            "fit_rms_3d_m": "0x4013c8cccb847075",
+            "iterations": 3
+          }
+        ]
+      },
+      "samples_g08_trust_region_gaussian": {
+        "fits": [
+          {
+            "satellite": "G08",
+            "epoch_tdb_s": "0x41c3429f8d9796f8",
+            "position_km": [
+              "0x40d998951b614406",
+              "0xc0a78c07be3c402a",
+              "0xc0957c851e6d0630"
+            ],
+            "velocity_km_s": [
+              "0x3fdac3792997e8ac",
+              "0x40016383e84597eb",
+              "0x4009a318e232f99d"
+            ],
+            "seed_rms_3d_m": "0x4064cd2d2cb25e5f",
+            "fit_rms_3d_m": "0x401708046aa9e80a",
+            "iterations": 4
+          }
+        ]
+      }
+    },
+    "split_epoch_velocity": {
+      "broadcast_iode": 58,
+      "broadcast_selected": [
+        "0xc0774abc5b900000",
+        "0xc0a5c077f0f44000",
+        "0x407b9440fce00000"
+      ],
+      "broadcast_record_no_iode": [
+        "0xc0774abc5b900000",
+        "0xc0a5c077f0f44000",
+        "0x407b9440fce00000"
+      ],
+      "broadcast_record_with_iode": [
+        "0xc0774abc5b900000",
+        "0xc0a5c077f0f44000",
+        "0x407b9440fce00000"
+      ],
+      "sp3_base_s": "0x41c342aa00000000",
+      "sp3_selected": [
+        "0x407bb27f63900000",
+        "0x409c76469d0c0000",
+        "0x40a2a76433838000"
+      ],
+      "interpolant_selected": [
+        "0x407bb27f63900000",
+        "0x409c76469d0c0000",
+        "0x40a2a76433838000"
+      ],
+      "samples_selected": [
+        "0x407bb27f63900000",
+        "0x409c76469d0c0000",
+        "0x40a2a76433838000"
+      ],
+      "artifact_selected": [
+        "0x407bb27f63900000",
+        "0x409c76469d0c0000",
+        "0x40a2a76433838000"
+      ],
+      "sbas_selected": [
+        "0xc0774abc5b900000",
+        "0xc0a5c077f0f44000",
+        "0x407b9440fce00000"
+      ],
+      "ssr_selected": [
+        "0xc0774abc5b900000",
+        "0xc0a5c077f0f44000",
+        "0x407b9440fce00000"
+      ]
+    },
+    "spp_doppler_sp3": {
+      "velocity_m_s": [
+        "0x4077627f61324d02",
+        "0x4076538078b0ed2d",
+        "0x40897f6d1170ea2b"
+      ],
+      "clock_drift_s_s": "0x3ebca80ea3851bb7",
+      "speed_m_s": "0x408e30bfe1cc0cb8",
+      "state_covariance": [
+        "0x400282c89c5108e2",
+        "0xbfd305d09e80b2b3",
+        "0x3ff3772781449373",
+        "0x3e3a581d32c669bf",
+        "0xbfd305d09e80b2b3",
+        "0x3fe06bf7fbb18c53",
+        "0x3f9d0f78158c4e04",
+        "0xbdfb30d8fb1b8f2c",
+        "0x3ff3772781449373",
+        "0x3f9d0f78158c4e04",
+        "0x400041818fb5b997",
+        "0x3e37ad059b66346b",
+        "0x3e3a581d32c669bf",
+        "0xbdfb30d8fb1b8f2c",
+        "0x3e37ad059b66346b",
+        "0x3c78b3df837c7e38"
+      ],
+      "residuals_m_s": [
+        "0xc05120f8a4d6d2d4",
+        "0x407060bf81e50ca7",
+        "0x40524224b07c6cfc",
+        "0xc07221a564959e23",
+        "0x4071bf4d756e81a7",
+        "0x40502e3e3d31e404",
+        "0xc081a3ff90b7c2ec",
+        "0x406deb79f8f76c3a"
+      ]
+    },
+    "static_reference_geodetic": [
+      "0x3feefe52e38eb221",
+      "0x3fc2e489519b51f0",
+      "0x404dbcfd7d5fd27c"
+    ]
   }
 }

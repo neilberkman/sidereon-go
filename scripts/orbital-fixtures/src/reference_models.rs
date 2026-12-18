@@ -1676,6 +1676,558 @@ fn default_models_section(fixtures: &Path) -> Value {
     })
 }
 
+fn time_scale_c_code(scale: TimeScale) -> u32 {
+    match scale {
+        TimeScale::Utc => 0,
+        TimeScale::Tai => 1,
+        TimeScale::Tt => 2,
+        TimeScale::Tdb => 3,
+        TimeScale::Gpst => 4,
+        TimeScale::Gst => 5,
+        TimeScale::Bdt => 6,
+        TimeScale::Glonasst => 7,
+        TimeScale::Qzsst => 8,
+        TimeScale::Tcg => 9,
+        TimeScale::Tcb => 10,
+    }
+}
+
+fn api_45_section(fixtures: &Path) -> Value {
+    use sidereon_core::astro::attitude::gnss::{
+        gnss_attitude_batch, gnss_attitude_batch_with_turn_timing, GnssAttitude,
+        GnssAttitudeEvaluation, GnssAttitudeProvider, GnssBlock,
+    };
+    use sidereon_core::astro::frames::TdbEarthOrientationProvider;
+    use sidereon_core::astro::math::least_squares::TrustRegionSolve;
+    use sidereon_core::astro::time::ExactEpoch;
+    use sidereon_core::ephemeris::{
+        fit_all_sp3_ecef_precise_orbits, fit_precise_ephemeris_sample_orbit,
+        fit_sp3_ecef_precise_orbit, fit_sp3_ecef_precise_orbits, fit_sp3_precise_orbit,
+        MmapPreciseEphemerisInterpolant, OrbitFitOptions, OrbitFitReport,
+        PreciseEphemerisInterpolant, PreciseEphemerisSamples,
+    };
+    use sidereon_core::observables::ObservableEphemerisSource;
+    use sidereon_core::orbit_determination::OrbitFitEstimator;
+    use sidereon_core::positioning::{
+        spp_inputs_from_rinex_obs, EphemerisSource, RinexSppAssemblySource, RinexSppError,
+        RinexSppOptions,
+    };
+    use sidereon_core::sbas::{
+        IssueAwareBroadcast, SbasCorrectedEphemeris, SbasCorrectionStore, SbasSolveMode,
+    };
+    use sidereon_core::ssr::{
+        MissingCorrectionAction, RegionalPolicy, SsrCorrectedEphemeris, SsrCorrectionSizePolicy,
+        SsrCorrectionStore, SsrFallbackPolicy,
+    };
+    use sidereon_core::staleness::StalenessPolicy;
+
+    let nav = BroadcastEphemeris::from_nav(
+        &std::fs::read_to_string(fixtures.join("nav/ESBC00DNK_R_20201770000_01D_MN.rnx")).unwrap(),
+    )
+    .unwrap();
+    let sp3_bytes = std::fs::read(fixtures.join("trimmed.sp3")).unwrap();
+    let sp3 = Sp3::parse(&sp3_bytes).unwrap();
+    let sp3_text = std::str::from_utf8(&sp3_bytes).unwrap();
+    let glo_sp3_text = sp3_text.replacen(" GPS ", " GLO ", 1);
+    assert_ne!(glo_sp3_text, sp3_text);
+    let glo_sp3 = Sp3::parse(glo_sp3_text.as_bytes()).unwrap();
+    let interpolant = PreciseEphemerisInterpolant::from_sp3(&sp3);
+    let samples = PreciseEphemerisSamples::from_samples(sp3.precise_ephemeris_samples()).unwrap();
+    let artifact_bytes = sp3.precise_interpolant_store_bytes().unwrap();
+    let artifact = MmapPreciseEphemerisInterpolant::from_vec(artifact_bytes).unwrap();
+    let sbas_store = SbasCorrectionStore::new();
+    let geo_s35: GnssSatelliteId = "S35".parse().unwrap();
+    let sbas_source =
+        SbasCorrectedEphemeris::new(&nav, &sbas_store, geo_s35).with_mode(SbasSolveMode::MixedAugmentation);
+    let ssr_store = SsrCorrectionStore::new();
+    let ssr_source = SsrCorrectedEphemeris::new(&nav, &ssr_store)
+        .with_staleness(StalenessPolicy::seconds(600.0))
+        .with_fallback(SsrFallbackPolicy {
+            on_missing_correction: MissingCorrectionAction::FallBackToBroadcast,
+            regional: RegionalPolicy::DeclineRegional,
+        })
+        .with_correction_size_policy(SsrCorrectionSizePolicy::Strict);
+
+    let time_scales = json!({
+        "broadcast_query": EphemerisSource::query_time_scale(&nav).map(time_scale_c_code),
+        "broadcast_rinex_rx": RinexSppAssemblySource::rinex_spp_receive_time_scale(&nav).map(time_scale_c_code),
+        "sp3_gps_query": EphemerisSource::query_time_scale(&sp3).map(time_scale_c_code),
+        "sp3_gps_rinex_rx": RinexSppAssemblySource::rinex_spp_receive_time_scale(&sp3).map(time_scale_c_code),
+        "sp3_glo_query": EphemerisSource::query_time_scale(&glo_sp3).map(time_scale_c_code),
+        "sp3_glo_rinex_rx": RinexSppAssemblySource::rinex_spp_receive_time_scale(&glo_sp3).map(time_scale_c_code),
+        "interpolant_query": EphemerisSource::query_time_scale(&interpolant).map(time_scale_c_code),
+        "artifact_query": EphemerisSource::query_time_scale(&artifact).map(time_scale_c_code),
+        "sbas_query": EphemerisSource::query_time_scale(&sbas_source).map(time_scale_c_code),
+        "ssr_query": EphemerisSource::query_time_scale(&ssr_source).map(time_scale_c_code),
+    });
+
+    // UndefinedReceiveTime end-to-end from a pre-1960 UTC RINEX observation file.
+    let obs_source = std::fs::read_to_string(
+        fixtures.join("obs/ESBC00DNK_R_20201770000_01D_30S_MO_trim.rnx"),
+    )
+    .unwrap();
+    let mut mutated = String::with_capacity(obs_source.len());
+    let mut changed_header = false;
+    let mut changed_epoch = false;
+    for line in obs_source.lines() {
+        if line.contains("TIME OF FIRST OBS") {
+            let updated = line.replacen("GPS", "UTC", 1);
+            assert_ne!(updated, line);
+            mutated.push_str(&updated);
+            changed_header = true;
+        } else if !changed_epoch && line.starts_with("> 2020 ") {
+            mutated.push_str(&line.replacen("> 2020 ", "> 1959 ", 1));
+            changed_epoch = true;
+        } else {
+            mutated.push_str(line);
+        }
+        mutated.push('\n');
+    }
+    assert!(changed_header && changed_epoch);
+    let pre1960_obs = RinexObs::parse(&mutated).unwrap();
+    let pre1960_opts = RinexSppOptions::default_for(&pre1960_obs).unwrap();
+    let undefined_receive_time =
+        match spp_inputs_from_rinex_obs(&pre1960_obs, &nav, &pre1960_opts).unwrap_err() {
+            RinexSppError::UndefinedReceiveTime {
+                epoch_index,
+                observation_scale,
+                target_scale,
+            } => json!({
+                "epoch_index": epoch_index,
+                "observation_scale": observation_scale.abbrev(),
+                "target_scale": target_scale.abbrev(),
+            }),
+            other => panic!("expected UndefinedReceiveTime, got {other:?}"),
+        };
+
+    // GNSS attitude batch APIs and geometric provider.
+    let gravity = ZonalHarmonics::earth();
+    let turn_orbit = EcksteinHechlerPropagator::from_mean_elements(
+        0.0,
+        CircularElements {
+            a_km: 26560.0,
+            ex: 0.0,
+            ey: 0.0,
+            i_rad: 0.409,
+            raan_rad: 0.0,
+            mean_latitude_argument_rad: 4.9,
+        },
+        &gravity,
+    )
+    .unwrap();
+    let second_orbit = EcksteinHechlerPropagator::from_mean_elements(
+        0.0,
+        CircularElements {
+            a_km: 26560.0,
+            ex: 0.0,
+            ey: 0.0,
+            i_rad: 0.96,
+            raan_rad: 0.5,
+            mean_latitude_argument_rad: 1.2,
+        },
+        &gravity,
+    )
+    .unwrap();
+    let traj = OrbitAttitudeTrajectory::from_eckstein_hechler(&turn_orbit);
+    let second_traj = OrbitAttitudeTrajectory::from_eckstein_hechler(&second_orbit);
+    let gps_iir = GnssAttitudeLaw::for_block(GnssBlock::GpsIIR, None).unwrap();
+    let seq_epochs = [-600.0, 0.0, 400.0, 800.0];
+
+    let format_attitude = |a: GnssAttitude| {
+        json!({
+            "mode": a.mode as u32,
+            "yaw_rad": hex(a.yaw_rad),
+            "nominal_yaw_rad": hex(a.nominal_yaw_rad),
+            "beta_rad": hex(a.beta_rad),
+            "orbit_angle_rad": hex(a.orbit_angle_rad),
+            "body_x": hexes(&a.body_x),
+            "body_y": hexes(&a.body_y),
+            "body_z": hexes(&a.body_z),
+            "dyb": a.dyb.map(|axes| [hexes(&axes.d), hexes(&axes.y), hexes(&axes.b)]),
+        })
+    };
+    let format_eval = |e: GnssAttitudeEvaluation| {
+        json!({
+            "mode": e.mode as u32,
+            "dyb": e.dyb.map(|axes| [hexes(&axes.d), hexes(&axes.y), hexes(&axes.b)]),
+            "yaw_rad": hex(e.yaw_rad),
+            "nominal_yaw_rad": e.nominal_yaw_rad.map(hex),
+            "beta_rad": hex(e.beta_rad),
+            "orbit_angle_rad": e.orbit_angle_rad.map(hex),
+            "body_x": hexes(&e.body_x),
+            "body_y": hexes(&e.body_y),
+            "body_z": hexes(&e.body_z),
+        })
+    };
+
+    let batch_attitudes: Vec<Value> = gnss_attitude_batch(&gps_iir, &traj, &seq_epochs)
+        .unwrap()
+        .into_iter()
+        .map(format_attitude)
+        .collect();
+    let batch_geo: Vec<Value> = gnss_attitude_batch_with_turn_timing(
+        &gps_iir,
+        &traj,
+        &seq_epochs,
+        TurnTiming::Geometric,
+    )
+    .unwrap()
+    .into_iter()
+    .map(format_eval)
+    .collect();
+    let batch_orekit_single: Vec<Value> = gnss_attitude_batch_with_turn_timing(
+        &gps_iir,
+        &traj,
+        &seq_epochs,
+        TurnTiming::OrekitSingleEpoch,
+    )
+    .unwrap()
+    .into_iter()
+    .map(format_eval)
+    .collect();
+    let mut geo_provider = GnssAttitudeProvider::new(gps_iir);
+    let provider_single: Vec<Value> = seq_epochs
+        .iter()
+        .map(|&t| format_attitude(geo_provider.attitude(&traj, t).unwrap()))
+        .collect();
+    let provider_eval_single: Vec<Value> = seq_epochs
+        .iter()
+        .map(|&t| format_eval(geo_provider.evaluation(&traj, t).unwrap()))
+        .collect();
+    geo_provider.clear_cache();
+    let provider_after_clear = format_attitude(geo_provider.attitude(&second_traj, 0.0).unwrap());
+    let mut geo_provider_batch = GnssAttitudeProvider::new(gps_iir);
+    let provider_att_batch: Vec<Value> = geo_provider_batch
+        .attitude_batch(&traj, &seq_epochs)
+        .unwrap()
+        .into_iter()
+        .map(format_attitude)
+        .collect();
+    let provider_eval_batch: Vec<Value> = geo_provider_batch
+        .evaluation_batch(&traj, &seq_epochs)
+        .unwrap()
+        .into_iter()
+        .map(format_eval)
+        .collect();
+    let mut orekit_provider = OrekitGnssAttitudeProvider::new(gps_iir);
+    let orekit_batch: Vec<Value> = orekit_provider
+        .attitude_batch(&traj, &seq_epochs)
+        .unwrap()
+        .into_iter()
+        .map(format_eval)
+        .collect();
+
+    let attitude_batch = json!({
+        "epochs": hexes(&seq_epochs),
+        "batch": batch_attitudes,
+        "batch_geometric": batch_geo,
+        "batch_orekit_single": batch_orekit_single,
+        "provider_attitude": provider_single,
+        "provider_evaluation": provider_eval_single,
+        "provider_attitude_batch": provider_att_batch,
+        "provider_evaluation_batch": provider_eval_batch,
+        "provider_after_clear_cache": provider_after_clear,
+        "orekit_batch": orekit_batch,
+    });
+
+    // Orbit-fit estimator and trust-region solver selection (OrbitFitOptionsV2).
+    let estimator_code = |e: OrbitFitEstimator| match e {
+        OrbitFitEstimator::Auto => 0u32,
+        OrbitFitEstimator::NormalizedQr => 1u32,
+        OrbitFitEstimator::TrustRegion => 2u32,
+        _ => unreachable!(),
+    };
+    let tr_solve_code = |s: TrustRegionSolve| match s {
+        TrustRegionSolve::NalgebraLu => 0u32,
+        TrustRegionSolve::OwnedGaussianFirstTie => 1u32,
+    };
+    let format_fit_opts = |o: &OrbitFitOptions| {
+        let (has_explicit_method, explicit_method) = match o.integrator_options.method {
+            None | Some(IntegrationMethod::Automatic) => (false, 3u32),
+            Some(IntegrationMethod::RungeKutta4) => (true, 0u32),
+            Some(IntegrationMethod::DormandPrince54) => (true, 1u32),
+            Some(IntegrationMethod::DormandPrince853) => (true, 2u32),
+            Some(_) => unreachable!(),
+        };
+        json!({
+            "estimator": estimator_code(o.estimator),
+            "linear_solve": tr_solve_code(o.linear_solve),
+            "abs_tol": hex(o.integrator_options.abs_tol),
+            "rel_tol": hex(o.integrator_options.rel_tol),
+            "solver_gtol": hex(o.solver_options.gtol),
+            "solver_ftol": hex(o.solver_options.ftol),
+            "solver_xtol": hex(o.solver_options.xtol),
+            "solver_max_nfev": o.solver_options.max_nfev,
+            "min_ledger_samples": o.min_ledger_samples,
+            "has_explicit_method": has_explicit_method,
+            "explicit_method": explicit_method,
+        })
+    };
+    let format_report = |report: &OrbitFitReport| {
+        let fits: Vec<Value> = report
+            .fits
+            .values()
+            .map(|fit| {
+                json!({
+                    "satellite": fit.satellite.to_string(),
+                    "epoch_tdb_s": hex(fit.initial_state.epoch_tdb_seconds),
+                    "position_km": hexes(&fit.initial_state.position_array()),
+                    "velocity_km_s": hexes(&fit.initial_state.velocity_array()),
+                    "seed_rms_3d_m": hex(fit.seed_rms_3d_m),
+                    "fit_rms_3d_m": hex(fit.fit_rms_3d_m),
+                    "iterations": fit.iterations,
+                })
+            })
+            .collect();
+        json!({"fits": fits})
+    };
+
+    let opts_default = OrbitFitOptions::default();
+    let mut opts_nqr = OrbitFitOptions::default();
+    opts_nqr.estimator = OrbitFitEstimator::NormalizedQr;
+    let opts_tr_lu = OrbitFitOptions::trust_region(TrustRegionSolve::NalgebraLu);
+    let opts_tr_gauss = OrbitFitOptions::trust_region(TrustRegionSolve::OwnedGaussianFirstTie);
+
+    let g08: GnssSatelliteId = "G08".parse().unwrap();
+    let g10: GnssSatelliteId = "G10".parse().unwrap();
+    let orientation = TdbEarthOrientationProvider::new();
+    let sp3_samples = sp3.precise_ephemeris_samples();
+
+    let orbit_fit_v2 = json!({
+        "default_estimator": estimator_code(OrbitFitEstimator::default()),
+        "default_trust_region_solve": tr_solve_code(TrustRegionSolve::default()),
+        "options_default": format_fit_opts(&opts_default),
+        "options_trust_region_lu": format_fit_opts(&opts_tr_lu),
+        "options_trust_region_gaussian": format_fit_opts(&opts_tr_gauss),
+        "sp3_g08_normalized_qr": format_report(&fit_sp3_precise_orbit(&sp3, g08, &opts_nqr).unwrap()),
+        "sp3_g08_trust_region_lu": format_report(&fit_sp3_precise_orbit(&sp3, g08, &opts_tr_lu).unwrap()),
+        "sp3_g08_trust_region_gaussian": format_report(&fit_sp3_precise_orbit(&sp3, g08, &opts_tr_gauss).unwrap()),
+        "sp3_ecef_g08_normalized_qr": format_report(&fit_sp3_ecef_precise_orbit(&sp3, g08, &orientation, &opts_nqr).unwrap()),
+        "sp3_ecef_g08_trust_region_lu": format_report(&fit_sp3_ecef_precise_orbit(&sp3, g08, &orientation, &opts_tr_lu).unwrap()),
+        "sp3_ecef_selected_normalized_qr": format_report(&fit_sp3_ecef_precise_orbits(&sp3, &[g08, g10], &orientation, &opts_nqr).unwrap()),
+        "sp3_ecef_all_normalized_qr": format_report(&fit_all_sp3_ecef_precise_orbits(&sp3, &orientation, &opts_nqr).unwrap()),
+        "samples_g08_trust_region_gaussian": format_report(&fit_precise_ephemeris_sample_orbit(&sp3_samples, g08, &opts_tr_gauss).unwrap()),
+    });
+
+    // Split-epoch satellite velocity queries across every exposed source.
+    let g01: GnssSatelliteId = "G01".parse().unwrap();
+    let nav_rec = nav
+        .records()
+        .iter()
+        .find(|r| r.satellite_id == g01 && r.issue_of_data.is_some())
+        .unwrap();
+    let iode = nav_rec.issue_of_data.unwrap().issue as u8;
+    let nav_sel_s = 646_329_600.0;
+    let nav_tx = ExactEpoch::from_binary_j2000_seconds(646_329_599.0)
+        .unwrap()
+        .checked_add_binary_seconds(0.925_123_456)
+        .unwrap();
+    let nav_rx = ExactEpoch::from_binary_j2000_seconds(nav_sel_s).unwrap();
+
+    let sp3_base_s = sp3.epochs_j2000_seconds()[6];
+    let sp3_tx = ExactEpoch::from_binary_j2000_seconds(sp3_base_s)
+        .unwrap()
+        .checked_add_binary_seconds(0.375_25)
+        .unwrap();
+
+    let split_epoch_velocity = json!({
+        "broadcast_iode": iode,
+        "broadcast_selected": hexes(&ObservableEphemerisSource::velocity_selected_at_epoch_query(&nav, g01, &nav_tx, nav_sel_s).unwrap()),
+        "broadcast_record_no_iode": hexes(&IssueAwareBroadcast::record_velocity_at_epoch_query(&nav, g01, None, &nav_tx, &nav_rx).unwrap()),
+        "broadcast_record_with_iode": hexes(&IssueAwareBroadcast::record_velocity_at_epoch_query(&nav, g01, Some(iode), &nav_tx, &nav_rx).unwrap()),
+        "sp3_base_s": hex(sp3_base_s),
+        "sp3_selected": hexes(&ObservableEphemerisSource::velocity_selected_at_epoch_query(&sp3, g08, &sp3_tx, sp3_base_s).unwrap()),
+        "interpolant_selected": hexes(&ObservableEphemerisSource::velocity_selected_at_epoch_query(&interpolant, g08, &sp3_tx, sp3_base_s).unwrap()),
+        "samples_selected": hexes(&ObservableEphemerisSource::velocity_selected_at_epoch_query(&samples, g08, &sp3_tx, sp3_base_s).unwrap()),
+        "artifact_selected": hexes(&ObservableEphemerisSource::velocity_selected_at_epoch_query(&artifact, g08, &sp3_tx, sp3_base_s).unwrap()),
+        "sbas_selected": hexes(&ObservableEphemerisSource::velocity_selected_at_epoch_query(&sbas_source, g01, &nav_tx, nav_sel_s).unwrap()),
+        "ssr_selected": hexes(&ObservableEphemerisSource::velocity_selected_at_epoch_query(&ssr_source, g01, &nav_tx, nav_sel_s).unwrap()),
+    });
+
+    // SP3 SPP + Doppler velocity (RTKLIB demo5 estvel, non-zero Doppler rows).
+    let spp_obs = [
+        ("G08", 0x4176b8c6fd82e861u64),
+        ("G10", 0x4175aa4fa1a0c21f),
+        ("G16", 0x417387abd6052c3b),
+        ("G18", 0x4174c288f3bd1166),
+        ("G20", 0x417443947bd00bd6),
+        ("G21", 0x4173d8405cd09f84),
+        ("G26", 0x417425d51967e798),
+        ("G27", 0x41745a4b78a81707),
+    ];
+    let spp_inputs = SolveInputs {
+        observations: spp_obs
+            .iter()
+            .map(|&(id, bits)| Observation {
+                satellite_id: id.parse().unwrap(),
+                pseudorange_m: f64::from_bits(bits),
+            })
+            .collect(),
+        t_rx_j2000_s: 646_272_000.0,
+        t_rx_second_of_day_s: 43_200.0,
+        day_of_year: 176.5,
+        initial_guess: [4.5e6, 0.5e6, 4.5e6, 0.0],
+        corrections: Corrections {
+            ionosphere: false,
+            troposphere: false,
+        },
+        klobuchar: KlobucharCoeffs {
+            alpha: [0.0; 4],
+            beta: [0.0; 4],
+        },
+        beidou_klobuchar: None,
+        galileo_nequick: None,
+        sbas_iono: None,
+        glonass_channels: BTreeMap::new(),
+        met: Default::default(),
+        troposphere_model: Default::default(),
+        robust: None,
+        pseudorange_code: PseudorangeCode::SingleFrequency,
+        qzss_clock: Default::default(),
+    };
+    let doppler_rows: Vec<sidereon_core::positioning::DopplerObservation> = spp_obs
+        .iter()
+        .map(|&(id, _)| sidereon_core::positioning::DopplerObservation {
+            satellite_id: id.parse().unwrap(),
+            doppler_hz: 1000.0,
+            carrier_hz: 1_575_420_000.0,
+            sat_clock_drift_s_s: 0.0,
+        })
+        .collect();
+    let spp_doppler = sidereon_core::positioning::solve_with_doppler_velocity(
+        &sp3,
+        &spp_inputs,
+        &doppler_rows,
+        false,
+    )
+    .unwrap();
+    let doppler_vel = spp_doppler.velocity.as_ref().unwrap();
+    let cov_flat: Vec<f64> = doppler_vel
+        .state_covariance
+        .iter()
+        .flat_map(|row| row.iter().copied())
+        .collect();
+    let res_flat: Vec<f64> = doppler_vel.residuals_m_s.iter().map(|&(_, r)| r).collect();
+    let spp_doppler_sp3 = json!({
+        "velocity_m_s": hexes(&doppler_vel.velocity_m_s),
+        "clock_drift_s_s": hex(doppler_vel.clock_drift_s_s),
+        "speed_m_s": hex(doppler_vel.speed_m_s),
+        "state_covariance": hexes(&cov_flat),
+        "residuals_m_s": hexes(&res_flat),
+    });
+
+    // Static reference station carrier-mode geodetic coordinates (Skyfield 1.54 radians).
+    let mut retimed_sp3_text = sp3_text.to_string();
+    for (from, to) in [
+        ("#cP2020  6 24 10 30  0.00000000", "#cP2020  6 24 22 45  0.00000000"),
+        (
+            "## 2111 297000.00000000   900.00000000 59024 0.4375000000000",
+            "## 2111 341100.00000000   900.00000000 59024 0.9479166666667",
+        ),
+        ("  2020  6 24 10 30  0.00000000", "  2020  6 24 22 45  0.00000000"),
+        ("  2020  6 24 10 45  0.00000000", "  2020  6 24 23  0  0.00000000"),
+        ("  2020  6 24 11  0  0.00000000", "  2020  6 24 23 15  0.00000000"),
+        ("  2020  6 24 11 15  0.00000000", "  2020  6 24 23 30  0.00000000"),
+        ("  2020  6 24 11 30  0.00000000", "  2020  6 24 23 45  0.00000000"),
+        ("  2020  6 24 11 45  0.00000000", "  2020  6 25  0  0  0.00000000"),
+        ("  2020  6 24 12  0  0.00000000", "  2020  6 25  0 15  0.00000000"),
+        ("  2020  6 24 12 15  0.00000000", "  2020  6 25  0 30  0.00000000"),
+        ("  2020  6 24 12 30  0.00000000", "  2020  6 25  0 45  0.00000000"),
+        ("  2020  6 24 12 45  0.00000000", "  2020  6 25  1  0  0.00000000"),
+        ("  2020  6 24 13  0  0.00000000", "  2020  6 25  1 15  0.00000000"),
+        ("  2020  6 24 13 15  0.00000000", "  2020  6 25  1 30  0.00000000"),
+        ("  2020  6 24 13 30  0.00000000", "  2020  6 25  1 45  0.00000000"),
+    ] {
+        retimed_sp3_text = retimed_sp3_text.replace(from, to);
+    }
+    let retimed_sp3 = Sp3::parse(retimed_sp3_text.as_bytes()).unwrap();
+    let esbc_obs = RinexObs::parse(&obs_source).unwrap();
+    let ref_pos = [3_582_105.291, 532_589.7313, 5_232_754.8054];
+    let rtk_arc_cfg = sidereon_core::rtk_filter::RtkArcConfig::new(
+        ref_pos,
+        sidereon_core::rtk::BaselineReferenceSelection::Auto,
+        sidereon_core::rtk_filter::MeasModel {
+            code_sigma_m: sidereon_core::rtk_filter::defaults::CODE_SIGMA_M,
+            phase_sigma_m: sidereon_core::rtk_filter::defaults::PHASE_SIGMA_M,
+            sagnac: true,
+            stochastic: sidereon_core::rtk_filter::StochasticModel::Simple {
+                elevation_weighting: false,
+            },
+        },
+        30.0,
+        30.0,
+        [0.0; 3],
+        BTreeMap::new(),
+        BTreeMap::new(),
+        sidereon_core::rtk_filter::UpdateOpts {
+            hold_sigma_m: sidereon_core::rtk_filter::defaults::AMBIGUITY_TOL_M,
+            position_tol_m: sidereon_core::rtk_filter::defaults::POSITION_TOL_M,
+            ambiguity_tol_m: sidereon_core::rtk_filter::defaults::AMBIGUITY_TOL_M,
+            max_iterations: sidereon_core::rtk_filter::defaults::MAX_ITERATIONS,
+            process_noise_baseline_sigma_m: 0.0,
+            dynamics_model: sidereon_core::rtk_filter::DynamicsModel::ConstantPosition,
+            float_only_systems: Vec::new(),
+            report_residuals: false,
+            receiver_antenna_corrections: None,
+            ar_arming_sigma_m: None,
+            search: sidereon_core::rtk_filter::SearchOpts {
+                ratio_threshold: sidereon_core::rtk_filter::defaults::RATIO_THRESHOLD,
+            },
+        },
+        sidereon_core::rtk_filter::RtkArcPreprocessing::default(),
+    );
+    let static_opts = sidereon_core::positioning::StaticReferenceStationRinexOptions::code_and_carrier(
+        RinexSppOptions::default_for(&esbc_obs).unwrap(),
+        sidereon_core::positioning::StaticReferenceCarrierRinexOptions::new(
+            sidereon_core::rtk_filter::RtkRinexArcOptions::gps_l1_c(),
+            sidereon_core::rtk_filter::RtkStaticArcConfig::new(
+                rtk_arc_cfg,
+                sidereon_core::rtk_filter::ValidatedFixedSolveOpts {
+                    float: sidereon_core::rtk_filter::FloatSolveOpts {
+                        position_tol_m: sidereon_core::rtk_filter::defaults::POSITION_TOL_M,
+                        ambiguity_tol_m: sidereon_core::rtk_filter::defaults::AMBIGUITY_TOL_M,
+                        max_iterations: sidereon_core::rtk_filter::defaults::MAX_ITERATIONS,
+                    },
+                    fixed: sidereon_core::rtk_filter::FixedSolveOpts {
+                        position_tol_m: sidereon_core::rtk_filter::defaults::POSITION_TOL_M,
+                        ambiguity_tol_m: sidereon_core::rtk_filter::defaults::AMBIGUITY_TOL_M,
+                        max_iterations: sidereon_core::rtk_filter::defaults::MAX_ITERATIONS,
+                        ratio_threshold: sidereon_core::rtk_filter::defaults::RATIO_THRESHOLD,
+                        partial_ambiguity_resolution: false,
+                        partial_min_ambiguities:
+                            sidereon_core::rtk_filter::defaults::PARTIAL_MIN_AMBIGUITIES,
+                    },
+                    residual: sidereon_core::rtk_filter::ResidualValidationOpts {
+                        threshold_sigma: None,
+                        max_exclusions: 0,
+                    },
+                },
+            ),
+        ),
+        true,
+    );
+    let static_ref = sidereon_core::positioning::solve_static_reference_station_rinex(
+        &retimed_sp3,
+        &esbc_obs,
+        &esbc_obs,
+        ref_pos,
+        &static_opts,
+    )
+    .unwrap();
+    let static_geo = static_ref.geodetic.unwrap();
+    let static_reference_geodetic = hexes(&[static_geo.lat_rad, static_geo.lon_rad, static_geo.height_m]);
+
+    json!({
+        "time_scales": time_scales,
+        "undefined_receive_time": undefined_receive_time,
+        "attitude_batch": attitude_batch,
+        "orbit_fit_v2": orbit_fit_v2,
+        "split_epoch_velocity": split_epoch_velocity,
+        "spp_doppler_sp3": spp_doppler_sp3,
+        "static_reference_geodetic": static_reference_geodetic,
+    })
+}
+
 pub fn section(fixtures: &Path) -> Value {
     json!({
         "core": super::CORE_RELEASE,
@@ -1694,5 +2246,6 @@ pub fn section(fixtures: &Path) -> Value {
         "rtcm_glonass": rtcm_glonass_section(),
         "analytic_gravity_scoring": analytic_gravity_scoring_section(fixtures),
         "fits_and_reduced_orbit": fits_and_reduced_orbit_section(fixtures),
+        "api_45": api_45_section(fixtures),
     })
 }

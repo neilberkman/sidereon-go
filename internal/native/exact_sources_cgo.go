@@ -661,3 +661,349 @@ func (a *PreciseInterpolantArtifact) EphemerisVarianceAtEpochQueries(stateEpoch,
 		return uint32(C.sidereon_precise_artifact_source_ephemeris_variance_at_epoch_queries((*C.SidereonPreciseInterpolantArtifact)(source), sat, state, selection, variance))
 	})
 }
+
+func optionalTimeScaleResult(hasScale C.bool, scale C.uint32_t, err error) (uint32, bool, error) {
+	if err != nil {
+		return 0, false, err
+	}
+	if !bool(hasScale) {
+		return 0, false, nil
+	}
+	value := uint32(scale)
+	if err := validTimeScale(value); err != nil {
+		return 0, false, err
+	}
+	return value, true, nil
+}
+
+func positioningTimeScaleQuery(handle *positioningHandle, invoke func(unsafe.Pointer, *C.bool, *C.uint32_t) uint32) (uint32, bool, error) {
+	if handle == nil {
+		return 0, false, ErrClosed
+	}
+	var hasScale C.bool
+	var scale C.uint32_t
+	err := handle.with(func(source unsafe.Pointer) error {
+		return callStatus(func() uint32 { return invoke(source, &hasScale, &scale) })
+	})
+	return optionalTimeScaleResult(hasScale, scale, err)
+}
+
+func (s *SP3) QueryTimeScale() (uint32, bool, error) {
+	if s == nil {
+		return 0, false, ErrClosed
+	}
+	return positioningTimeScaleQuery(s.handle, func(source unsafe.Pointer, hasScale *C.bool, scale *C.uint32_t) uint32 {
+		return uint32(C.sidereon_sp3_source_query_time_scale((*C.SidereonSp3)(source), hasScale, scale))
+	})
+}
+
+func (s *SP3) RINEXSPPReceiveTimeScale() (uint32, bool, error) {
+	if s == nil {
+		return 0, false, ErrClosed
+	}
+	return positioningTimeScaleQuery(s.handle, func(source unsafe.Pointer, hasScale *C.bool, scale *C.uint32_t) uint32 {
+		return uint32(C.sidereon_sp3_rinex_spp_receive_time_scale((*C.SidereonSp3)(source), hasScale, scale))
+	})
+}
+
+func (i *PreciseEphemerisInterpolant) QueryTimeScale() (uint32, bool, error) {
+	if i == nil {
+		return 0, false, ErrClosed
+	}
+	return positioningTimeScaleQuery(i.handle, func(source unsafe.Pointer, hasScale *C.bool, scale *C.uint32_t) uint32 {
+		return uint32(C.sidereon_precise_interpolant_query_time_scale((*C.SidereonPreciseEphemerisInterpolant)(source), hasScale, scale))
+	})
+}
+
+func (a *PreciseInterpolantArtifact) QueryTimeScale() (uint32, bool, error) {
+	if a == nil {
+		return 0, false, ErrClosed
+	}
+	return positioningTimeScaleQuery(a.handle, func(source unsafe.Pointer, hasScale *C.bool, scale *C.uint32_t) uint32 {
+		return uint32(C.sidereon_precise_artifact_source_query_time_scale((*C.SidereonPreciseInterpolantArtifact)(source), hasScale, scale))
+	})
+}
+
+func (b *BroadcastEphemeris) QueryTimeScale() (uint32, bool, error) {
+	if b == nil || b.resource == nil {
+		return 0, false, ErrClosed
+	}
+	var hasScale C.bool
+	var scale C.uint32_t
+	err := b.resource.with(func(pointer unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return uint32(C.sidereon_broadcast_query_time_scale((*C.SidereonBroadcastEphemeris)(pointer), &hasScale, &scale))
+		})
+	})
+	runtime.KeepAlive(b)
+	return optionalTimeScaleResult(hasScale, scale, err)
+}
+
+func (b *BroadcastEphemeris) RINEXSPPReceiveTimeScale() (uint32, bool, error) {
+	if b == nil || b.resource == nil {
+		return 0, false, ErrClosed
+	}
+	var hasScale C.bool
+	var scale C.uint32_t
+	err := b.resource.with(func(pointer unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return uint32(C.sidereon_broadcast_rinex_spp_receive_time_scale((*C.SidereonBroadcastEphemeris)(pointer), &hasScale, &scale))
+		})
+	})
+	runtime.KeepAlive(b)
+	return optionalTimeScaleResult(hasScale, scale, err)
+}
+
+func (s *SBASCorrectionStore) QueryTimeScale(broadcast *BroadcastEphemeris, geo string, mode uint32) (uint32, bool, error) {
+	if broadcast == nil || broadcast.resource == nil || s == nil || s.resource == nil {
+		return 0, false, ErrClosed
+	}
+	if err := validateSBASSolveModeValue(mode); err != nil {
+		return 0, false, err
+	}
+	geoToken, err := tokenToC(geo)
+	if err != nil {
+		return 0, false, err
+	}
+	var hasScale C.bool
+	var scale C.uint32_t
+	err = withNativeHandles([]nativeHandleInput{{resource: broadcast.resource}, {resource: s.resource}}, func(pointers []unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return uint32(C.sidereon_sbas_query_time_scale((*C.SidereonBroadcastEphemeris)(pointers[0]), (*C.SidereonSbasCorrectionStore)(pointers[1]), (*C.char)(unsafe.Pointer(&geoToken.bytes[0])), C.uint32_t(mode), &hasScale, &scale))
+		})
+	})
+	runtime.KeepAlive(broadcast)
+	runtime.KeepAlive(s)
+	return optionalTimeScaleResult(hasScale, scale, err)
+}
+
+func (s *SSRCorrectionStore) QueryTimeScale(broadcast *BroadcastEphemeris, staleness float64, missing uint32, allowRegional bool, provider uint16, sizePolicy uint32) (uint32, bool, error) {
+	if broadcast == nil || broadcast.resource == nil || s == nil || s.resource == nil {
+		return 0, false, ErrClosed
+	}
+	if err := validateSSRMissingActionValue(missing); err != nil {
+		return 0, false, err
+	}
+	if sizePolicy > 1 {
+		return 0, false, invalidArgument("invalid SSR correction size policy")
+	}
+	var hasScale C.bool
+	var scale C.uint32_t
+	err := withNativeHandles([]nativeHandleInput{{resource: broadcast.resource}, {resource: s.resource}}, func(pointers []unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return uint32(C.sidereon_ssr_query_time_scale((*C.SidereonBroadcastEphemeris)(pointers[0]), (*C.SidereonSsrCorrectionStore)(pointers[1]), C.double(staleness), C.uint32_t(missing), C.bool(allowRegional), C.uint16_t(provider), C.uint32_t(sizePolicy), &hasScale, &scale))
+		})
+	})
+	runtime.KeepAlive(broadcast)
+	runtime.KeepAlive(s)
+	return optionalTimeScaleResult(hasScale, scale, err)
+}
+
+type preciseVelocityQueryCall func(unsafe.Pointer, *C.char, *C.SidereonExactEpochQuery, C.double, *C.double) uint32
+
+func preciseVelocitySelectedQuery(handle *positioningHandle, epoch *ExactEpochQuery, satellite string, selectionJ2000S float64, invoke preciseVelocityQueryCall) ([3]float64, error) {
+	if handle == nil || epoch == nil || epoch.handle == nil {
+		return [3]float64{}, ErrClosed
+	}
+	sat, err := tokenToC(satellite)
+	if err != nil {
+		return [3]float64{}, err
+	}
+	var velocity [3]C.double
+	err = withPositioningHandles([]*positioningHandle{handle, epoch.handle}, func(pointers []unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return invoke(pointers[0], (*C.char)(unsafe.Pointer(&sat.bytes[0])), (*C.SidereonExactEpochQuery)(pointers[1]), C.double(selectionJ2000S), &velocity[0])
+		})
+	})
+	runtime.KeepAlive(epoch)
+	if err != nil {
+		return [3]float64{}, err
+	}
+	return cDouble3FromC(velocity), nil
+}
+
+func (s *SP3) VelocitySelectedAtEpochQuery(epoch *ExactEpochQuery, satellite string, selectionJ2000S float64) ([3]float64, error) {
+	if s == nil {
+		return [3]float64{}, ErrClosed
+	}
+	return preciseVelocitySelectedQuery(s.handle, epoch, satellite, selectionJ2000S, func(source unsafe.Pointer, sat *C.char, query *C.SidereonExactEpochQuery, selection C.double, out *C.double) uint32 {
+		return uint32(C.sidereon_sp3_velocity_selected_at_epoch_query((*C.SidereonSp3)(source), sat, query, selection, out))
+	})
+}
+
+func (i *PreciseEphemerisInterpolant) VelocitySelectedAtEpochQuery(epoch *ExactEpochQuery, satellite string, selectionJ2000S float64) ([3]float64, error) {
+	if i == nil {
+		return [3]float64{}, ErrClosed
+	}
+	return preciseVelocitySelectedQuery(i.handle, epoch, satellite, selectionJ2000S, func(source unsafe.Pointer, sat *C.char, query *C.SidereonExactEpochQuery, selection C.double, out *C.double) uint32 {
+		return uint32(C.sidereon_precise_interpolant_velocity_selected_at_epoch_query((*C.SidereonPreciseEphemerisInterpolant)(source), sat, query, selection, out))
+	})
+}
+
+func (s *PreciseEphemerisSamples) VelocitySelectedAtEpochQuery(epoch *ExactEpochQuery, satellite string, selectionJ2000S float64) ([3]float64, error) {
+	if s == nil {
+		return [3]float64{}, ErrClosed
+	}
+	return preciseVelocitySelectedQuery(s.handle, epoch, satellite, selectionJ2000S, func(source unsafe.Pointer, sat *C.char, query *C.SidereonExactEpochQuery, selection C.double, out *C.double) uint32 {
+		return uint32(C.sidereon_precise_ephemeris_samples_velocity_selected_at_epoch_query((*C.SidereonPreciseEphemerisSamples)(source), sat, query, selection, out))
+	})
+}
+
+func (a *PreciseInterpolantArtifact) VelocitySelectedAtEpochQuery(epoch *ExactEpochQuery, satellite string, selectionJ2000S float64) ([3]float64, error) {
+	if a == nil {
+		return [3]float64{}, ErrClosed
+	}
+	return preciseVelocitySelectedQuery(a.handle, epoch, satellite, selectionJ2000S, func(source unsafe.Pointer, sat *C.char, query *C.SidereonExactEpochQuery, selection C.double, out *C.double) uint32 {
+		return uint32(C.sidereon_precise_artifact_source_velocity_selected_at_epoch_query((*C.SidereonPreciseInterpolantArtifact)(source), sat, query, selection, out))
+	})
+}
+
+func (b *BroadcastEphemeris) VelocitySelectedAtEpochQuery(epoch *ExactEpochQuery, satellite string, selectionJ2000S float64) ([3]float64, error) {
+	if b == nil || b.resource == nil || epoch == nil || epoch.handle == nil {
+		return [3]float64{}, ErrClosed
+	}
+	sat, err := tokenToC(satellite)
+	if err != nil {
+		return [3]float64{}, err
+	}
+	var velocity [3]C.double
+	err = withNativeHandles([]nativeHandleInput{{positioning: epoch.handle}, {resource: b.resource}}, func(pointers []unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return uint32(C.sidereon_broadcast_velocity_selected_at_epoch_query(
+				(*C.SidereonBroadcastEphemeris)(pointers[1]),
+				(*C.char)(unsafe.Pointer(&sat.bytes[0])),
+				(*C.SidereonExactEpochQuery)(pointers[0]),
+				C.double(selectionJ2000S),
+				&velocity[0],
+			))
+		})
+	})
+	runtime.KeepAlive(b)
+	runtime.KeepAlive(epoch)
+	if err != nil {
+		return [3]float64{}, err
+	}
+	return cDouble3FromC(velocity), nil
+}
+
+func (b *BroadcastEphemeris) RecordVelocityAtEpochQueries(epoch, selectionEpoch *ExactEpochQuery, satellite string, iode *uint8) ([3]float64, error) {
+	if b == nil || b.resource == nil || epoch == nil || epoch.handle == nil || selectionEpoch == nil || selectionEpoch.handle == nil {
+		return [3]float64{}, ErrClosed
+	}
+	sat, err := tokenToC(satellite)
+	if err != nil {
+		return [3]float64{}, err
+	}
+	var hasIODE bool
+	var iodeValue uint8
+	if iode != nil {
+		hasIODE = true
+		iodeValue = *iode
+	}
+	var velocity [3]C.double
+	err = withNativeHandles([]nativeHandleInput{{positioning: epoch.handle}, {positioning: selectionEpoch.handle}, {resource: b.resource}}, func(pointers []unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return uint32(C.sidereon_broadcast_record_velocity_at_epoch_queries(
+				(*C.SidereonBroadcastEphemeris)(pointers[2]),
+				(*C.char)(unsafe.Pointer(&sat.bytes[0])),
+				C.bool(hasIODE),
+				C.uint8_t(iodeValue),
+				(*C.SidereonExactEpochQuery)(pointers[0]),
+				(*C.SidereonExactEpochQuery)(pointers[1]),
+				&velocity[0],
+			))
+		})
+	})
+	runtime.KeepAlive(b)
+	runtime.KeepAlive(epoch)
+	runtime.KeepAlive(selectionEpoch)
+	if err != nil {
+		return [3]float64{}, err
+	}
+	return cDouble3FromC(velocity), nil
+}
+
+func (s *SBASCorrectionStore) VelocitySelectedAtEpochQuery(broadcast *BroadcastEphemeris, geo string, mode uint32, satellite string, epoch *ExactEpochQuery, selectionJ2000S float64) ([3]float64, error) {
+	if broadcast == nil || broadcast.resource == nil || s == nil || s.resource == nil || epoch == nil || epoch.handle == nil {
+		return [3]float64{}, ErrClosed
+	}
+	if err := validateSBASSolveModeValue(mode); err != nil {
+		return [3]float64{}, err
+	}
+	geoToken, err := tokenToC(geo)
+	if err != nil {
+		return [3]float64{}, err
+	}
+	sat, err := tokenToC(satellite)
+	if err != nil {
+		return [3]float64{}, err
+	}
+	var velocity [3]C.double
+	err = withNativeHandles([]nativeHandleInput{{resource: broadcast.resource}, {resource: s.resource}, {positioning: epoch.handle}}, func(pointers []unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return uint32(C.sidereon_sbas_velocity_selected_at_epoch_query(
+				(*C.SidereonBroadcastEphemeris)(pointers[0]),
+				(*C.SidereonSbasCorrectionStore)(pointers[1]),
+				(*C.char)(unsafe.Pointer(&geoToken.bytes[0])),
+				C.uint32_t(mode),
+				(*C.char)(unsafe.Pointer(&sat.bytes[0])),
+				(*C.SidereonExactEpochQuery)(pointers[2]),
+				C.double(selectionJ2000S),
+				&velocity[0],
+			))
+		})
+	})
+	runtime.KeepAlive(broadcast)
+	runtime.KeepAlive(s)
+	runtime.KeepAlive(epoch)
+	if err != nil {
+		return [3]float64{}, err
+	}
+	return cDouble3FromC(velocity), nil
+}
+
+func (s *SSRCorrectionStore) VelocitySelectedAtEpochQuery(broadcast *BroadcastEphemeris, satellite string, epoch *ExactEpochQuery, selectionJ2000S float64, staleness float64, missing uint32, allowRegional bool, provider uint16, sizePolicy uint32) ([3]float64, SSRCorrectedState, error) {
+	if broadcast == nil || broadcast.resource == nil || s == nil || s.resource == nil || epoch == nil || epoch.handle == nil {
+		return [3]float64{}, SSRCorrectedState{}, ErrClosed
+	}
+	if err := validateSSRMissingActionValue(missing); err != nil {
+		return [3]float64{}, SSRCorrectedState{}, err
+	}
+	if sizePolicy > 1 {
+		return [3]float64{}, SSRCorrectedState{}, invalidArgument("invalid SSR correction size policy")
+	}
+	sat, err := tokenToC(satellite)
+	if err != nil {
+		return [3]float64{}, SSRCorrectedState{}, err
+	}
+	var velocity [3]C.double
+	var policy C.SidereonSsrCorrectedStateResult
+	err = withNativeHandles([]nativeHandleInput{{resource: broadcast.resource}, {resource: s.resource}, {positioning: epoch.handle}}, func(pointers []unsafe.Pointer) error {
+		var operationErr error
+		withCThread(func() {
+			operationErr = rtcmErrorLocked(uint32(C.sidereon_ssr_velocity_selected_at_epoch_query(
+				(*C.SidereonBroadcastEphemeris)(pointers[0]),
+				(*C.SidereonSsrCorrectionStore)(pointers[1]),
+				(*C.char)(unsafe.Pointer(&sat.bytes[0])),
+				(*C.SidereonExactEpochQuery)(pointers[2]),
+				C.double(selectionJ2000S),
+				C.double(staleness),
+				C.uint32_t(missing),
+				C.bool(allowRegional),
+				C.uint16_t(provider),
+				C.uint32_t(sizePolicy),
+				&velocity[0],
+				&policy,
+			)))
+		})
+		return operationErr
+	})
+	runtime.KeepAlive(broadcast)
+	runtime.KeepAlive(s)
+	runtime.KeepAlive(epoch)
+	state := ssrSourceStateFromC(policy)
+	if err != nil {
+		return [3]float64{}, state, err
+	}
+	return cDouble3FromC(velocity), state, nil
+}

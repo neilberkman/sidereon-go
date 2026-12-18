@@ -129,3 +129,43 @@ func (*OrekitGNSSAttitudeProvider) Close() error { return nil }
 func (*OrekitGNSSAttitudeProvider) Attitude(_ *OrbitAttitudeTrajectory, _ float64) (GNSSAttitudeEvaluation, error) {
 	return GNSSAttitudeEvaluation{}, ErrUnavailable
 }
+
+func (*OrekitGNSSAttitudeProvider) AttitudeBatch(_ *OrbitAttitudeTrajectory, _ []float64) ([]GNSSAttitudeEvaluation, error) {
+	return nil, ErrUnavailable
+}
+
+func GNSSAttitudeBatch(_ *GNSSAttitudeLaw, _ *OrbitAttitudeTrajectory, _ []float64) ([]GNSSAttitude, error) {
+	return nil, ErrUnavailable
+}
+
+func GNSSAttitudeBatchWithTurnTiming(_ *GNSSAttitudeLaw, _ *OrbitAttitudeTrajectory, _ []float64, _ uint32) ([]GNSSAttitudeEvaluation, error) {
+	return nil, ErrUnavailable
+}
+
+type GNSSAttitudeProvider struct{}
+
+func NewGNSSAttitudeProvider(_ *GNSSAttitudeLaw) (*GNSSAttitudeProvider, error) {
+	return nil, ErrUnavailable
+}
+
+func (*GNSSAttitudeProvider) Close() error { return nil }
+
+func (*GNSSAttitudeProvider) Law() (*GNSSAttitudeLaw, error) { return nil, ErrUnavailable }
+
+func (*GNSSAttitudeProvider) ClearCache() error { return ErrUnavailable }
+
+func (*GNSSAttitudeProvider) Attitude(_ *OrbitAttitudeTrajectory, _ float64) (GNSSAttitude, error) {
+	return GNSSAttitude{}, ErrUnavailable
+}
+
+func (*GNSSAttitudeProvider) AttitudeBatch(_ *OrbitAttitudeTrajectory, _ []float64) ([]GNSSAttitude, error) {
+	return nil, ErrUnavailable
+}
+
+func (*GNSSAttitudeProvider) Evaluation(_ *OrbitAttitudeTrajectory, _ float64) (GNSSAttitudeEvaluation, error) {
+	return GNSSAttitudeEvaluation{}, ErrUnavailable
+}
+
+func (*GNSSAttitudeProvider) EvaluationBatch(_ *OrbitAttitudeTrajectory, _ []float64) ([]GNSSAttitudeEvaluation, error) {
+	return nil, ErrUnavailable
+}

@@ -98,6 +98,16 @@ func (s *PreciseEphemerisSamples) Sample(satellites []string, start, stop, step 
 	return out, nil
 }
 
+// VelocitySelectedAtEpochQuery evaluates ECEF satellite velocity in m/s at a
+// split transmission epoch from this sample-backed precise-ephemeris source.
+func (s *PreciseEphemerisSamples) VelocitySelectedAtEpochQuery(epoch *ExactEpochQuery, satellite string, selectionJ2000S float64) ([3]float64, error) {
+	if s == nil || s.handle == nil || epoch == nil || epoch.handle == nil {
+		return [3]float64{}, ErrClosed
+	}
+	value, err := s.handle.VelocitySelectedAtEpochQuery(epoch.handle, satellite, selectionJ2000S)
+	return value, publicError(err)
+}
+
 // RangePrediction contains the geometry-only result of one precise-source
 // range request. Distances and positions are metres; epochs and clocks are
 // seconds. The satellite clock is optional via HasSatelliteClock.

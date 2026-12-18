@@ -515,9 +515,11 @@ func TestStaticReferenceStationRoute(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if metadata.Mode != StaticReferenceModeCarrierFixed || metadata.FixStatus != StaticReferenceFixCarrierFixed || !metadata.HasGeodetic || metadata.Geodetic != (Geodetic{LatitudeRad: 0.9685453838806702, LongitudeRad: 0.14759937748625832, HeightM: 59.47648589304751}) || metadata.BaselineM != 0 || !metadata.HasCodeSolution || !metadata.HasCarrierSolution || metadata.DiagnosticCount != 2 || metadata.ModeReportCount != 2 || metadata.CarrierIntegerStatus != RTKIntegerFixed || !metadata.HasCarrierIntegerRatio || metadata.CarrierIntegerRatio != math.MaxFloat64 || metadata.CodeDiagnosticCount != 2 || metadata.CarrierDiagnosticCount != 2 {
+	wantGeodeticRef := referenceField[[]referenceFloat](t, readReferenceFields(t, "api_45"), "static_reference_geodetic")
+	if metadata.Mode != StaticReferenceModeCarrierFixed || metadata.FixStatus != StaticReferenceFixCarrierFixed || !metadata.HasGeodetic || metadata.BaselineM != 0 || !metadata.HasCodeSolution || !metadata.HasCarrierSolution || metadata.DiagnosticCount != 2 || metadata.ModeReportCount != 2 || metadata.CarrierIntegerStatus != RTKIntegerFixed || !metadata.HasCarrierIntegerRatio || metadata.CarrierIntegerRatio != math.MaxFloat64 || metadata.CodeDiagnosticCount != 2 || metadata.CarrierDiagnosticCount != 2 {
 		t.Fatalf("reference metadata = %#v", metadata)
 	}
+	checkReferenceFloats(t, "static reference geodetic", []float64{metadata.Geodetic.LatitudeRad, metadata.Geodetic.LongitudeRad, metadata.Geodetic.HeightM}, wantGeodeticRef)
 	reports, err := solution.ModeReports()
 	if err != nil {
 		t.Fatal(err)

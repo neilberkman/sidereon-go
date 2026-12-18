@@ -169,6 +169,15 @@ func (*SP3) ClockRelativityAtEpochQuery(*ExactEpochQuery, string, [3]float64) (C
 func (*SP3) EphemerisVarianceAtEpochQueries(*ExactEpochQuery, *ExactEpochQuery, string) (float64, error) {
 	return 0, unavailable()
 }
+func (*SP3) QueryTimeScale() (uint32, bool, error) {
+	return 0, false, unavailable()
+}
+func (*SP3) RINEXSPPReceiveTimeScale() (uint32, bool, error) {
+	return 0, false, unavailable()
+}
+func (*SP3) VelocitySelectedAtEpochQuery(*ExactEpochQuery, string, float64) ([3]float64, error) {
+	return [3]float64{}, unavailable()
+}
 func (*SP3) RecordAccuracyCodes(string, int) (SP3RawRecordAccuracy, error) {
 	return SP3RawRecordAccuracy{}, unavailable()
 }
@@ -189,6 +198,9 @@ func (*PreciseEphemerisSamples) RecordsV2() ([]PreciseEphemerisSampleV2, error) 
 }
 func (*PreciseEphemerisSamples) AccuracyRecordsV2() ([]PreciseEphemerisAccuracySampleV2, error) {
 	return nil, unavailable()
+}
+func (*PreciseEphemerisSamples) VelocitySelectedAtEpochQuery(*ExactEpochQuery, string, float64) ([3]float64, error) {
+	return [3]float64{}, unavailable()
 }
 func PreciseEphemerisSamplesFromSamplesWithAccuracy([]PreciseEphemerisSample, []PreciseEphemerisAccuracySample, float64) (*PreciseEphemerisSamples, PreciseSamplesError, error) {
 	return nil, PreciseSamplesError{}, unavailable()
@@ -223,6 +235,12 @@ func (*PreciseEphemerisInterpolant) ClockRelativityAtEpochQuery(*ExactEpochQuery
 func (*PreciseEphemerisInterpolant) EphemerisVarianceAtEpochQueries(*ExactEpochQuery, *ExactEpochQuery, string) (float64, error) {
 	return 0, unavailable()
 }
+func (*PreciseEphemerisInterpolant) QueryTimeScale() (uint32, bool, error) {
+	return 0, false, unavailable()
+}
+func (*PreciseEphemerisInterpolant) VelocitySelectedAtEpochQuery(*ExactEpochQuery, string, float64) ([3]float64, error) {
+	return [3]float64{}, unavailable()
+}
 func (*PreciseInterpolantArtifact) StateAtEpochQuery(*ExactEpochQuery, string) (SP3State, error) {
 	return SP3State{}, unavailable()
 }
@@ -237,6 +255,12 @@ func (*PreciseInterpolantArtifact) ClockRelativityAtEpochQuery(*ExactEpochQuery,
 }
 func (*PreciseInterpolantArtifact) EphemerisVarianceAtEpochQueries(*ExactEpochQuery, *ExactEpochQuery, string) (float64, error) {
 	return 0, unavailable()
+}
+func (*PreciseInterpolantArtifact) QueryTimeScale() (uint32, bool, error) {
+	return 0, false, unavailable()
+}
+func (*PreciseInterpolantArtifact) VelocitySelectedAtEpochQuery(*ExactEpochQuery, string, float64) ([3]float64, error) {
+	return [3]float64{}, unavailable()
 }
 func CorrectedStateAtEpochQueries(*BroadcastEphemeris, *SSRCorrectionStore, string, *ExactEpochQuery, *ExactEpochQuery, float64, uint32, bool, uint16, uint32) (SSRCorrectedState, error) {
 	return SSRCorrectedState{}, unavailable()
