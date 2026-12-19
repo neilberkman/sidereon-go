@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Exact published v4 module version (for example, v4.5.1)
+        description: Exact published v4 module version (for example, v4.6.0)
         required: true
         type: string
 
