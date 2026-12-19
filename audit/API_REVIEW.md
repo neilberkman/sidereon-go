@@ -2,7 +2,7 @@
 
 Gate result: PASS
 
-The C interface is from sidereon-c 4.5.0.
+The C interface is from sidereon-c 4.5.1.
 
 ## C interface inventory
 
@@ -10,7 +10,7 @@ The C header contains 2,845 unique function declarations. The
 `audit/ABI_IMPLEMENTATION_MAP.md` accounts for 2,796 direct
 calls, 49 composed operations, and no intentional exclusions.
 
-The version macros identify 4.5.0. The source header checksum is recorded in
+The version macros identify 4.5.1. The source header checksum is recorded in
 `internal/native/lib/manifest.sha256` with the archive checksums.
 
 ## Historical Python 1.1.1 surface

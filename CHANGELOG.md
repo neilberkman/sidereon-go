@@ -2,6 +2,35 @@
 
 All notable changes to this module are documented here.
 
+## [4.5.1] - 2026-12-18
+
+This release uses sidereon-c 4.5.1 and the Sidereon engine 4.5.1 (`sidereon`
+4.5.1, `sidereon-core` 4.5.1 and `trust-region-least-squares` 0.13.1). Linux
+and macOS outputs are unchanged from 4.5.0.
+
+### Fixed
+
+- On `windows/amd64` (Windows GNU, `x86_64-pc-windows-gnu`), runtime integer
+  powers in the engine now evaluate by repeated multiplication on every target
+  instead of calling the C library's `pow`. This resolves the 4.5.0 Windows GNU
+  difference in zonal gravity and in state-only precise-orbit fits that execute
+  the trust-region estimator with the default Earth Phase A force model (J2–J6
+  zonal gravity) and Dormand–Prince 5(4) integration (`FitSP3PreciseOrbitV2`,
+  `FitSP3ECEFPreciseOrbitV2`, `FitSP3ECEFPreciseOrbitsV2`,
+  `FitAllSP3ECEFPreciseOrbitsV2` and `FitPreciseEphemerisSamplesV2` with
+  `OrbitFitEstimatorTrustRegion`, and `OrbitFitEstimatorAuto` or the v1
+  `FitSP3PreciseOrbit*`, `FitSP3ECEFPreciseOrbit*` and
+  `FitPreciseEphemerisSamples*` entry points when they select or fall back to
+  trust region), as well as last-bit differences in robust-loss trust-region
+  fits. In 4.5.0, the 1–2 ulp difference per zonal radius power shifted those
+  reference trust-region fits on Windows by up to `1.60e-4` m in 3D position
+  (`6.05e-12` relative, up to `6.40e-11` per component), `2.98e-8` m/s in 3D
+  velocity (`7.64e-12` relative, up to `6.19e-11` per component) and `8.32e-10`
+  m (`1.45e-10` relative) in 3D fit RMS and could add one iteration near the
+  `SolverFTol` stopping threshold. With engine 4.5.1, the Windows GNU archive
+  evaluates those powers as Linux and macOS do, matching Linux and macOS bit
+  for bit; Linux and macOS outputs are unchanged.
+
 ## [4.5.0] - 2026-12-18
 
 This release uses sidereon-c 4.5.0 and the Sidereon engine 4.5.0.
@@ -365,30 +394,6 @@ This release uses sidereon-c 4.5.0 and the Sidereon engine 4.5.0.
   validated geometry; and `TimeScales` conversions validate leap labels in
   the governing UTC minute, shift GLONASST labels by three hours without
   losing fractional seconds, and validate custom tables.
-
-### Known limits
-
-- On `windows/amd64` (Windows GNU, `x86_64-pc-windows-gnu`), state-only
-  precise-orbit fits that execute the trust-region estimator with the default
-  Earth Phase A force model (J2–J6 zonal gravity) and Dormand–Prince 5(4)
-  integration—`FitSP3PreciseOrbitV2`, `FitSP3ECEFPreciseOrbitV2`,
-  `FitSP3ECEFPreciseOrbitsV2`, `FitAllSP3ECEFPreciseOrbitsV2` and
-  `FitPreciseEphemerisSamplesV2` with `OrbitFitEstimatorTrustRegion`, and
-  `OrbitFitEstimatorAuto` or the v1 `FitSP3PreciseOrbit*`,
-  `FitSP3ECEFPreciseOrbit*` and `FitPreciseEphemerisSamples*` entry points
-  when they select or fall back to trust region—differ slightly from Linux and
-  macOS outputs. In engine 4.5.0, `ZonalGravity::acceleration`
-  (`zonal_degree_acceleration` and `ZonalGravity::powers_are_finite`) invokes
-  `f64::powi` with runtime exponents, which compiles to MinGW's C `pow` on
-  Windows GNU instead of `__powidf2` on Linux and macOS. Across the reference
-  trust-region fits, the resulting 1–2 ulp difference in zonal radius powers
-  shifts the fitted initial state by up to `1.60e-4` m in 3D position
-  (`6.05e-12` relative, up to `6.40e-11` per component), `2.98e-8` m/s in 3D
-  velocity (`7.64e-12` relative, up to `6.19e-11` per component), and `8.32e-10`
-  m (`1.45e-10` relative) in 3D fit RMS, and can add one trust-region iteration
-  near the `SolverFTol` stopping threshold. Normalized QR orbit fits with
-  Dormand–Prince 8(5,3) (the default path) use the SI zonal path without
-  `f64::powi` and match Linux and macOS bit for bit on Windows.
 
 ## [4.4.0] - 2026-12-14
 

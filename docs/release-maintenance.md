@@ -14,10 +14,10 @@ The shared C source ref is the one-line file
 check consume that file. Keep it to one non-empty line and do not add a second
 source-ref setting.
 
-The 4.5.0 archive set uses the sidereon-c `v4.5.0` release and its exact
+The 4.5.1 archive set uses the sidereon-c `v4.5.1` release and its exact
 `bindings/c/include/sidereon.h` as `internal/native/include/sidereon.h`.
-The manifest records `release_target=4.5.0`, `header_version=4.5.0`,
-`source_ref=v4.5.0`, `codegen_units=1`, the resolved C commit and the header
+The manifest records `release_target=4.5.1`, `header_version=4.5.1`,
+`source_ref=v4.5.1`, `codegen_units=1`, the resolved C commit and the header
 checksum. Its seven rows record each archive's checksum, byte count, Rust
 target, libc, C ref and C commit. Archives are compiled with one codegen unit
 per crate (`CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`) so the module stays within
