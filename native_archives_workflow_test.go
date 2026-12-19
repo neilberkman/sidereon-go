@@ -1,10 +1,12 @@
 package sidereon
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -190,6 +192,312 @@ func TestNativeArchivesWorkflowResolvesCheckedOutVersion(t *testing.T) {
 		t.Run("reproduce/reject/"+tc.name, func(t *testing.T) {
 			if out, err := runWorkflowResolveScript(t, reproduceScript, tc.requestedRef, tc.manifestVersion, tc.cRef, tc.headerVersion); err == nil {
 				t.Fatalf("expected mismatch failure, succeeded with %q", out)
+			}
+		})
+	}
+}
+
+func extractJobRunsOn(t *testing.T, workflow, jobName string) string {
+	t.Helper()
+	lines := strings.Split(workflow, "\n")
+	inJobs := false
+	inTargetJob := false
+	for _, line := range lines {
+		if line == "jobs:" {
+			inJobs = true
+			continue
+		}
+		if !inJobs {
+			continue
+		}
+		if strings.HasPrefix(line, "  ") && !strings.HasPrefix(line, "    ") && strings.HasSuffix(strings.TrimSpace(line), ":") {
+			name := strings.TrimSuffix(strings.TrimSpace(line), ":")
+			inTargetJob = name == jobName
+			continue
+		}
+		if inTargetJob && strings.HasPrefix(line, "    runs-on:") {
+			return strings.TrimSpace(strings.TrimPrefix(line, "    runs-on:"))
+		}
+	}
+	t.Fatalf("job %q has no runs-on entry", jobName)
+	return ""
+}
+
+// evalGHAExpr evaluates the subset of GitHub Actions expression syntax used in
+// runs-on declarations (string literals, dotted context paths, ==, &&, ||,
+// grouping parentheses, and fromJSON).
+func evalGHAExpr(t *testing.T, raw string, ctx map[string]string) any {
+	t.Helper()
+	expr := strings.TrimSpace(raw)
+	if !strings.HasPrefix(expr, "${{") || !strings.HasSuffix(expr, "}}") {
+		return expr
+	}
+	expr = strings.TrimSpace(expr[3 : len(expr)-2])
+	p := &ghaExprParser{src: expr, ctx: ctx, t: t}
+	val := p.parseOr()
+	p.skipSpace()
+	if p.pos != len(p.src) {
+		t.Fatalf("unexpected trailing expression tokens at %q in %q", p.src[p.pos:], raw)
+	}
+	return val
+}
+
+type ghaExprParser struct {
+	src string
+	pos int
+	ctx map[string]string
+	t   *testing.T
+}
+
+func (p *ghaExprParser) skipSpace() {
+	for p.pos < len(p.src) && (p.src[p.pos] == ' ' || p.src[p.pos] == '\t' || p.src[p.pos] == '\n') {
+		p.pos++
+	}
+}
+
+func (p *ghaExprParser) consume(tok string) bool {
+	p.skipSpace()
+	if strings.HasPrefix(p.src[p.pos:], tok) {
+		p.pos += len(tok)
+		return true
+	}
+	return false
+}
+
+func ghaTruthy(v any) bool {
+	switch x := v.(type) {
+	case bool:
+		return x
+	case string:
+		return x != ""
+	case []any:
+		return true
+	default:
+		return x != nil
+	}
+}
+
+func (p *ghaExprParser) parseOr() any {
+	left := p.parseAnd()
+	for p.consume("||") {
+		right := p.parseAnd()
+		if !ghaTruthy(left) {
+			left = right
+		}
+	}
+	return left
+}
+
+func (p *ghaExprParser) parseAnd() any {
+	left := p.parseEq()
+	for p.consume("&&") {
+		right := p.parseEq()
+		if ghaTruthy(left) {
+			left = right
+		}
+	}
+	return left
+}
+
+func (p *ghaExprParser) parseEq() any {
+	left := p.parsePrimary()
+	if p.consume("==") {
+		right := p.parsePrimary()
+		return fmt.Sprint(left) == fmt.Sprint(right)
+	}
+	return left
+}
+
+func (p *ghaExprParser) parsePrimary() any {
+	p.skipSpace()
+	if p.consume("(") {
+		val := p.parseOr()
+		if !p.consume(")") {
+			p.t.Fatalf("unclosed '(' in expression %q", p.src)
+		}
+		return val
+	}
+	if p.pos < len(p.src) && p.src[p.pos] == '\'' {
+		return p.parseString()
+	}
+	start := p.pos
+	for p.pos < len(p.src) {
+		c := p.src[p.pos]
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-' {
+			p.pos++
+			continue
+		}
+		break
+	}
+	ident := p.src[start:p.pos]
+	if ident == "" {
+		p.t.Fatalf("expected token at %q in %q", p.src[p.pos:], p.src)
+	}
+	if ident == "fromJSON" {
+		if !p.consume("(") {
+			p.t.Fatalf("expected '(' after fromJSON in %q", p.src)
+		}
+		arg := p.parseOr()
+		if !p.consume(")") {
+			p.t.Fatalf("expected ')' after fromJSON argument in %q", p.src)
+		}
+		s, ok := arg.(string)
+		if !ok {
+			p.t.Fatalf("fromJSON argument must be string, got %T", arg)
+		}
+		var out any
+		if err := json.Unmarshal([]byte(s), &out); err != nil {
+			p.t.Fatalf("fromJSON(%q) failed: %v", s, err)
+		}
+		return out
+	}
+	return p.ctx[ident]
+}
+
+func (p *ghaExprParser) parseString() string {
+	p.pos++ // opening quote
+	var b strings.Builder
+	for p.pos < len(p.src) {
+		if p.src[p.pos] == '\'' {
+			if p.pos+1 < len(p.src) && p.src[p.pos+1] == '\'' {
+				b.WriteByte('\'')
+				p.pos += 2
+				continue
+			}
+			p.pos++
+			return b.String()
+		}
+		b.WriteByte(p.src[p.pos])
+		p.pos++
+	}
+	p.t.Fatalf("unterminated string literal in %q", p.src)
+	return ""
+}
+
+func TestWorkflowRunnerSelectionAndHygiene(t *testing.T) {
+	nativeRaw, err := os.ReadFile(filepath.Join(".github", "workflows", "native-archives.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ciRaw, err := os.ReadFile(filepath.Join(".github", "workflows", "ci.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Windows checkouts can carry CRLF line endings; the line parsing below expects LF.
+	nativeYML := strings.ReplaceAll(string(nativeRaw), "\r\n", "\n")
+	ciYML := strings.ReplaceAll(string(ciRaw), "\r\n", "\n")
+
+	wantSelfHosted := []any{"self-hosted", "sidereon-mini"}
+	const repo = "neilberkman/sidereon-go"
+
+	nativeCases := []struct {
+		name     string
+		event    string
+		headRepo string
+		want     any
+	}{
+		{"push", "push", "", wantSelfHosted},
+		{"workflow_dispatch", "workflow_dispatch", "", wantSelfHosted},
+		{"same-repo pull_request", "pull_request", repo, wantSelfHosted},
+		{"fork pull_request", "pull_request", "contributor/sidereon-go", "macos-15"},
+		{"deleted-fork pull_request", "pull_request", "", "macos-15"},
+	}
+
+	for _, job := range []string{"archives", "reproduce"} {
+		expr := extractJobRunsOn(t, nativeYML, job)
+		for _, tc := range nativeCases {
+			t.Run("native-archives/"+job+"/"+tc.name, func(t *testing.T) {
+				ctx := map[string]string{
+					"github.event_name":                             tc.event,
+					"github.repository":                             repo,
+					"github.event.pull_request.head.repo.full_name": tc.headRepo,
+				}
+				got := evalGHAExpr(t, expr, ctx)
+				if !reflect.DeepEqual(got, tc.want) {
+					t.Fatalf("runs-on = %#v, want %#v", got, tc.want)
+				}
+			})
+		}
+	}
+
+	ciExpr := extractJobRunsOn(t, ciYML, "ordinary")
+	ciCases := []struct {
+		name     string
+		os       string
+		event    string
+		headRepo string
+		want     any
+	}{
+		{"macos-15 push", "macos-15", "push", "", wantSelfHosted},
+		{"macos-15 workflow_dispatch", "macos-15", "workflow_dispatch", "", wantSelfHosted},
+		{"macos-15 same-repo PR", "macos-15", "pull_request", repo, wantSelfHosted},
+		{"macos-15 fork PR", "macos-15", "pull_request", "contributor/sidereon-go", "macos-15"},
+		{"macos-15 deleted-fork PR", "macos-15", "pull_request", "", "macos-15"},
+		{"macos-15-intel push", "macos-15-intel", "push", "", "macos-15-intel"},
+		{"macos-15-intel workflow_dispatch", "macos-15-intel", "workflow_dispatch", "", "macos-15-intel"},
+		{"macos-15-intel same-repo PR", "macos-15-intel", "pull_request", repo, "macos-15-intel"},
+		{"macos-15-intel fork PR", "macos-15-intel", "pull_request", "contributor/sidereon-go", "macos-15-intel"},
+		{"ubuntu-24.04 push", "ubuntu-24.04", "push", "", "ubuntu-24.04"},
+		{"ubuntu-24.04 fork PR", "ubuntu-24.04", "pull_request", "contributor/sidereon-go", "ubuntu-24.04"},
+	}
+	for _, tc := range ciCases {
+		t.Run("ci/ordinary/"+tc.name, func(t *testing.T) {
+			ctx := map[string]string{
+				"matrix.os":         tc.os,
+				"github.event_name": tc.event,
+				"github.repository": repo,
+				"github.event.pull_request.head.repo.full_name": tc.headRepo,
+			}
+			got := evalGHAExpr(t, ciExpr, ctx)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("runs-on = %#v, want %#v", got, tc.want)
+			}
+		})
+	}
+
+	// Self-hosted hygiene checks: no sudo, no workspace-nested tool/build caches,
+	// and explicit pre-checkout build-directory cleanup.
+	for name, body := range map[string]string{"native-archives.yml": nativeYML, "ci.yml": ciYML} {
+		if strings.Contains(body, "sudo ") || strings.Contains(body, "\tsudo") {
+			t.Fatalf("%s must not require sudo", name)
+		}
+		if strings.Contains(body, "${{ github.workspace }}/.") {
+			t.Fatalf("%s must place build/tool caches under runner.temp rather than github.workspace", name)
+		}
+		if !strings.Contains(body, "- name: Clean build directories") {
+			t.Fatalf("%s must clean build directories before checkout", name)
+		}
+	}
+}
+
+func TestBuildNativeArchivesScriptOptions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell script test requires bash")
+	}
+	script := filepath.Join("scripts", "build-native-archives.sh")
+	if out, err := exec.Command("bash", "-n", script).CombinedOutput(); err != nil {
+		t.Fatalf("bash -n %s failed: %v\n%s", script, err, out)
+	}
+
+	rejectCases := []struct {
+		name string
+		env  []string
+		args []string
+	}{
+		{"zero jobs", []string{"SIDEREON_ARCHIVE_JOBS=0"}, nil},
+		{"negative jobs", []string{"SIDEREON_ARCHIVE_JOBS=-2"}, nil},
+		{"non-numeric jobs", []string{"SIDEREON_ARCHIVE_JOBS=four"}, nil},
+		{"targets without stage-dir", nil, []string{"--targets", "libsidereon_linux_amd64_glibc.a"}},
+		{"targets with verify", nil, []string{"--verify", "--targets", "libsidereon_linux_amd64_glibc.a", "--stage-dir", t.TempDir()}},
+		{"unknown target", nil, []string{"--targets", "libsidereon_unknown.a", "--stage-dir", t.TempDir()}},
+		{"duplicate target", nil, []string{"--targets", "libsidereon_linux_amd64_glibc.a,libsidereon_linux_amd64_glibc.a", "--stage-dir", t.TempDir()}},
+	}
+	for _, tc := range rejectCases {
+		t.Run(tc.name, func(t *testing.T) {
+			cmd := exec.Command("bash", append([]string{script}, tc.args...)...)
+			cmd.Env = append(os.Environ(), tc.env...)
+			if out, err := cmd.CombinedOutput(); err == nil {
+				t.Fatalf("expected failure for %s, succeeded with:\n%s", tc.name, out)
 			}
 		})
 	}
