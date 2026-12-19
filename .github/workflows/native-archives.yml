@@ -27,19 +27,58 @@ jobs:
     # plain `cargo build` (Apple's own toolchain cross-links arm64<->amd64
     # natively); cargo-zigbuild handles the Linux/Windows targets regardless of
     # host OS, so the other five targets cross-compile the same way from here.
-    runs-on: macos-15
+    # Trusted events use the self-hosted arm64 macOS runner; fork PRs stay on
+    # GitHub's macos-15 runner.
+    runs-on: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted", "sidereon-mini"]') || 'macos-15' }}
     env:
       SIDEREON_GLIBC_FLOOR: 2.17
       CARGO_ZIGBUILD_VERSION: 0.23.3
-      CARGO_HOME: ${{ github.workspace }}/.cargo-home
-      GOPATH: ${{ github.workspace }}/.gopath
-      GOMODCACHE: ${{ github.workspace }}/.gopath/pkg/mod
-      GOCACHE: ${{ github.workspace }}/.gocache
-      CARGO_TARGET_DIR: ${{ github.workspace }}/.native-build/target
     steps:
+      - name: Clean build directories
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          native_build_root="$RUNNER_TEMP/native-build"
+          cargo_target_dir="$native_build_root/target"
+          cargo_home="$RUNNER_TEMP/cargo-home"
+          rustup_home="$RUNNER_TEMP/rustup-home"
+          gopath="$RUNNER_TEMP/gopath"
+          gomodcache="$gopath/pkg/mod"
+          gocache="$RUNNER_TEMP/gocache"
+          zig_root="$RUNNER_TEMP/zig-0.15.2"
+          for dir in \
+            "$GITHUB_WORKSPACE/.native-build" \
+            "$GITHUB_WORKSPACE/.cargo-home" \
+            "$GITHUB_WORKSPACE/.gopath" \
+            "$GITHUB_WORKSPACE/.gocache" \
+            "$native_build_root" \
+            "$cargo_home" \
+            "$rustup_home" \
+            "$gopath" \
+            "$gocache" \
+            "$zig_root"; do
+            if [[ -e "$dir" ]]; then
+              chmod -R u+w "$dir" 2>/dev/null || true
+              rm -rf "$dir"
+            fi
+          done
+          mkdir -p "$native_build_root" "$cargo_home" "$rustup_home" "$gopath" "$gomodcache" "$gocache"
+          {
+            echo "NATIVE_BUILD_ROOT=$native_build_root"
+            echo "CARGO_TARGET_DIR=$cargo_target_dir"
+            echo "CARGO_HOME=$cargo_home"
+            echo "RUSTUP_HOME=$rustup_home"
+            echo "GOPATH=$gopath"
+            echo "GOMODCACHE=$gomodcache"
+            echo "GOCACHE=$gocache"
+            echo "ZIG=$zig_root/bin/zig"
+            echo "TMPDIR=$RUNNER_TEMP"
+          } >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v6.0.2
         with:
           ref: ${{ inputs.ref || github.ref }}
+          clean: true
 
       - name: Verify requested checkout
         if: github.event_name == 'workflow_dispatch' && inputs.ref != ''
@@ -129,6 +168,25 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Ensure rustup
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if ! command -v rustup >/dev/null 2>&1; then
+            for candidate in "$CARGO_HOME/bin" "$HOME/.cargo/bin" /opt/homebrew/opt/rustup/bin /opt/homebrew/bin; do
+              if [[ -x "$candidate/rustup" ]]; then
+                echo "$candidate" >> "$GITHUB_PATH"
+                export PATH="$candidate:$PATH"
+                break
+              fi
+            done
+          fi
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location \
+              https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain none
+            echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
+          fi
+
       - name: Install Rust
         uses: dtolnay/rust-toolchain@1.98.1
 
@@ -136,21 +194,21 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          zig_root="$HOME/.local/share/mise/installs/zig/0.15.2"
+          zig_root="$RUNNER_TEMP/zig-0.15.2"
           archive="$RUNNER_TEMP/zig-0.15.2.tar.xz"
+          rm -rf "$zig_root" "$archive"
           mkdir -p "$zig_root"
           curl --fail --silent --show-error --location \
             https://ziglang.org/download/0.15.2/zig-aarch64-macos-0.15.2.tar.xz \
             --output "$archive"
           tar -xJf "$archive" --strip-components=1 --directory "$zig_root"
+          rm -f "$archive"
           mkdir -p "$zig_root/bin"
           ln -sf ../zig "$zig_root/bin/zig"
           test "$("$zig_root/bin/zig" version)" = 0.15.2
 
       - name: Build and verify archives
         shell: bash
-        env:
-          TMPDIR: ${{ runner.temp }}
         run: |
           set -Eeuo pipefail
           ./scripts/build-native-archives.sh
@@ -168,13 +226,33 @@ jobs:
           path: internal/native/lib/
           if-no-files-found: error
 
+      - name: Clean up build directories
+        if: always()
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          for dir in \
+            "$RUNNER_TEMP/native-build" \
+            "$RUNNER_TEMP/cargo-home" \
+            "$RUNNER_TEMP/rustup-home" \
+            "$RUNNER_TEMP/gopath" \
+            "$RUNNER_TEMP/gocache" \
+            "$RUNNER_TEMP/zig-0.15.2"; do
+            if [[ -e "$dir" ]]; then
+              chmod -R u+w "$dir" 2>/dev/null || true
+              rm -rf "$dir"
+            fi
+          done
+
   reproduce:
     if: github.event_name != 'workflow_dispatch' || inputs.verify_reproduction
     # macOS host: build-native-archives.sh builds the two darwin targets via a
     # plain `cargo build` (Apple's own toolchain cross-links arm64<->amd64
     # natively); cargo-zigbuild handles the Linux/Windows targets regardless of
     # host OS, so the other five targets cross-compile the same way from here.
-    runs-on: macos-15
+    # Trusted events use the self-hosted arm64 macOS runner; fork PRs stay on
+    # GitHub's macos-15 runner.
+    runs-on: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted", "sidereon-mini"]') || 'macos-15' }}
     strategy:
       fail-fast: false
       matrix:
@@ -189,15 +267,52 @@ jobs:
     env:
       SIDEREON_GLIBC_FLOOR: 2.17
       CARGO_ZIGBUILD_VERSION: 0.23.3
-      CARGO_HOME: ${{ github.workspace }}/.cargo-home
-      GOPATH: ${{ github.workspace }}/.gopath
-      GOMODCACHE: ${{ github.workspace }}/.gopath/pkg/mod
-      GOCACHE: ${{ github.workspace }}/.gocache
-      CARGO_TARGET_DIR: ${{ github.workspace }}/.native-build/target
     steps:
+      - name: Clean build directories
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          native_build_root="$RUNNER_TEMP/native-build"
+          cargo_target_dir="$native_build_root/target"
+          cargo_home="$RUNNER_TEMP/cargo-home"
+          rustup_home="$RUNNER_TEMP/rustup-home"
+          gopath="$RUNNER_TEMP/gopath"
+          gomodcache="$gopath/pkg/mod"
+          gocache="$RUNNER_TEMP/gocache"
+          zig_root="$RUNNER_TEMP/zig-0.15.2"
+          for dir in \
+            "$GITHUB_WORKSPACE/.native-build" \
+            "$GITHUB_WORKSPACE/.cargo-home" \
+            "$GITHUB_WORKSPACE/.gopath" \
+            "$GITHUB_WORKSPACE/.gocache" \
+            "$native_build_root" \
+            "$cargo_home" \
+            "$rustup_home" \
+            "$gopath" \
+            "$gocache" \
+            "$zig_root"; do
+            if [[ -e "$dir" ]]; then
+              chmod -R u+w "$dir" 2>/dev/null || true
+              rm -rf "$dir"
+            fi
+          done
+          mkdir -p "$native_build_root" "$cargo_home" "$rustup_home" "$gopath" "$gomodcache" "$gocache"
+          {
+            echo "NATIVE_BUILD_ROOT=$native_build_root"
+            echo "CARGO_TARGET_DIR=$cargo_target_dir"
+            echo "CARGO_HOME=$cargo_home"
+            echo "RUSTUP_HOME=$rustup_home"
+            echo "GOPATH=$gopath"
+            echo "GOMODCACHE=$gomodcache"
+            echo "GOCACHE=$gocache"
+            echo "ZIG=$zig_root/bin/zig"
+            echo "TMPDIR=$RUNNER_TEMP"
+          } >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v6.0.2
         with:
           ref: ${{ inputs.ref || github.ref }}
+          clean: true
 
       - name: Verify requested checkout
         if: github.event_name == 'workflow_dispatch' && inputs.ref != ''
@@ -280,6 +395,25 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Ensure rustup
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if ! command -v rustup >/dev/null 2>&1; then
+            for candidate in "$CARGO_HOME/bin" "$HOME/.cargo/bin" /opt/homebrew/opt/rustup/bin /opt/homebrew/bin; do
+              if [[ -x "$candidate/rustup" ]]; then
+                echo "$candidate" >> "$GITHUB_PATH"
+                export PATH="$candidate:$PATH"
+                break
+              fi
+            done
+          fi
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location \
+              https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain none
+            echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
+          fi
+
       - name: Install Rust
         uses: dtolnay/rust-toolchain@1.98.1
 
@@ -287,13 +421,15 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          zig_root="$HOME/.local/share/mise/installs/zig/0.15.2"
+          zig_root="$RUNNER_TEMP/zig-0.15.2"
           archive="$RUNNER_TEMP/zig-0.15.2.tar.xz"
+          rm -rf "$zig_root" "$archive"
           mkdir -p "$zig_root"
           curl --fail --silent --show-error --location \
             https://ziglang.org/download/0.15.2/zig-aarch64-macos-0.15.2.tar.xz \
             --output "$archive"
           tar -xJf "$archive" --strip-components=1 --directory "$zig_root"
+          rm -f "$archive"
           mkdir -p "$zig_root/bin"
           ln -sf ../zig "$zig_root/bin/zig"
           test "$("$zig_root/bin/zig" version)" = 0.15.2
@@ -301,8 +437,25 @@ jobs:
       - name: Reproduce and verify archive
         shell: bash
         env:
-          TMPDIR: ${{ runner.temp }}
           ARCHIVE_NAME: ${{ matrix.archive }}
         run: |
           set -Eeuo pipefail
           ./scripts/build-native-archives.sh --reproduce-archive "$ARCHIVE_NAME"
+
+      - name: Clean up build directories
+        if: always()
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          for dir in \
+            "$RUNNER_TEMP/native-build" \
+            "$RUNNER_TEMP/cargo-home" \
+            "$RUNNER_TEMP/rustup-home" \
+            "$RUNNER_TEMP/gopath" \
+            "$RUNNER_TEMP/gocache" \
+            "$RUNNER_TEMP/zig-0.15.2"; do
+            if [[ -e "$dir" ]]; then
+              chmod -R u+w "$dir" 2>/dev/null || true
+              rm -rf "$dir"
+            fi
+          done
