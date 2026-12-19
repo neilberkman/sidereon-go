@@ -261,7 +261,8 @@ func TestRemainingScenarioFixtureAndCloseRace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if summary, err := ScenarioSimulationSummary(simulation); err != nil || summary.SchemaVersion != 1 || summary.Seed != 1 || summary.ReceiverTruthCount != 1 || summary.ObservationCount != 1 || summary.EpochOffsetCount != 2 || summary.JSONLength == 0 {
+	summary, err := ScenarioSimulationSummary(simulation)
+	if err != nil || summary.SchemaVersion != 1 || summary.Seed != 1 || summary.ReceiverTruthCount != 1 || summary.ObservationCount != 1 || summary.EpochOffsetCount != 2 || summary.DeterminismFingerprint == 0 || summary.JSONLength == 0 {
 		t.Fatalf("scenario summary = %+v, %v", summary, err)
 	}
 	if offsets, err := ScenarioEpochOffsets(simulation); err != nil || len(offsets) != 2 || offsets[0] != 0 || offsets[1] != 1 {
@@ -280,8 +281,18 @@ func TestRemainingScenarioFixtureAndCloseRace(t *testing.T) {
 		t.Fatalf("scenario terms = %+v, %v", terms, err)
 	}
 	serialized, err := ScenarioSimulationJSON(simulation)
-	if err != nil || len(serialized) == 0 {
-		t.Fatalf("scenario JSON = %d, %v", len(serialized), err)
+	if err != nil || len(serialized) != summary.JSONLength {
+		t.Fatalf("scenario JSON = %d (want %d), %v", len(serialized), summary.JSONLength, err)
+	}
+	var decoded struct {
+		EngineVersion string `json:"engine_version"`
+	}
+	if err := json.Unmarshal(serialized, &decoded); err != nil {
+		t.Fatalf("unmarshal scenario JSON: %v", err)
+	}
+	wantEngineVersion := LibraryVersion().String + ":scenario-observables-v1"
+	if decoded.EngineVersion != wantEngineVersion {
+		t.Fatalf("scenario engine_version = %q, want %q", decoded.EngineVersion, wantEngineVersion)
 	}
 	var wg sync.WaitGroup
 	for i := 0; i < 4; i++ {

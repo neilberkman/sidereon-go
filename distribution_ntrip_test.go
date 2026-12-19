@@ -779,13 +779,27 @@ func TestNTRIPRequestSourcetableAndChunkedMachine(t *testing.T) {
 		t.Fatalf("serialized table=%q err=%v", text, err)
 	}
 
-	machine, err := NewNTRIPMachine(NTRIPConfig{Host: "caster.example.test", Mountpoint: "MOUNT", Version: NTRIPVersionRev2})
+	defaultConfig := NTRIPConfig{Host: "caster.example.test", Mountpoint: "MOUNT", Version: NTRIPVersionRev2}
+	defaultRequest, err := NTRIPRequestBytes(defaultConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantDefaultUA := "User-Agent: NTRIP sidereon/" + LibraryVersion().String + "\r\n"
+	if !strings.Contains(string(defaultRequest), wantDefaultUA) {
+		t.Fatalf("default request %q lacks %q", string(defaultRequest), wantDefaultUA)
+	}
+
+	machine, err := NewNTRIPMachine(defaultConfig)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { cleanupTestResource(t, machine.Close) })
-	if _, err := machine.ConnectionRequest(); err != nil {
+	machineRequest, err := machine.ConnectionRequest()
+	if err != nil {
 		t.Fatal(err)
+	}
+	if !bytes.Equal(machineRequest, defaultRequest) {
+		t.Fatalf("machine request = %q, want %q", string(machineRequest), string(defaultRequest))
 	}
 	wire := []byte("HTTP/1.1 200 OK\r\nContent-Type: gnss/data\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\n\r\n")
 	var events []NTRIPEvent

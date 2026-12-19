@@ -55,3 +55,12 @@ func FrameMeanOfDateToITRSMatrixWithPolarMotion(TimeScales, float64, float64) (m
 func FrameTEMEToGCRS([3]float64, [3]float64, TimeScales, bool) (FrameTEMEToGCRSResult, error) {
 	return FrameTEMEToGCRSResult{}, unavailable()
 }
+func FrameGeocentricUp([3]float64) ([3]float64, error) {
+	return [3]float64{}, unavailable()
+}
+func FrameGeocentricEast([3]float64) ([3]float64, error) {
+	return [3]float64{}, unavailable()
+}
+func FrameGeocentricNEUBasis([3]float64) ([3]float64, [3]float64, [3]float64, error) {
+	return [3]float64{}, [3]float64{}, [3]float64{}, unavailable()
+}

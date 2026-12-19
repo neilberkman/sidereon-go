@@ -158,3 +158,33 @@ func FrameTEMEToGCRS(positionKm, velocityKmS [3]float64, scales TimeScales, skyf
 		VelocityKmPerS: [3]float64{float64(outVelocity[0]), float64(outVelocity[1]), float64(outVelocity[2])},
 	}, err
 }
+
+func FrameGeocentricUp(positionECEFM [3]float64) ([3]float64, error) {
+	pos := [3]C.double{C.double(positionECEFM[0]), C.double(positionECEFM[1]), C.double(positionECEFM[2])}
+	var out [3]C.double
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_frame_geocentric_up(&pos[0], &out[0]))
+	})
+	return [3]float64{float64(out[0]), float64(out[1]), float64(out[2])}, err
+}
+
+func FrameGeocentricEast(up [3]float64) ([3]float64, error) {
+	in := [3]C.double{C.double(up[0]), C.double(up[1]), C.double(up[2])}
+	var out [3]C.double
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_frame_geocentric_east(&in[0], &out[0]))
+	})
+	return [3]float64{float64(out[0]), float64(out[1]), float64(out[2])}, err
+}
+
+func FrameGeocentricNEUBasis(positionECEFM [3]float64) (north, east, up [3]float64, err error) {
+	pos := [3]C.double{C.double(positionECEFM[0]), C.double(positionECEFM[1]), C.double(positionECEFM[2])}
+	var cNorth, cEast, cUp [3]C.double
+	err = callStatus(func() uint32 {
+		return uint32(C.sidereon_frame_geocentric_neu_basis(&pos[0], &cNorth[0], &cEast[0], &cUp[0]))
+	})
+	return [3]float64{float64(cNorth[0]), float64(cNorth[1]), float64(cNorth[2])},
+		[3]float64{float64(cEast[0]), float64(cEast[1]), float64(cEast[2])},
+		[3]float64{float64(cUp[0]), float64(cUp[1]), float64(cUp[2])},
+		err
+}

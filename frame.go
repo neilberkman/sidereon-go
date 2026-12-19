@@ -246,3 +246,24 @@ func ComputeDopplerShift(positionKm, velocityKmS [3]float64, station GroundStati
 	)
 	return DopplerShift{RangeRateKmS: value.RangeRateKmS, DopplerHz: value.DopplerHz, DopplerRatio: value.DopplerRatio}, publicError(err)
 }
+
+// FrameGeocentricUp returns the geocentric local vertical unit vector at a
+// receiver ECEF position in meters. A zero-length position degenerates to +Z.
+func FrameGeocentricUp(positionECEFM [3]float64) ([3]float64, error) {
+	value, err := native.FrameGeocentricUp(positionECEFM)
+	return value, publicError(err)
+}
+
+// FrameGeocentricEast returns the geocentric local east unit vector orthogonal
+// to up. Degenerates to +X when up is parallel to Z.
+func FrameGeocentricEast(up [3]float64) ([3]float64, error) {
+	value, err := native.FrameGeocentricEast(up)
+	return value, publicError(err)
+}
+
+// FrameGeocentricNEUBasis returns the geocentric local North-East-Up unit basis
+// at a receiver ECEF position in meters.
+func FrameGeocentricNEUBasis(positionECEFM [3]float64) (north, east, up [3]float64, err error) {
+	n, e, u, callErr := native.FrameGeocentricNEUBasis(positionECEFM)
+	return n, e, u, publicError(callErr)
+}

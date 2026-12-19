@@ -673,6 +673,72 @@ Both operations expose optional nominal yaw and orbit angle alongside the
 body axes. `GNSSAttitudeLawGalileoIOVYawRate` selects the Galileo IOV law
 with an explicit yaw rate.
 
+### Additional positioning, ephemeris, metadata, and integrity surfaces
+
+- **Polymorphic ephemeris sources and optional-clock queries**: `EphemerisSourceRef`
+  (`EphemerisSourceFromSP3`, `EphemerisSourceFromBroadcast`,
+  `EphemerisSourceFromPreciseInterpolant`, `EphemerisSourceFromPreciseArtifact`,
+  `EphemerisSourceFromSBAS`, `EphemerisSourceFromSSR`) dispatches SPP (`SolveSPPV3`),
+  FDE (`SolveFDEV2`, `SolveFDEBroadcastV2`, `SolveFDEWithSource`),
+  robust FDE (`SolveRobustFDEV2`, `SolveRobustFDEBroadcastV2`,
+  `SolveRobustFDEWithSource`), RINEX observation SPP assembly/solves
+  (`SPPInputsFromRINEXObsWithSource`, `SolveSPPFromRINEXObsWithSource`,
+  `SPPInputsFromRINEXObsWithSourceV2`, `SolveSPPFromRINEXObsWithSourceV2`),
+  PPP auto-initialization (`SolvePPPAutoInitFloatWithSource`,
+  `SolvePPPAutoInitFixedWithSource`), and optional-clock position reads
+  (`PositionOptionalClockSelectedAtJ2000S`) across all ephemeris backends,
+  with epoch-preserving `SBASIGPV2` grids (`NewSBASIonoGrid`, `SBASIonoGrid`).
+  `(*SPPSolutionHandle).RAIM` and `RAIMForSolution` evaluate RAIM directly on
+  an SPP solution handle, `ClassifyGeometryQuality` classifies geometry
+  observability against `DefaultGeometryQualityThresholds`, and
+  `SolveWideLaneFixedRTKArc` / `PrepareIonosphereFreeRTKArc` expose
+  wide-lane fixed-arc and ionosphere-free RTK routes.
+- **Satellite maneuver, clock-jump, and broadcast-outage events**:
+  `SP3OrbitEvents`, `SP3ClockEvents`, `ClockSeriesJumps`, `BroadcastEvents`,
+  `SatelliteEventReport` (including `Combine`, `Timeline`, `Events`,
+  `EventFreeArcs`), `SatelliteTimeline` (including `EventsOf`, `Untested`,
+  `CleanHistoryAfterS`, `EventFreeArcs`), `SatelliteEvent` (including
+  `SetBounds` preserving open-ended versus ended events),
+  `PostEventBroadcastSeed`, `PostEventSeed.HistorySAt`, and typed
+  `SatelliteEventError` (`EngineErrorFamilySatelliteEvents`).
+- **IGS satellite metadata SINEX and dated catalogs**: `ParseSatelliteMetadata`
+  parses IGS SINEX metadata with `SVN`, `MetadataEpoch`, `MetadataValidity`,
+  block/PRN/reassignment/mass/center-of-mass/eccentricity/TX-power/GLONASS-channel
+  queries, `SatellitesAt`, `ConstellationFromSatMetadataAt`, and
+  `(*Constellation).MergeSatMetadataAt` returning `DatedCatalog`.
+- **GPS broadcast ephemeris fitting and quantization**: `FitBroadcastEphemeris`,
+  `BroadcastRecordFitAccuracy`, `QuantizeBroadcastRecord`,
+  `DefaultBroadcastFitOptions`, `BroadcastFitOptionsForMessage`, and message
+  accessors fit and quantize GPS LNAV and CNAV navigation records against any
+  `EphemerisSourceRef`.
+- **Eclipse seasons and GNSS yaw-turn seasons**: `FindEclipseSeasons`,
+  `FindGNSSTurnSeasons`, `ConstellationSeasonsSerial`,
+  `ConstellationSeasonsParallel`, `EclipseSeasonGeometry`,
+  `EclipseSeasonGNSSTurnLimits`, and `EclipseSeasonYawRateBetaLimitRad`
+  compute eclipse seasons, shadow passes, and yaw-turn spans over attitude
+  trajectories.
+- **Prediction quality and continuity**: `AssessPrediction` and
+  `AssessPredictionContinuity` evaluate orbit, clock, SISRE, and receiver-grid
+  line-of-sight errors over a `PredictionSpan` and `ReceiverGrid`.
+- **Orbit determination validity and state-sample fits**:
+  `FitSP3PreciseOrbitWithValidity`, `FitSP3PreciseOrbitWithInitialState*`,
+  `FitSP3PreciseOrbits*`, `FitAllSP3PreciseOrbits*`,
+  `FitSP3ECEFPreciseOrbit*WithValidity`, `FitPreciseEphemerisSampleOrbit*`,
+  and `FitPreciseEphemerisStateSampleOrbit*` expose explicit UT1 validity modes,
+  initial-state seeds, and oriented ECEF state-sample fits.
+- **Galileo HAS MT1 codec and SSR ingestion**: `NewHASMT1Message`,
+  `DecodeHASMT1Message`, `DecodeHASMT1MessageWithContext`, `HASMT1Context`,
+  `HASDCMMultiplier`, `HASValidityIntervalS`, `HASMT1ReferenceJ2000S`,
+  `HASPhaseBias.Conversion`, `HASPhaseBias.BiasM`,
+  `(*SSRCorrectionStore).IngestHASMT1`, and
+  `(*SSRCorrectionStore).IngestHASMT1WithReport` (`HASIngestionReport`).
+- **Geocentric NEU basis, integrity helpers, and engine tolerances**:
+  `FrameGeocentricUp`, `FrameGeocentricEast`, `FrameGeocentricNEUBasis`,
+  `IntegrityErrorEllipse2x2`, `IntegrityErrorEllipse2x2Unit`,
+  `IntegrityMetricSigma`, `IntegrityMetricCross`, `IntegrityNormalQ`,
+  `IntegrityErfcInv`, `IntegrityNormalQInv`, `EngineTolerances`, and the
+  `Tolerance*` constants.
+
 ## Ownership, concurrency, and I/O
 
 Go owns HTTP clients, sockets, TLS, retries, filesystem paths, cache locking,

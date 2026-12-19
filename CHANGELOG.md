@@ -2,6 +2,94 @@
 
 All notable changes to this module are documented here.
 
+## [Unreleased]
+
+### Added
+
+- Add `EphemerisSourceRef` polymorphic dispatch (`EphemerisSourceFromSP3`,
+  `EphemerisSourceFromBroadcast`, `EphemerisSourceFromPreciseInterpolant`,
+  `EphemerisSourceFromPreciseArtifact`, `EphemerisSourceFromSBAS`,
+  `EphemerisSourceFromSSR`, `WithRINEXBroadcastContext`) and optional-clock
+  position queries (`PositionOptionalClockSelectedAtJ2000S`) across SP3,
+  broadcast, precise interpolant, mapped precise artifact, SBAS-corrected, and
+  SSR-corrected sources.
+- Add `SPPInputsV3` (with `PseudorangeCode` and optional `*SPPModelOptions`
+  override), `SBASIGPV2`, `SBASIonoGrid`, `NewSBASIonoGrid`, `SolveSPPV3`,
+  `SolveFDEV2`, `SolveFDEBroadcastV2`, `SolveFDEWithSource`,
+  `SolveRobustFDEV2`, `SolveRobustFDEBroadcastV2`, `SolveRobustFDEWithSource`,
+  `(*SPPSolutionHandle).RAIM`, `RAIMForSolution`,
+  `DefaultGeometryQualityThresholds`, `ClassifyGeometryQuality`,
+  `SPPInputsFromRINEXObsWithSource`, `SolveSPPFromRINEXObsWithSource`,
+  `SPPInputsFromRINEXObsWithSourceV2`, `SolveSPPFromRINEXObsWithSourceV2`,
+  `SolvePPPAutoInitFloatWithSource`,
+  `SolvePPPAutoInitFloatWithSourceAndStrategy`,
+  `SolvePPPAutoInitFixedWithSource`,
+  `SolvePPPAutoInitFixedWithSourceAndStrategy`,
+  `DefaultRTKWideLaneFixedArcConfig`, `SolveWideLaneFixedRTKArc`, and
+  `RTKWideLaneFixedArcSolution`.
+- Add satellite maneuver, clock-jump, and broadcast-outage event detection,
+  event-free fit arcs, report combination, and post-event broadcast state
+  recovery (`SatelliteEventKind`, `EventEvidenceKind`, `EventSizeKind`,
+  `UntestedReason`, `FitTarget`, `SatelliteSelectionKind`,
+  `SatelliteSelection`, `ClockSample`, `GapFitOptions`,
+  `SP3OrbitEventOptions`, `ClockJumpOptions`, `BroadcastEventOptions`,
+  `EventSize`, `EventEvidence`, `SatelliteEventSummary`, `UntestedInterval`,
+  `EventFreeArc`, `SatelliteTimelineSummary`, `PostEventSeed`,
+  `DefaultSatelliteSelection`, `DefaultGapFitOptions`,
+  `DefaultSP3OrbitEventOptions`, `DefaultClockJumpOptions`,
+  `DefaultBroadcastEventOptions`, `SP3OrbitEvents`, `SP3ClockEvents`,
+  `ClockSeriesJumps`, `BroadcastEvents`, `SatelliteEventReport`,
+  `SatelliteTimeline`, `SatelliteEvent`, `PostEventBroadcastSeed`, and
+  `PostEventSeed.HistorySAt`) with `EngineErrorFamilySatelliteEvents` and
+  `SatelliteEventError`.
+- Add IGS satellite metadata SINEX parsing and dated constellation catalogs:
+  `SVN`, `MetadataEpoch`, `MetadataValidity`, `ParseSatelliteMetadata`,
+  `SatelliteMetadata`, `SatelliteIdentityList`, `ConstellationFromSatMetadataAt`,
+  `(*Constellation).MergeSatMetadataAt`, and `DatedCatalog`.
+- Add GPS LNAV and CNAV broadcast ephemeris fitting, accuracy evaluation, and
+  field quantization: `BroadcastFitMessage`, `DefaultBroadcastFitOptions`,
+  `BroadcastFitOptionsForMessage`, `FitBroadcastEphemeris`,
+  `BroadcastRecordFitAccuracy`, `QuantizeBroadcastRecord`, `GPSCNAVARefM`, and
+  `GPSCNAVOmegaDotRefSemicirclesPerS`.
+- Add eclipse-season and GNSS yaw-turn-season analysis: `DefaultSeasonOptions`,
+  `EclipseSeasonYawRateBetaLimitRad`, `EclipseSeasonGNSSTurnLimits`,
+  `EclipseSeasonGeometry`, `FindEclipseSeasons`, `EclipseSeasons`,
+  `FindGNSSTurnSeasons`, `GNSSTurnSeasons`, `ConstellationSeasonsSerial`,
+  `ConstellationSeasonsParallel`, and `ConstellationSeasons`.
+- Add ephemeris prediction quality and inter-prediction continuity reports:
+  `PredictionSpan`, `NewPredictionSpan`, `InstantPredictionSpan`,
+  `ReceiverGrid`, `DefaultReceiverGrid`, `EqualAreaReceiverGrid`,
+  `ReceiverGridFromECEFM`, `DefaultPredictionQualityOptions`,
+  `AssessPrediction`, `PredictionQualityReport`, `AssessPredictionContinuity`,
+  `PredictionContinuityReport`, and the `Prediction*` grid/span constants.
+- Add orbit-determination explicit UT1 validity, initial-state seed, multi-SV,
+  and oriented ECEF state-sample entry points (`PreciseEphemerisStateSample`,
+  `OrientedPreciseEphemerisStateSample`, `OrbitFitError`,
+  `FitSP3PreciseOrbitWithValidity`, `FitSP3PreciseOrbitWithInitialState*`,
+  `FitSP3PreciseOrbits*`, `FitAllSP3PreciseOrbits*`,
+  `FitSP3ECEFPreciseOrbit*WithValidity`, `FitPreciseEphemerisSampleOrbit*`,
+  and `FitPreciseEphemerisStateSampleOrbit*`).
+- Add Galileo HAS MT1 codec, helpers, and SSR store ingestion:
+  `HASMT1Message`, `HASMT1Context` (including `MaskSystemSatellites`,
+  `MaskSystemSignals`, and `MaskSystemCellMask`), `HASIngestionReport`,
+  `HASDCMMultiplier`, `HASMT1ReferenceJ2000S`, `HASValidityIntervalS`,
+  `HASPhaseBias.Conversion`, `HASPhaseBias.BiasM`, `NewHASMT1Message`,
+  `DecodeHASMT1Message`, `DecodeHASMT1MessageWithContext`,
+  `(*SSRCorrectionStore).IngestHASMT1`,
+  `(*SSRCorrectionStore).IngestHASMT1WithReport`, and the `HAS*Invalid` /
+  `HASClockDoNotUse` sentinel constants.
+- Add geocentric NEU basis helpers (`FrameGeocentricUp`, `FrameGeocentricEast`,
+  `FrameGeocentricNEUBasis`), integrity helpers (`IntegrityErrorEllipse2x2`,
+  `IntegrityErrorEllipse2x2Unit`, `IntegrityMetricSigma`,
+  `IntegrityMetricCross`, `IntegrityNormalQ`, `IntegrityErfcInv`,
+  `IntegrityNormalQInv`), named engine tolerances (`EngineTolerances`,
+  `Tolerances`, and `Tolerance*` constants), and typed engine error families
+  `EngineErrorFamilyIntegrity`, `EngineErrorFamilySatMetadata`,
+  `EngineErrorFamilyBroadcastFit`, `EngineErrorFamilyBroadcastQuantize`,
+  `EngineErrorFamilyEclipseSeason`, `EngineErrorFamilyPredictionQuality`,
+  `EngineErrorFamilyHAS`, and `EngineErrorFamilySatelliteEvents` with
+  corresponding typed error structs.
+
 ## [4.5.1] - 2026-12-18
 
 This release uses sidereon-c 4.5.1 and the Sidereon engine 4.5.1 (`sidereon`

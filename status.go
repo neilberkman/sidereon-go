@@ -607,6 +607,22 @@ const (
 	EngineErrorFamilyRelpos EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyRelpos)
 	// EngineErrorFamilyTimeCoverage identifies a UTC or TAI coverage error.
 	EngineErrorFamilyTimeCoverage EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyTimeCoverage)
+	// EngineErrorFamilyIntegrity identifies shared covariance-ellipse and integrity-metric errors.
+	EngineErrorFamilyIntegrity EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyIntegrity)
+	// EngineErrorFamilySatMetadata identifies IGS satellite metadata parsing and value errors.
+	EngineErrorFamilySatMetadata EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilySatMetadata)
+	// EngineErrorFamilyBroadcastFit identifies broadcast ephemeris fitting and accuracy errors.
+	EngineErrorFamilyBroadcastFit EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyBroadcastFit)
+	// EngineErrorFamilyBroadcastQuantize identifies broadcast record quantization errors.
+	EngineErrorFamilyBroadcastQuantize EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyBroadcastQuantize)
+	// EngineErrorFamilyEclipseSeason identifies eclipse-season and yaw-turn season errors.
+	EngineErrorFamilyEclipseSeason EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyEclipseSeason)
+	// EngineErrorFamilyPredictionQuality identifies orbit and clock prediction-quality errors.
+	EngineErrorFamilyPredictionQuality EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyPredictionQuality)
+	// EngineErrorFamilyHAS identifies Galileo HAS MT1 codec and ingestion errors.
+	EngineErrorFamilyHAS EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyHas)
+	// EngineErrorFamilySatelliteEvents identifies satellite maneuver, clock-jump, and post-event recovery errors.
+	EngineErrorFamilySatelliteEvents EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilySatelliteEvents)
 	// EngineErrorFamilyUnknown identifies typed engine errors from an unrecognized engine subsystem.
 	EngineErrorFamilyUnknown EngineErrorFamily = 999
 )
