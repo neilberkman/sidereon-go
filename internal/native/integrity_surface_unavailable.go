@@ -217,3 +217,24 @@ func (*ReliabilityReport) Observations() ([]NativeReliabilityObservation, error)
 func (*ReliabilityReport) Summary() (NativeReliabilitySummary, error) {
 	return NativeReliabilitySummary{}, unavailable()
 }
+func IntegrityErrorEllipse2x2([4]float64, float64) (ErrorEllipse2, error) {
+	return ErrorEllipse2{}, unavailable()
+}
+func IntegrityErrorEllipse2x2Unit([4]float64) (ErrorEllipse2, error) {
+	return ErrorEllipse2{}, unavailable()
+}
+func IntegrityMetricSigma([]float64, []float64) (float64, error) {
+	return 0, unavailable()
+}
+func IntegrityMetricCross([]float64, []float64, []float64) (float64, error) {
+	return 0, unavailable()
+}
+func IntegrityNormalQ(float64) float64 {
+	panic(unavailable())
+}
+func IntegrityErfcInv(float64) (float64, bool, error) {
+	return 0, false, unavailable()
+}
+func IntegrityNormalQInv(float64) (float64, bool, error) {
+	return 0, false, unavailable()
+}

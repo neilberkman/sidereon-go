@@ -935,3 +935,118 @@ func (result *ARAIMResult) Equal(other *ARAIMResult) (bool, error) {
 	})
 	return bool(equal), err
 }
+
+func IntegrityErrorEllipse2x2(covariance [4]float64, confidence float64) (ErrorEllipse2, error) {
+	cov := [4]C.double{C.double(covariance[0]), C.double(covariance[1]), C.double(covariance[2]), C.double(covariance[3])}
+	var out C.SidereonErrorEllipse2
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_integrity_error_ellipse_2x2(&cov[0], C.double(confidence), &out))
+	})
+	if err != nil {
+		return ErrorEllipse2{}, err
+	}
+	return ErrorEllipse2{
+		Confidence:     float64(out.confidence),
+		ChiSquareScale: float64(out.chi_square_scale),
+		SemiMajor:      float64(out.semi_major),
+		SemiMinor:      float64(out.semi_minor),
+		OrientationRad: float64(out.orientation_rad),
+	}, nil
+}
+
+func IntegrityErrorEllipse2x2Unit(covariance [4]float64) (ErrorEllipse2, error) {
+	cov := [4]C.double{C.double(covariance[0]), C.double(covariance[1]), C.double(covariance[2]), C.double(covariance[3])}
+	var out C.SidereonErrorEllipse2
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_integrity_error_ellipse_2x2_unit(&cov[0], &out))
+	})
+	if err != nil {
+		return ErrorEllipse2{}, err
+	}
+	return ErrorEllipse2{
+		Confidence:     float64(out.confidence),
+		ChiSquareScale: float64(out.chi_square_scale),
+		SemiMajor:      float64(out.semi_major),
+		SemiMinor:      float64(out.semi_minor),
+		OrientationRad: float64(out.orientation_rad),
+	}, nil
+}
+
+func IntegrityMetricSigma(gainRow, sigmasM []float64) (float64, error) {
+	if len(gainRow) != len(sigmasM) {
+		return 0, invalidArgument("integrity metric sigma gain_row and sigmas_m lengths differ")
+	}
+	n := len(gainRow)
+	var cGain, cSigmas []C.double
+	var gainPtr, sigmaPtr *C.double
+	if n > 0 {
+		if _, err := checkedNativeAllocationSize(n, unsafe.Sizeof(C.double(0))); err != nil {
+			return 0, err
+		}
+		cGain = make([]C.double, n)
+		cSigmas = make([]C.double, n)
+		for i := 0; i < n; i++ {
+			cGain[i] = C.double(gainRow[i])
+			cSigmas[i] = C.double(sigmasM[i])
+		}
+		gainPtr = &cGain[0]
+		sigmaPtr = &cSigmas[0]
+	}
+	var out C.double
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_integrity_metric_sigma(gainPtr, sigmaPtr, C.size_t(n), &out))
+	})
+	return float64(out), err
+}
+
+func IntegrityMetricCross(gainRowA, gainRowB, sigmasM []float64) (float64, error) {
+	if len(gainRowA) != len(gainRowB) || len(gainRowA) != len(sigmasM) {
+		return 0, invalidArgument("integrity metric cross slice lengths differ")
+	}
+	n := len(gainRowA)
+	var cA, cB, cSigmas []C.double
+	var aPtr, bPtr, sigmaPtr *C.double
+	if n > 0 {
+		if _, err := checkedNativeAllocationSize(n, unsafe.Sizeof(C.double(0))); err != nil {
+			return 0, err
+		}
+		cA = make([]C.double, n)
+		cB = make([]C.double, n)
+		cSigmas = make([]C.double, n)
+		for i := 0; i < n; i++ {
+			cA[i] = C.double(gainRowA[i])
+			cB[i] = C.double(gainRowB[i])
+			cSigmas[i] = C.double(sigmasM[i])
+		}
+		aPtr = &cA[0]
+		bPtr = &cB[0]
+		sigmaPtr = &cSigmas[0]
+	}
+	var out C.double
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_integrity_metric_cross(aPtr, bPtr, sigmaPtr, C.size_t(n), &out))
+	})
+	return float64(out), err
+}
+
+func IntegrityNormalQ(x float64) float64 {
+	return float64(C.sidereon_integrity_normal_q(C.double(x)))
+}
+
+func IntegrityErfcInv(y float64) (float64, bool, error) {
+	var hasValue C.bool
+	var value C.double
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_integrity_erfc_inv(C.double(y), &hasValue, &value))
+	})
+	return float64(value), bool(hasValue), err
+}
+
+func IntegrityNormalQInv(p float64) (float64, bool, error) {
+	var hasValue C.bool
+	var value C.double
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_integrity_normal_q_inv(C.double(p), &hasValue, &value))
+	})
+	return float64(value), bool(hasValue), err
+}

@@ -114,8 +114,8 @@ composed_count=$(wc -l <"$work/composed" | tr -d ' ')
 excluded_count=$(wc -l <"$work/excluded" | tr -d ' ')
 
 # Each public header declaration has exactly one reviewed disposition.
-[[ "$header_count" == 2845 ]] || {
-	printf 'ABI coverage: expected 2845 pinned header declarations, found %s\n' "$header_count" >&2
+[[ "$header_count" == 3130 ]] || {
+	printf 'ABI coverage: expected 3130 pinned header declarations, found %s\n' "$header_count" >&2
 	exit 1
 }
 

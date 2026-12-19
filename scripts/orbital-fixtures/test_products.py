@@ -26,14 +26,14 @@ class ProductSourceTests(unittest.TestCase):
     def test_registry_releases(self):
         from products import REGISTRY, verify_sources
 
-        dependency = "=4.5.1"
+        dependency = "=4.6.0"
         packages = [
-            {"name": "sidereon", "source": REGISTRY, "version": "4.5.1"},
-            {"name": "sidereon-core", "source": REGISTRY, "version": "4.5.1"},
+            {"name": "sidereon", "source": REGISTRY, "version": "4.6.0"},
+            {"name": "sidereon-core", "source": REGISTRY, "version": "4.6.0"},
             {"name": "trust-region-least-squares", "source": REGISTRY, "version": "0.13.1"},
         ]
-        self.assertEqual(verify_sources(packages, dependency), "4.5.1")
-        for name, field, value in [("sidereon-core", "version", "4.5.0"),
+        self.assertEqual(verify_sources(packages, dependency), "4.6.0")
+        for name, field, value in [("sidereon-core", "version", "4.5.1"),
                                    ("sidereon", "source", "git+https://example.org/core"),
                                    ("trust-region-least-squares", "version", "0.13.0")]:
             with self.subTest(name=name, field=field):

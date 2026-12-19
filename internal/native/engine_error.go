@@ -109,6 +109,14 @@ const (
 	EngineErrorFamilyPPPFilter           EngineErrorFamily = 89
 	EngineErrorFamilyRelpos              EngineErrorFamily = 90
 	EngineErrorFamilyTimeCoverage        EngineErrorFamily = 91
+	EngineErrorFamilyIntegrity           EngineErrorFamily = 92
+	EngineErrorFamilySatMetadata         EngineErrorFamily = 93
+	EngineErrorFamilyBroadcastFit        EngineErrorFamily = 94
+	EngineErrorFamilyBroadcastQuantize   EngineErrorFamily = 95
+	EngineErrorFamilyEclipseSeason       EngineErrorFamily = 96
+	EngineErrorFamilyPredictionQuality   EngineErrorFamily = 97
+	EngineErrorFamilyHas                 EngineErrorFamily = 98
+	EngineErrorFamilySatelliteEvents     EngineErrorFamily = 99
 )
 
 func (f EngineErrorFamily) Name() string {
@@ -295,6 +303,22 @@ func (f EngineErrorFamily) Name() string {
 		return "relpos"
 	case EngineErrorFamilyTimeCoverage:
 		return "time_coverage"
+	case EngineErrorFamilyIntegrity:
+		return "integrity"
+	case EngineErrorFamilySatMetadata:
+		return "sat_metadata"
+	case EngineErrorFamilyBroadcastFit:
+		return "broadcast_fit"
+	case EngineErrorFamilyBroadcastQuantize:
+		return "broadcast_quantize"
+	case EngineErrorFamilyEclipseSeason:
+		return "eclipse_season"
+	case EngineErrorFamilyPredictionQuality:
+		return "prediction_quality"
+	case EngineErrorFamilyHas:
+		return "has"
+	case EngineErrorFamilySatelliteEvents:
+		return "satellite_events"
 	case EngineErrorFamilyPppKinematic:
 		return "ppp_kinematic"
 	case EngineErrorFamilyUnknown:
@@ -492,6 +516,22 @@ func EngineErrorFamilyFromName(name string) EngineErrorFamily {
 		return EngineErrorFamilyRelpos
 	case "time_coverage":
 		return EngineErrorFamilyTimeCoverage
+	case "integrity":
+		return EngineErrorFamilyIntegrity
+	case "sat_metadata":
+		return EngineErrorFamilySatMetadata
+	case "broadcast_fit":
+		return EngineErrorFamilyBroadcastFit
+	case "broadcast_quantize":
+		return EngineErrorFamilyBroadcastQuantize
+	case "eclipse_season":
+		return EngineErrorFamilyEclipseSeason
+	case "prediction_quality":
+		return EngineErrorFamilyPredictionQuality
+	case "has":
+		return EngineErrorFamilyHas
+	case "satellite_events":
+		return EngineErrorFamilySatelliteEvents
 	case "ppp_kinematic":
 		return EngineErrorFamilyPppKinematic
 	default:

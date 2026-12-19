@@ -117,6 +117,14 @@ func TestCgoEngineErrorFamilyNames(t *testing.T) {
 		{EngineErrorFamilyPPPFilter, 89, "ppp_filter"},
 		{EngineErrorFamilyRelpos, 90, "relpos"},
 		{EngineErrorFamilyTimeCoverage, 91, "time_coverage"},
+		{EngineErrorFamilyIntegrity, 92, "integrity"},
+		{EngineErrorFamilySatMetadata, 93, "sat_metadata"},
+		{EngineErrorFamilyBroadcastFit, 94, "broadcast_fit"},
+		{EngineErrorFamilyBroadcastQuantize, 95, "broadcast_quantize"},
+		{EngineErrorFamilyEclipseSeason, 96, "eclipse_season"},
+		{EngineErrorFamilyPredictionQuality, 97, "prediction_quality"},
+		{EngineErrorFamilyHas, 98, "has"},
+		{EngineErrorFamilySatelliteEvents, 99, "satellite_events"},
 		{EngineErrorFamilyUnknown, 999, "unknown"},
 	}
 
@@ -139,7 +147,7 @@ func TestCgoEngineErrorFamilyNames(t *testing.T) {
 		}
 	}
 
-	for id := uint32(0); id <= 91; id++ {
+	for id := uint32(0); id <= 99; id++ {
 		fam := EngineErrorFamily(id)
 		if fam.Name() == fmt.Sprintf("family_%d", id) {
 			t.Errorf("contiguous native family ID %d has unmapped name %q", id, fam.Name())
@@ -151,19 +159,19 @@ func TestCgoEngineErrorFamilyNames(t *testing.T) {
 	}
 
 	// Test future code cases
-	future92 := EngineErrorFamily(92)
-	if future92.Name() != "family_92" {
-		t.Errorf("future family 92 name = %q, expected \"family_92\"", future92.Name())
+	future100 := EngineErrorFamily(100)
+	if future100.Name() != "family_100" {
+		t.Errorf("future family 100 name = %q, expected \"family_100\"", future100.Name())
 	}
-	if future92.String() != "family_92" {
-		t.Errorf("future family 92 string = %q, expected \"family_92\"", future92.String())
+	if future100.String() != "family_100" {
+		t.Errorf("future family 100 string = %q, expected \"family_100\"", future100.String())
 	}
 	future1000 := EngineErrorFamily(1000)
 	if future1000.Name() != "family_1000" {
 		t.Errorf("future family 1000 name = %q, expected \"family_1000\"", future1000.Name())
 	}
-	if EngineErrorFamilyFromName("family_92") != EngineErrorFamilyUnknown {
-		t.Errorf("expected unmapped family_92 name to return EngineErrorFamilyUnknown")
+	if EngineErrorFamilyFromName("family_100") != EngineErrorFamilyUnknown {
+		t.Errorf("expected unmapped family_100 name to return EngineErrorFamilyUnknown")
 	}
 }
 
@@ -580,14 +588,14 @@ func TestCgoDecodeSchema1IsolatedMalformed(t *testing.T) {
 	})
 
 	t.Run("unknown future numeric family and name preserved", func(t *testing.T) {
-		futureFamily := EngineErrorFamily(92)
+		futureFamily := EngineErrorFamily(100)
 		raw := []byte(`{"schema_version": 1, "family": "deep_space_tracking", "operation": "track", "error": {"kind": "lock_lost", "fields": {"snr": 1.2}}}`)
 		decoded, err := DecodeSchema1EnginePayload(futureFamily, raw)
 		if err != nil {
 			t.Fatalf("unexpected error for future numeric family: %v", err)
 		}
 		if decoded.Family != futureFamily {
-			t.Errorf("family = %d, expected 89", decoded.Family)
+			t.Errorf("family = %d, expected 100", decoded.Family)
 		}
 		if decoded.FamilyName != "deep_space_tracking" {
 			t.Errorf("family name = %q, expected deep_space_tracking", decoded.FamilyName)

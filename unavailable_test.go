@@ -57,6 +57,36 @@ func TestUnavailableBuildReturnsUnavailable(t *testing.T) {
 		{"orbit parameter names", func() error { _, err := StateParameterNames(); return err }},
 		{"orbit fit v2 options", func() error { _, err := OrbitFitOptionsV2Defaults(); return err }},
 		{"GNSS attitude provider", func() error { _, err := NewGNSSAttitudeProvider(nil); return err }},
+		{"SBAS iono grid", func() error { _, err := NewSBASIonoGrid(1, nil); return err }},
+		{"SPP inputs v3", func() error { _, err := SPPInputsV3Init(); return err }},
+		{"geometry quality classify", func() error { _, err := ClassifyGeometryQuality(4, 4, 2, 2.0, 1.5, false, nil); return err }},
+		{"RTK wide-lane fixed arc config", func() error { _, err := DefaultRTKWideLaneFixedArcConfig(); return err }},
+		{"satellite metadata", func() error { _, err := ParseSatelliteMetadata([]byte("%=SNX")); return err }},
+		{"satellite metadata SVN", func() error { _, err := ParseSVN("G074"); return err }},
+		{"broadcast fit options", func() error { _, err := DefaultBroadcastFitOptions(); return err }},
+		{"broadcast fit message", func() error { _, err := BroadcastFitMessageGPSLNAV.NominalFitIntervalS(); return err }},
+		{"eclipse season options", func() error { _, err := DefaultSeasonOptions(); return err }},
+		{"eclipse season yaw rate limit", func() error { _, err := EclipseSeasonYawRateBetaLimitRad(1e-4, 1e-3); return err }},
+		{"prediction span", func() error { _, err := NewPredictionSpan(0, 60, 30); return err }},
+		{"prediction receiver grid", func() error { _, err := DefaultReceiverGrid(); return err }},
+		{"prediction quality options", func() error { _, err := DefaultPredictionQualityOptions(); return err }},
+		{"frame geocentric up", func() error { _, err := FrameGeocentricUp([3]float64{1, 0, 0}); return err }},
+		{"integrity ellipse", func() error { _, err := IntegrityErrorEllipse2x2([4]float64{1, 0, 0, 1}, 0.95); return err }},
+		{"orbit determination sample orbits", func() error {
+			_, err := FitPreciseEphemerisSampleOrbits(nil, nil, nil, PropagationEnvironment{})
+			return err
+		}},
+		{"HAS MT1 decode", func() error { _, err := DecodeHASMT1Message([]byte{0}); return err }},
+		{"HAS validity interval", func() error { _, _, err := HASValidityIntervalS(0); return err }},
+		{"satellite selection default", func() error { _, err := DefaultSatelliteSelection(); return err }},
+		{"gap fit options default", func() error { _, err := DefaultGapFitOptions(); return err }},
+		{"SP3 orbit event options default", func() error { _, err := DefaultSP3OrbitEventOptions(); return err }},
+		{"clock jump options default", func() error { _, err := DefaultClockJumpOptions(); return err }},
+		{"broadcast event options default", func() error { _, err := DefaultBroadcastEventOptions(); return err }},
+		{"SP3 orbit events", func() error { _, err := SP3OrbitEvents(nil, nil); return err }},
+		{"SP3 clock events", func() error { _, err := SP3ClockEvents(nil, nil); return err }},
+		{"clock series jumps", func() error { _, err := ClockSeriesJumps("G03", nil, nil); return err }},
+		{"post-event seed history", func() error { _, err := (PostEventSeed{}).HistorySAt(0); return err }},
 	}
 	for _, c := range calls {
 		t.Run(c.family, func(t *testing.T) {
@@ -140,6 +170,10 @@ func TestUnavailableBuildPanicsWithoutErrorResult(t *testing.T) {
 		{"StrictTDMWritePolicy", func() { _ = StrictTDMWritePolicy() }},
 		{"LenientTDMWritePolicy", func() { _ = LenientTDMWritePolicy() }},
 		{"NewAllanInput", func() { _ = NewAllanInput(AllanSeries{}, 1, nil) }},
+		{"DefaultGeometryQualityThresholds", func() { _ = DefaultGeometryQualityThresholds() }},
+		{"IntegrityNormalQ", func() { _ = IntegrityNormalQ(0) }},
+		{"EngineTolerances", func() { _ = EngineTolerances() }},
+		{"HASDCMMultiplier", func() { _ = HASDCMMultiplier(0) }},
 	}
 	for _, c := range calls {
 		t.Run(c.name, func(t *testing.T) {

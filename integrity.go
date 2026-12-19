@@ -615,3 +615,63 @@ func (result *ARAIMResult) Equal(other *ARAIMResult) (bool, error) {
 	equal, err := result.nativeHandle().Equal(other.nativeHandle())
 	return equal, publicError(err)
 }
+
+// IntegrityErrorEllipse2x2 computes the confidence ellipse for a symmetric
+// row-major 2x2 covariance block at the requested confidence level.
+func IntegrityErrorEllipse2x2(covariance [4]float64, confidence float64) (ErrorEllipse2, error) {
+	value, err := native.IntegrityErrorEllipse2x2(covariance, confidence)
+	return ErrorEllipse2{
+		Confidence:     value.Confidence,
+		ChiSquareScale: value.ChiSquareScale,
+		SemiMajor:      value.SemiMajor,
+		SemiMinor:      value.SemiMinor,
+		OrientationRad: value.OrientationRad,
+	}, publicError(err)
+}
+
+// IntegrityErrorEllipse2x2Unit computes the one-sigma (unit chi-square scale)
+// ellipse for a symmetric row-major 2x2 covariance block.
+func IntegrityErrorEllipse2x2Unit(covariance [4]float64) (ErrorEllipse2, error) {
+	value, err := native.IntegrityErrorEllipse2x2Unit(covariance)
+	return ErrorEllipse2{
+		Confidence:     value.Confidence,
+		ChiSquareScale: value.ChiSquareScale,
+		SemiMajor:      value.SemiMajor,
+		SemiMinor:      value.SemiMinor,
+		OrientationRad: value.OrientationRad,
+	}, publicError(err)
+}
+
+// IntegrityMetricSigma computes the propagated standard deviation for one gain
+// row and per-measurement sigmas in meters.
+func IntegrityMetricSigma(gainRow, sigmasM []float64) (float64, error) {
+	value, err := native.IntegrityMetricSigma(gainRow, sigmasM)
+	return value, publicError(err)
+}
+
+// IntegrityMetricCross computes the covariance cross term for two gain rows and
+// per-measurement sigmas in meters.
+func IntegrityMetricCross(gainRowA, gainRowB, sigmasM []float64) (float64, error) {
+	value, err := native.IntegrityMetricCross(gainRowA, gainRowB, sigmasM)
+	return value, publicError(err)
+}
+
+// IntegrityNormalQ returns the upper tail probability of the standard normal
+// distribution at x.
+func IntegrityNormalQ(x float64) float64 {
+	return native.IntegrityNormalQ(x)
+}
+
+// IntegrityErfcInv returns the inverse complementary error function for y in
+// (0, 2), reporting ok=false when y is outside the domain.
+func IntegrityErfcInv(y float64) (float64, bool, error) {
+	value, ok, err := native.IntegrityErfcInv(y)
+	return value, ok, publicError(err)
+}
+
+// IntegrityNormalQInv returns the inverse standard normal upper tail
+// probability for p in (0, 1), reporting ok=false when p is outside the domain.
+func IntegrityNormalQInv(p float64) (float64, bool, error) {
+	value, ok, err := native.IntegrityNormalQInv(p)
+	return value, ok, publicError(err)
+}

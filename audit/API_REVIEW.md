@@ -2,16 +2,17 @@
 
 Gate result: PASS
 
-The C interface is from sidereon-c 4.5.1.
+The C interface header is vendored from sidereon-c commit `66b843ce` (SHA-256 `36fb68257303f98662b1368245ae33d267b22a2f0ab02609452e8cab6a0f34a4`). The bundled archive reference in `internal/native/lib/sidereon-c.ref` remains pinned at `v4.5.1` until the matching release archives are published.
 
 ## C interface inventory
 
-The C header contains 2,845 unique function declarations. The
-`audit/ABI_IMPLEMENTATION_MAP.md` accounts for 2,796 direct
+The C header contains 3,130 unique function declarations. The
+`audit/ABI_IMPLEMENTATION_MAP.md` accounts for 3,081 direct
 calls, 49 composed operations, and no intentional exclusions.
 
-The version macros identify 4.5.1. The source header checksum is recorded in
-`internal/native/lib/manifest.sha256` with the archive checksums.
+The bundled archive checksums in `internal/native/lib/manifest.sha256` remain at
+`4.5.1` pending release publication; header-against-manifest validation will
+re-align once the matching archives and manifest are refreshed.
 
 ## Historical Python 1.1.1 surface
 

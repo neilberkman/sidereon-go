@@ -696,6 +696,14 @@ func TestPublicEngineErrorFamilyRegistry(t *testing.T) {
 		{EngineErrorFamilyPPPFilter, 89, "ppp_filter"},
 		{EngineErrorFamilyRelpos, 90, "relpos"},
 		{EngineErrorFamilyTimeCoverage, 91, "time_coverage"},
+		{EngineErrorFamilyIntegrity, 92, "integrity"},
+		{EngineErrorFamilySatMetadata, 93, "sat_metadata"},
+		{EngineErrorFamilyBroadcastFit, 94, "broadcast_fit"},
+		{EngineErrorFamilyBroadcastQuantize, 95, "broadcast_quantize"},
+		{EngineErrorFamilyEclipseSeason, 96, "eclipse_season"},
+		{EngineErrorFamilyPredictionQuality, 97, "prediction_quality"},
+		{EngineErrorFamilyHAS, 98, "has"},
+		{EngineErrorFamilySatelliteEvents, 99, "satellite_events"},
 		{EngineErrorFamilyUnknown, 999, "unknown"},
 	}
 
@@ -718,7 +726,7 @@ func TestPublicEngineErrorFamilyRegistry(t *testing.T) {
 		}
 	}
 
-	for id := uint32(0); id <= 91; id++ {
+	for id := uint32(0); id <= 99; id++ {
 		fam := EngineErrorFamily(id)
 		if fam.Name() == fmt.Sprintf("family_%d", id) {
 			t.Errorf("contiguous public family ID %d has unmapped name %q", id, fam.Name())
@@ -730,12 +738,12 @@ func TestPublicEngineErrorFamilyRegistry(t *testing.T) {
 	}
 
 	// Verify future codes produce raw family_<N> names and string representation.
-	futureCode92 := EngineErrorFamily(92)
-	if futureCode92.Name() != "family_92" {
-		t.Errorf("future family 92 name = %q, expected \"family_92\"", futureCode92.Name())
+	futureCode100 := EngineErrorFamily(100)
+	if futureCode100.Name() != "family_100" {
+		t.Errorf("future family 100 name = %q, expected \"family_100\"", futureCode100.Name())
 	}
-	if futureCode92.String() != "family_92" {
-		t.Errorf("future family 92 string = %q, expected \"family_92\"", futureCode92.String())
+	if futureCode100.String() != "family_100" {
+		t.Errorf("future family 100 string = %q, expected \"family_100\"", futureCode100.String())
 	}
 	futureCode9999 := EngineErrorFamily(9999)
 	if futureCode9999.Name() != "family_9999" {

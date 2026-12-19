@@ -36,6 +36,9 @@ type AnalyticPropagationError struct{ orbitalError }
 // ICGEMError retains the icgem error kind and details.
 type ICGEMError struct{ orbitalError }
 
+// OrbitFitError reports a precise-orbit fitting failure.
+type OrbitFitError struct{ orbitalError }
+
 // OrbitParameterFitError retains the orbit parameter fit error kind and details.
 type OrbitParameterFitError struct{ orbitalError }
 
@@ -56,6 +59,30 @@ type TimeCoverageError struct{ orbitalError }
 
 // RINEXSPPError describes observation assembly and broadcast correction failures.
 type RINEXSPPError struct{ orbitalError }
+
+// IntegrityError reports invalid input to an integrity or ellipse helper.
+type IntegrityError struct{ orbitalError }
+
+// SatMetadataError reports an IGS satellite metadata parse or value failure.
+type SatMetadataError struct{ orbitalError }
+
+// BroadcastFitError reports a broadcast ephemeris fitting or accuracy failure.
+type BroadcastFitError struct{ orbitalError }
+
+// BroadcastQuantizeError reports a broadcast record quantization failure.
+type BroadcastQuantizeError struct{ orbitalError }
+
+// EclipseSeasonError reports an eclipse-season or GNSS yaw-turn season failure.
+type EclipseSeasonError struct{ orbitalError }
+
+// PredictionQualityError reports an orbit or clock prediction-quality failure.
+type PredictionQualityError struct{ orbitalError }
+
+// HASError reports a Galileo HAS MT1 codec or ingestion failure.
+type HASError struct{ orbitalError }
+
+// SatelliteEventError reports a satellite maneuver, clock-jump, or post-event recovery failure.
+type SatelliteEventError struct{ orbitalError }
 
 // Equal compares the RTKLIB SPP failure kinds.
 func (err *RTKLIBSPPError) Equal(other *RTKLIBSPPError) bool {
@@ -85,6 +112,8 @@ func orbitEngineError(engine *EngineError, detail string) error {
 		return &AnalyticPropagationError{value}
 	case EngineErrorFamilyICGEM:
 		return &ICGEMError{value}
+	case EngineErrorFamilyOrbitFit:
+		return &OrbitFitError{value}
 	case EngineErrorFamilyOrbitParameterFit:
 		return &OrbitParameterFitError{value}
 	case EngineErrorFamilyOrbitScore:
@@ -99,6 +128,22 @@ func orbitEngineError(engine *EngineError, detail string) error {
 		return &TimeCoverageError{value}
 	case EngineErrorFamilyRinexSpp:
 		return &RINEXSPPError{value}
+	case EngineErrorFamilyIntegrity:
+		return &IntegrityError{value}
+	case EngineErrorFamilySatMetadata:
+		return &SatMetadataError{value}
+	case EngineErrorFamilyBroadcastFit:
+		return &BroadcastFitError{value}
+	case EngineErrorFamilyBroadcastQuantize:
+		return &BroadcastQuantizeError{value}
+	case EngineErrorFamilyEclipseSeason:
+		return &EclipseSeasonError{value}
+	case EngineErrorFamilyPredictionQuality:
+		return &PredictionQualityError{value}
+	case EngineErrorFamilyHAS:
+		return &HASError{value}
+	case EngineErrorFamilySatelliteEvents:
+		return &SatelliteEventError{value}
 	default:
 		return nil
 	}
