@@ -2,7 +2,10 @@
 
 All notable changes to this module are documented here.
 
-## [Unreleased]
+## [4.6.0] - 2026-12-19
+
+This release uses sidereon-c v4.6.0 and the Sidereon engine 4.6.0 (`sidereon`
+4.6.0, `sidereon-core` 4.6.0 and `trust-region-least-squares` 0.13.1).
 
 ### Added
 
@@ -14,10 +17,11 @@ All notable changes to this module are documented here.
   broadcast, precise interpolant, mapped precise artifact, SBAS-corrected, and
   SSR-corrected sources.
 - Add `SPPInputsV3` (with `PseudorangeCode` and optional `*SPPModelOptions`
-  override), `SBASIGPV2`, `SBASIonoGrid`, `NewSBASIonoGrid`, `SolveSPPV3`,
-  `SolveFDEV2`, `SolveFDEBroadcastV2`, `SolveFDEWithSource`,
-  `SolveRobustFDEV2`, `SolveRobustFDEBroadcastV2`, `SolveRobustFDEWithSource`,
-  `(*SPPSolutionHandle).RAIM`, `RAIMForSolution`,
+  override), `SPPInputsV3Init`, `SBASIGPV2`, `SBASIonoGrid`, `NewSBASIonoGrid`,
+  `(*SBASCorrectionStore).IonoGrid`, `SolveSPPV3`, `SolveFDEV2`,
+  `SolveFDEBroadcastV2`, `SolveFDEWithSource`, `SolveRobustFDEV2`,
+  `SolveRobustFDEBroadcastV2`, `SolveRobustFDEWithSource`,
+  `(*SPPSolutionHandle).RAIM`, `RAIMForSolution`, `GeometryQualityThresholds`,
   `DefaultGeometryQualityThresholds`, `ClassifyGeometryQuality`,
   `SPPInputsFromRINEXObsWithSource`, `SolveSPPFromRINEXObsWithSource`,
   `SPPInputsFromRINEXObsWithSourceV2`, `SolveSPPFromRINEXObsWithSourceV2`,
@@ -40,8 +44,7 @@ All notable changes to this module are documented here.
   `DefaultBroadcastEventOptions`, `SP3OrbitEvents`, `SP3ClockEvents`,
   `ClockSeriesJumps`, `BroadcastEvents`, `SatelliteEventReport`,
   `SatelliteTimeline`, `SatelliteEvent`, `PostEventBroadcastSeed`, and
-  `PostEventSeed.HistorySAt`) with `EngineErrorFamilySatelliteEvents` and
-  `SatelliteEventError`.
+  `PostEventSeed.HistorySAt`).
 - Add IGS satellite metadata SINEX parsing and dated constellation catalogs:
   `SVN`, `MetadataEpoch`, `MetadataValidity`, `ParseSatelliteMetadata`,
   `SatelliteMetadata`, `SatelliteIdentityList`, `ConstellationFromSatMetadataAt`,
@@ -87,8 +90,22 @@ All notable changes to this module are documented here.
   `EngineErrorFamilyIntegrity`, `EngineErrorFamilySatMetadata`,
   `EngineErrorFamilyBroadcastFit`, `EngineErrorFamilyBroadcastQuantize`,
   `EngineErrorFamilyEclipseSeason`, `EngineErrorFamilyPredictionQuality`,
-  `EngineErrorFamilyHAS`, and `EngineErrorFamilySatelliteEvents` with
-  corresponding typed error structs.
+  `EngineErrorFamilyHAS`, and `EngineErrorFamilySatelliteEvents` with their
+  typed error structs (`IntegrityError`, `SatMetadataError`,
+  `BroadcastFitError`, `BroadcastQuantizeError`, `EclipseSeasonError`,
+  `PredictionQualityError`, `HASError`, and `SatelliteEventError`).
+
+### Changed
+
+- The scenario determinism fingerprint (`ScenarioSummary.DeterminismFingerprint`)
+  from `ScenarioSimulationSummary` and `(*ScenarioSimulation).Summary` and the
+  JSON bytes from `ScenarioSimulationJSON` and `(*ScenarioSimulation).JSON`
+  include the engine version (`4.6.0:scenario-observables-v1`) and change with
+  4.6.0 for identical scenario inputs.
+- When `NTRIPConfig.UserAgent` is empty, the default NTRIP `User-Agent`
+  product token emitted by `NTRIPRequestBytes`,
+  `(*NTRIPMachine).ConnectionRequest`, and `(*NTRIPClient).Connect` changes
+  from `sidereon/4.5.1` to `sidereon/4.6.0`.
 
 ## [4.5.1] - 2026-12-18
 
