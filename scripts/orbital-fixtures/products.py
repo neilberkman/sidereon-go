@@ -19,7 +19,7 @@ def verify_sources(packages, core_pin):
     if core_version == core_pin:
         raise ValueError("sidereon-core requires an exact registry version")
     releases = {"sidereon": core_version, "sidereon-core": core_version,
-                "trust-region-least-squares": "0.13.0"}
+                "trust-region-least-squares": "0.13.1"}
     for name, version in releases.items():
         resolved = [(p["version"], p["source"]) for p in packages if p["name"] == name]
         if resolved != [(version, REGISTRY)]:

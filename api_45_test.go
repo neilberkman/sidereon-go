@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -346,9 +345,8 @@ func TestOrbitFitOptionsV2AndEstimatorsFixture(t *testing.T) {
 	optsNQR.Estimator = OrbitFitEstimatorNormalizedQR
 
 	cases := []struct {
-		name             string
-		fit              func() (*OrbitFitReport, error)
-		windowsZonalPowi bool
+		name string
+		fit  func() (*OrbitFitReport, error)
 	}{
 		{
 			name: "sp3_g08_normalized_qr",
@@ -361,14 +359,12 @@ func TestOrbitFitOptionsV2AndEstimatorsFixture(t *testing.T) {
 			fit: func() (*OrbitFitReport, error) {
 				return FitSP3PreciseOrbitV2(sp3, "G08", &optsTRLU, PropagationEnvironment{})
 			},
-			windowsZonalPowi: true,
 		},
 		{
 			name: "sp3_g08_trust_region_gaussian",
 			fit: func() (*OrbitFitReport, error) {
 				return FitSP3PreciseOrbitV2(sp3, "G08", &optsTRGauss, PropagationEnvironment{})
 			},
-			windowsZonalPowi: true,
 		},
 		{
 			name: "sp3_ecef_g08_normalized_qr",
@@ -381,7 +377,6 @@ func TestOrbitFitOptionsV2AndEstimatorsFixture(t *testing.T) {
 			fit: func() (*OrbitFitReport, error) {
 				return FitSP3ECEFPreciseOrbitV2(sp3, "G08", &optsTRLU, PropagationEnvironment{})
 			},
-			windowsZonalPowi: true,
 		},
 		{
 			name: "sp3_ecef_selected_normalized_qr",
@@ -400,7 +395,6 @@ func TestOrbitFitOptionsV2AndEstimatorsFixture(t *testing.T) {
 			fit: func() (*OrbitFitReport, error) {
 				return FitPreciseEphemerisSamplesV2(samples, "G08", &optsTRGauss, PropagationEnvironment{})
 			},
-			windowsZonalPowi: true,
 		},
 	}
 
@@ -408,21 +402,6 @@ func TestOrbitFitOptionsV2AndEstimatorsFixture(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			report := orbitalResource[*OrbitFitReport](t)(tc.fit())
 			want := referenceField[referenceFields](t, fx, tc.name)
-			if runtime.GOOS == "windows" && tc.windowsZonalPowi {
-				fits := orbitalResult[[]OrbitFitSolution](t)(report.Fits())
-				expected := referenceField[[]referenceFields](t, want, "fits")
-				if len(fits) != len(expected) {
-					t.Fatalf("%s: fit count = %d, want %d", tc.name, len(fits), len(expected))
-				}
-				for i, wantFit := range expected {
-					sat := referenceField[string](t, wantFit, "satellite")
-					if fits[i].Satellite != sat {
-						t.Errorf("%s[%d]: satellite = %q, want %q", tc.name, i, fits[i].Satellite, sat)
-					}
-					checkReferenceFloatBits(t, fmt.Sprintf("%s[%s] epoch_tdb_s", tc.name, sat), fits[i].InitialState.EpochTDBSeconds, referenceField[referenceFloat](t, wantFit, "epoch_tdb_s"))
-				}
-				t.Skipf("%s: skipping bit-exact comparison on %s/%s: engine 4.5.0 sidereon_core::astro::forces::zonal::ZonalGravity::acceleration (zonal_degree_acceleration, ZonalGravity::powers_are_finite in crates/sidereon-core/src/astro/forces/zonal.rs) calls f64::powi with runtime exponents, which lowers to MinGW pow instead of __powidf2", tc.name, runtime.GOOS, runtime.GOARCH)
-			}
 			checkOrbitFitReportAgainstCore(t, tc.name, report, want)
 		})
 	}
