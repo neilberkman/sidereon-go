@@ -21,16 +21,46 @@ env:
 jobs:
   ordinary:
     name: ordinary (${{ matrix.os }}, Go ${{ matrix.go }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-15' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted", "sidereon-mini"]') || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [macos-15-intel, macos-15, ubuntu-24.04]
         go: [module, stable]
     steps:
+      - name: Clean build directories
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          gopath="$RUNNER_TEMP/gopath"
+          gomodcache="$gopath/pkg/mod"
+          gocache="$RUNNER_TEMP/gocache"
+          golangci_lint_cache="$RUNNER_TEMP/golangci-lint-cache"
+          for dir in \
+            "$GITHUB_WORKSPACE/.native-build" \
+            "$GITHUB_WORKSPACE/.cargo-home" \
+            "$GITHUB_WORKSPACE/.gopath" \
+            "$GITHUB_WORKSPACE/.gocache" \
+            "$gopath" \
+            "$gocache" \
+            "$golangci_lint_cache"; do
+            if [[ -e "$dir" ]]; then
+              chmod -R u+w "$dir" 2>/dev/null || true
+              rm -rf "$dir"
+            fi
+          done
+          mkdir -p "$gopath" "$gomodcache" "$gocache" "$golangci_lint_cache"
+          {
+            echo "GOPATH=$gopath"
+            echo "GOMODCACHE=$gomodcache"
+            echo "GOCACHE=$gocache"
+            echo "GOLANGCI_LINT_CACHE=$golangci_lint_cache"
+            echo "TMPDIR=$RUNNER_TEMP"
+          } >> "$GITHUB_ENV"
       - uses: actions/checkout@v6.0.2
         with:
           ref: ${{ inputs.ref || github.ref }}
+          clean: true
       - name: Verify requested checkout
         if: github.event_name == 'workflow_dispatch'
         shell: bash
