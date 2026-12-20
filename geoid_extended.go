@@ -148,7 +148,7 @@ type GeoidQuery struct {
 	Longitude float64
 	// HeightM is the input height in metres for orthometric or ellipsoidal height conversions.
 	HeightM float64
-	// CoordinateFrame names the coordinate reference frame for frame-checked height conversions (empty means unspecified).
+	// CoordinateFrame names the coordinate reference frame for frame-checked height conversions (empty means unspecified; must be empty for GeoidQueryUndulation).
 	CoordinateFrame string
 	// Degrees selects degree inputs when true and radian inputs when false.
 	Degrees bool
@@ -246,6 +246,24 @@ func GeoidGridFromSamples(spec GeoidGridSpec, values []float64) (*GeoidGrid, err
 	return &GeoidGrid{native: value}, nil
 }
 
+// SetReference attaches or replaces datum and reference-frame metadata on the grid.
+// Passing nil resets the grid metadata to unspecified.
+func (g *GeoidGrid) SetReference(reference *GeoidReference) error {
+	if g == nil || g.native == nil {
+		return ErrClosed
+	}
+	return publicError(g.native.SetReference(nativeGeoidReference(reference)))
+}
+
+// CheckFrameCompatibility checks whether coordinateFrame is compatible with the grid's recorded reference frame.
+// Passing an empty string selects an unspecified coordinate frame.
+func (g *GeoidGrid) CheckFrameCompatibility(coordinateFrame string) error {
+	if g == nil || g.native == nil {
+		return ErrClosed
+	}
+	return publicError(g.native.CheckFrameCompatibility(coordinateFrame))
+}
+
 // ReferenceText returns one UTF-8 reference metadata label from the grid, or the empty string when absent.
 func (g *GeoidGrid) ReferenceText(field GeoidReferenceField) (string, error) {
 	if g == nil || g.native == nil {
@@ -264,37 +282,26 @@ func (g *GeoidGrid) PrescribedInterpolation() (GeoidInterpolation, bool, error) 
 	return GeoidInterpolation(value), ok, publicError(err)
 }
 
-// Reference reads all metadata labels and any prescribed interpolation from the grid.
+// Reference reads all metadata labels and any prescribed interpolation from the grid atomically under one read lock.
 func (g *GeoidGrid) Reference() (GeoidReference, error) {
 	if g == nil || g.native == nil {
 		return GeoidReference{}, ErrClosed
 	}
-	var out GeoidReference
-	var err error
-	if out.ReferenceFrame, err = g.ReferenceText(GeoidReferenceFieldReferenceFrame); err != nil {
-		return GeoidReference{}, err
+	raw, err := g.native.Reference()
+	if err != nil {
+		return GeoidReference{}, publicError(err)
 	}
-	if out.VerticalDatum, err = g.ReferenceText(GeoidReferenceFieldVerticalDatum); err != nil {
-		return GeoidReference{}, err
+	out := GeoidReference{
+		ReferenceFrame:     raw.ReferenceFrame,
+		VerticalDatum:      raw.VerticalDatum,
+		ModelName:          raw.ModelName,
+		ModelYear:          raw.ModelYear,
+		ReferenceEllipsoid: raw.ReferenceEllipsoid,
+		TideSystem:         raw.TideSystem,
+		EPSGCode:           raw.EPSGCode,
 	}
-	if out.ModelName, err = g.ReferenceText(GeoidReferenceFieldModelName); err != nil {
-		return GeoidReference{}, err
-	}
-	if out.ModelYear, err = g.ReferenceText(GeoidReferenceFieldModelYear); err != nil {
-		return GeoidReference{}, err
-	}
-	if out.ReferenceEllipsoid, err = g.ReferenceText(GeoidReferenceFieldReferenceEllipsoid); err != nil {
-		return GeoidReference{}, err
-	}
-	if out.TideSystem, err = g.ReferenceText(GeoidReferenceFieldTideSystem); err != nil {
-		return GeoidReference{}, err
-	}
-	if out.EPSGCode, err = g.ReferenceText(GeoidReferenceFieldEPSGCode); err != nil {
-		return GeoidReference{}, err
-	}
-	if interp, ok, err := g.PrescribedInterpolation(); err != nil {
-		return GeoidReference{}, err
-	} else if ok {
+	if raw.PrescribedInterpolation != nil {
+		interp := GeoidInterpolation(*raw.PrescribedInterpolation)
 		out.PrescribedInterpolation = &interp
 	}
 	return out, nil

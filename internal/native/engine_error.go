@@ -117,6 +117,11 @@ const (
 	EngineErrorFamilyPredictionQuality   EngineErrorFamily = 97
 	EngineErrorFamilyHas                 EngineErrorFamily = 98
 	EngineErrorFamilySatelliteEvents     EngineErrorFamily = 99
+	EngineErrorFamilyHorizonMask         EngineErrorFamily = 100
+	EngineErrorFamilyGeoidLookup         EngineErrorFamily = 101
+	EngineErrorFamilyGNSSAlmanac         EngineErrorFamily = 102
+	EngineErrorFamilyIGSERP              EngineErrorFamily = 103
+	EngineErrorFamilyEOPFile             EngineErrorFamily = 104
 )
 
 func (f EngineErrorFamily) Name() string {
@@ -319,6 +324,16 @@ func (f EngineErrorFamily) Name() string {
 		return "has"
 	case EngineErrorFamilySatelliteEvents:
 		return "satellite_events"
+	case EngineErrorFamilyHorizonMask:
+		return "horizon_mask"
+	case EngineErrorFamilyGeoidLookup:
+		return "geoid_lookup"
+	case EngineErrorFamilyGNSSAlmanac:
+		return "gnss_almanac"
+	case EngineErrorFamilyIGSERP:
+		return "igs_erp"
+	case EngineErrorFamilyEOPFile:
+		return "eop_file"
 	case EngineErrorFamilyPppKinematic:
 		return "ppp_kinematic"
 	case EngineErrorFamilyUnknown:
@@ -532,6 +547,16 @@ func EngineErrorFamilyFromName(name string) EngineErrorFamily {
 		return EngineErrorFamilyHas
 	case "satellite_events":
 		return EngineErrorFamilySatelliteEvents
+	case "horizon_mask":
+		return EngineErrorFamilyHorizonMask
+	case "geoid_lookup":
+		return EngineErrorFamilyGeoidLookup
+	case "gnss_almanac":
+		return EngineErrorFamilyGNSSAlmanac
+	case "igs_erp":
+		return EngineErrorFamilyIGSERP
+	case "eop_file":
+		return EngineErrorFamilyEOPFile
 	case "ppp_kinematic":
 		return EngineErrorFamilyPppKinematic
 	default:

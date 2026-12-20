@@ -1,10 +1,6 @@
 package sidereon
 
-import (
-	"math"
-
-	"sidereon.dev/go/v4/internal/native"
-)
+import "sidereon.dev/go/v4/internal/native"
 
 // LinearLeastSquaresKind identifies whether a dense linear least-squares solution came from BVLS or NNLS.
 type LinearLeastSquaresKind uint32
@@ -42,7 +38,7 @@ type DenseLinearProblem struct {
 	Columns int
 }
 
-// LinearLeastSquaresOptions configures tolerance, iteration budget, and optional warm start for BVLS or NNLS.
+// LinearLeastSquaresOptions configures tolerance, iteration budget, and optional warm start for SolveBVLS.
 type LinearLeastSquaresOptions struct {
 	// Tolerance sets the BVLS optimality and relative cost tolerance.
 	Tolerance float64
@@ -51,6 +47,17 @@ type LinearLeastSquaresOptions struct {
 	// StartParameters supplies an optional warm-start parameter vector of length Columns.
 	StartParameters []float64
 	// StartActiveMask supplies an optional warm-start active mask of length Columns (-1 lower, 0 free, 1 upper).
+	// Supply at most one of StartParameters or StartActiveMask.
+	StartActiveMask []int8
+}
+
+// NNLSOptions configures iteration budget and optional warm start for SolveNNLS.
+type NNLSOptions struct {
+	// MaxIterations limits solver iterations; zero selects the solver default budget.
+	MaxIterations uint64
+	// StartParameters supplies an optional warm-start parameter vector of length Columns.
+	StartParameters []float64
+	// StartActiveMask supplies an optional warm-start active mask of length Columns (-1 lower bound, 0 free).
 	// Supply at most one of StartParameters or StartActiveMask.
 	StartActiveMask []int8
 }
@@ -80,7 +87,7 @@ type LinearLeastSquaresSolution struct {
 	handle *native.LinearLeastSquares
 }
 
-// DefaultLinearLeastSquaresOptions returns the engine default options for BVLS and NNLS.
+// DefaultLinearLeastSquaresOptions returns the engine default options for SolveBVLS.
 func DefaultLinearLeastSquaresOptions() (LinearLeastSquaresOptions, error) {
 	v, err := native.DefaultLinearLeastSquaresOptions()
 	if err != nil {
@@ -92,58 +99,79 @@ func DefaultLinearLeastSquaresOptions() (LinearLeastSquaresOptions, error) {
 	}, nil
 }
 
-func validateDenseLinearProblemAndOptions(problem DenseLinearProblem, options *LinearLeastSquaresOptions) (native.DenseLinearProblem, *native.LinearLeastSquaresOptions, error) {
+// DefaultNNLSOptions returns the engine default options for SolveNNLS.
+func DefaultNNLSOptions() (NNLSOptions, error) {
+	v, err := native.DefaultNNLSOptions()
+	if err != nil {
+		return NNLSOptions{}, publicError(err)
+	}
+	return NNLSOptions{
+		MaxIterations: v.MaxIterations,
+	}, nil
+}
+
+func validateDenseLinearProblem(problem DenseLinearProblem) (native.DenseLinearProblem, error) {
 	if problem.Rows < 0 || problem.Columns < 0 {
-		return native.DenseLinearProblem{}, nil, invalidArgument("linear least-squares dimensions must not be negative")
+		return native.DenseLinearProblem{}, invalidStatusArgument("linear least-squares dimensions must not be negative")
 	}
 	expectedA, ok := trlsProduct(problem.Rows, problem.Columns)
 	if !ok || len(problem.A) != expectedA {
-		return native.DenseLinearProblem{}, nil, invalidArgument("linear least-squares matrix A length does not match Rows*Columns")
+		return native.DenseLinearProblem{}, invalidStatusArgument("linear least-squares matrix A length does not match Rows*Columns")
 	}
 	if len(problem.B) != problem.Rows {
-		return native.DenseLinearProblem{}, nil, invalidArgument("linear least-squares vector B length does not match Rows")
+		return native.DenseLinearProblem{}, invalidStatusArgument("linear least-squares vector B length does not match Rows")
 	}
-	nProblem := native.DenseLinearProblem{
+	return native.DenseLinearProblem{
 		A:       append([]float64(nil), problem.A...),
 		B:       append([]float64(nil), problem.B...),
 		Rows:    problem.Rows,
 		Columns: problem.Columns,
+	}, nil
+}
+
+func validateLinearStart(columns int, startParameters []float64, startActiveMask []int8) ([]float64, []int8, error) {
+	if startParameters != nil && startActiveMask != nil && columns == 0 {
+		return nil, nil, invalidStatusArgument("linear least-squares accepts at most one starting point")
 	}
-	var nOpts *native.LinearLeastSquaresOptions
-	if options != nil {
-		if options.StartParameters != nil && options.StartActiveMask != nil {
-			return native.DenseLinearProblem{}, nil, invalidArgument("linear least-squares accepts at most one starting point")
-		}
-		if options.StartParameters != nil && len(options.StartParameters) != problem.Columns {
-			return native.DenseLinearProblem{}, nil, invalidArgument("linear least-squares start parameters length does not match Columns")
-		}
-		if options.StartActiveMask != nil && len(options.StartActiveMask) != problem.Columns {
-			return native.DenseLinearProblem{}, nil, invalidArgument("linear least-squares start active mask length does not match Columns")
-		}
-		copied := native.LinearLeastSquaresOptions{
-			Tolerance:     options.Tolerance,
-			MaxIterations: options.MaxIterations,
-		}
-		if options.StartParameters != nil {
-			copied.StartParameters = append([]float64{}, options.StartParameters...)
-		}
-		if options.StartActiveMask != nil {
-			copied.StartActiveMask = append([]int8{}, options.StartActiveMask...)
-		}
-		nOpts = &copied
+	if startParameters != nil && len(startParameters) != columns {
+		return nil, nil, invalidStatusArgument("linear least-squares start parameters length does not match Columns")
 	}
-	return nProblem, nOpts, nil
+	if startActiveMask != nil && len(startActiveMask) != columns {
+		return nil, nil, invalidStatusArgument("linear least-squares start active mask length does not match Columns")
+	}
+	var copiedParams []float64
+	var copiedMask []int8
+	if startParameters != nil {
+		copiedParams = append([]float64{}, startParameters...)
+	}
+	if startActiveMask != nil {
+		copiedMask = append([]int8{}, startActiveMask...)
+	}
+	return copiedParams, copiedMask, nil
 }
 
 // SolveBVLS solves bounded-variable least squares with per-parameter lower and upper bounds.
 // Passing nil options uses the engine defaults. Infinite bounds omit that side; equal finite bounds fix a variable.
 func SolveBVLS(problem DenseLinearProblem, lowerBounds, upperBounds []float64, options *LinearLeastSquaresOptions) (*LinearLeastSquaresSolution, error) {
-	nProblem, nOpts, err := validateDenseLinearProblemAndOptions(problem, options)
+	nProblem, err := validateDenseLinearProblem(problem)
 	if err != nil {
 		return nil, err
 	}
+	var nOpts *native.LinearLeastSquaresOptions
+	if options != nil {
+		params, mask, startErr := validateLinearStart(problem.Columns, options.StartParameters, options.StartActiveMask)
+		if startErr != nil {
+			return nil, startErr
+		}
+		nOpts = &native.LinearLeastSquaresOptions{
+			Tolerance:       options.Tolerance,
+			MaxIterations:   options.MaxIterations,
+			StartParameters: params,
+			StartActiveMask: mask,
+		}
+	}
 	if len(lowerBounds) != problem.Columns || len(upperBounds) != problem.Columns {
-		return nil, invalidArgument("BVLS lower and upper bounds lengths must match Columns")
+		return nil, invalidStatusArgument("BVLS lower and upper bounds lengths must match Columns")
 	}
 	handle, err := native.SolveBVLS(nProblem, append([]float64(nil), lowerBounds...), append([]float64(nil), upperBounds...), nOpts)
 	if err != nil {
@@ -154,10 +182,22 @@ func SolveBVLS(problem DenseLinearProblem, lowerBounds, upperBounds []float64, o
 
 // SolveNNLS solves nonnegative least squares with optional warm-start and iteration-budget options.
 // Passing nil options uses the engine defaults.
-func SolveNNLS(problem DenseLinearProblem, options *LinearLeastSquaresOptions) (*LinearLeastSquaresSolution, error) {
-	nProblem, nOpts, err := validateDenseLinearProblemAndOptions(problem, options)
+func SolveNNLS(problem DenseLinearProblem, options *NNLSOptions) (*LinearLeastSquaresSolution, error) {
+	nProblem, err := validateDenseLinearProblem(problem)
 	if err != nil {
 		return nil, err
+	}
+	var nOpts *native.NNLSOptions
+	if options != nil {
+		params, mask, startErr := validateLinearStart(problem.Columns, options.StartParameters, options.StartActiveMask)
+		if startErr != nil {
+			return nil, startErr
+		}
+		nOpts = &native.NNLSOptions{
+			MaxIterations:   options.MaxIterations,
+			StartParameters: params,
+			StartActiveMask: mask,
+		}
 	}
 	handle, err := native.SolveNNLS(nProblem, nOpts)
 	if err != nil {
@@ -313,22 +353,22 @@ func DefaultDenseQPOptions() (DenseQPOptions, error) {
 // Passing nil options uses the engine defaults.
 func SolveDenseQP(problem DenseQPProblem, options *DenseQPOptions) (*DenseQPSolution, error) {
 	if problem.Variables < 0 || problem.Equalities.Rows < 0 || problem.Inequalities.Rows < 0 {
-		return nil, invalidArgument("dense QP dimensions must not be negative")
+		return nil, invalidStatusArgument("dense QP dimensions must not be negative")
 	}
 	expectedH, ok := trlsProduct(problem.Variables, problem.Variables)
 	if !ok || len(problem.Hessian) != expectedH {
-		return nil, invalidArgument("dense QP Hessian length does not match Variables*Variables")
+		return nil, invalidStatusArgument("dense QP Hessian length does not match Variables*Variables")
 	}
 	if len(problem.Linear) != problem.Variables || len(problem.LowerBounds) != problem.Variables || len(problem.UpperBounds) != problem.Variables {
-		return nil, invalidArgument("dense QP linear and bound vector lengths must match Variables")
+		return nil, invalidStatusArgument("dense QP linear and bound vector lengths must match Variables")
 	}
 	expectedEq, ok := trlsProduct(problem.Equalities.Rows, problem.Variables)
 	if !ok || len(problem.Equalities.Matrix) != expectedEq || len(problem.Equalities.RHS) != problem.Equalities.Rows {
-		return nil, invalidArgument("dense QP equality block dimensions do not match Rows and Variables")
+		return nil, invalidStatusArgument("dense QP equality block dimensions do not match Rows and Variables")
 	}
 	expectedIneq, ok := trlsProduct(problem.Inequalities.Rows, problem.Variables)
 	if !ok || len(problem.Inequalities.Matrix) != expectedIneq || len(problem.Inequalities.RHS) != problem.Inequalities.Rows {
-		return nil, invalidArgument("dense QP inequality block dimensions do not match Rows and Variables")
+		return nil, invalidStatusArgument("dense QP inequality block dimensions do not match Rows and Variables")
 	}
 	nProblem := native.DenseQPProblem{
 		Hessian:     append([]float64(nil), problem.Hessian...),
@@ -502,15 +542,9 @@ func DefaultTRLSSolveOptions() (TRLSSolveOptions, error) {
 	}, nil
 }
 
-func validateTRLSSolveOptions(options *TRLSSolveOptions) (*native.TRLSSolveOptions, error) {
+func nativeTRLSSolveOptions(options *TRLSSolveOptions) *native.TRLSSolveOptions {
 	if options == nil {
-		return nil, nil
-	}
-	if options.DiffStep != DiffStepScalar && (options.DiffStepScalar != 0 || math.IsNaN(options.DiffStepScalar)) {
-		return nil, invalidArgument("TRLS diff step scalar requires DiffStepScalar mode")
-	}
-	if options.DiffStep != DiffStepPerParameter && len(options.DiffStepValues) != 0 {
-		return nil, invalidArgument("TRLS per-parameter diff step values require DiffStepPerParameter mode")
+		return nil
 	}
 	return &native.TRLSSolveOptions{
 		Subproblem:      uint32(options.Subproblem),
@@ -518,7 +552,7 @@ func validateTRLSSolveOptions(options *TRLSSolveOptions) (*native.TRLSSolveOptio
 		DiffStepScaling: uint32(options.DiffStepScaling),
 		DiffStepScalar:  options.DiffStepScalar,
 		DiffStepValues:  append([]float64(nil), options.DiffStepValues...),
-	}, nil
+	}
 }
 
 // SolveTRLSWithOptions solves a checked TRLS problem with configurable trust-region and finite-difference options.
@@ -527,11 +561,7 @@ func SolveTRLSWithOptions(problem TRLSProblem, options *TRLSSolveOptions) (*TRLS
 	if err := validateTRLSProblem(problem); err != nil {
 		return nil, err
 	}
-	nOpts, err := validateTRLSSolveOptions(options)
-	if err != nil {
-		return nil, err
-	}
-	v, err := native.SolveTRLSWithOptions(nativeTRLSProblem(problem), nOpts, false)
+	v, err := native.SolveTRLSWithOptions(nativeTRLSProblem(problem), nativeTRLSSolveOptions(options), false)
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -544,11 +574,7 @@ func SolveTRLSDropOneWithOptions(problem TRLSProblem, options *TRLSSolveOptions)
 	if err := validateTRLSProblem(problem); err != nil {
 		return nil, err
 	}
-	nOpts, err := validateTRLSSolveOptions(options)
-	if err != nil {
-		return nil, err
-	}
-	v, err := native.SolveTRLSWithOptions(nativeTRLSProblem(problem), nOpts, true)
+	v, err := native.SolveTRLSWithOptions(nativeTRLSProblem(problem), nativeTRLSSolveOptions(options), true)
 	if err != nil {
 		return nil, publicError(err)
 	}

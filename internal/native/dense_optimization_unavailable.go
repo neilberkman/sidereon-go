@@ -10,11 +10,15 @@ func DefaultLinearLeastSquaresOptions() (LinearLeastSquaresOptions, error) {
 	return LinearLeastSquaresOptions{}, unavailable()
 }
 
+func DefaultNNLSOptions() (NNLSOptions, error) {
+	return NNLSOptions{}, unavailable()
+}
+
 func SolveBVLS(DenseLinearProblem, []float64, []float64, *LinearLeastSquaresOptions) (*LinearLeastSquares, error) {
 	return nil, unavailable()
 }
 
-func SolveNNLS(DenseLinearProblem, *LinearLeastSquaresOptions) (*LinearLeastSquares, error) {
+func SolveNNLS(DenseLinearProblem, *NNLSOptions) (*LinearLeastSquares, error) {
 	return nil, unavailable()
 }
 

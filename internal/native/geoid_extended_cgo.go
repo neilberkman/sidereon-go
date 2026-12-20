@@ -68,7 +68,7 @@ func buildCGeoidReference(ref *GeoidReference, allocs *[]unsafe.Pointer) (*C.Sid
 	prescribed := C.int32_t(-1)
 	if ref.PrescribedInterpolation != nil {
 		if *ref.PrescribedInterpolation > 0x7fffffff {
-			return nil, errors.New("sidereon: invalid geoid prescribed interpolation")
+			return nil, invalidArgument("invalid geoid prescribed interpolation")
 		}
 		prescribed = C.int32_t(*ref.PrescribedInterpolation)
 	}
@@ -180,6 +180,98 @@ func GeoidGridFromSamples(spec GeoidGridSpec, values []float64) (*GeoidGrid, err
 	return &GeoidGrid{handle: newPositioningHandle(unsafe.Pointer(pointer), func(value unsafe.Pointer) {
 		C.sidereon_geoid_grid_free((*C.SidereonGeoidGrid)(value))
 	})}, nil
+}
+
+func (g *GeoidGrid) SetReference(reference *GeoidReference) error {
+	if g == nil || g.handle == nil {
+		return ErrClosed
+	}
+	var allocs []unsafe.Pointer
+	defer freeNativeAllocs(allocs)
+	cRef, err := buildCGeoidReference(reference, &allocs)
+	if err != nil {
+		return err
+	}
+	err = g.handle.withExclusive(func(pointer unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return uint32(C.sidereon_geoid_grid_set_reference((*C.SidereonGeoidGrid)(pointer), cRef))
+		})
+	})
+	runtime.KeepAlive(g)
+	return err
+}
+
+func (g *GeoidGrid) CheckFrameCompatibility(coordinateFrame string) error {
+	if g == nil || g.handle == nil {
+		return ErrClosed
+	}
+	var allocs []unsafe.Pointer
+	defer freeNativeAllocs(allocs)
+	frame, err := optionalNativeCString(coordinateFrame, "geoid coordinate frame", &allocs)
+	if err != nil {
+		return err
+	}
+	err = g.handle.with(func(pointer unsafe.Pointer) error {
+		return callStatus(func() uint32 {
+			return uint32(C.sidereon_geoid_grid_check_frame_compatibility((*C.SidereonGeoidGrid)(pointer), frame))
+		})
+	})
+	runtime.KeepAlive(g)
+	return err
+}
+
+func (g *GeoidGrid) Reference() (GeoidReference, error) {
+	if g == nil || g.handle == nil {
+		return GeoidReference{}, ErrClosed
+	}
+	var out GeoidReference
+	err := g.handle.with(func(pointer unsafe.Pointer) error {
+		grid := (*C.SidereonGeoidGrid)(pointer)
+		var callErr error
+		withCThread(func() {
+			readField := func(field uint32) (string, error) {
+				raw, err := copyNativeBytesLocked("geoid reference text", func(buf *C.uint8_t, n C.size_t, written, required *C.size_t) C.enum_SidereonStatus {
+					return C.sidereon_geoid_grid_reference_text(grid, C.uint32_t(field), buf, n, written, required)
+				})
+				return string(raw), err
+			}
+			if out.ReferenceFrame, callErr = readField(GeoidReferenceFieldReferenceFrameValue); callErr != nil {
+				return
+			}
+			if out.VerticalDatum, callErr = readField(GeoidReferenceFieldVerticalDatumValue); callErr != nil {
+				return
+			}
+			if out.ModelName, callErr = readField(GeoidReferenceFieldModelNameValue); callErr != nil {
+				return
+			}
+			if out.ModelYear, callErr = readField(GeoidReferenceFieldModelYearValue); callErr != nil {
+				return
+			}
+			if out.ReferenceEllipsoid, callErr = readField(GeoidReferenceFieldReferenceEllipsoidValue); callErr != nil {
+				return
+			}
+			if out.TideSystem, callErr = readField(GeoidReferenceFieldTideSystemValue); callErr != nil {
+				return
+			}
+			if out.EPSGCode, callErr = readField(GeoidReferenceFieldEPSGCodeValue); callErr != nil {
+				return
+			}
+			var raw C.int32_t
+			if callErr = statusErrorLocked(uint32(C.sidereon_geoid_grid_prescribed_interpolation(grid, &raw))); callErr != nil {
+				return
+			}
+			if raw >= 0 {
+				v := uint32(raw)
+				out.PrescribedInterpolation = &v
+			}
+		})
+		return callErr
+	})
+	runtime.KeepAlive(g)
+	if err != nil {
+		return GeoidReference{}, err
+	}
+	return out, nil
 }
 
 func (g *GeoidGrid) ReferenceText(field uint32) (string, error) {

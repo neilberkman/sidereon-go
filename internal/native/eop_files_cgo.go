@@ -41,26 +41,6 @@ func eopPolarMotionProviderFromPointer(pointer *C.SidereonEopPolarMotionProvider
 	})}, nil
 }
 
-func statusEOPFileErrorLocked(status uint32) error {
-	err := statusErrorLocked(status)
-	if err == nil {
-		return nil
-	}
-	var primary *StatusError
-	if !errors.As(err, &primary) {
-		return err
-	}
-	raw := C.sidereon_last_eop_file_error()
-	if uint32(raw.kind) != EOPFileErrorNoneValue {
-		primary.EOPFile = &EOPFileError{
-			Kind:    uint32(raw.kind),
-			Line:    uint64(raw.line),
-			Message: primary.Detail,
-		}
-	}
-	return err
-}
-
 func DefaultEOPConversionOptions() (EOPConversionOptions, error) {
 	var raw C.SidereonEopConversionOptionsV1
 	withCThread(func() {
@@ -101,7 +81,7 @@ func cEOPConversionOptions(options *EOPConversionOptions) (*C.SidereonEopConvers
 func ParseEOPFile(data []byte, format uint32) (*EOPFile, error) {
 	var pointer *C.SidereonEopFile
 	err := withInputError(data, func(input *C.uint8_t, length C.size_t) error {
-		callErr := statusEOPFileErrorLocked(uint32(C.sidereon_eop_file_parse(input, length, C.uint32_t(format), &pointer)))
+		callErr := statusErrorLocked(uint32(C.sidereon_eop_file_parse(input, length, C.uint32_t(format), &pointer)))
 		if callErr != nil && pointer != nil {
 			C.sidereon_eop_file_free(pointer)
 			pointer = nil
@@ -206,7 +186,7 @@ func (f *EOPFile) ToIERS2010Provider(leapFile *EOPFile, options *EOPConversionOp
 		}
 		var callErr error
 		withCThread(func() {
-			callErr = statusEOPFileErrorLocked(uint32(C.sidereon_eop_to_iers2010_provider(filePtr, leapPtr, cOptsPtr, &pointer)))
+			callErr = statusErrorLocked(uint32(C.sidereon_eop_to_iers2010_provider(filePtr, leapPtr, cOptsPtr, &pointer)))
 			if callErr != nil && pointer != nil {
 				C.sidereon_iers2010_earth_orientation_provider_free(pointer)
 				pointer = nil
@@ -226,7 +206,7 @@ func (f *EOPFile) ToPolarMotionProvider(leapFile *EOPFile, options *EOPConversio
 		}
 		var callErr error
 		withCThread(func() {
-			callErr = statusEOPFileErrorLocked(uint32(C.sidereon_eop_to_polar_motion_provider(filePtr, leapPtr, cOptsPtr, &pointer)))
+			callErr = statusErrorLocked(uint32(C.sidereon_eop_to_polar_motion_provider(filePtr, leapPtr, cOptsPtr, &pointer)))
 			if callErr != nil && pointer != nil {
 				C.sidereon_eop_polar_motion_provider_free(pointer)
 				pointer = nil
@@ -274,7 +254,7 @@ func TimeScalesFromScaleWithEOP(scale uint32, civil CivilDateTime, file, leapFil
 		}
 		var callErr error
 		withCThread(func() {
-			callErr = statusEOPFileErrorLocked(uint32(C.sidereon_timescales_from_scale_with_eop(C.uint32_t(scale), cCivil, filePtr, leapPtr, cOptsPtr, &out)))
+			callErr = statusErrorLocked(uint32(C.sidereon_timescales_from_scale_with_eop(C.uint32_t(scale), cCivil, filePtr, leapPtr, cOptsPtr, &out)))
 		})
 		return callErr
 	})

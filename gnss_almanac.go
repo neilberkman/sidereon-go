@@ -187,7 +187,7 @@ func (a *GNSSAlmanac) Records() ([]GNSSAlmanacRecord, error) {
 
 // Write serializes the almanac to SEM or YUMA UTF-8 bytes.
 // When weekModulo1024 is true, weeks are emitted modulo 1024; otherwise continuous weeks are written.
-// For SEM, passing a nil title uses the input title or "CURRENT.ALM".
+// For SEM, passing a nil title uses the input title or "CURRENT.ALM"; for YUMA, title must be nil.
 func (a *GNSSAlmanac) Write(format GNSSAlmanacFormat, weekModulo1024 bool, title *string) ([]byte, error) {
 	if a == nil || a.native == nil {
 		return nil, ErrClosed
