@@ -12,18 +12,21 @@ All notable changes to this module are documented here.
   `HorizonStationFromTerrainSurfaceRad`, `HorizonStationFromTerrainSurfaceDeg`,
   `HorizonCoveragePolicy`, `HorizonMaskOptions`, `DefaultHorizonMaskOptions`,
   `HorizonSectorStatus`, `HorizonSector`, `HorizonVerdict`,
-  `HorizonMaskErrorKind`, `HorizonMaskError`, `HorizonMask`,
+  `EngineErrorFamilyHorizonMask`, `HorizonMaskError`, `HorizonMask`,
   `TerrainHorizonFromDTED`, `(*DTEDTerrain).HorizonMask`,
   `TerrainHorizonFromMMap`, `(*MMapTerrain).HorizonMask`, and
   `HorizonMask` sector and verdict methods).
-- Add regional geoid grid constructors, reference metadata inspection, and
-  datum-checked queries (`GeoidInterpolation`, `GeoidLengthUnit`,
-  `GeoidReferenceField`, `GeoidGridRegistration`, `GeoidGridRowOrder`,
-  `GeoidQueryKind`, `GeoidReference`, `GeoidGridSpec`, `GeoidQuery`,
-  `GeoidQueryResult`, `GeoidGridFromPROJGTX`, `GeoidGridFromNGSBin`,
-  `GeoidGridFromISG`, `GeoidGridFromSamples`, `(*GeoidGrid).ReferenceText`,
-  `(*GeoidGrid).PrescribedInterpolation`, `(*GeoidGrid).Reference`, and
-  `(*GeoidGrid).Query`).
+- Add regional geoid grid constructors, reference metadata inspection and
+  mutation, frame compatibility checks, and datum-checked queries
+  (`GeoidInterpolation`, `GeoidLengthUnit`, `GeoidReferenceField`,
+  `GeoidGridRegistration`, `GeoidGridRowOrder`, `GeoidQueryKind`,
+  `GeoidReference`, `GeoidGridSpec`, `GeoidQuery`, `GeoidQueryResult`,
+  `GeoidGridFromPROJGTX`, `GeoidGridFromNGSBin`, `GeoidGridFromISG`,
+  `GeoidGridFromSamples`, `(*GeoidGrid).ReferenceText`,
+  `(*GeoidGrid).PrescribedInterpolation`, `(*GeoidGrid).Reference`,
+  `(*GeoidGrid).SetReference`, `(*GeoidGrid).CheckFrameCompatibility`,
+  `(*GeoidGrid).Query`, `EngineErrorFamilyGeoidLookup`, and
+  `GeoidLookupError`).
 - Add custom geodesic ellipsoid direct/inverse solvers and geodesic polygon
   perimeter and area computation including holes (`GeodesicEllipsoid`,
   `NewGeodesicEllipsoid`, `(*GeodesicEllipsoid).Direct`,
@@ -47,19 +50,21 @@ All notable changes to this module are documented here.
 - Add GPS SEM and YUMA GNSS almanac parsing, construction, serialization, and
   satellite state propagation (`GNSSAlmanacFormat`, `GNSSAlmanacParseOptions`,
   `GNSSAlmanacRecord`, `GNSSAlmanacState`, `GNSSAlmanac`, `ParseGNSSAlmanac`,
-  `NewGNSSAlmanac`, `(*GNSSAlmanac).Records`, `(*GNSSAlmanac).Write`, and
-  `(*GNSSAlmanac).SatelliteStateAt`).
+  `NewGNSSAlmanac`, `(*GNSSAlmanac).Records`, `(*GNSSAlmanac).Write`,
+  `(*GNSSAlmanac).SatelliteStateAt`, `EngineErrorFamilyGNSSAlmanac`, and
+  `GNSSAlmanacError`).
 - Add IGS ERP version 2 file parsing, evaluation, JSON/typed record access,
   and IERS 2010 provider conversion (`IGSERPEvalOptions`, `IGSERPValue`,
   `IGSERPCorrelations`, `IGSERPNutationOffset`, `IGSERPRecord`,
   `IGSERPDocument`, `IGSERP`, `ParseIGSERP`, `(*IGSERP).EvaluateAtUTCMJD`,
-  `(*IGSERP).RecordsJSON`, `(*IGSERP).Records`, and
-  `(*IGSERP).ToIERS2010Provider`).
+  `(*IGSERP).RecordsJSON`, `(*IGSERP).Records`,
+  `(*IGSERP).ToIERS2010Provider`, `EngineErrorFamilyIGSERP`, and
+  `IGSERPError`).
 - Add IERS/USNO/IANA Earth-orientation and leap-second file parsing,
   polar-motion provider construction, EOP-backed time-scale conversion, and
-  catalog product lookup (`EOPFileFormat`, `EOPFileErrorKind`, `EOPFileError`,
-  `EOPConversionOptions`, `DefaultEOPConversionOptions`, `EOPFile`,
-  `ParseEOPFile`, `(*EOPFile).InfoJSON`, `(*EOPFile).RowJSON`,
+  catalog product lookup (`EOPFileFormat`, `EngineErrorFamilyEOPFile`,
+  `EOPFileError`, `EOPConversionOptions`, `DefaultEOPConversionOptions`,
+  `EOPFile`, `ParseEOPFile`, `(*EOPFile).InfoJSON`, `(*EOPFile).RowJSON`,
   `(*EOPFile).TAIMinusUTCAtMJD`, `(*EOPFile).ToIERS2010Provider`,
   `EOPPolarMotionProvider`, `(*EOPFile).ToPolarMotionProvider`,
   `(*EOPPolarMotionProvider).OrientationAtTDBSeconds`,
@@ -90,9 +95,9 @@ All notable changes to this module are documented here.
   `SBASIonoVarianceModel`, `(*SBASIonoGrid).SetVarianceModel`, and
   `(*SBASIonoGrid).SlantVarianceM2WithModel`).
 - Add configurable LAMBDA search options and relative-positioning V2 options
-  (`LambdaSearchOptions`, `DefaultLambdaSearchOptions`,
-  `LambdaILSWithOptions`, `RelposOptionsV2`, `DefaultRelposOptionsV2`, and
-  `NewRTKLIBRelposV2`).
+  (`MaxLambdaSearchIterations`, `LambdaSearchOptions`,
+  `DefaultLambdaSearchOptions`, `LambdaILSWithOptions`, `RelposOptionsV2`,
+  `DefaultRelposOptionsV2`, and `NewRTKLIBRelposV2`).
 - Add Eckstein–Hechler theory-term selection (`EcksteinHechlerTerms`,
   `EcksteinHechlerTermsOrekit`, `EcksteinHechlerTermsPublished`,
   `EcksteinHechlerMeanElementsWithTerms`,
@@ -104,33 +109,125 @@ All notable changes to this module are documented here.
   programming, and configurable TRLS solve options (`LinearLeastSquaresKind`,
   `BVLSStatus`, `DenseLinearProblem`, `LinearLeastSquaresOptions`,
   `LinearLeastSquaresSummary`, `LinearLeastSquaresSolution`,
-  `DefaultLinearLeastSquaresOptions`, `SolveBVLS`, `SolveNNLS`,
-  `DenseQPConstraintKind`, `DenseQPConstraint`, `DenseQPConstraintBlock`,
-  `DenseQPProblem`, `DenseQPOptions`, `DenseQPSummary`, `DenseQPSolution`,
+  `DefaultLinearLeastSquaresOptions`, `SolveBVLS`, `NNLSOptions`,
+  `DefaultNNLSOptions`, `SolveNNLS`, `DenseQPConstraintKind`,
+  `DenseQPConstraint`, `DenseQPConstraintBlock`, `DenseQPProblem`,
+  `DenseQPOptions`, `DenseQPSummary`, `DenseQPSolution`,
   `DefaultDenseQPOptions`, `SolveDenseQP`, `TrustRegionSubproblem`,
   `DiffStepKind`, `FiniteDiffScaling`, `TRLSSolveOptions`,
   `DefaultTRLSSolveOptions`, `SolveTRLSWithOptions`, and
   `SolveTRLSDropOneWithOptions`).
 - Add optional `ReceiverHeightM *float64` to `IONEXSlantRequest` and
-  `IONEXInstantSlantRequest` (nil preserves existing sea-level behavior).
+  `IONEXInstantSlantRequest` (nil preserves existing sea-level behavior), and
+  expose per-row slant-delay evaluations via `(*IONEX).SlantDelayResults`,
+  `IONEXSlantResult`, and `IONEXSlantResultList`.
 
 ### Changed
 
-- `AllowedHosts` adds the four IERS, USNO, and IANA hosts for Earth-orientation
-  and leap-second data products (`datacenter.iers.org`, `hpiers.obspm.fr`,
-  `maia.usno.navy.mil`, and `data.iana.org`).
+- TLE assumed-decimal decoding for `B*` and the second mean-motion derivative
+  scales by `libm::pow(10.0, exp)` instead of integer powers, shifting
+  exponent `-5` by one ULP and changing decoded values and dependent SGP4
+  propagations at that exponent (`ParseTLE`, `ParseTLEWithOpsMode`,
+  `ParseTLEWithPolicy`, `ParseTLEWithOpsModeAndPolicy`, `ParseTLEFile*`,
+  `(*OMM).ToElementSet`, `NewSGP4SatelliteFromOMM`).
+- SGP4 element-set bridges and constructors refuse non-SGP4 `ephemeris_type`
+  values outside blank, `0`, or `2` (including type `4`, SGP4-XP) with a typed
+  error (`ParseTLE*`, `ParseTLEFile*`, `OMMFromTLE`, `(*OMM).ToElementSet`,
+  `NewSGP4SatelliteFromOMM`, and TLE propagation, pass, look-angle, and TCA
+  screening calls). TLE and OMM parsing and serialization continue to preserve
+  any ephemeris type.
+- Post-decay SGP4 rebound states are detected directly from the secular
+  semi-major-axis polynomial in `(*TLE).PropagateWithDecayLatch`, pass
+  finders, look-angle and visibility helpers, coverage, and TCA screening,
+  returning a decay error rather than a quadratic-rebound position. Plain
+  `(*TLE).Propagate` retains Vallado's reference bits unchanged.
+- Multi-GNSS ionosphere-free broadcast SPP positions, clocks, residuals,
+  covariances, and validation statistics, dependent static solutions and PPP
+  auto-initialization, and differential code corrections account for the
+  BeiDou B3I broadcast clock datum. Precise SP3 clocks with broadcast context
+  retain their product clock datum unless falling back to broadcast; SBAS and
+  SSR differential code corrections use the configured BeiDou carrier and
+  IOD-matched group delay; BeiDou source transcripts include the code delay
+  and carrier (which can change scenario determinism fingerprints); and
+  exact-epoch BeiDou broadcast record selection applies the 14 s GPST/BDT
+  offset when comparing `toe` distances.
+- LAMBDA's default search budget increases from 10,000 to 1,000,000 iterations
+  (`LambdaILS`, `RTKLIBRelpos`), allowing larger ambiguity sets to fix where
+  the previous cap remained float.
 - `RTKLIBMaxSat` increases from 204 to 221 to include BeiDou PRNs 47 through
   63 at the end of the satellite numbering table; `RTKLIBRelpos` covariance
   row stride increases accordingly from 207 to 224 while existing satellite
-  numbers and state estimates remain unchanged.
-- Multi-GNSS ionosphere-free SPP solutions that include BeiDou satellites
-  account for the BeiDou B3I broadcast clock datum and group-delay offsets.
+  numbers and state estimates remain unchanged. `RTKLIBRelpos` also masks
+  caller-supplied `RelposObservation.LLI` flags to the standard RINEX/RTCM
+  `0x03` loss-of-lock bits on ingestion and cycle-slip detection.
+- Gravitational light deflection inside a deflecting body's apparent disc in
+  `ObserveBody`, `ObserveSPKBody`, and `Almanac*` apparent-place reductions
+  follows ERFA 2.0.1 `eraLdsun`/`eraLd` inside the ERFA limiter cone instead
+  of diverging near the centre; values outside the limiter remain unchanged.
+- Pre-1972 `TimeScalesFromUTC` evaluations keep rubber-second `TAI - UTC`
+  offsets separate from the Julian-day second count and evaluate `:60` labels
+  at day fraction `1.0` so pre-1972 UTC labels remain strictly ordered.
+  EOP-backed constructors (`TimeScalesFromScaleWithEOP`,
+  `(*EOPFile).ToIERS2010Provider`, `(*EOPFile).ToPolarMotionProvider`) extend
+  UT1 coverage into 1960–1971 when paired with a standard post-1972
+  leap-second table starting at MJD 41317.
+- RINEX 3/4 `.9999E+09` unknown transmission-time sentinels on Keplerian,
+  GLONASS, and SBAS navigation records are treated as unknown during broadcast
+  selection and `(satellite, toe, issue)` deduplication while retaining the
+  stated value for inspection and writing; GLONASS and SBAS broadcast
+  selectors reject non-finite query epochs.
+- Fault detection and exclusion (`SolveFDE`, `SolveFDEBroadcast`, `SolveFDEV2`,
+  `SolveFDEBroadcastV2`, `SolveFDEWithSource`, and `SolveRobustFDE*`) admits
+  `degenerate_geometry_gdop` failures to the leave-one-out exclusion search.
+- Multi-satellite orbit determination (`FitSP3PreciseOrbits`,
+  `FitSP3PreciseOrbitsWithValidity`, `FitSP3ECEFPreciseOrbits*`,
+  `FitPreciseEphemerisSampleOrbits*`, and
+  `FitPreciseEphemerisStateSampleOrbits*`) deduplicates and orders requested
+  satellite IDs before fitting so duplicate entries do not double-count
+  residuals and constellation statistics do not depend on input order.
+- Built-in and existing geoid constructors (`GeoidGridFromEGM96DAC`,
+  `GeoidGridFromPROJEGM96GTX`, `GeoidGridFromEGM2008Raster`, and
+  `GeoidGridFromEGM2008RasterWindow`) automatically attach their
+  `GeoidReference` datum metadata (EGM96, EGM2008, or WGS 84).
+- `AllowedHosts` adds the four IERS, USNO, and IANA hosts for Earth-orientation
+  and leap-second data products (`datacenter.iers.org`, `hpiers.obspm.fr`,
+  `maia.usno.navy.mil`, and `data.iana.org`).
+- Partial eclipse lighting and shadow fractions and solar radiation pressure
+  accelerations use the engine's cancellation-free apparent-disc overlap
+  calculation.
+- `RAIM` and `RAIMForSolution` use the chi-square survival-function inverse
+  (`chi2_isf`) for the global threshold, accepting upper-tail false-alarm
+  probabilities down to the smallest positive binary64 value and potentially
+  shifting the default threshold by up to one ULP.
 
 ### Fixed
 
-- Penumbra lighting and solar radiation pressure eclipse factors use the
-  engine's cancellation-free apparent-disc formulation, improving floating-point
-  precision in partial-shadow evaluations.
+- Nominal GNSS yaw, GNSS attitude turn timing, and eclipse-season geometry
+  return defined finite values even when intermediate vector norms or products
+  overflow or underflow.
+- `ParseSatelliteMetadata` rejects trailing non-space text on `%ENDSNX`
+  footers and indexes identifier uniqueness and validity intervals in
+  O(N log N) time.
+- `BroadcastRecordFitAccuracy` validates only the sampling options
+  (`FitIntervalS`, `SampleStepS`) rather than unread solver options,
+  normalizes `-0.0` reference times to `+0.0`, and preserves finite
+  radial/transverse URE components at large position differences.
+- `RAIM` and `RAIMForSolution` reject non-finite normalized residuals, state
+  corrections, covariances, and test statistics, recover finite weighted sums
+  across intermediate overflow/subnormals, and use Temme's uniform asymptotic
+  expansion in chi-square inverse evaluations at large degrees of freedom
+  (`dof >= 20,000,000`); `PseudorangeVariance` recovers finite elevation-CN0
+  variances when `10^(-cn0/10)` alone underflows.
+- `CollisionProbability` recovers small transverse spreads under high-aspect
+  covariances and evaluates normalized polar grids at large scales;
+  eclipse-season umbra bracketing avoids collapsing to the deepest instant
+  under coarse tolerances; SP3 and broadcast satellite-event detectors order
+  tied records deterministically; and exact SP3 validation accepts nonnegative
+  decimal seconds with an omitted leading zero.
+- `SolveBVLS`, `SolveNNLS`, and `SolveDenseQP` recover finite constrained
+  optima under unconstrained overflow, use exact gradient signs for warm-start
+  active-set release, and resolve ambiguous working-set updates without
+  cycling.
 
 ## [4.6.0] - 2026-12-19
 
