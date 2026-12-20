@@ -2,6 +2,136 @@
 
 All notable changes to this module are documented here.
 
+## [Unreleased]
+
+### Added
+
+- Add terrain horizon mask computation from DTED directory caches and
+  memory-mapped terrain stores (`HorizonStationKind`, `HorizonStation`,
+  `HorizonStationFromITRF`, `HorizonStationFromGeodetic`,
+  `HorizonStationFromTerrainSurfaceRad`, `HorizonStationFromTerrainSurfaceDeg`,
+  `HorizonCoveragePolicy`, `HorizonMaskOptions`, `DefaultHorizonMaskOptions`,
+  `HorizonSectorStatus`, `HorizonSector`, `HorizonVerdict`,
+  `HorizonMaskErrorKind`, `HorizonMaskError`, `HorizonMask`,
+  `TerrainHorizonFromDTED`, `(*DTEDTerrain).HorizonMask`,
+  `TerrainHorizonFromMMap`, `(*MMapTerrain).HorizonMask`, and
+  `HorizonMask` sector and verdict methods).
+- Add regional geoid grid constructors, reference metadata inspection, and
+  datum-checked queries (`GeoidInterpolation`, `GeoidLengthUnit`,
+  `GeoidReferenceField`, `GeoidGridRegistration`, `GeoidGridRowOrder`,
+  `GeoidQueryKind`, `GeoidReference`, `GeoidGridSpec`, `GeoidQuery`,
+  `GeoidQueryResult`, `GeoidGridFromPROJGTX`, `GeoidGridFromNGSBin`,
+  `GeoidGridFromISG`, `GeoidGridFromSamples`, `(*GeoidGrid).ReferenceText`,
+  `(*GeoidGrid).PrescribedInterpolation`, `(*GeoidGrid).Reference`, and
+  `(*GeoidGrid).Query`).
+- Add custom geodesic ellipsoid direct/inverse solvers and geodesic polygon
+  perimeter and area computation including holes (`GeodesicEllipsoid`,
+  `NewGeodesicEllipsoid`, `(*GeodesicEllipsoid).Direct`,
+  `(*GeodesicEllipsoid).Inverse`, `GeodesicPolygonOptions`,
+  `DefaultGeodesicPolygonOptions`, `GeodesicPolygonResult`,
+  `GeodesicPolygonWithHolesResult`, `GeodesicPolygon`, `NewGeodesicPolygon`,
+  `(*GeodesicEllipsoid).NewPolygon`, `(*GeodesicPolygon).AddPoint`,
+  `(*GeodesicPolygon).AddEdge`, `(*GeodesicPolygon).Compute`,
+  `(*GeodesicPolygon).TestPoint`, `(*GeodesicPolygon).TestEdge`,
+  `GeodesicPolygonWithHolesAreaPerimeter`, and
+  `(*GeodesicEllipsoid).PolygonWithHolesAreaPerimeter`).
+- Add ITRF plate motion models and cross-epoch terrestrial frame transforms
+  (`PlateMotionModel`, `PlateRotationPole`, `PlateMotionPoles`,
+  `PlateVelocity`, `PlateVelocityENU`, `PlateDisplacement`,
+  `PropagatePositionOnPlate`, and `TransformTerrestrialBetweenEpochs`).
+- Add extended NMEA message parsing, rewriting, and VTG/GST writers
+  (`NMEAParseOptions`, `NMEAGNS`, `NMEAHDT`, `NMEATHS`, `NMEAROT`,
+  `NMEAProprietary`, `NMEAMessageBody`, `NMEAMessage`, `NMEAVTGWriteOptions`,
+  `NMEAGSTWriteOptions`, `ParseNMEAMessageJSON`, `ParseNMEAMessage`,
+  `RewriteNMEAMessage`, `WriteNMEAVTG`, and `WriteNMEAGST`).
+- Add GPS SEM and YUMA GNSS almanac parsing, construction, serialization, and
+  satellite state propagation (`GNSSAlmanacFormat`, `GNSSAlmanacParseOptions`,
+  `GNSSAlmanacRecord`, `GNSSAlmanacState`, `GNSSAlmanac`, `ParseGNSSAlmanac`,
+  `NewGNSSAlmanac`, `(*GNSSAlmanac).Records`, `(*GNSSAlmanac).Write`, and
+  `(*GNSSAlmanac).SatelliteStateAt`).
+- Add IGS ERP version 2 file parsing, evaluation, JSON/typed record access,
+  and IERS 2010 provider conversion (`IGSERPEvalOptions`, `IGSERPValue`,
+  `IGSERPCorrelations`, `IGSERPNutationOffset`, `IGSERPRecord`,
+  `IGSERPDocument`, `IGSERP`, `ParseIGSERP`, `(*IGSERP).EvaluateAtUTCMJD`,
+  `(*IGSERP).RecordsJSON`, `(*IGSERP).Records`, and
+  `(*IGSERP).ToIERS2010Provider`).
+- Add IERS/USNO/IANA Earth-orientation and leap-second file parsing,
+  polar-motion provider construction, EOP-backed time-scale conversion, and
+  catalog product lookup (`EOPFileFormat`, `EOPFileErrorKind`, `EOPFileError`,
+  `EOPConversionOptions`, `DefaultEOPConversionOptions`, `EOPFile`,
+  `ParseEOPFile`, `(*EOPFile).InfoJSON`, `(*EOPFile).RowJSON`,
+  `(*EOPFile).TAIMinusUTCAtMJD`, `(*EOPFile).ToIERS2010Provider`,
+  `EOPPolarMotionProvider`, `(*EOPFile).ToPolarMotionProvider`,
+  `(*EOPPolarMotionProvider).OrientationAtTDBSeconds`,
+  `TimeScalesFromScaleWithEOP`, `EarthOrientationProductInfo`,
+  `DataEarthOrientationProductJSON`, and `DataEarthOrientationProduct`).
+- Add split-Julian-Date almanac event queries (`AlmanacTimeScale`,
+  `AlmanacJDWindow`, `SeasonEventJD`, `MoonPhaseEventJD`, `EclipseEventJD`,
+  `AlmanacSeasonsJD`, `AlmanacMoonPhasesJD`, `AlmanacLunarSolarEclipsesJD`,
+  and `AlmanacMoonPhaseDegJD`).
+- Add all-pairs TLE catalog conjunction screening (`TCACatalogEntry`,
+  `TCACatalogScreeningOptions`, `DefaultTCACatalogScreeningOptions`,
+  `TCACatalogHit`, `TCACatalogStageCounts`, `TCACatalogSatelliteError`,
+  `TCACatalogScreeningReport`, `ScreenTCACatalog`, and report accessors
+  `Hits`, `HitName`, `ErrorsJSON`, `Errors`, and `StageCounts`).
+- Add navigation extensions for broadcast selection policy, BeiDou group
+  delays and ionosphere-free code combinations, RINEX transmission-time
+  inspection, placement-pseudorange SPP, Doppler velocity earth-rotation
+  options, and SBAS ionospheric variance models (`BroadcastSelectionPolicy`,
+  `BeiDouSPPSignal`, `BroadcastOptions`, `DefaultBroadcastOptions`,
+  `(*BroadcastEphemeris).SetOptions`, `BeiDouGroupDelay`,
+  `BroadcastBeiDouGroupDelays`,
+  `(*BroadcastEphemeris).BeiDouIonosphereFreeCodeAt`,
+  `BroadcastTransmissionRecordKind`, `BroadcastTransmissionTime`,
+  `(*BroadcastEphemeris).TransmissionTimes`, `RINEXNavFrameTransmissionTimes`,
+  `DopplerEarthRotation`, `DopplerVelocityOptions`, `SPPPlacementPseudorange`,
+  `SPPPlacementOptions`, `SolveSPPWithPlacementPseudoranges`,
+  `SolveSPPWithDopplerVelocityV2`, `SolveBroadcastWithDopplerVelocityV2`,
+  `SBASIonoVarianceModel`, `(*SBASIonoGrid).SetVarianceModel`, and
+  `(*SBASIonoGrid).SlantVarianceM2WithModel`).
+- Add configurable LAMBDA search options and relative-positioning V2 options
+  (`LambdaSearchOptions`, `DefaultLambdaSearchOptions`,
+  `LambdaILSWithOptions`, `RelposOptionsV2`, `DefaultRelposOptionsV2`, and
+  `NewRTKLIBRelposV2`).
+- Add Eckstein–Hechler theory-term selection (`EcksteinHechlerTerms`,
+  `EcksteinHechlerTermsOrekit`, `EcksteinHechlerTermsPublished`,
+  `EcksteinHechlerMeanElementsWithTerms`,
+  `EcksteinHechlerOsculatingElementsWithTerms`,
+  `EcksteinHechlerPropagatorFromMeanElementsWithTerms`,
+  `NewEcksteinHechlerPropagatorWithTerms`, and
+  `(*EcksteinHechlerPropagator).Terms`).
+- Add dense linear least-squares (BVLS/NNLS), dense active-set quadratic
+  programming, and configurable TRLS solve options (`LinearLeastSquaresKind`,
+  `BVLSStatus`, `DenseLinearProblem`, `LinearLeastSquaresOptions`,
+  `LinearLeastSquaresSummary`, `LinearLeastSquaresSolution`,
+  `DefaultLinearLeastSquaresOptions`, `SolveBVLS`, `SolveNNLS`,
+  `DenseQPConstraintKind`, `DenseQPConstraint`, `DenseQPConstraintBlock`,
+  `DenseQPProblem`, `DenseQPOptions`, `DenseQPSummary`, `DenseQPSolution`,
+  `DefaultDenseQPOptions`, `SolveDenseQP`, `TrustRegionSubproblem`,
+  `DiffStepKind`, `FiniteDiffScaling`, `TRLSSolveOptions`,
+  `DefaultTRLSSolveOptions`, `SolveTRLSWithOptions`, and
+  `SolveTRLSDropOneWithOptions`).
+- Add optional `ReceiverHeightM *float64` to `IONEXSlantRequest` and
+  `IONEXInstantSlantRequest` (nil preserves existing sea-level behavior).
+
+### Changed
+
+- `AllowedHosts` adds the four IERS, USNO, and IANA hosts for Earth-orientation
+  and leap-second data products (`datacenter.iers.org`, `hpiers.obspm.fr`,
+  `maia.usno.navy.mil`, and `data.iana.org`).
+- `RTKLIBMaxSat` increases from 204 to 221 to include BeiDou PRNs 47 through
+  63 at the end of the satellite numbering table; `RTKLIBRelpos` covariance
+  row stride increases accordingly from 207 to 224 while existing satellite
+  numbers and state estimates remain unchanged.
+- Multi-GNSS ionosphere-free SPP solutions that include BeiDou satellites
+  account for the BeiDou B3I broadcast clock datum and group-delay offsets.
+
+### Fixed
+
+- Penumbra lighting and solar radiation pressure eclipse factors use the
+  engine's cancellation-free apparent-disc formulation, improving floating-point
+  precision in partial-shadow evaluations.
+
 ## [4.6.0] - 2026-12-19
 
 This release uses sidereon-c v4.6.0 and the Sidereon engine 4.6.0 (`sidereon`
