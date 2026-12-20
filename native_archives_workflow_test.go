@@ -515,7 +515,7 @@ func evalGHATemplate(t *testing.T, tpl string, ctx map[string]string) string {
 			t.Fatalf("unclosed expression in %q", tpl)
 		}
 		val := evalGHAExpr(t, rest[:end+2], ctx)
-		b.WriteString(fmt.Sprint(val))
+		_, _ = fmt.Fprint(&b, val)
 		rest = rest[end+2:]
 	}
 }
