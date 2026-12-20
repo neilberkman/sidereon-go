@@ -677,9 +677,9 @@ func StalenessPolicyDefault() StalenessPolicy {
 }
 
 func identityToNative(value ProductIdentity) (native.ProductIdentity, error) {
-	year := value.Date.Year()
+	year, month, day := value.Date.UTC().Date()
 	if year < -1<<31 || year > 1<<31-1 {
 		return native.ProductIdentity{}, fmt.Errorf("sidereon: product identity year %d does not fit in int32", year)
 	}
-	return native.ProductIdentity{Family: native.ProductFamily(value.Family), AnalysisCenter: value.AnalysisCenter, Publisher: native.ProductPublisher(value.Publisher), SolutionClass: native.SolutionClass(value.SolutionClass), Campaign: native.ProductCampaign(value.Campaign), FilenameVersion: value.FilenameVersion, Year: int32(year), Month: uint8(value.Date.Month()), Day: uint8(value.Date.Day()), HasIssue: value.HasIssue, Issue: value.Issue, Span: value.Span, Sample: value.Sample, OfficialFilename: value.OfficialFilename, Format: native.ProductFormat(value.Format), HasFormatVersion: value.HasFormatVersion, FormatVersion: value.FormatVersion, HasPredictionHorizonDays: value.HasPredictionHorizonDays, PredictionHorizonDays: value.PredictionHorizonDays}, nil
+	return native.ProductIdentity{Family: native.ProductFamily(value.Family), AnalysisCenter: value.AnalysisCenter, Publisher: native.ProductPublisher(value.Publisher), SolutionClass: native.SolutionClass(value.SolutionClass), Campaign: native.ProductCampaign(value.Campaign), FilenameVersion: value.FilenameVersion, Year: int32(year), Month: uint8(month), Day: uint8(day), HasIssue: value.HasIssue, Issue: value.Issue, Span: value.Span, Sample: value.Sample, OfficialFilename: value.OfficialFilename, Format: native.ProductFormat(value.Format), HasFormatVersion: value.HasFormatVersion, FormatVersion: value.FormatVersion, HasPredictionHorizonDays: value.HasPredictionHorizonDays, PredictionHorizonDays: value.PredictionHorizonDays}, nil
 }

@@ -228,6 +228,10 @@ All notable changes to this module are documented here.
   optima under unconstrained overflow, use exact gradient signs for warm-start
   active-set release, and resolve ambiguous working-set updates without
   cycling.
+- `CatalogIdentityCacheKey`, `ValidateExactProductSet`,
+  `ExactSP3RequestFromIdentity`, and `BuildSP3MergeInputIdentity` now convert
+  `ProductIdentity.Date` to UTC before extracting year, month, and day so
+  timestamps with non-UTC offsets resolve to the same calendar date as UTC.
 
 ## [4.6.0] - 2026-12-19
 
