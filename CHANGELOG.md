@@ -121,6 +121,76 @@ All notable changes to this module are documented here.
   `IONEXInstantSlantRequest` (nil preserves existing sea-level behavior), and
   expose per-row slant-delay evaluations via `(*IONEX).SlantDelayResults`,
   `IONEXSlantResult`, and `IONEXSlantResultList`.
+- Add full-precision satellite pass searches, full-precision instant look
+  angles, pass-instant-to-UTC-epoch conversion, and `RTKLIBEpoch` atmospheric
+  delays (`ExactSatellitePass`, `ExactPassOptions`, `DefaultExactPassOptions`,
+  `LookAngleOptions`, `DefaultLookAngleOptions`, `FleetExactPass`,
+  `ExactPassList` (`Count`, `Values`, `ToUTCPasses`, `UT1Degraded`, `Close`),
+  `(*TLE).FindExactPasses`, `(*TLE).FindExactPassesValues`,
+  `(*TLE).FindExactPassesWithValidity`, `TLEBatchExactPasses`
+  (`SatelliteCount`, `PassCount`, `Values`, `ToUTCPasses`, `UT1Degraded`,
+  `Close`), `BatchTLEFindExactPasses`, `ConstellationExactPasses` (`Count`,
+  `Values`, `ToUTCPasses`, `UT1Degraded`, `ErrorPayload`, `ErrorDetail`,
+  `Close`), `(*SatelliteConstellation).ExactPasses`,
+  `(*SatelliteConstellation).LookAnglesAtInstants`,
+  `(*ConstellationLookAngleArcs).UT1Degraded`, `(*TLE).LookAngleAtInstant`,
+  `(*TLE).LookAngleAtInstantWithValidity`, `(*TLE).LookAnglesAtInstants`,
+  `(*TLE).LookAnglesAtInstantsWithValidity`, `BatchTLELookAnglesAtInstants`,
+  `BatchTLELookAnglesAtInstantsWithValidity`, `PassInstantToUTCEpoch`,
+  `TropoMappingModel` (`TropoMappingModelNiell`, `TropoMappingModelVMF1`),
+  `TropoMappingOptions`, `DefaultTropoMappingOptions`,
+  `TropoMappingFactorsAtRTKLIBEpoch`,
+  `TropoMappingFactorsCheckedAtRTKLIBEpoch`, `TropoSlantDelayAtRTKLIBEpoch`,
+  `(*IONEX).SlantDelayAtRTKLIBEpoch`, and
+  `(*IONEX).SlantDelayWithPolicyAtRTKLIBEpoch`).
+- Add TEME-to-GCRS rotation matrix (`FrameTEMEToGCRSMatrix`) and TEME-to-GCRS
+  position covariance rotation (`TCATEMEToGCRSPositionCovariance`), and
+  document the GCRS covariance frame on `TCAPCOptions`,
+  `TCACollisionProbability`, `FindTCAConjunctions`, and
+  `ScreenTCAConjunctionsFromTLECatalog`.
+- Add split Terrestrial Time scale resolution (`TimeScalesFromTTSplit`,
+  `TimeScalesFromTTSplitValidated`), ISO 8601 / RFC 3339 timestamp parsing and
+  formatting with byte-offset errors (`ISO8601GuaranteedFractionalDigits`,
+  `ISO8601LeapSecondGuaranteedFractionalDigits`,
+  `ISO8601MaxFixedFractionalDigits`, `ISO8601DateFormat`, `ISO8601Separator`,
+  `ISO8601PrecisionMode`, `ISO8601UTCSuffix`, `ISO8601ParseOptions`,
+  `ISO8601FormatOptions`, `ISO8601DateTime`, `DefaultISO8601ParseOptions`,
+  `RFC3339ParseOptions`, `FullPrecisionISO8601FormatOptions`,
+  `FixedPrecisionISO8601FormatOptions`, `ParseISO8601DateTime`,
+  `ParseISO8601TimeScales`, `ParseISO8601Instant`, `(ClockEpoch).ToISO8601`,
+  `(ClockEpoch).ToISO8601FullPrecision`, `(ClockEpoch).ToISO8601WithOptions`,
+  `EngineErrorFamilyISO8601`, `ISO8601Error`), scale-dependent GPS coordinate
+  seconds and days (`GPSEpochJD`, `GPSEpochMJD`, `GPSEpochJDN`,
+  `GPSCoordSeconds`, `NewGPSCoordSeconds`, `GPSCoordSecondsFromSeconds`,
+  `(GPSCoordSeconds).ToSeconds`, `InstantFromGPSCoordSeconds`,
+  `(ClockEpoch).GPSCoordSeconds`, `InstantFromGPSCoordSecondsSplit`,
+  `(ClockEpoch).GPSCoordSecondsSplit`, `GPSCoordDays`, `NewGPSCoordDays`,
+  `(GPSCoordDays).ToDays`, `InstantFromGPSCoordDays`,
+  `(ClockEpoch).GPSCoordDays`), split Modified Julian Dates
+  (`ModifiedJulianDateSplit`, `NewModifiedJulianDateSplit`,
+  `(ModifiedJulianDateSplit).ToMJD`, `InstantFromModifiedJulianDateSplit`,
+  `(ClockEpoch).ModifiedJulianDateSplit`), and CCSDS 301.0-B-4 CDS and CUC
+  binary time-code codecs (`CCSDSEpochMJD`, `CCSDSEpochJD`,
+  `CCSDSAgency1950EpochMJD`, `CCSDSCDSEpochKind`, `CCSDSCDSDayWidth`,
+  `CCSDSCDSSubmillisResolution`, `CCSDSCDSEpoch`, `CCSDSCDSPField`,
+  `CCSDSCDSTime`, `CCSDSCDSDecodeOptions`, `DefaultCCSDSCDSDecodeOptions`,
+  `CCSDSCDSPFieldFromByte`, `(CCSDSCDSPField).ToByte`, `DecodeCCSDSCDS`,
+  `EncodeCCSDSCDS`, `InstantFromCCSDSCDS`, `(ClockEpoch).ToCCSDSCDS`,
+  `CCSDSCUCEpochKind`, `CCSDSCUCEpoch`, `CCSDSCUCPField`, `CCSDSCUCTime`,
+  `CCSDSCUCDecodeOptions`, `DefaultCCSDSCUCDecodeOptions`,
+  `CCSDSCUCPFieldFromBytes`, `(CCSDSCUCPField).ToBytes`, `DecodeCCSDSCUC`,
+  `EncodeCCSDSCUC`, `InstantFromCCSDSCUC`, `(ClockEpoch).ToCCSDSCUC`,
+  `EngineErrorFamilyCCSDSTime`, `CCSDSTimeError`).
+- Add polymorphic and media-corrected batch observable prediction
+  (`ObservableIonosphereKind`, `MediaPredictOptions`,
+  `DefaultMediaPredictOptions`, `AppliedMediaCorrections`,
+  `MediaPredictedObservables`, `PredictedObservableRow`,
+  `MediaPredictedObservableRow`, `(*SP3).PredictObservablesBatchWithMedia`,
+  `(*BroadcastEphemeris).PredictObservablesBatchWithMedia`,
+  `(EphemerisSourceRef).PredictObservablesBatch`,
+  `(EphemerisSourceRef).PredictObservablesBatchWithMedia`) and direct DTED
+  memory-mappable terrain-store builders (`MMapTerrainFromDTEDTileList`,
+  `MMapTerrainFromDTEDTree`).
 
 ### Changed
 
@@ -199,6 +269,49 @@ All notable changes to this module are documented here.
   (`chi2_isf`) for the global threshold, accepting upper-tail false-alarm
   probabilities down to the smallest positive binary64 value and potentially
   shifting the default threshold by up to one ULP.
+- `DGNSSPseudorangeCorrections` and `SolveDGNSSPosition` refuse duplicate base
+  observations whose satellite tokens resolve to the same satellite (including
+  distinct spellings such as `"G05"` and `"G5"`) in any order with
+  `StatusInvalidArgument` and `EngineErrorFamilyDgnss`
+  (`kind = "invalid_input"`, `field = "base_observations"`,
+  `reason = "duplicate satellite observation"`) instead of keeping the last
+  entry.
+- Broadcast FDE (`SolveFDEBroadcast`, `SolveFDEBroadcastV2`,
+  `SolveRobustFDEBroadcast`, `SolveRobustFDEBroadcastV2`, and
+  `SolveFDEWithSource` / `SolveRobustFDEWithSource` on broadcast sources)
+  places broadcast satellites and selects broadcast records at `TRxJ2000S`
+  rather than shifting placement to `TRxSecondOfDayS`, matching
+  `SolveBroadcast` and `SolveSPPWithPlacementPseudoranges`; broadcast SPP and
+  FDE retain `TRxSecondOfDayS`'s finer sub-second fraction when consistent with
+  `TRxJ2000S`.
+- Pre-1972 `TimeScalesFromUTC` and `TimeScalesFromScaleWithEOP` evaluations
+  keep rubber-second `TAI - UTC` offsets separate from the Julian-day second
+  count (removing up to `2^-15 s` of TT rounding error relative to ERFA 2.0.1),
+  evaluate pre-1972 `:60` labels at day fraction `1.0`, evaluate pre-1972
+  TAI-to-UTC lookups on split dates (eliminating +50 ms and +100 ms TT jumps
+  near the 1961-08-01 and 1968-02-01 negative UTC steps), and accept valid year
+  `0000` labels in TAI, TT, and TDB.
+- `(*IONEX).SlantDelayAtInstant`, `(*IONEX).SlantDelayAtInstantWithPolicy`, and
+  the instant-batch IONEX delay calls convert fractional-second
+  split-Julian-date instants through exact split seconds rather than collapsing
+  through a single binary64 J2000 second.
+- `SPPInputsFromRINEXObs`, `SPPInputsFromRINEXObsV2`,
+  `SPPInputsFromRINEXObsWithSource`, and `SPPInputsFromRINEXObsWithSourceV2`
+  roll converted receive-time civil labels whose exact second rounds up to
+  `60.0` onto the start of the next minute instead of failing with
+  `undefined_receive_time`, and `SPPInputsFromRTCMMSM` falls back to the next
+  preferred signal code on a satellite when a higher-priority cell carries an
+  invalid or missing pseudorange.
+- `SolveDGNSSPosition` rejects solutions whose doubled differential covariance
+  or baseline vector overflows binary64 and computes baseline length via nested
+  `hypot` when the squared norm is not normal; positioning residual RMS
+  calculations scale non-normal squared sums so small nonzero residuals do not
+  underflow to `0.0`.
+- `SmoothCode` evaluates phase differences in exact rational arithmetic when
+  either endpoint overflows binary64, recovering finite Hatch-smoothed code for
+  finite phase changes; `ClosedFormInitialGuess`, `LocateSource`, and
+  `LocateSourceWith` scale non-normal ToA/TDOA residual sums and opposite-sign
+  extreme travel times to avoid overflow or SSE underflow.
 
 ### Fixed
 
@@ -228,6 +341,27 @@ All notable changes to this module are documented here.
   optima under unconstrained overflow, use exact gradient signs for warm-start
   active-set release, and resolve ambiguous working-set updates without
   cycling.
+- Split-Julian-date to `RTKLIBEpoch` conversions step from the exact sum rather
+  than a cancelling binary64 estimate, preventing unbounded loops on large
+  opposite-sign split Julian dates across SP3 interpolation, troposphere
+  mapping and slant delays, Klobuchar, IONEX slant delays,
+  `TimeScalesFromTTSplit`, and `PassInstantToUTCEpoch`; Earth-orientation
+  lookups within half an ULP of `60.0` s before a positive leap second in UTC
+  or GLONASST resolve to `23:59:60.0` instead of jumping to the next midnight.
+- Terrain-store builders and verifiers (`MMapTerrainFromBytes`,
+  `MMapTerrainFromPath`, `MMapTerrainFromPathAttested`,
+  `MMapTerrainFromDTEDTileList`, `MMapTerrainFromDTEDTree`,
+  `(*MMapTerrain).Verify`, `DTEDTileListToMMapStore`, `DTEDTreeToMMapStore`,
+  `WriteDTEDTileListToMMapStore`, `WriteDTEDTreeToMMapStore`) clear prior
+  thread-local terrain-store and engine error slots at entry, and batch
+  observable prediction calls (`(*SP3).PredictObservablesBatch`,
+  `(*BroadcastEphemeris).PredictObservablesBatch`,
+  `(*SP3).PredictObservablesBatchWithMedia`,
+  `(*BroadcastEphemeris).PredictObservablesBatchWithMedia`,
+  `(EphemerisSourceRef).PredictObservablesBatch`,
+  `(EphemerisSourceRef).PredictObservablesBatchWithMedia`) clear prior
+  observable error state, reject overlapping output buffers, and record per-row
+  errors.
 - `CatalogIdentityCacheKey`, `ValidateExactProductSet`,
   `ExactSP3RequestFromIdentity`, and `BuildSP3MergeInputIdentity` now convert
   `ProductIdentity.Date` to UTC before extracting year, month, and day so
