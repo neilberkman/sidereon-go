@@ -69,6 +69,7 @@ type IonexInstantSlantRequest struct {
 	LatDeg, LonDeg, AzimuthDeg, ElevationDeg float64
 	Epoch                                    NativeClockEpoch
 	FrequencyHz                              float64
+	ReceiverHeightM                          *float64
 }
 type IonexInstantSlantRow struct {
 	IsOK                 bool
@@ -213,6 +214,9 @@ func (*Ionex) SlantDelay(float64, float64, float64, float64, int64, float64) (fl
 }
 func (*Ionex) SlantDelays([]IonexSlantRequest) ([]float64, error) {
 	return nil, protocolUnavailable()
+}
+func (*Ionex) SlantDelayResults([]IonexSlantRequest, IonexSlantPolicy) (IonexSlantResultList, error) {
+	return IonexSlantResultList{}, protocolUnavailable()
 }
 func (*Ionex) SlantDelayWithPolicy(float64, float64, float64, float64, int64, float64, uint32) (IonexSlantDelayEvaluation, error) {
 	return IonexSlantDelayEvaluation{}, protocolUnavailable()

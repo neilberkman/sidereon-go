@@ -87,6 +87,30 @@ func TestUnavailableBuildReturnsUnavailable(t *testing.T) {
 		{"SP3 clock events", func() error { _, err := SP3ClockEvents(nil, nil); return err }},
 		{"clock series jumps", func() error { _, err := ClockSeriesJumps("G03", nil, nil); return err }},
 		{"post-event seed history", func() error { _, err := (PostEventSeed{}).HistorySAt(0); return err }},
+		{"terrain horizon options", func() error { _, err := DefaultHorizonMaskOptions(); return err }},
+		{"geoid PROJ GTX", func() error { _, err := GeoidGridFromPROJGTX(nil, GeoidLengthUnitMeters); return err }},
+		{"geodesic ellipsoid", func() error { _, err := NewGeodesicEllipsoid(6378137.0, 0); return err }},
+		{"plate motion poles", func() error { _, err := PlateMotionPoles(PlateMotionModelITRF2020PMM); return err }},
+		{"extended NMEA parse", func() error { _, err := ParseNMEAMessage([]byte("$HEHDT,10.0,T*00"), nil); return err }},
+		{"GNSS almanac parse", func() error { _, err := ParseGNSSAlmanac(nil, GNSSAlmanacFormatSEM, 2450, nil); return err }},
+		{"IGS ERP parse", func() error { _, err := ParseIGSERP(nil); return err }},
+		{"EOP conversion options", func() error { _, err := DefaultEOPConversionOptions(); return err }},
+		{"EOP data product", func() error { _, err := DataEarthOrientationProduct("finals2000a_all"); return err }},
+		{"almanac split-JD moon phase", func() error {
+			_, err := AlmanacMoonPhaseDegJD(nil, JulianDate{Whole: 2460409}, AlmanacTimeScaleTT)
+			return err
+		}},
+		{"TCA catalog screening options", func() error { _, err := DefaultTCACatalogScreeningOptions(); return err }},
+		{"broadcast options default", func() error { _, err := DefaultBroadcastOptions(); return err }},
+		{"LAMBDA search options default", func() error { _, err := DefaultLambdaSearchOptions(); return err }},
+		{"relpos v2 options default", func() error { _, err := DefaultRelposOptionsV2(); return err }},
+		{"Eckstein-Hechler terms", func() error {
+			_, err := EcksteinHechlerOsculatingElementsWithTerms(CircularElements{}, ZonalHarmonics{}, EcksteinHechlerTermsPublished)
+			return err
+		}},
+		{"dense linear least squares options", func() error { _, err := DefaultLinearLeastSquaresOptions(); return err }},
+		{"dense QP options", func() error { _, err := DefaultDenseQPOptions(); return err }},
+		{"TRLS solve options", func() error { _, err := DefaultTRLSSolveOptions(); return err }},
 	}
 	for _, c := range calls {
 		t.Run(c.family, func(t *testing.T) {

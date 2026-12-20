@@ -425,6 +425,8 @@ type IONEXInstantSlantRequest struct {
 	LatDeg, LonDeg, AzimuthDeg, ElevationDeg float64
 	Epoch                                    ClockEpoch
 	FrequencyHz                              float64
+	// ReceiverHeightM supplies an optional WGS84 ellipsoidal receiver height in meters; nil defaults to sea level (0 m).
+	ReceiverHeightM *float64
 }
 
 // IONEXInstantSlantResult retains either the value or full typed row failure.
@@ -674,6 +676,54 @@ type IONEXSlantRequest struct {
 	EpochJ2000S int64
 	// FrequencyHz is the carrier frequency in hertz.
 	FrequencyHz float64
+	// ReceiverHeightM supplies an optional WGS84 ellipsoidal receiver height in meters; nil defaults to sea level (0 m).
+	ReceiverHeightM *float64
+}
+
+// IONEXSlantResult retains either the value or full typed row failure for one whole-second slant query.
+type IONEXSlantResult struct {
+	// IsOK reports whether the row holds a slant delay evaluation.
+	IsOK bool
+	// Status is the native status associated with the row.
+	Status StatusCode
+	// Evaluation holds the computed slant delay and coverage flags when IsOK is true.
+	Evaluation IONEXSlantDelayEvaluation
+	// Error retains the typed slant failure when IsOK is false.
+	Error *IONEXSlantError
+	// Message holds the detached native failure text when IsOK is false.
+	Message string
+	// MappingCode holds the custom mapping code when an unknown header mapping is reported.
+	MappingCode string
+}
+
+// IONEXSlantResultList owns detached, input-ordered whole-second slant-delay results.
+type IONEXSlantResultList struct {
+	// Rows holds one result per submitted request in input order.
+	Rows []IONEXSlantResult
+}
+
+func cloneFloat64Ptr(value *float64) *float64 {
+	if value == nil {
+		return nil
+	}
+	copied := *value
+	return &copied
+}
+
+func nativeIONEXSlantRequests(requests []IONEXSlantRequest) []native.IonexSlantRequest {
+	nativeRequests := make([]native.IonexSlantRequest, len(requests))
+	for index, value := range requests {
+		nativeRequests[index] = native.IonexSlantRequest{
+			LatDeg:          value.LatDeg,
+			LonDeg:          value.LonDeg,
+			AzimuthDeg:      value.AzimuthDeg,
+			ElevationDeg:    value.ElevationDeg,
+			EpochJ2000S:     value.EpochJ2000S,
+			FrequencyHz:     value.FrequencyHz,
+			ReceiverHeightM: cloneFloat64Ptr(value.ReceiverHeightM),
+		}
+	}
+	return nativeRequests
 }
 
 // SlantDelay evaluates one IONEX slant delay under the default strict policy.
@@ -691,12 +741,31 @@ func (i *IONEX) SlantDelays(requests []IONEXSlantRequest) ([]float64, error) {
 	if i == nil || i.handle == nil {
 		return nil, ErrClosed
 	}
-	nativeRequests := make([]native.IonexSlantRequest, len(requests))
-	for index, value := range requests {
-		nativeRequests[index] = native.IonexSlantRequest{LatDeg: value.LatDeg, LonDeg: value.LonDeg, AzimuthDeg: value.AzimuthDeg, ElevationDeg: value.ElevationDeg, EpochJ2000S: value.EpochJ2000S, FrequencyHz: value.FrequencyHz}
-	}
-	values, err := i.handle.SlantDelays(nativeRequests)
+	values, err := i.handle.SlantDelays(nativeIONEXSlantRequests(requests))
 	return values, publicError(err)
+}
+
+// SlantDelayResults evaluates a whole-second UTC batch under the supplied policy and returns detached per-row outcomes.
+func (i *IONEX) SlantDelayResults(requests []IONEXSlantRequest, policy IONEXSlantPolicy) (IONEXSlantResultList, error) {
+	if i == nil || i.handle == nil {
+		return IONEXSlantResultList{}, ErrClosed
+	}
+	values, err := i.handle.SlantDelayResults(nativeIONEXSlantRequests(requests), nativeIONEXPolicy(policy))
+	if err != nil {
+		return IONEXSlantResultList{}, publicError(err)
+	}
+	out := IONEXSlantResultList{Rows: make([]IONEXSlantResult, len(values.Rows))}
+	for index, row := range values.Rows {
+		out.Rows[index] = IONEXSlantResult{
+			IsOK:        row.IsOK,
+			Status:      StatusCode(row.Status),
+			Evaluation:  publicIONEXEvaluation(row.Evaluation),
+			Error:       publicIONEXSlantError(row.Error),
+			Message:     row.Message,
+			MappingCode: row.MappingCode,
+		}
+	}
+	return out, nil
 }
 
 // SlantDelayWithPolicy evaluates slant delay with an explicit coverage policy.
@@ -789,7 +858,7 @@ func nativeIONEXPolicy(value IONEXSlantPolicy) native.IonexSlantPolicy {
 func nativeIONEXRequests(values []IONEXInstantSlantRequest) []native.IonexInstantSlantRequest {
 	out := make([]native.IonexInstantSlantRequest, len(values))
 	for i, v := range values {
-		out[i] = native.IonexInstantSlantRequest{LatDeg: v.LatDeg, LonDeg: v.LonDeg, AzimuthDeg: v.AzimuthDeg, ElevationDeg: v.ElevationDeg, Epoch: nativeClockEpoch(v.Epoch), FrequencyHz: v.FrequencyHz}
+		out[i] = native.IonexInstantSlantRequest{LatDeg: v.LatDeg, LonDeg: v.LonDeg, AzimuthDeg: v.AzimuthDeg, ElevationDeg: v.ElevationDeg, Epoch: nativeClockEpoch(v.Epoch), FrequencyHz: v.FrequencyHz, ReceiverHeightM: cloneFloat64Ptr(v.ReceiverHeightM)}
 	}
 	return out
 }
