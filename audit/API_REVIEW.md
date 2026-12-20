@@ -9,8 +9,8 @@ C release and native archive rebuild).
 
 ## C interface inventory
 
-The C header contains 3,242 unique function declarations. The
-`audit/ABI_IMPLEMENTATION_MAP.md` accounts for 3,199 direct
+The C header contains 3,243 unique function declarations. The
+`audit/ABI_IMPLEMENTATION_MAP.md` accounts for 3,200 direct
 calls, 43 composed operations, and no intentional exclusions.
 
 Once the 4.7.0 C release is published and `native-archives.yml` rebuilds the

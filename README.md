@@ -744,12 +744,15 @@ with an explicit yaw rate.
   (`Sectors`, `SectorAtAzimuthRad`, `SectorAtAzimuthDeg`, `VerdictRad`,
   `VerdictDeg`, `VerdictForTarget`), `HorizonStationFromITRF`,
   `HorizonStationFromGeodetic`, `HorizonStationFromTerrainSurfaceRad`,
-  `HorizonStationFromTerrainSurfaceDeg`, and typed `HorizonMaskError`.
+  `HorizonStationFromTerrainSurfaceDeg`, `EngineErrorFamilyHorizonMask`, and
+  typed `HorizonMaskError`.
 - **Regional geoid grids and datum-checked queries**: `GeoidGridFromPROJGTX`,
   `GeoidGridFromNGSBin`, `GeoidGridFromISG`, `GeoidGridFromSamples`,
   `(*GeoidGrid).ReferenceText`, `(*GeoidGrid).PrescribedInterpolation`,
-  `(*GeoidGrid).Reference`, and `(*GeoidGrid).Query` (`GeoidQuery`,
-  `GeoidQueryResult`).
+  `(*GeoidGrid).Reference`, `(*GeoidGrid).SetReference`,
+  `(*GeoidGrid).CheckFrameCompatibility`, `(*GeoidGrid).Query` (`GeoidQuery`,
+  `GeoidQueryResult`), `EngineErrorFamilyGeoidLookup`, and typed
+  `GeoidLookupError`.
 - **Custom geodesic ellipsoids and polygons**: `NewGeodesicEllipsoid`,
   `(*GeodesicEllipsoid).Direct`, `(*GeodesicEllipsoid).Inverse`,
   `NewGeodesicPolygon`, `(*GeodesicEllipsoid).NewPolygon`, `GeodesicPolygon`
@@ -764,16 +767,18 @@ with an explicit yaw rate.
   `ParseNMEAMessageJSON`, `RewriteNMEAMessage`, `WriteNMEAVTG`, and
   `WriteNMEAGST` covering GNS, HDT, THS, ROT, and proprietary sentences.
 - **GNSS almanacs (SEM and YUMA)**: `ParseGNSSAlmanac`, `NewGNSSAlmanac`,
-  `(*GNSSAlmanac).Records`, `(*GNSSAlmanac).Write`, and
-  `(*GNSSAlmanac).SatelliteStateAt`.
+  `(*GNSSAlmanac).Records`, `(*GNSSAlmanac).Write`,
+  `(*GNSSAlmanac).SatelliteStateAt`, `EngineErrorFamilyGNSSAlmanac`, and typed
+  `GNSSAlmanacError`.
 - **IGS ERP files, EOP and leap-second files, and EOP product catalog**:
   `ParseIGSERP` (`EvaluateAtUTCMJD`, `RecordsJSON`, `Records`,
-  `ToIERS2010Provider`), `ParseEOPFile`, `DefaultEOPConversionOptions`,
-  `(*EOPFile).InfoJSON`, `(*EOPFile).RowJSON`, `(*EOPFile).TAIMinusUTCAtMJD`,
+  `ToIERS2010Provider`), `EngineErrorFamilyIGSERP`, typed `IGSERPError`,
+  `ParseEOPFile`, `DefaultEOPConversionOptions`, `(*EOPFile).InfoJSON`,
+  `(*EOPFile).RowJSON`, `(*EOPFile).TAIMinusUTCAtMJD`,
   `(*EOPFile).ToIERS2010Provider`, `(*EOPFile).ToPolarMotionProvider`
   (`EOPPolarMotionProvider`), `TimeScalesFromScaleWithEOP`,
-  `DataEarthOrientationProductJSON`, `DataEarthOrientationProduct`, and
-  typed `EOPFileError`.
+  `DataEarthOrientationProductJSON`, `DataEarthOrientationProduct`,
+  `EngineErrorFamilyEOPFile`, and typed `EOPFileError`.
 - **Split-JD almanac, all-pairs TCA catalog screening, and Eckstein–Hechler terms**:
   `AlmanacSeasonsJD`, `AlmanacMoonPhasesJD`, `AlmanacLunarSolarEclipsesJD`,
   `AlmanacMoonPhaseDegJD`, `DefaultTCACatalogScreeningOptions`,
@@ -791,13 +796,16 @@ with an explicit yaw rate.
   `(*BroadcastEphemeris).TransmissionTimes`, `RINEXNavFrameTransmissionTimes`,
   `SolveSPPWithPlacementPseudoranges`, `SolveSPPWithDopplerVelocityV2`,
   `SolveBroadcastWithDopplerVelocityV2`, `(*SBASIonoGrid).SetVarianceModel`,
-  `(*SBASIonoGrid).SlantVarianceM2WithModel`, `DefaultLambdaSearchOptions`,
-  `LambdaILSWithOptions`, `DefaultRelposOptionsV2`, `NewRTKLIBRelposV2`,
-  optional `ReceiverHeightM` on `IONEXSlantRequest` and
-  `IONEXInstantSlantRequest`, `DefaultLinearLeastSquaresOptions`, `SolveBVLS`,
-  `SolveNNLS`, `LinearLeastSquaresSolution`, `DefaultDenseQPOptions`,
-  `SolveDenseQP`, `DenseQPSolution`, `DefaultTRLSSolveOptions`,
-  `SolveTRLSWithOptions`, and `SolveTRLSDropOneWithOptions`.
+  `(*SBASIonoGrid).SlantVarianceM2WithModel`, `MaxLambdaSearchIterations`,
+  `DefaultLambdaSearchOptions`, `LambdaILSWithOptions`,
+  `DefaultRelposOptionsV2`, `NewRTKLIBRelposV2`, optional `ReceiverHeightM` on
+  `IONEXSlantRequest` and `IONEXInstantSlantRequest` alongside
+  `(*IONEX).SlantDelayResults` (`IONEXSlantResult`, `IONEXSlantResultList`),
+  `DefaultLinearLeastSquaresOptions`, `SolveBVLS`, `NNLSOptions`,
+  `DefaultNNLSOptions`, `SolveNNLS`, `LinearLeastSquaresSolution`,
+  `DefaultDenseQPOptions`, `SolveDenseQP`, `DenseQPSolution`,
+  `DefaultTRLSSolveOptions`, `SolveTRLSWithOptions`, and
+  `SolveTRLSDropOneWithOptions`.
 
 ## Ownership, concurrency, and I/O
 
