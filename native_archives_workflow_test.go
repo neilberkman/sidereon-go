@@ -470,6 +470,87 @@ func TestWorkflowRunnerSelectionAndHygiene(t *testing.T) {
 	}
 }
 
+func extractTopLevelConcurrency(t *testing.T, workflow string) (groupExpr, cancelExpr string) {
+	t.Helper()
+	lines := strings.Split(workflow, "\n")
+	inConcurrency := false
+	for _, line := range lines {
+		if line == "concurrency:" {
+			inConcurrency = true
+			continue
+		}
+		if !inConcurrency {
+			continue
+		}
+		if line != "" && !strings.HasPrefix(line, " ") && !strings.HasPrefix(line, "#") {
+			break
+		}
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "group:") {
+			groupExpr = strings.TrimSpace(strings.TrimPrefix(trimmed, "group:"))
+		} else if strings.HasPrefix(trimmed, "cancel-in-progress:") {
+			cancelExpr = strings.TrimSpace(strings.TrimPrefix(trimmed, "cancel-in-progress:"))
+		}
+	}
+	if groupExpr == "" || cancelExpr == "" {
+		t.Fatalf("missing top-level concurrency block (group=%q cancel=%q)", groupExpr, cancelExpr)
+	}
+	return groupExpr, cancelExpr
+}
+
+func TestWorkflowConcurrency(t *testing.T) {
+	for _, tc := range []struct {
+		file     string
+		workflow string
+	}{
+		{"ci.yml", "CI"},
+		{"native-archives.yml", "Native archives"},
+	} {
+		raw, err := os.ReadFile(filepath.Join(".github", "workflows", tc.file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := strings.ReplaceAll(string(raw), "\r\n", "\n")
+		groupExpr, cancelExpr := extractTopLevelConcurrency(t, body)
+		if !strings.Contains(groupExpr, "github.workflow") || !strings.Contains(groupExpr, "github.event_name") || !strings.Contains(groupExpr, "github.ref") {
+			t.Fatalf("%s concurrency group %q must key on workflow, event_name, and ref", tc.file, groupExpr)
+		}
+		cases := []struct {
+			name       string
+			event      string
+			ref        string
+			inputRef   string
+			wantCancel bool
+		}{
+			{"pull_request", "pull_request", "refs/pull/42/merge", "", true},
+			{"push main", "push", "refs/heads/main", "", true},
+			{"push feature branch", "push", "refs/heads/feat/4.7.0", "", false},
+			{"push release tag", "push", "refs/tags/v4.7.0", "", false},
+			{"workflow_call release tag", "workflow_call", "refs/tags/v4.7.0", "", false},
+			{"workflow_dispatch tag on main", "workflow_dispatch", "refs/heads/main", "v4.7.0", false},
+			{"workflow_dispatch main default", "workflow_dispatch", "refs/heads/main", "", false},
+		}
+		for _, c := range cases {
+			t.Run(tc.file+"/"+c.name, func(t *testing.T) {
+				ctx := map[string]string{
+					"github.workflow":   tc.workflow,
+					"github.event_name": c.event,
+					"github.ref":        c.ref,
+					"inputs.ref":        c.inputRef,
+				}
+				got := evalGHAExpr(t, cancelExpr, ctx)
+				gotBool, ok := got.(bool)
+				if !ok {
+					t.Fatalf("cancel-in-progress evaluated to %T (%#v), want bool", got, got)
+				}
+				if gotBool != c.wantCancel {
+					t.Fatalf("cancel-in-progress = %v, want %v", gotBool, c.wantCancel)
+				}
+			})
+		}
+	}
+}
+
 func TestBuildNativeArchivesScriptOptions(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("shell script test requires bash")
