@@ -3,6 +3,7 @@
 package sidereon
 
 import (
+	"encoding/json"
 	"errors"
 	"math"
 	"path/filepath"
@@ -107,6 +108,45 @@ func TestTerrainHorizonFixture(t *testing.T) {
 		t.Fatalf("VerdictRad(45deg, 10deg) = (%v, %v), want Clear", v, err)
 	}
 
+	// Non-finite query arguments report typed HorizonMaskError invalid_input with field and reason.
+	checkInvalidInput := func(label string, err error) {
+		t.Helper()
+		if err == nil {
+			t.Fatalf("%s: expected invalid_input error", label)
+		}
+		var hErr *HorizonMaskError
+		if !errors.As(err, &hErr) || hErr.Family != EngineErrorFamilyHorizonMask || hErr.Kind != "invalid_input" {
+			t.Fatalf("%s: err = %v (hErr=%+v), want HorizonMaskError invalid_input", label, err, hErr)
+		}
+		var fields struct {
+			Field  string `json:"field"`
+			Reason string `json:"reason"`
+		}
+		if err := hErr.UnmarshalFields(&fields); err != nil || fields.Field == "" || fields.Reason == "" {
+			t.Fatalf("%s: invalid_input fields = (%+v, %v)", label, fields, err)
+		}
+	}
+	_, err = mask.SectorAtAzimuthDeg(math.NaN())
+	checkInvalidInput("SectorAtAzimuthDeg(NaN)", err)
+	_, err = mask.SectorAtAzimuthRad(math.Inf(1))
+	checkInvalidInput("SectorAtAzimuthRad(+Inf)", err)
+	_, err = mask.VerdictDeg(math.NaN(), 0.0)
+	checkInvalidInput("VerdictDeg(NaN, 0)", err)
+	_, err = mask.VerdictRad(0.0, math.NaN())
+	checkInvalidInput("VerdictRad(0, NaN)", err)
+	if _, err := mask.VerdictForTarget([3]float64{math.NaN(), 0, 0}); err == nil {
+		t.Fatal("expected invalid ITRF target error")
+	} else {
+		var statusErr *StatusError
+		if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument {
+			t.Fatalf("VerdictForTarget(NaN) err = %v, want StatusInvalidArgument", err)
+		}
+	}
+	badOpts := opts
+	badOpts.AzimuthStepDeg = math.NaN()
+	_, err = TerrainHorizonFromDTED(dted, station, &badOpts)
+	checkInvalidInput("AzimuthStepDeg(NaN)", err)
+
 	// Build an MMapTerrain store from the same DTED tree and verify bit-identical sectors.
 	storePath := filepath.Join(t.TempDir(), "terrain.mmap")
 	if err := WriteDTEDTreeToMMapStore(dtedDir, storePath); err != nil {
@@ -172,7 +212,40 @@ func TestTerrainHorizonFixture(t *testing.T) {
 	}
 	_ = radMask.Close()
 
-	// Verify GeoidGrid no-data handling under RequireComplete vs AllowPartial.
+	// EGM96FifteenMinute earth model with a constant -20.0 m DAC matches engine bit-for-bit.
+	dac := make([]byte, 721*1440*2)
+	const neg20mCM = uint16(0xf830) // int16(-2000) big-endian
+	for i := 0; i < len(dac); i += 2 {
+		dac[i] = byte(neg20mCM >> 8)
+		dac[i+1] = byte(neg20mCM & 0xff)
+	}
+	egm15, err := EGM96FifteenMinuteGeoidFromBytes(dac)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = egm15.Close() })
+	egm15Opts := opts
+	egm15Opts.EGM96FifteenMinute = egm15
+	egm15Mask, err := TerrainHorizonFromDTED(dted, station, &egm15Opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = egm15Mask.Close() })
+	egm15Sectors, err := egm15Mask.Sectors()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if math.Float64bits(egm15Sectors[0].AzimuthRad) != 0x0000000000000000 ||
+		math.Float64bits(egm15Sectors[0].ElevationRad) != 0xbf42f213c81ddb2f ||
+		math.Float64bits(egm15Sectors[0].RangeM) != 0x40a76fffd672ca44 ||
+		math.Float64bits(egm15Sectors[6].AzimuthRad) != 0x400921fb54442d18 ||
+		math.Float64bits(egm15Sectors[6].ElevationRad) != 0xbf541a6715ea10ec ||
+		math.Float64bits(egm15Sectors[6].RangeM) != 0x40a77000445a0ed8 {
+		t.Fatalf("EGM96FifteenMinute sectors mismatch: s0=%+v s6=%+v", egm15Sectors[0], egm15Sectors[6])
+	}
+
+	// Verify GeoidGrid no-data handling, passing both geoids refusal, station_elevation_unavailable,
+	// and missing_tile structured HorizonMaskError fields.
 	nodataSamples := make([]float64, 16)
 	for i := range nodataSamples {
 		nodataSamples[i] = -20.0
@@ -197,16 +270,98 @@ func TestTerrainHorizonFixture(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = gapGrid.Close() })
 
+	// Supplying both GeoidGrid and EGM96FifteenMinute is refused with StatusInvalidArgument.
+	bothGeoidOpts := opts
+	bothGeoidOpts.GeoidGrid = gapGrid
+	bothGeoidOpts.EGM96FifteenMinute = egm15
+	if _, err := TerrainHorizonFromDTED(dted, station, &bothGeoidOpts); err == nil {
+		t.Fatal("expected error when both GeoidGrid and EGM96FifteenMinute are supplied")
+	} else {
+		var statusErr *StatusError
+		if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument {
+			t.Fatalf("both geoids err = %v, want StatusInvalidArgument", err)
+		}
+	}
+
 	strictOpts := opts
 	strictOpts.Coverage = HorizonCoverageRequireComplete
 	strictOpts.GeoidGrid = gapGrid
 	_, err = TerrainHorizonFromDTED(dted, HorizonStationFromGeodetic(36.5*math.Pi/180.0, -105.5*math.Pi/180.0, 2500.0), &strictOpts)
 	if err == nil {
-		t.Fatal("expected GeoidNoData error under RequireComplete")
+		t.Fatal("expected geoid_no_data error under RequireComplete")
 	}
 	var hErr *HorizonMaskError
 	if !errors.As(err, &hErr) || hErr.Family != EngineErrorFamilyHorizonMask || hErr.Kind != "geoid_no_data" {
 		t.Fatalf("expected HorizonMaskError geoid_no_data, got %v (hErr=%+v)", err, hErr)
+	}
+	var geoidNoDataFields struct {
+		LatDeg           EngineFloat `json:"lat_deg"`
+		LonDeg           EngineFloat `json:"lon_deg"`
+		AzimuthDeg       EngineFloat `json:"azimuth_deg"`
+		HorizontalRangeM EngineFloat `json:"horizontal_range_m"`
+	}
+	if err := hErr.UnmarshalFields(&geoidNoDataFields); err != nil {
+		t.Fatalf("unmarshal geoid_no_data fields: %v", err)
+	}
+	gLat, err1 := geoidNoDataFields.LatDeg.Float64()
+	gLon, err2 := geoidNoDataFields.LonDeg.Float64()
+	gHRange, err3 := geoidNoDataFields.HorizontalRangeM.Float64()
+	if err1 != nil || err2 != nil || err3 != nil ||
+		math.IsNaN(gLat) || math.IsNaN(gLon) || gHRange <= 0 {
+		t.Fatalf("geoid_no_data fields = (lat=%v, lon=%v, hrange=%v; errs=%v,%v,%v)", gLat, gLon, gHRange, err1, err2, err3)
+	}
+
+	// Station outside covered DTED tiles reports station_elevation_unavailable with cause and StatusError.TerrainLookup.
+	_, err = TerrainHorizonFromDTED(dted, HorizonStationFromTerrainSurfaceDeg(10.0, 10.0), &opts)
+	if err == nil {
+		t.Fatal("expected station_elevation_unavailable error outside DTED coverage")
+	}
+	var stUnavailErr *HorizonMaskError
+	var stStatusErr *StatusError
+	if !errors.As(err, &stUnavailErr) || stUnavailErr.Family != EngineErrorFamilyHorizonMask || stUnavailErr.Kind != "station_elevation_unavailable" {
+		t.Fatalf("expected HorizonMaskError station_elevation_unavailable, got %v (err=%+v)", err, stUnavailErr)
+	}
+	if !errors.As(err, &stStatusErr) || stStatusErr.TerrainLookup == nil {
+		t.Fatalf("expected StatusError.TerrainLookup to be populated for station_elevation_unavailable, got %+v", stStatusErr)
+	}
+	var causeFields struct {
+		Cause json.RawMessage `json:"cause"`
+	}
+	if err := stUnavailErr.UnmarshalFields(&causeFields); err != nil || len(causeFields.Cause) == 0 {
+		t.Fatalf("expected nested cause on station_elevation_unavailable, got %s (%v)", string(stUnavailErr.Fields), err)
+	}
+
+	// Long-range RequireComplete scan running past the 1x1-degree tile reports missing_tile with tile indices,
+	// azimuth, horizontal range, and nil StatusError.TerrainLookup (no stale lookup diagnostic).
+	missingTileOpts := opts
+	missingTileOpts.Coverage = HorizonCoverageRequireComplete
+	missingTileOpts.MaxRangeM = 120_000.0
+	missingTileOpts.RangeStepM = 10_000.0
+	_, err = TerrainHorizonFromDTED(dted, station, &missingTileOpts)
+	if err == nil {
+		t.Fatal("expected missing_tile error when scanning past DTED tile boundary under RequireComplete")
+	}
+	var missTileErr *HorizonMaskError
+	var missStatusErr *StatusError
+	if !errors.As(err, &missTileErr) || missTileErr.Family != EngineErrorFamilyHorizonMask || missTileErr.Kind != "missing_tile" {
+		t.Fatalf("expected HorizonMaskError missing_tile, got %v (err=%+v)", err, missTileErr)
+	}
+	if !errors.As(err, &missStatusErr) || missStatusErr.TerrainLookup != nil {
+		t.Fatalf("expected StatusError.TerrainLookup == nil for missing_tile, got %+v", missStatusErr.TerrainLookup)
+	}
+	var missFields struct {
+		LatIndex         int32       `json:"lat_index"`
+		LonIndex         int32       `json:"lon_index"`
+		AzimuthDeg       EngineFloat `json:"azimuth_deg"`
+		HorizontalRangeM EngineFloat `json:"horizontal_range_m"`
+	}
+	if err := missTileErr.UnmarshalFields(&missFields); err != nil {
+		t.Fatalf("unmarshal missing_tile fields: %v", err)
+	}
+	missHRange, hrErr := missFields.HorizontalRangeM.Float64()
+	if hrErr != nil || missHRange <= 0 ||
+		(missFields.LatIndex == 36 && missFields.LonIndex == -106) {
+		t.Fatalf("unexpected missing_tile fields: %+v hrange=%v err=%v", missFields, missHRange, hrErr)
 	}
 
 	partialOpts := strictOpts

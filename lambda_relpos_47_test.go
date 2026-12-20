@@ -60,7 +60,19 @@ func TestLambdaAndRelposV2Fixture(t *testing.T) {
 		t.Fatalf("LambdaILSWithOptions(nil) mismatch: %+v %v", resNil, err)
 	}
 
-	// Exhausting IterationLimit=1 reports EngineErrorFamilyILS / iteration_limit_exceeded.
+	// Invalid IterationLimit bounds (0 and > MaxLambdaSearchIterations) return StatusInvalidArgument.
+	for _, limit := range []uint64{0, MaxLambdaSearchIterations + 1} {
+		_, err := LambdaILSWithOptions(flt, cov, 3.0, &LambdaSearchOptions{IterationLimit: limit})
+		if err == nil {
+			t.Fatalf("expected error for IterationLimit=%d", limit)
+		}
+		var statusErr *StatusError
+		if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument {
+			t.Fatalf("IterationLimit=%d err = %v, want StatusInvalidArgument", limit, err)
+		}
+	}
+
+	// Exhausting IterationLimit=1 reports EngineErrorFamilyIls / iteration_limit_exceeded.
 	_, err = LambdaILSWithOptions(flt, cov, 3.0, &LambdaSearchOptions{IterationLimit: 1})
 	if err == nil {
 		t.Fatal("expected iteration_limit_exceeded error for IterationLimit=1")
@@ -87,6 +99,28 @@ func TestLambdaAndRelposV2Fixture(t *testing.T) {
 	rOpts.Base.AmbiguityMode = RelposAmbiguityOff
 	rOpts.Base.GLONASSAmbiguityMode = RelposGLONASSOff
 	rOpts.Base.BaseECEFM = [3]float64{6378137, 0, 0}
+
+	// Invalid RelposOptionsV2 are refused cleanly.
+	badFreq := rOpts
+	badFreq.Base.Frequencies = 0
+	if _, err := NewRTKLIBRelposV2(badFreq); err == nil {
+		t.Fatal("expected error for RelposOptionsV2 Frequencies=0")
+	} else {
+		var sErr *StatusError
+		if !errors.As(err, &sErr) || sErr.Code != StatusInvalidArgument {
+			t.Fatalf("Frequencies=0 err = %v, want StatusInvalidArgument", err)
+		}
+	}
+	badMode := rOpts
+	badMode.Base.Mode = RelposMode(99)
+	if _, err := NewRTKLIBRelposV2(badMode); err == nil {
+		t.Fatal("expected error for RelposOptionsV2 invalid Mode")
+	} else {
+		var sErr *StatusError
+		if !errors.As(err, &sErr) || sErr.Code != StatusInvalidArgument {
+			t.Fatalf("invalid Mode err = %v, want StatusInvalidArgument", err)
+		}
+	}
 
 	fHydroOn, err := NewRTKLIBRelposV2(rOpts)
 	if err != nil {
@@ -163,8 +197,15 @@ func TestLambdaAndRelposV2Fixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if math.Float64bits(solOn.PositionECEFM[0]) == math.Float64bits(solOff.PositionECEFM[0]) {
-		t.Fatal("HydrostaticTroposphere=false must change the relative position solution for an elevated rover")
+	wantOn := [3]uint64{0x41585988cf81ecac, 0x0000000000000000, 0x0000000000000000}
+	wantOff := [3]uint64{0x415859883f45903b, 0x0000000000000000, 0x0000000000000000}
+	for i := 0; i < 3; i++ {
+		if bits := math.Float64bits(solOn.PositionECEFM[i]); bits != wantOn[i] {
+			t.Fatalf("RelposV2(hydro=true) pos[%d] = 0x%016x, want 0x%016x", i, bits, wantOn[i])
+		}
+		if bits := math.Float64bits(solOff.PositionECEFM[i]); bits != wantOff[i] {
+			t.Fatalf("RelposV2(hydro=false) pos[%d] = 0x%016x, want 0x%016x", i, bits, wantOff[i])
+		}
 	}
 
 	// Verify V2 with HydrostaticTroposphere=true matches V1 NewRTKLIBRelpos bit-for-bit.

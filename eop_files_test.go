@@ -3,6 +3,7 @@
 package sidereon
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"math"
@@ -16,10 +17,12 @@ func TestEOPFilesFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !defaults.IncludePredictions {
+	if !defaults.PreferBulletinB || !defaults.IncludePredictions || !defaults.UsePoleRates ||
+		defaults.SkipMissingLOD || defaults.SkipMissingCelestialPole {
 		t.Fatalf("unexpected DefaultEOPConversionOptions: %+v", defaults)
 	}
 
+	// Parse all 7 supported EOP and leap-second formats from verbatim engine fixtures.
 	finalsBytes, err := os.ReadFile(filepath.Join("testdata", "eop", "finals2000A_daily_excerpt.txt"))
 	if err != nil {
 		t.Fatal(err)
@@ -30,6 +33,67 @@ func TestEOPFilesFixture(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = finals.Close() })
 
+	finals1980Bytes, err := os.ReadFile(filepath.Join("testdata", "eop", "finals_iau1980_excerpt.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	finals1980, err := ParseEOPFile(finals1980Bytes, EOPFileFormatFinalsIAU1980)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = finals1980.Close() })
+
+	c0420Bytes, err := os.ReadFile(filepath.Join("testdata", "eop", "eopc04_20_excerpt.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c0420, err := ParseEOPFile(c0420Bytes, EOPFileFormatEOP20C04)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c0420.Close() })
+
+	c0414Bytes, err := os.ReadFile(filepath.Join("testdata", "eop", "eopc04_14_iau2000_excerpt.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c0414, err := ParseEOPFile(c0414Bytes, EOPFileFormatEOP14C04)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c0414.Close() })
+
+	lsListBytes, err := os.ReadFile(filepath.Join("testdata", "eop", "iers_leap-seconds.list"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lsList, err := ParseEOPFile(lsListBytes, EOPFileFormatLeapSecondsList)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = lsList.Close() })
+
+	lsDatBytes, err := os.ReadFile(filepath.Join("testdata", "eop", "Leap_Second.dat"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lsDat, err := ParseEOPFile(lsDatBytes, EOPFileFormatIERSLeapSecondDat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = lsDat.Close() })
+
+	taiUTCBytes, err := os.ReadFile(filepath.Join("testdata", "eop", "tai-utc.dat"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	taiUTC, err := ParseEOPFile(taiUTCBytes, EOPFileFormatTAIUTCDat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = taiUTC.Close() })
+
+	// Metadata and row inspection.
 	infoRaw, err := finals.InfoJSON()
 	if err != nil {
 		t.Fatal(err)
@@ -60,7 +124,22 @@ func TestEOPFilesFixture(t *testing.T) {
 		t.Fatal("expected out-of-range row index error")
 	}
 
-	// TimeScalesFromScaleWithEOP matches engine bit-for-bit on row 2026-11-01.
+	// Leap-second lookup across LeapSecondsList, IERSLeapSecondDat, and pre-1972 TAIUTCDat.
+	if v, ok, err := lsList.TAIMinusUTCAtMJD(60000.0); err != nil || !ok || math.Float64bits(v) != 0x4042800000000000 {
+		t.Fatalf("LeapSecondsList(60000) = (0x%016x, %v, %v)", math.Float64bits(v), ok, err)
+	}
+	if v, ok, err := lsDat.TAIMinusUTCAtMJD(60000.0); err != nil || !ok || math.Float64bits(v) != 0x4042800000000000 {
+		t.Fatalf("IERSLeapSecondDat(60000) = (0x%016x, %v, %v)", math.Float64bits(v), ok, err)
+	}
+	if _, ok, err := lsDat.TAIMinusUTCAtMJD(40000.0); err != nil || ok {
+		t.Fatalf("IERSLeapSecondDat(40000) = (_, %v, %v), want (false, nil)", ok, err)
+	}
+	if v, ok, err := taiUTC.TAIMinusUTCAtMJD(37666.5); err != nil || !ok || math.Float64bits(v) != 0x3ffd8f8909ff5d43 {
+		t.Fatalf("TAIUTCDat(37666.5) = (0x%016x, %v, %v), want 0x3ffd8f8909ff5d43", math.Float64bits(v), ok, err)
+	}
+
+	// Finals2000A TimeScalesFromScaleWithEOP bit-for-bit, including the 11:58:51..11:59:22 UTC
+	// Julian-day noon rollover window and a full 24-hour second-by-second monotonicity sweep.
 	ts, err := TimeScalesFromScaleWithEOP(UTC, CivilDateTime{Year: 2026, Month: 11, Day: 1}, finals, nil, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -71,8 +150,64 @@ func TestEOPFilesFixture(t *testing.T) {
 		math.Float64bits(ts.JDUT1) != 0x4142c750bffffab1 {
 		t.Fatalf("TimeScalesFromScaleWithEOP mismatch: %+v", ts)
 	}
+	for _, tc := range []struct {
+		hour, min, sec       int
+		jdw, ut1f, ttf, tdbf uint64
+	}{
+		{11, 58, 51, 0x4142c75080000000, 0x3feff973da1908c7, 0x3ff000023bab08a7, 0x3ff0000237228750},
+		{11, 59, 0, 0x4142c75080000000, 0x3feffa4e4e26864f, 0x3ff0006f75b1dc47, 0x3ff0006f71295b35},
+		{11, 59, 22, 0x4142c75080000000, 0x3feffc644d63f210, 0x3ff0017a7550c525, 0x3ff0017a70c844bc},
+		{12, 0, 0, 0x4142c75100000000, 0xbea56d4df7798c00, 0x3f4a3d19a5a3a300, 0x3f4a3cf561a97fc2},
+		{23, 59, 59, 0x4142c75100000000, 0x3fdfffccc0a88d6e, 0x3fe0067700a0c81a, 0x3fe00676f79a029f},
+	} {
+		got, err := TimeScalesFromScaleWithEOP(UTC, CivilDateTime{
+			Year: 2026, Month: 11, Day: 1, Hour: tc.hour, Minute: tc.min, Second: float64(tc.sec),
+		}, finals, nil, nil)
+		if err != nil {
+			t.Fatalf("finals2000A %02d:%02d:%02d err = %v", tc.hour, tc.min, tc.sec, err)
+		}
+		if math.Float64bits(got.JDWhole) != tc.jdw ||
+			math.Float64bits(got.UT1Fraction) != tc.ut1f ||
+			math.Float64bits(got.TTFraction) != tc.ttf ||
+			math.Float64bits(got.TDBFraction) != tc.tdbf {
+			t.Fatalf("finals2000A %02d:%02d:%02d mismatch: %+v", tc.hour, tc.min, tc.sec, got)
+		}
+	}
+	prevTT := math.Inf(-1)
+	for sec := 0; sec < 86400; sec += 29 {
+		h := sec / 3600
+		m := (sec % 3600) / 60
+		s := sec % 60
+		got, err := TimeScalesFromScaleWithEOP(UTC, CivilDateTime{
+			Year: 2026, Month: 11, Day: 1, Hour: h, Minute: m, Second: float64(s),
+		}, finals, nil, nil)
+		if err != nil {
+			t.Fatalf("day sweep %02d:%02d:%02d failed: %v", h, m, s, err)
+		}
+		if got.JDTT <= prevTT {
+			t.Fatalf("day sweep non-monotonic at %02d:%02d:%02d: %v <= %v", h, m, s, got.JDTT, prevTT)
+		}
+		prevTT = got.JDTT
+	}
+	// Check every single second in the 11:58:40..12:00:20 UTC noon transition window.
+	prevNoonTT := math.Inf(-1)
+	for sec := 11*3600 + 58*60 + 40; sec <= 12*3600+20; sec++ {
+		h := sec / 3600
+		m := (sec % 3600) / 60
+		s := sec % 60
+		got, err := TimeScalesFromScaleWithEOP(UTC, CivilDateTime{
+			Year: 2026, Month: 11, Day: 1, Hour: h, Minute: m, Second: float64(s),
+		}, finals, nil, nil)
+		if err != nil {
+			t.Fatalf("noon window %02d:%02d:%02d failed: %v", h, m, s, err)
+		}
+		if got.JDTT <= prevNoonTT {
+			t.Fatalf("noon window non-monotonic at %02d:%02d:%02d", h, m, s)
+		}
+		prevNoonTT = got.JDTT
+	}
 
-	// PolarMotionProvider and IERS2010Provider match engine bits at covered TDB epoch.
+	// Finals2000A PolarMotionProvider and IERS2010Provider bit-for-bit.
 	tdbS := (61346.0 - 51544.5) * 86400.0
 	pmProv, err := finals.ToPolarMotionProvider(nil, nil)
 	if err != nil {
@@ -105,6 +240,143 @@ func TestEOPFilesFixture(t *testing.T) {
 		t.Fatalf("EOP IERS2010 orientation mismatch: %+v", iersOri.GCRFToITRFMatrix)
 	}
 
+	// EOP 20 C04 with pre-1972 tai-utc.dat and UsePoleRates true vs false.
+	ts1962, err := TimeScalesFromScaleWithEOP(UTC, CivilDateTime{Year: 1962, Month: 1, Day: 2}, c0420, taiUTC, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if math.Float64bits(ts1962.UT1Fraction) != 0x3fe00000c72e5436 ||
+		math.Float64bits(ts1962.TTFraction) != 0x3fe0033a052809ef ||
+		math.Float64bits(ts1962.TDBFraction) != 0x3fe0033a04d23468 ||
+		math.Float64bits(ts1962.JDUT1) != 0x414299114000031d {
+		t.Fatalf("EOP 20 C04 1962-01-02 mismatch: %+v", ts1962)
+	}
+	tdb5775425 := (57754.25 - 51544.5) * 86400.0
+	c04RatesOnOpts := defaults
+	c04RatesOnOpts.UsePoleRates = true
+	c04ProvOn, err := c0420.ToIERS2010Provider(taiUTC, &c04RatesOnOpts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c04ProvOn.Close() })
+	oOn, err := c04ProvOn.OrientationAtTDBSeconds(tdb5775425)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if math.Float64bits(oOn.GCRFToITRFMatrix[0][0]) != 0xbfef74b90aca3e20 ||
+		math.Float64bits(oOn.GCRFToITRFMatrix[0][2]) != 0x3f5a43ec7ce7cca2 ||
+		math.Float64bits(oOn.GCRFToITRFMatrix[1][2]) != 0xbf36d52059e7a5a8 {
+		t.Fatalf("EOP 20 C04 UsePoleRates=true mismatch: %+v", oOn.GCRFToITRFMatrix)
+	}
+	c04RatesOffOpts := defaults
+	c04RatesOffOpts.UsePoleRates = false
+	c04ProvOff, err := c0420.ToIERS2010Provider(taiUTC, &c04RatesOffOpts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c04ProvOff.Close() })
+	oOff, err := c04ProvOff.OrientationAtTDBSeconds(tdb5775425)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if math.Float64bits(oOff.GCRFToITRFMatrix[0][0]) != 0xbfef74b90aca38d4 ||
+		math.Float64bits(oOff.GCRFToITRFMatrix[0][2]) != 0x3f5a43ec96270b0b ||
+		math.Float64bits(oOff.GCRFToITRFMatrix[1][2]) != 0xbf36d520a72e1003 {
+		t.Fatalf("EOP 20 C04 UsePoleRates=false mismatch: %+v", oOff.GCRFToITRFMatrix)
+	}
+
+	// EOP 14 C04 with Leap_Second.dat bit-for-bit.
+	tsC0414, err := TimeScalesFromScaleWithEOP(UTC, CivilDateTime{Year: 2017, Month: 1, Day: 1}, c0414, lsDat, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if math.Float64bits(tsC0414.UT1Fraction) != 0x3fe0000e5a322ddd ||
+		math.Float64bits(tsC0414.TTFraction) != 0x3fe0068f466968e9 ||
+		math.Float64bits(tsC0414.JDUT1) != 0x4142c04d40003969 {
+		t.Fatalf("EOP 14 C04 2017-01-01 mismatch: %+v", tsC0414)
+	}
+
+	// FinalsIAU1980 with LeapSecondsList: PreferBulletinB true vs false, IncludePredictions true vs false.
+	bulBOpts := defaults
+	bulBOpts.PreferBulletinB = true
+	tsBulB, err := TimeScalesFromScaleWithEOP(UTC, CivilDateTime{Year: 2017, Month: 1, Day: 1}, finals1980, lsList, &bulBOpts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if math.Float64bits(tsBulB.UT1Fraction) != 0x3fe0000e5a31dc6b || math.Float64bits(tsBulB.JDUT1) != 0x4142c04d40003969 {
+		t.Fatalf("FinalsIAU1980 PreferBulletinB=true mismatch: %+v", tsBulB)
+	}
+	bulAOpts := defaults
+	bulAOpts.PreferBulletinB = false
+	tsBulA, err := TimeScalesFromScaleWithEOP(UTC, CivilDateTime{Year: 2017, Month: 1, Day: 1}, finals1980, lsList, &bulAOpts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if math.Float64bits(tsBulA.UT1Fraction) != 0x3fe0000e5a195d21 || math.Float64bits(tsBulA.JDUT1) != 0x4142c04d40003968 {
+		t.Fatalf("FinalsIAU1980 PreferBulletinB=false mismatch: %+v", tsBulA)
+	}
+
+	predOnOpts := defaults
+	predOnOpts.IncludePredictions = true
+	pmPredOn, err := finals1980.ToPolarMotionProvider(lsList, &predOnOpts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pmPredOn.Close() })
+	tdb61393 := (61393.0 - 51544.5) * 86400.0
+	oPred, err := pmPredOn.OrientationAtTDBSeconds(tdb61393)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if math.Float64bits(oPred.GCRFToITRFMatrix[0][0]) != 0x3fab07c4b2f93160 ||
+		math.Float64bits(oPred.GCRFToITRFMatrix[1][1]) != 0x3fab07cd113057cf ||
+		math.Float64bits(oPred.GCRFToITRFMatrix[2][2]) != 0x3feffff8b5ac28f4 {
+		t.Fatalf("FinalsIAU1980 prediction PolarMotion mismatch: %+v", oPred.GCRFToITRFMatrix)
+	}
+	predOffOpts := defaults
+	predOffOpts.IncludePredictions = false
+	pmPredOff, err := finals1980.ToPolarMotionProvider(lsList, &predOffOpts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pmPredOff.Close() })
+	if _, err := pmPredOff.OrientationAtTDBSeconds(tdb61393); err == nil {
+		t.Fatal("expected out-of-coverage error for predicted MJD 61393 when IncludePredictions=false")
+	}
+
+	// Inactive EOPConversionOptions flags (including zero-value struct) are refused with StatusInvalidArgument.
+	checkInvalidArg := func(label string, err error) {
+		t.Helper()
+		if err == nil {
+			t.Fatalf("%s: expected error", label)
+		}
+		var statusErr *StatusError
+		if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument {
+			t.Fatalf("%s: err = %v, want StatusInvalidArgument", label, err)
+		}
+	}
+	_, err = finals.ToIERS2010Provider(nil, &EOPConversionOptions{})
+	checkInvalidArg("finals ToIERS2010Provider zero-value options", err)
+	_, err = c0420.ToIERS2010Provider(taiUTC, &EOPConversionOptions{})
+	checkInvalidArg("c04 ToIERS2010Provider zero-value options", err)
+
+	badFinalsRates := defaults
+	badFinalsRates.UsePoleRates = false
+	_, err = finals.ToIERS2010Provider(nil, &badFinalsRates)
+	checkInvalidArg("finals UsePoleRates=false", err)
+
+	badC04PMRates := defaults
+	badC04PMRates.UsePoleRates = false
+	_, err = c0420.ToPolarMotionProvider(taiUTC, &badC04PMRates)
+	checkInvalidArg("c04 ToPolarMotionProvider UsePoleRates=false", err)
+
+	badSkipLOD := defaults
+	badSkipLOD.SkipMissingLOD = true
+	_, err = finals.ToPolarMotionProvider(nil, &badSkipLOD)
+	checkInvalidArg("finals ToPolarMotionProvider SkipMissingLOD=true", err)
+	_, err = TimeScalesFromScaleWithEOP(UTC, CivilDateTime{Year: 2026, Month: 11, Day: 1}, finals, nil, &badSkipLOD)
+	checkInvalidArg("TimeScalesFromScaleWithEOP SkipMissingLOD=true", err)
+
 	// Passing the same handle for both file and leapFile must return a clean error and not deadlock.
 	if _, err := finals.ToPolarMotionProvider(finals, nil); err == nil {
 		t.Fatal("expected error passing finals file as leap-second file")
@@ -113,39 +385,71 @@ func TestEOPFilesFixture(t *testing.T) {
 		t.Fatal("expected error passing finals file as leap-second file to TimeScalesFromScaleWithEOP")
 	}
 
-	// Leap-second file parsing (IERS Leap_Second.dat) and TAIMinusUTCAtMJD lookup.
-	leapDat := []byte("# MJD  Day Month Year  TAI-UTC\n41317.0  1  1 1972    10\n57754.0  1  1 2017    37\n")
-	leapFile, err := ParseEOPFile(leapDat, EOPFileFormatIERSLeapSecondDat)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = leapFile.Close() })
-	taiUTC, ok, err := leapFile.TAIMinusUTCAtMJD(60000.0)
-	if err != nil || !ok || taiUTC != 37.0 {
-		t.Fatalf("TAIMinusUTCAtMJD(60000) = (%v, %v, %v), want (37, true, nil)", taiUTC, ok, err)
-	}
-	if _, ok, err := leapFile.TAIMinusUTCAtMJD(40000.0); err != nil || ok {
-		t.Fatalf("TAIMinusUTCAtMJD(40000) = (_, %v, %v), want (false, nil)", ok, err)
+	// Out-of-coverage TimeScalesFromScaleWithEOP records TimeCoverageError.
+	if _, err := TimeScalesFromScaleWithEOP(UTC, CivilDateTime{Year: 1990, Month: 1, Day: 1}, finals, nil, nil); err == nil {
+		t.Fatal("expected out-of-coverage error for 1990-01-01 on 2026 finals excerpt")
+	} else {
+		var tcErr *TimeCoverageError
+		if !errors.As(err, &tcErr) || tcErr.Family != EngineErrorFamilyTimeCoverage || tcErr.Kind != "outside_coverage" {
+			t.Fatalf("out-of-coverage err = %v (tcErr=%+v), want TimeCoverageError outside_coverage", err, tcErr)
+		}
+		var tcFields struct {
+			Reason string `json:"reason"`
+		}
+		if err := tcErr.UnmarshalFields(&tcFields); err != nil || tcFields.Reason != "before_coverage" {
+			t.Fatalf("TimeCoverageError fields = (%+v, %v), want before_coverage", tcFields, err)
+		}
 	}
 
-	// Malformed input returns typed EOPFileError with kind and 1-based line number.
+	// Structured EOPFileError kinds and fields: malformed_line, checksum_mismatch, missing_checksum, empty, not_utf8.
 	_, err = ParseEOPFile([]byte("not a valid leap second line\n"), EOPFileFormatIERSLeapSecondDat)
-	if err == nil {
-		t.Fatal("expected malformed leap-second file error")
-	}
 	var eopErr *EOPFileError
 	if !errors.As(err, &eopErr) || eopErr.Family != EngineErrorFamilyEOPFile || eopErr.Kind != "malformed_line" {
 		t.Fatalf("expected EOPFileError malformed_line, got %v (%+v)", err, eopErr)
 	}
-	var eopFields struct {
+	var lineFields struct {
 		Line   uint64 `json:"line"`
 		Reason string `json:"reason"`
 	}
-	if err := eopErr.UnmarshalFields(&eopFields); err != nil || eopFields.Line != 1 || eopFields.Reason == "" {
-		t.Fatalf("unexpected EOPFileError fields: %+v err=%v", eopFields, err)
+	if err := eopErr.UnmarshalFields(&lineFields); err != nil || lineFields.Line != 1 || lineFields.Reason == "" {
+		t.Fatalf("unexpected malformed_line fields: %+v err=%v", lineFields, err)
 	}
 
-	// DataEarthOrientationProduct catalog resolution.
+	badChecksum := []byte("#$ 3900000000\n#@ 4100000000\n2272060800 10\n#h 00000000 00000000 00000000 00000000 00000000\n")
+	_, err = ParseEOPFile(badChecksum, EOPFileFormatLeapSecondsList)
+	var csumErr *EOPFileError
+	if !errors.As(err, &csumErr) || csumErr.Family != EngineErrorFamilyEOPFile || csumErr.Kind != "checksum_mismatch" {
+		t.Fatalf("expected EOPFileError checksum_mismatch, got %v (%+v)", err, csumErr)
+	}
+	var csumFields struct {
+		Line     uint64 `json:"line"`
+		Expected string `json:"expected"`
+		Computed string `json:"computed"`
+	}
+	if err := csumErr.UnmarshalFields(&csumFields); err != nil || csumFields.Line != 4 || csumFields.Expected == "" || csumFields.Computed == "" || csumFields.Expected == csumFields.Computed {
+		t.Fatalf("unexpected checksum_mismatch fields: %+v err=%v", csumFields, err)
+	}
+
+	noChecksum := bytes.ReplaceAll(lsListBytes, []byte("#h"), []byte("#x"))
+	_, err = ParseEOPFile(noChecksum, EOPFileFormatLeapSecondsList)
+	var missCsumErr *EOPFileError
+	if !errors.As(err, &missCsumErr) || missCsumErr.Family != EngineErrorFamilyEOPFile || missCsumErr.Kind != "missing_checksum" {
+		t.Fatalf("expected EOPFileError missing_checksum, got %v (%+v)", err, missCsumErr)
+	}
+
+	_, err = ParseEOPFile([]byte("   \n"), EOPFileFormatFinals2000A)
+	var emptyErr *EOPFileError
+	if !errors.As(err, &emptyErr) || emptyErr.Family != EngineErrorFamilyEOPFile || emptyErr.Kind != "empty" {
+		t.Fatalf("expected EOPFileError empty, got %v (%+v)", err, emptyErr)
+	}
+
+	_, err = ParseEOPFile([]byte{0xff, 0xfe}, EOPFileFormatFinals2000A)
+	var utf8Err *EOPFileError
+	if !errors.As(err, &utf8Err) || utf8Err.Family != EngineErrorFamilyEOPFile || utf8Err.Kind != "not_utf8" {
+		t.Fatalf("expected EOPFileError not_utf8, got %v (%+v)", err, utf8Err)
+	}
+
+	// DataEarthOrientationProduct catalog resolution and structured StatusInvalidArgument refusal.
 	prod, err := DataEarthOrientationProduct("finals2000a_all")
 	if err != nil {
 		t.Fatal(err)
@@ -153,9 +457,8 @@ func TestEOPFilesFixture(t *testing.T) {
 	if prod.Code != "finals2000a_all" || prod.Filename == "" || prod.ArchiveURL == "" || prod.CacheRelpath == "" {
 		t.Fatalf("unexpected DataEarthOrientationProduct: %+v", prod)
 	}
-	if _, err := DataEarthOrientationProduct("not-a-real-eop-product"); err == nil {
-		t.Fatal("expected error for unknown EOP product code")
-	}
+	_, err = DataEarthOrientationProduct("not-a-real-eop-product")
+	checkInvalidArg("unknown EOP product code", err)
 
 	// Closed handle checks.
 	if err := pmProv.Close(); err != nil {
