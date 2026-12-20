@@ -498,7 +498,31 @@ func extractTopLevelConcurrency(t *testing.T, workflow string) (groupExpr, cance
 	return groupExpr, cancelExpr
 }
 
+func evalGHATemplate(t *testing.T, tpl string, ctx map[string]string) string {
+	t.Helper()
+	var b strings.Builder
+	rest := tpl
+	for {
+		start := strings.Index(rest, "${{")
+		if start < 0 {
+			b.WriteString(rest)
+			return b.String()
+		}
+		b.WriteString(rest[:start])
+		rest = rest[start:]
+		end := strings.Index(rest, "}}")
+		if end < 0 {
+			t.Fatalf("unclosed expression in %q", tpl)
+		}
+		val := evalGHAExpr(t, rest[:end+2], ctx)
+		b.WriteString(fmt.Sprint(val))
+		rest = rest[end+2:]
+	}
+}
+
 func TestWorkflowConcurrency(t *testing.T) {
+	const wantGroup = "ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}"
+	const wantCancel = "${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}"
 	for _, tc := range []struct {
 		file     string
 		workflow string
@@ -512,23 +536,29 @@ func TestWorkflowConcurrency(t *testing.T) {
 		}
 		body := strings.ReplaceAll(string(raw), "\r\n", "\n")
 		groupExpr, cancelExpr := extractTopLevelConcurrency(t, body)
-		if !strings.Contains(groupExpr, "github.workflow") || !strings.Contains(groupExpr, "github.event_name") || !strings.Contains(groupExpr, "github.ref") {
-			t.Fatalf("%s concurrency group %q must key on workflow, event_name, and ref", tc.file, groupExpr)
+		if groupExpr != wantGroup {
+			t.Fatalf("%s concurrency group = %q, want %q", tc.file, groupExpr, wantGroup)
+		}
+		if cancelExpr != wantCancel {
+			t.Fatalf("%s concurrency cancel-in-progress = %q, want %q", tc.file, cancelExpr, wantCancel)
 		}
 		cases := []struct {
 			name       string
 			event      string
 			ref        string
 			inputRef   string
+			runID      string
+			wantGroup  string
 			wantCancel bool
 		}{
-			{"pull_request", "pull_request", "refs/pull/42/merge", "", true},
-			{"push main", "push", "refs/heads/main", "", true},
-			{"push feature branch", "push", "refs/heads/feat/4.7.0", "", false},
-			{"push release tag", "push", "refs/tags/v4.7.0", "", false},
-			{"workflow_call release tag", "workflow_call", "refs/tags/v4.7.0", "", false},
-			{"workflow_dispatch tag on main", "workflow_dispatch", "refs/heads/main", "v4.7.0", false},
-			{"workflow_dispatch main default", "workflow_dispatch", "refs/heads/main", "", false},
+			{"pull_request", "pull_request", "refs/pull/42/merge", "", "1001", "ci-" + tc.workflow + "-pull_request-refs/pull/42/merge", true},
+			{"push main", "push", "refs/heads/main", "", "1002", "ci-" + tc.workflow + "-push-refs/heads/main", true},
+			{"push feature branch", "push", "refs/heads/feat/4.7.0", "", "1003", "ci-" + tc.workflow + "-push-refs/heads/feat/4.7.0", false},
+			{"push release tag", "push", "refs/tags/v4.7.0", "", "1004", "ci-" + tc.workflow + "-push-refs/tags/v4.7.0", false},
+			{"workflow_call release tag", "workflow_call", "refs/tags/v4.7.0", "", "1005", "ci-" + tc.workflow + "-workflow_call-refs/tags/v4.7.0", false},
+			{"workflow_dispatch tag on main run 1", "workflow_dispatch", "refs/heads/main", "v4.7.0", "2001", "ci-" + tc.workflow + "-workflow_dispatch-2001", false},
+			{"workflow_dispatch tag on main run 2", "workflow_dispatch", "refs/heads/main", "v4.7.0", "2002", "ci-" + tc.workflow + "-workflow_dispatch-2002", false},
+			{"workflow_dispatch main default", "workflow_dispatch", "refs/heads/main", "", "2003", "ci-" + tc.workflow + "-workflow_dispatch-2003", false},
 		}
 		for _, c := range cases {
 			t.Run(tc.file+"/"+c.name, func(t *testing.T) {
@@ -536,7 +566,11 @@ func TestWorkflowConcurrency(t *testing.T) {
 					"github.workflow":   tc.workflow,
 					"github.event_name": c.event,
 					"github.ref":        c.ref,
+					"github.run_id":     c.runID,
 					"inputs.ref":        c.inputRef,
+				}
+				if gotGroup := evalGHATemplate(t, groupExpr, ctx); gotGroup != c.wantGroup {
+					t.Fatalf("group = %q, want %q", gotGroup, c.wantGroup)
 				}
 				got := evalGHAExpr(t, cancelExpr, ctx)
 				gotBool, ok := got.(bool)
@@ -547,6 +581,24 @@ func TestWorkflowConcurrency(t *testing.T) {
 					t.Fatalf("cancel-in-progress = %v, want %v", gotBool, c.wantCancel)
 				}
 			})
+		}
+		// Distinct workflow_dispatch run IDs must land in distinct concurrency groups even with identical ref and inputs.ref.
+		groupA := evalGHATemplate(t, groupExpr, map[string]string{
+			"github.workflow":   tc.workflow,
+			"github.event_name": "workflow_dispatch",
+			"github.ref":        "refs/heads/main",
+			"github.run_id":     "3001",
+			"inputs.ref":        "v4.7.0",
+		})
+		groupB := evalGHATemplate(t, groupExpr, map[string]string{
+			"github.workflow":   tc.workflow,
+			"github.event_name": "workflow_dispatch",
+			"github.ref":        "refs/heads/main",
+			"github.run_id":     "3002",
+			"inputs.ref":        "v4.7.0",
+		})
+		if groupA == groupB {
+			t.Fatalf("%s workflow_dispatch runs with distinct run_id collided in group %q", tc.file, groupA)
 		}
 	}
 }
