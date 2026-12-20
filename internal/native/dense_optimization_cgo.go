@@ -56,6 +56,13 @@ func DefaultLinearLeastSquaresOptions() (LinearLeastSquaresOptions, error) {
 	}, nil
 }
 
+func DefaultNNLSOptions() (NNLSOptions, error) {
+	raw := C.sidereon_nnls_options_v1_default()
+	return NNLSOptions{
+		MaxIterations: uint64(raw.max_iterations),
+	}, nil
+}
+
 func newLinearLeastSquares(pointer *C.SidereonLinearLeastSquares) (*LinearLeastSquares, error) {
 	h, err := newSurfaceHandle(unsafe.Pointer(pointer), func(p unsafe.Pointer) {
 		C.sidereon_linear_least_squares_free((*C.SidereonLinearLeastSquares)(p))
@@ -66,73 +73,57 @@ func newLinearLeastSquares(pointer *C.SidereonLinearLeastSquares) (*LinearLeastS
 	return &LinearLeastSquares{handle: h}, nil
 }
 
-func marshalLinearProblemAndOptions(problem DenseLinearProblem, options *LinearLeastSquaresOptions) (C.SidereonDenseLinearProblem, *C.SidereonLinearLeastSquaresOptionsV1, []unsafe.Pointer, error) {
-	var allocated []unsafe.Pointer
-	cleanup := func() {
-		for _, p := range allocated {
-			if p != nil {
-				C.free(p)
-			}
-		}
-	}
+func marshalDenseLinearProblem(problem DenseLinearProblem, allocated *[]unsafe.Pointer) (C.SidereonDenseLinearProblem, error) {
 	rows, err := cSize(problem.Rows, "linear least squares rows")
 	if err != nil {
-		return C.SidereonDenseLinearProblem{}, nil, nil, err
+		return C.SidereonDenseLinearProblem{}, err
 	}
 	cols, err := cSize(problem.Columns, "linear least squares columns")
 	if err != nil {
-		return C.SidereonDenseLinearProblem{}, nil, nil, err
+		return C.SidereonDenseLinearProblem{}, err
 	}
 	aPtr, _, err := cFloats(problem.A, "linear least squares matrix A")
 	if err != nil {
-		return C.SidereonDenseLinearProblem{}, nil, nil, err
+		return C.SidereonDenseLinearProblem{}, err
 	}
-	allocated = append(allocated, aPtr)
+	*allocated = append(*allocated, aPtr)
 	bPtr, _, err := cFloats(problem.B, "linear least squares vector b")
 	if err != nil {
-		cleanup()
-		return C.SidereonDenseLinearProblem{}, nil, nil, err
+		return C.SidereonDenseLinearProblem{}, err
 	}
-	allocated = append(allocated, bPtr)
-	cProblem := C.SidereonDenseLinearProblem{
+	*allocated = append(*allocated, bPtr)
+	return C.SidereonDenseLinearProblem{
 		a:       (*C.double)(aPtr),
 		b:       (*C.double)(bPtr),
 		rows:    rows,
 		columns: cols,
-	}
-	var cOpts *C.SidereonLinearLeastSquaresOptionsV1
-	if options != nil {
-		opts := C.sidereon_linear_least_squares_options_v1_default()
-		opts.tolerance = C.double(options.Tolerance)
-		opts.max_iterations = C.uint64_t(options.MaxIterations)
-		if options.StartParameters != nil {
-			startPtr, _, err := cFloats(options.StartParameters, "linear least squares start parameters")
-			if err != nil {
-				cleanup()
-				return C.SidereonDenseLinearProblem{}, nil, nil, err
-			}
-			allocated = append(allocated, startPtr)
-			opts.start_parameters = (*C.double)(startPtr)
+	}, nil
+}
+
+func marshalLinearStart(startParams []float64, startMask []int8, allocated *[]unsafe.Pointer) (*C.double, *C.int8_t, error) {
+	var cStartParams *C.double
+	var cStartMask *C.int8_t
+	if startParams != nil {
+		startPtr, _, err := cFloats(startParams, "linear least squares start parameters")
+		if err != nil {
+			return nil, nil, err
 		}
-		if options.StartActiveMask != nil {
-			maskPtr, _, err := cInt8s(options.StartActiveMask, "linear least squares start active mask")
-			if err != nil {
-				cleanup()
-				return C.SidereonDenseLinearProblem{}, nil, nil, err
-			}
-			allocated = append(allocated, maskPtr)
-			opts.start_active_mask = (*C.int8_t)(maskPtr)
-		}
-		cOpts = &opts
+		*allocated = append(*allocated, startPtr)
+		cStartParams = (*C.double)(startPtr)
 	}
-	return cProblem, cOpts, allocated, nil
+	if startMask != nil {
+		maskPtr, _, err := cInt8s(startMask, "linear least squares start active mask")
+		if err != nil {
+			return nil, nil, err
+		}
+		*allocated = append(*allocated, maskPtr)
+		cStartMask = (*C.int8_t)(maskPtr)
+	}
+	return cStartParams, cStartMask, nil
 }
 
 func SolveBVLS(problem DenseLinearProblem, lowerBounds, upperBounds []float64, options *LinearLeastSquaresOptions) (*LinearLeastSquares, error) {
-	cProblem, cOpts, allocated, err := marshalLinearProblemAndOptions(problem, options)
-	if err != nil {
-		return nil, err
-	}
+	var allocated []unsafe.Pointer
 	defer func() {
 		for _, p := range allocated {
 			if p != nil {
@@ -140,20 +131,33 @@ func SolveBVLS(problem DenseLinearProblem, lowerBounds, upperBounds []float64, o
 			}
 		}
 	}()
+	cProblem, err := marshalDenseLinearProblem(problem, &allocated)
+	if err != nil {
+		return nil, err
+	}
+	var cOpts *C.SidereonLinearLeastSquaresOptionsV1
+	if options != nil {
+		opts := C.sidereon_linear_least_squares_options_v1_default()
+		opts.tolerance = C.double(options.Tolerance)
+		opts.max_iterations = C.uint64_t(options.MaxIterations)
+		startParams, startMask, startErr := marshalLinearStart(options.StartParameters, options.StartActiveMask, &allocated)
+		if startErr != nil {
+			return nil, startErr
+		}
+		opts.start_parameters = startParams
+		opts.start_active_mask = startMask
+		cOpts = &opts
+	}
 	lbPtr, _, err := cFloats(lowerBounds, "BVLS lower bounds")
 	if err != nil {
 		return nil, err
 	}
-	if lbPtr != nil {
-		defer C.free(lbPtr)
-	}
+	allocated = append(allocated, lbPtr)
 	ubPtr, _, err := cFloats(upperBounds, "BVLS upper bounds")
 	if err != nil {
 		return nil, err
 	}
-	if ubPtr != nil {
-		defer C.free(ubPtr)
-	}
+	allocated = append(allocated, ubPtr)
 	var handle *C.SidereonLinearLeastSquares
 	var opErr error
 	withCThread(func() {
@@ -165,11 +169,8 @@ func SolveBVLS(problem DenseLinearProblem, lowerBounds, upperBounds []float64, o
 	return newLinearLeastSquares(handle)
 }
 
-func SolveNNLS(problem DenseLinearProblem, options *LinearLeastSquaresOptions) (*LinearLeastSquares, error) {
-	cProblem, cOpts, allocated, err := marshalLinearProblemAndOptions(problem, options)
-	if err != nil {
-		return nil, err
-	}
+func SolveNNLS(problem DenseLinearProblem, options *NNLSOptions) (*LinearLeastSquares, error) {
+	var allocated []unsafe.Pointer
 	defer func() {
 		for _, p := range allocated {
 			if p != nil {
@@ -177,6 +178,22 @@ func SolveNNLS(problem DenseLinearProblem, options *LinearLeastSquaresOptions) (
 			}
 		}
 	}()
+	cProblem, err := marshalDenseLinearProblem(problem, &allocated)
+	if err != nil {
+		return nil, err
+	}
+	var cOpts *C.SidereonNnlsOptionsV1
+	if options != nil {
+		opts := C.sidereon_nnls_options_v1_default()
+		opts.max_iterations = C.uint64_t(options.MaxIterations)
+		startParams, startMask, startErr := marshalLinearStart(options.StartParameters, options.StartActiveMask, &allocated)
+		if startErr != nil {
+			return nil, startErr
+		}
+		opts.start_parameters = startParams
+		opts.start_active_mask = startMask
+		cOpts = &opts
+	}
 	var handle *C.SidereonLinearLeastSquares
 	var opErr error
 	withCThread(func() {

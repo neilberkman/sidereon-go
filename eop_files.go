@@ -2,7 +2,6 @@ package sidereon
 
 import (
 	"encoding/json"
-	"fmt"
 
 	"sidereon.dev/go/v4/internal/native"
 )
@@ -27,64 +26,23 @@ const (
 	EOPFileFormatTAIUTCDat EOPFileFormat = EOPFileFormat(native.EOPFileFormatTAIUTCDatValue)
 )
 
-// EOPFileErrorKind identifies a typed parse or conversion refusal from an EOP or leap-second file.
-type EOPFileErrorKind uint32
-
-const (
-	// EOPFileErrorNone indicates no EOP file error was recorded.
-	EOPFileErrorNone EOPFileErrorKind = EOPFileErrorKind(native.EOPFileErrorNoneValue)
-	// EOPFileErrorNotUTF8 reports input bytes that are not valid UTF-8.
-	EOPFileErrorNotUTF8 EOPFileErrorKind = EOPFileErrorKind(native.EOPFileErrorNotUTF8Value)
-	// EOPFileErrorEmpty reports an input with no data rows.
-	EOPFileErrorEmpty EOPFileErrorKind = EOPFileErrorKind(native.EOPFileErrorEmptyValue)
-	// EOPFileErrorMalformedLine reports a malformed data record at Line.
-	EOPFileErrorMalformedLine EOPFileErrorKind = EOPFileErrorKind(native.EOPFileErrorMalformedLineValue)
-	// EOPFileErrorNonFinite reports a non-finite numeric field at Line.
-	EOPFileErrorNonFinite EOPFileErrorKind = EOPFileErrorKind(native.EOPFileErrorNonFiniteValue)
-	// EOPFileErrorMissingChecksum reports a leap-seconds.list file missing its #h checksum line.
-	EOPFileErrorMissingChecksum EOPFileErrorKind = EOPFileErrorKind(native.EOPFileErrorMissingChecksumValue)
-	// EOPFileErrorChecksumMismatch reports a leap-seconds.list SHA-1 digest mismatch at Line.
-	EOPFileErrorChecksumMismatch EOPFileErrorKind = EOPFileErrorKind(native.EOPFileErrorChecksumMismatchValue)
-	// EOPFileErrorNonMonotonicEpoch reports out-of-order or duplicate epochs at Line.
-	EOPFileErrorNonMonotonicEpoch EOPFileErrorKind = EOPFileErrorKind(native.EOPFileErrorNonMonotonicEpochValue)
-	// EOPFileErrorConversion reports a failure converting parsed rows to time or frame orientation tables.
-	EOPFileErrorConversion EOPFileErrorKind = EOPFileErrorKind(native.EOPFileErrorConversionValue)
-	// EOPFileErrorUnknown preserves an unrecognized future error kind.
-	EOPFileErrorUnknown EOPFileErrorKind = EOPFileErrorKind(native.EOPFileErrorUnknownValue)
-)
-
-// EOPFileError retains the typed EOP or leap-second file refusal captured on the same call.
-type EOPFileError struct {
-	// Kind identifies the EOP file failure category.
-	Kind EOPFileErrorKind
-	// Line is the 1-based line number of the failing record, or 0 when inapplicable.
-	Line uint64
-	// Message carries the native diagnostic text.
-	Message string
-}
-
-// Error returns the EOPFileError diagnostic message.
-func (e *EOPFileError) Error() string {
-	if e == nil {
-		return "sidereon: EOP file error"
-	}
-	if e.Message != "" {
-		return e.Message
-	}
-	return fmt.Sprintf("sidereon: EOP file error (kind %d, line %d)", e.Kind, e.Line)
-}
-
 // EOPConversionOptions configures how parsed EOP rows project into time tables and Earth orientation providers.
+// Always initialize from DefaultEOPConversionOptions before changing a flag: PreferBulletinB,
+// IncludePredictions, and UsePoleRates default to true, and a zero-value struct flips them to false.
+// PreferBulletinB and IncludePredictions apply only to finals tables (Finals2000A, FinalsIAU1980);
+// UsePoleRates applies only to C04 tables (EOP20C04, EOP14C04) in ToIERS2010Provider;
+// SkipMissingLOD and SkipMissingCelestialPole apply only to ToIERS2010Provider.
+// Changing an inactive flag from its default is refused with StatusInvalidArgument.
 type EOPConversionOptions struct {
-	// PreferBulletinB selects Bulletin B columns over Bulletin A where available in finals files.
+	// PreferBulletinB selects Bulletin B columns over Bulletin A where available in finals files (default true; finals tables only).
 	PreferBulletinB bool
-	// IncludePredictions retains predicted finals rows when true; false keeps only final rows.
+	// IncludePredictions retains predicted finals rows when true; false keeps only final rows (default true; finals tables only).
 	IncludePredictions bool
-	// UsePoleRates forwards EOP 20 C04 pole-rate columns when true.
+	// UsePoleRates forwards EOP 20 C04 pole-rate columns when true (default true; C04 tables in ToIERS2010Provider only).
 	UsePoleRates bool
-	// SkipMissingLOD skips rows with blank LOD when true; false substitutes zero.
+	// SkipMissingLOD skips rows with blank LOD when true; false substitutes zero (default false; ToIERS2010Provider only).
 	SkipMissingLOD bool
-	// SkipMissingCelestialPole skips rows with blank dX/dY when true; false substitutes zero.
+	// SkipMissingCelestialPole skips rows with blank dX/dY when true; false substitutes zero (default false; ToIERS2010Provider only).
 	SkipMissingCelestialPole bool
 }
 

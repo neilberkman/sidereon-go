@@ -109,6 +109,7 @@ func TestUnavailableBuildReturnsUnavailable(t *testing.T) {
 			return err
 		}},
 		{"dense linear least squares options", func() error { _, err := DefaultLinearLeastSquaresOptions(); return err }},
+		{"NNLS options", func() error { _, err := DefaultNNLSOptions(); return err }},
 		{"dense QP options", func() error { _, err := DefaultDenseQPOptions(); return err }},
 		{"TRLS solve options", func() error { _, err := DefaultTRLSSolveOptions(); return err }},
 	}

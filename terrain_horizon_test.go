@@ -205,8 +205,8 @@ func TestTerrainHorizonFixture(t *testing.T) {
 		t.Fatal("expected GeoidNoData error under RequireComplete")
 	}
 	var hErr *HorizonMaskError
-	if !errors.As(err, &hErr) || hErr.Kind != HorizonMaskErrorGeoidNoData {
-		t.Fatalf("expected HorizonMaskErrorGeoidNoData, got %v (hErr=%+v)", err, hErr)
+	if !errors.As(err, &hErr) || hErr.Family != EngineErrorFamilyHorizonMask || hErr.Kind != "geoid_no_data" {
+		t.Fatalf("expected HorizonMaskError geoid_no_data, got %v (hErr=%+v)", err, hErr)
 	}
 
 	partialOpts := strictOpts

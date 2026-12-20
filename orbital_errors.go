@@ -84,6 +84,21 @@ type HASError struct{ orbitalError }
 // SatelliteEventError reports a satellite maneuver, clock-jump, or post-event recovery failure.
 type SatelliteEventError struct{ orbitalError }
 
+// HorizonMaskError reports a terrain horizon mask computation or query failure.
+type HorizonMaskError struct{ orbitalError }
+
+// GeoidLookupError reports a checked geoid lookup, interpolation, or frame-compatibility failure.
+type GeoidLookupError struct{ orbitalError }
+
+// GNSSAlmanacError reports a SEM or YUMA GNSS almanac parsing, writing, or evaluation failure.
+type GNSSAlmanacError struct{ orbitalError }
+
+// IGSERPError reports an IGS Earth rotation parameter parsing, restoration, or evaluation failure.
+type IGSERPError struct{ orbitalError }
+
+// EOPFileError reports an Earth orientation or leap-second file parsing or conversion failure.
+type EOPFileError struct{ orbitalError }
+
 // Equal compares the RTKLIB SPP failure kinds.
 func (err *RTKLIBSPPError) Equal(other *RTKLIBSPPError) bool {
 	if err == nil || other == nil {
@@ -144,6 +159,16 @@ func orbitEngineError(engine *EngineError, detail string) error {
 		return &HASError{value}
 	case EngineErrorFamilySatelliteEvents:
 		return &SatelliteEventError{value}
+	case EngineErrorFamilyHorizonMask:
+		return &HorizonMaskError{value}
+	case EngineErrorFamilyGeoidLookup:
+		return &GeoidLookupError{value}
+	case EngineErrorFamilyGNSSAlmanac:
+		return &GNSSAlmanacError{value}
+	case EngineErrorFamilyIGSERP:
+		return &IGSERPError{value}
+	case EngineErrorFamilyEOPFile:
+		return &EOPFileError{value}
 	default:
 		return nil
 	}

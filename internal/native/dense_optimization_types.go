@@ -38,6 +38,12 @@ type LinearLeastSquaresOptions struct {
 	StartActiveMask []int8
 }
 
+type NNLSOptions struct {
+	MaxIterations   uint64
+	StartParameters []float64
+	StartActiveMask []int8
+}
+
 type LinearLeastSquaresSummary struct {
 	Kind           uint32
 	Factorizations uint64

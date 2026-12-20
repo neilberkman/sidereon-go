@@ -37,14 +37,11 @@ func statusHorizonMaskErrorLocked(status uint32) error {
 	if !errors.As(err, &primary) {
 		return err
 	}
-	kind := uint32(C.sidereon_last_horizon_mask_error_kind())
-	if kind != HorizonMaskErrorNoneValue {
-		primary.HorizonMask = &HorizonMaskError{Kind: kind, Message: primary.Detail}
-		if kind == HorizonMaskErrorTerrainValue || kind == HorizonMaskErrorStationElevationUnavailableValue {
-			value, diagErr := lastTerrainLookupErrorLocked()
-			if diagErr == nil && value.Kind != TerrainLookupErrorNoneValue {
-				primary.TerrainLookup = &value
-			}
+	if primary.Engine != nil && primary.Engine.Family == EngineErrorFamilyHorizonMask &&
+		(primary.Engine.Kind == "terrain" || primary.Engine.Kind == "station_elevation_unavailable") {
+		value, diagErr := lastTerrainLookupErrorLocked()
+		if diagErr == nil && value.Kind != TerrainLookupErrorNoneValue {
+			primary.TerrainLookup = &value
 		}
 	}
 	return err

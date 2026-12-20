@@ -1,10 +1,6 @@
 package sidereon
 
-import (
-	"fmt"
-
-	"sidereon.dev/go/v4/internal/native"
-)
+import "sidereon.dev/go/v4/internal/native"
 
 // HorizonStationKind selects how HorizonStation coordinates are interpreted.
 type HorizonStationKind uint32
@@ -128,55 +124,6 @@ const (
 	// HorizonVerdictUnknown indicates the matching sector has unknown terrain or geoid coverage.
 	HorizonVerdictUnknown HorizonVerdict = HorizonVerdict(native.HorizonVerdictUnknownValue)
 )
-
-// HorizonMaskErrorKind identifies a typed terrain-horizon refusal.
-type HorizonMaskErrorKind uint32
-
-const (
-	// HorizonMaskErrorNone indicates no terrain-horizon failure was recorded.
-	HorizonMaskErrorNone HorizonMaskErrorKind = HorizonMaskErrorKind(native.HorizonMaskErrorNoneValue)
-	// HorizonMaskErrorInvalidInput reports an invalid station, option, or query argument.
-	HorizonMaskErrorInvalidInput HorizonMaskErrorKind = HorizonMaskErrorKind(native.HorizonMaskErrorInvalidInputValue)
-	// HorizonMaskErrorUndefinedLocalFrame reports a station where the local ENU frame is undefined.
-	HorizonMaskErrorUndefinedLocalFrame HorizonMaskErrorKind = HorizonMaskErrorKind(native.HorizonMaskErrorUndefinedLocalFrameValue)
-	// HorizonMaskErrorMissingTile reports a missing DTED tile under HorizonCoverageRequireComplete.
-	HorizonMaskErrorMissingTile HorizonMaskErrorKind = HorizonMaskErrorKind(native.HorizonMaskErrorMissingTileValue)
-	// HorizonMaskErrorTerrain reports a DTED or terrain-store lookup error along a ray.
-	HorizonMaskErrorTerrain HorizonMaskErrorKind = HorizonMaskErrorKind(native.HorizonMaskErrorTerrainValue)
-	// HorizonMaskErrorStationElevationUnavailable reports that a terrain-surface station height could not be read.
-	HorizonMaskErrorStationElevationUnavailable HorizonMaskErrorKind = HorizonMaskErrorKind(native.HorizonMaskErrorStationElevationUnavailableValue)
-	// HorizonMaskErrorGeoidNoData reports a geoid no-data posting along a ray under HorizonCoverageRequireComplete.
-	HorizonMaskErrorGeoidNoData HorizonMaskErrorKind = HorizonMaskErrorKind(native.HorizonMaskErrorGeoidNoDataValue)
-	// HorizonMaskErrorStationGeoidNoData reports a geoid no-data posting under a terrain-surface station.
-	HorizonMaskErrorStationGeoidNoData HorizonMaskErrorKind = HorizonMaskErrorKind(native.HorizonMaskErrorStationGeoidNoDataValue)
-	// HorizonMaskErrorSampleCountOverflow reports a ray or sector sample count exceeding limits.
-	HorizonMaskErrorSampleCountOverflow HorizonMaskErrorKind = HorizonMaskErrorKind(native.HorizonMaskErrorSampleCountOverflowValue)
-	// HorizonMaskErrorCoincidentSample reports a ray sample coincident with the observer position.
-	HorizonMaskErrorCoincidentSample HorizonMaskErrorKind = HorizonMaskErrorKind(native.HorizonMaskErrorCoincidentSampleValue)
-	// HorizonMaskErrorNonFiniteSample reports a non-finite terrain or geometry sample.
-	HorizonMaskErrorNonFiniteSample HorizonMaskErrorKind = HorizonMaskErrorKind(native.HorizonMaskErrorNonFiniteSampleValue)
-	// HorizonMaskErrorUnknown preserves an unrecognized future error kind.
-	HorizonMaskErrorUnknown HorizonMaskErrorKind = HorizonMaskErrorKind(native.HorizonMaskErrorUnknownValue)
-)
-
-// HorizonMaskError retains the typed terrain-horizon failure kind captured on the same native call.
-type HorizonMaskError struct {
-	// Kind identifies the terrain-horizon refusal category.
-	Kind HorizonMaskErrorKind
-	// Message carries the native diagnostic text with coordinates and sample details.
-	Message string
-}
-
-// Error returns the HorizonMaskError diagnostic message.
-func (e *HorizonMaskError) Error() string {
-	if e == nil {
-		return "sidereon: horizon mask error"
-	}
-	if e.Message != "" {
-		return e.Message
-	}
-	return fmt.Sprintf("sidereon: horizon mask error (kind %d)", e.Kind)
-}
 
 // HorizonMask owns an immutable native terrain horizon independent of the
 // terrain and geoid handles used to build it. Read methods may run

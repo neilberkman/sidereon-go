@@ -13,6 +13,14 @@ import (
 
 func invalidArgument(detail string) error { return fmt.Errorf("sidereon: %s", detail) }
 
+func invalidStatusArgument(detail string) error {
+	return &StatusError{
+		Code:   StatusInvalidArgument,
+		Text:   "invalid argument",
+		Detail: detail,
+	}
+}
+
 // StatusCode is the numeric status returned by the C ABI.
 type StatusCode int
 
@@ -100,10 +108,6 @@ type StatusError struct {
 	PreciseArtifact *PreciseArtifactError
 	// SGP4 carries typed propagation details captured on the same C call.
 	SGP4 *SGP4Error
-	// HorizonMask carries the typed terrain-horizon failure kind captured on the same call.
-	HorizonMask *HorizonMaskError
-	// EOPFile carries the typed Earth-orientation or leap-second file failure captured on the same call.
-	EOPFile *EOPFileError
 	// tec carries a TEC refusal raised on a non-finite native result.
 	tec *TECError
 }
@@ -627,6 +631,16 @@ const (
 	EngineErrorFamilyHAS EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyHas)
 	// EngineErrorFamilySatelliteEvents identifies satellite maneuver, clock-jump, and post-event recovery errors.
 	EngineErrorFamilySatelliteEvents EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilySatelliteEvents)
+	// EngineErrorFamilyHorizonMask identifies terrain horizon mask computation and query errors.
+	EngineErrorFamilyHorizonMask EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyHorizonMask)
+	// EngineErrorFamilyGeoidLookup identifies checked geoid lookup, interpolation, and frame-compatibility errors.
+	EngineErrorFamilyGeoidLookup EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyGeoidLookup)
+	// EngineErrorFamilyGNSSAlmanac identifies SEM and YUMA GNSS almanac parsing, writing, and evaluation errors.
+	EngineErrorFamilyGNSSAlmanac EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyGNSSAlmanac)
+	// EngineErrorFamilyIGSERP identifies IGS Earth rotation parameter parsing, restoration, and evaluation errors.
+	EngineErrorFamilyIGSERP EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyIGSERP)
+	// EngineErrorFamilyEOPFile identifies Earth orientation and leap-second file parsing and conversion errors.
+	EngineErrorFamilyEOPFile EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyEOPFile)
 	// EngineErrorFamilyUnknown identifies typed engine errors from an unrecognized engine subsystem.
 	EngineErrorFamilyUnknown EngineErrorFamily = 999
 )
@@ -932,12 +946,6 @@ func (e *StatusError) Unwrap() error {
 	if e.PreciseArtifact != nil {
 		details = append(details, e.PreciseArtifact)
 	}
-	if e.HorizonMask != nil {
-		details = append(details, e.HorizonMask)
-	}
-	if e.EOPFile != nil {
-		details = append(details, e.EOPFile)
-	}
 	return errors.Join(details...)
 }
 
@@ -1176,14 +1184,6 @@ func publicError(err error) error {
 		if statusErr.ANTEX != nil {
 			value := statusErr.ANTEX
 			result.ANTEX = &ANTEXError{Kind: ANTEXErrorKind(value.Kind), HasAntennaID: value.HasAntennaID, HasRecord: value.HasRecord, HasField: value.HasField, HasValue: value.HasValue, HasFrequency: value.HasFrequency, HasReason: value.HasReason, HasSections: value.HasSections, Sections: value.Sections, AntennaID: value.AntennaID, Record: value.Record, Field: value.Field, Value: value.Value, Frequency: value.Frequency, Reason: value.Reason, Message: value.Message}
-		}
-		if statusErr.HorizonMask != nil {
-			value := statusErr.HorizonMask
-			result.HorizonMask = &HorizonMaskError{Kind: HorizonMaskErrorKind(value.Kind), Message: value.Message}
-		}
-		if statusErr.EOPFile != nil {
-			value := statusErr.EOPFile
-			result.EOPFile = &EOPFileError{Kind: EOPFileErrorKind(value.Kind), Line: value.Line, Message: value.Message}
 		}
 		if statusErr.QualityKind != 0 {
 			message := result.Detail

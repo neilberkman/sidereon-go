@@ -134,8 +134,15 @@ func TestEOPFilesFixture(t *testing.T) {
 		t.Fatal("expected malformed leap-second file error")
 	}
 	var eopErr *EOPFileError
-	if !errors.As(err, &eopErr) || eopErr.Kind != EOPFileErrorMalformedLine || eopErr.Line != 1 {
-		t.Fatalf("expected EOPFileErrorMalformedLine at line 1, got %v (%+v)", err, eopErr)
+	if !errors.As(err, &eopErr) || eopErr.Family != EngineErrorFamilyEOPFile || eopErr.Kind != "malformed_line" {
+		t.Fatalf("expected EOPFileError malformed_line, got %v (%+v)", err, eopErr)
+	}
+	var eopFields struct {
+		Line   uint64 `json:"line"`
+		Reason string `json:"reason"`
+	}
+	if err := eopErr.UnmarshalFields(&eopFields); err != nil || eopFields.Line != 1 || eopFields.Reason == "" {
+		t.Fatalf("unexpected EOPFileError fields: %+v err=%v", eopFields, err)
 	}
 
 	// DataEarthOrientationProduct catalog resolution.
