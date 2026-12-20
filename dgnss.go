@@ -48,7 +48,10 @@ func nativeDGNSSObservations(values []DGNSSObservation) []native.DgnssCodeObserv
 }
 
 // DGNSSPseudorangeCorrections computes base-station pseudorange corrections
-// through the native C ABI.
+// through the native C ABI. Duplicate base observations whose satellite tokens
+// resolve to the same satellite (including distinct spellings such as "G05" and
+// "G5") fail with StatusInvalidArgument and EngineErrorFamilyDgnss regardless
+// of input order.
 func DGNSSPseudorangeCorrections(sp3 *SP3, basePosition [3]float64, observations []DGNSSObservation, receiveTimeJ2000S float64) (*DGNSSCorrections, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
@@ -137,6 +140,9 @@ func (a *DGNSSApplied) Dropped(index int) (string, error) {
 
 // SolveDGNSSPosition computes corrections, applies them to rover
 // observations, and solves the corrected rover position through the C ABI.
+// Duplicate base observations whose satellite tokens resolve to the same
+// satellite (including distinct spellings such as "G05" and "G5") fail with
+// StatusInvalidArgument and EngineErrorFamilyDgnss regardless of input order.
 func SolveDGNSSPosition(sp3 *SP3, basePosition [3]float64, base, rover []DGNSSObservation, config SPPConfig) (*DGNSSSolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed

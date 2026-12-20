@@ -256,6 +256,12 @@ func MmapTerrainFromPath(string) (*MmapTerrain, error)  { return nil, unavailabl
 func MmapTerrainFromPathAttested(string, uint64) (*MmapTerrain, error) {
 	return nil, unavailable()
 }
+func MmapTerrainFromDtedTileList([]DtedTileListEntry) (*MmapTerrain, error) {
+	return nil, unavailable()
+}
+func MmapTerrainFromDtedTree(string) (*MmapTerrain, error) {
+	return nil, unavailable()
+}
 func (*MmapTerrain) Close() error                              { return nil }
 func (*MmapTerrain) Checksum64() (uint64, error)               { return 0, unavailable() }
 func (*MmapTerrain) DigestProvenance() (uint32, error)         { return 0, unavailable() }

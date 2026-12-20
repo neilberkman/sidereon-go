@@ -254,3 +254,96 @@ func TestDGNSSCloseReadRace(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func assertDGNSSDuplicateBaseError(t *testing.T, err error) {
+	t.Helper()
+	if err == nil {
+		t.Fatal("expected duplicate base observation error, got nil")
+	}
+	var statusErr *StatusError
+	if !errors.As(err, &statusErr) {
+		t.Fatalf("error = %T (%v), want *StatusError", err, err)
+	}
+	if statusErr.Code != StatusInvalidArgument {
+		t.Fatalf("status = %v, want StatusInvalidArgument", statusErr.Code)
+	}
+	if statusErr.Engine == nil {
+		t.Fatalf("expected structured EngineError on StatusError, got nil (%v)", err)
+	}
+	if statusErr.Engine.Family != EngineErrorFamilyDgnss {
+		t.Fatalf("engine error family = %v, want EngineErrorFamilyDgnss", statusErr.Engine.Family)
+	}
+	if statusErr.Engine.Kind != "invalid_input" {
+		t.Fatalf("engine error kind = %q, want %q", statusErr.Engine.Kind, "invalid_input")
+	}
+	if got := statusErr.Engine.TypedFields["field"]; got.Kind != EngineJSONString || got.String != "base_observations" {
+		t.Fatalf("engine error field = %+v, want string %q", got, "base_observations")
+	}
+	if got := statusErr.Engine.TypedFields["reason"]; got.Kind != EngineJSONString || got.String != "duplicate satellite observation" {
+		t.Fatalf("engine error reason = %+v, want string %q", got, "duplicate satellite observation")
+	}
+}
+
+func TestDGNSSRefusesDuplicateBaseObservations(t *testing.T) {
+	sp3, err := LoadSP3(readPositioningFixture(t, "trimmed.sp3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = sp3.Close() })
+
+	config := usedSPPConfig()
+	baseSolution, err := SolveSPP(sp3, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	validBase := dgnssObservations(config.Observations)
+
+	cases := []struct {
+		name string
+		base []DGNSSObservation
+	}{
+		{
+			name: "identical_tokens",
+			base: append(append([]DGNSSObservation(nil), validBase...), validBase[0]),
+		},
+		{
+			name: "distinct_spellings_G08_G8",
+			base: append(append([]DGNSSObservation(nil), validBase...), DGNSSObservation{SatelliteID: "G8", PseudorangeM: validBase[0].PseudorangeM + 1.0}),
+		},
+		{
+			name: "reversed_spellings_G8_before_G08",
+			base: append([]DGNSSObservation{{SatelliteID: "G8", PseudorangeM: validBase[0].PseudorangeM + 1.0}}, validBase...),
+		},
+		{
+			name: "distinct_spellings_G05_G5",
+			base: []DGNSSObservation{
+				{SatelliteID: "G05", PseudorangeM: 21_000_000.0},
+				validBase[0],
+				{SatelliteID: "G5", PseudorangeM: 21_000_010.0},
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := DGNSSPseudorangeCorrections(sp3, baseSolution.PositionM, tc.base, config.TRxJ2000S); err == nil {
+				t.Fatal("DGNSSPseudorangeCorrections accepted duplicate base observations")
+			} else {
+				assertDGNSSDuplicateBaseError(t, err)
+			}
+
+			if _, err := SolveDGNSSPosition(sp3, baseSolution.PositionM, tc.base, validBase, config); err == nil {
+				t.Fatal("SolveDGNSSPosition accepted duplicate base observations")
+			} else {
+				assertDGNSSDuplicateBaseError(t, err)
+			}
+		})
+	}
+
+	// Verify a subsequent valid call succeeds cleanly after duplicate rejections.
+	corr, err := DGNSSPseudorangeCorrections(sp3, baseSolution.PositionM, validBase, config.TRxJ2000S)
+	if err != nil {
+		t.Fatalf("subsequent valid DGNSSPseudorangeCorrections failed: %v", err)
+	}
+	_ = corr.Close()
+}

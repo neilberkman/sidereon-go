@@ -781,6 +781,30 @@ func MMapTerrainFromPathAttested(path string, checksum64 uint64) (*MMapTerrain, 
 	return mmapTerrain(native.MmapTerrainFromPathAttested(path, checksum64))
 }
 
+// MMapTerrainFromDTEDTileList builds a canonical memory-mappable terrain store
+// from an explicit DTED tile list and opens it directly with DigestVerified
+// provenance without re-hashing the tile payloads.
+func MMapTerrainFromDTEDTileList(entries []DTEDTileListEntry) (*MMapTerrain, error) {
+	if err := checkedEnvironmentAllocation(len(entries), unsafe.Sizeof(native.DtedTileListEntry{})); err != nil {
+		return nil, err
+	}
+	nativeEntries := make([]native.DtedTileListEntry, len(entries))
+	for i, entry := range entries {
+		nativeEntries[i] = native.DtedTileListEntry{
+			TileID: native.TerrainTileID{LatIndex: entry.TileID.LatIndex, LonIndex: entry.TileID.LonIndex},
+			Path:   entry.Path,
+		}
+	}
+	return mmapTerrain(native.MmapTerrainFromDtedTileList(nativeEntries))
+}
+
+// MMapTerrainFromDTEDTree builds a canonical memory-mappable terrain store from
+// a DTED directory tree rooted at root and opens it directly with
+// DigestVerified provenance without re-hashing the tile payloads.
+func MMapTerrainFromDTEDTree(root string) (*MMapTerrain, error) {
+	return mmapTerrain(native.MmapTerrainFromDtedTree(root))
+}
+
 // Close releases the memory-mappable terrain reader and is idempotent.
 func (t *MMapTerrain) Close() error {
 	if t == nil || t.native == nil {

@@ -113,6 +113,48 @@ func MmapTerrainFromPathAttested(path string, checksum64 uint64) (*MmapTerrain, 
 	return mmapTerrainFromPointer(pointer)
 }
 
+func MmapTerrainFromDtedTileList(entries []DtedTileListEntry) (*MmapTerrain, error) {
+	cEntries, paths, err := dtedEntries(entries)
+	if err != nil {
+		return nil, err
+	}
+	defer freePointers(paths)
+	var pointer *C.SidereonMmapTerrain
+	err = callStatusWithTerrainDiagnostics(func() uint32 {
+		var entryPointer *C.SidereonDtedTileListEntry
+		if len(cEntries) != 0 {
+			entryPointer = &cEntries[0]
+		}
+		return uint32(C.sidereon_mmap_terrain_from_dted_tile_list(entryPointer, C.size_t(len(cEntries)), &pointer))
+	}, false, true)
+	if err != nil {
+		if pointer != nil {
+			withCThread(func() { C.sidereon_mmap_terrain_free(pointer) })
+		}
+		return nil, err
+	}
+	return mmapTerrainFromPointer(pointer)
+}
+
+func MmapTerrainFromDtedTree(root string) (*MmapTerrain, error) {
+	input, err := cString(root)
+	if err != nil {
+		return nil, err
+	}
+	defer C.free(unsafe.Pointer(input))
+	var pointer *C.SidereonMmapTerrain
+	err = callStatusWithTerrainDiagnostics(func() uint32 {
+		return uint32(C.sidereon_mmap_terrain_from_dted_tree(input, &pointer))
+	}, false, true)
+	if err != nil {
+		if pointer != nil {
+			withCThread(func() { C.sidereon_mmap_terrain_free(pointer) })
+		}
+		return nil, err
+	}
+	return mmapTerrainFromPointer(pointer)
+}
+
 func (t *MmapTerrain) Close() error {
 	if t == nil || t.handle == nil {
 		return nil

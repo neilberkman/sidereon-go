@@ -112,6 +112,26 @@ func TestUnavailableBuildReturnsUnavailable(t *testing.T) {
 		{"NNLS options", func() error { _, err := DefaultNNLSOptions(); return err }},
 		{"dense QP options", func() error { _, err := DefaultDenseQPOptions(); return err }},
 		{"TRLS solve options", func() error { _, err := DefaultTRLSSolveOptions(); return err }},
+		{"exact pass options", func() error { _, err := DefaultExactPassOptions(); return err }},
+		{"look angle options", func() error { _, err := DefaultLookAngleOptions(); return err }},
+		{"tropo mapping options", func() error { _, err := DefaultTropoMappingOptions(); return err }},
+		{"pass instant to UTC epoch", func() error { _, err := PassInstantToUTCEpoch(ClockEpoch{}); return err }},
+		{"frame TEME to GCRS matrix", func() error { _, err := FrameTEMEToGCRSMatrix(TimeScales{}); return err }},
+		{"TCA TEME to GCRS covariance", func() error {
+			_, err := TCATEMEToGCRSPositionCovariance([3][3]float64{}, JulianDate{})
+			return err
+		}},
+		{"time scales from TT split", func() error { _, err := TimeScalesFromTTSplit(2451545.0, 0.0); return err }},
+		{"ISO 8601 parse options", func() error { _, err := DefaultISO8601ParseOptions(); return err }},
+		{"ISO 8601 parse instant", func() error { _, err := ParseISO8601Instant("2026-01-01T00:00:00Z", UTC, nil); return err }},
+		{"GPS coord seconds", func() error { _, err := NewGPSCoordSeconds(GPST, 0, 0); return err }},
+		{"GPS coord days", func() error { _, err := NewGPSCoordDays(GPST, 0, 0); return err }},
+		{"MJD split", func() error { _, err := NewModifiedJulianDateSplit(TT, 60000.0, 0.0); return err }},
+		{"CCSDS CDS decode options", func() error { _, err := DefaultCCSDSCDSDecodeOptions(); return err }},
+		{"CCSDS CUC decode options", func() error { _, err := DefaultCCSDSCUCDecodeOptions(); return err }},
+		{"media predict options", func() error { _, err := DefaultMediaPredictOptions(); return err }},
+		{"mmap terrain from DTED tile list", func() error { _, err := MMapTerrainFromDTEDTileList(nil); return err }},
+		{"mmap terrain from DTED tree", func() error { _, err := MMapTerrainFromDTEDTree("missing"); return err }},
 	}
 	for _, c := range calls {
 		t.Run(c.family, func(t *testing.T) {
