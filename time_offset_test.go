@@ -679,6 +679,46 @@ func TestTimeZoneOffsetsMatchUTC(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		wantExactPassesH, err := tle.FindExactPasses(station, passStartUTC, passEndUTC, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantExactPasses, err := wantExactPassesH.Values()
+		_ = wantExactPassesH.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantExactPassValues, err := tle.FindExactPassesValues(station, passStartUTC, passEndUTC, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantExactValidityH, err := tle.FindExactPassesWithValidity(station, passStartUTC, passEndUTC, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantExactValidity, err := wantExactValidityH.Values()
+		_ = wantExactValidityH.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantBatchExactH, err := BatchTLEFindExactPasses(pairs, station, passStartUTC, passEndUTC, OpsModeAFSPC, false, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantBatchExact, err := wantBatchExactH.Values(0)
+		_ = wantBatchExactH.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantSCExactH, err := sc.ExactPasses(station, passStartUTC, passEndUTC, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantSCExact, err := wantSCExactH.Values()
+		_ = wantSCExactH.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
 
 		for _, tc := range []struct {
 			name string
@@ -814,6 +854,121 @@ func TestTimeZoneOffsetsMatchUTC(t *testing.T) {
 			_ = scpass.Close()
 			if err != nil || !reflect.DeepEqual(gotSCPass, wantSCPasses) {
 				t.Fatalf("%s SatelliteConstellation.Passes mismatch: err=%v", tc.name, err)
+			}
+			epl, err := tle.FindExactPasses(station, ps, pe, nil)
+			if err != nil {
+				t.Fatalf("%s TLE.FindExactPasses: %v", tc.name, err)
+			}
+			gotExactPasses, err := epl.Values()
+			_ = epl.Close()
+			if err != nil || !reflect.DeepEqual(gotExactPasses, wantExactPasses) {
+				t.Fatalf("%s TLE.FindExactPasses mismatch: err=%v", tc.name, err)
+			}
+			if got, err := tle.FindExactPassesValues(station, ps, pe, nil); err != nil || !reflect.DeepEqual(got, wantExactPassValues) {
+				t.Fatalf("%s TLE.FindExactPassesValues mismatch: err=%v", tc.name, err)
+			}
+			evpl, err := tle.FindExactPassesWithValidity(station, ps, pe, nil)
+			if err != nil {
+				t.Fatalf("%s TLE.FindExactPassesWithValidity: %v", tc.name, err)
+			}
+			gotExactValidity, err := evpl.Values()
+			_ = evpl.Close()
+			if err != nil || !reflect.DeepEqual(gotExactValidity, wantExactValidity) {
+				t.Fatalf("%s TLE.FindExactPassesWithValidity mismatch: err=%v", tc.name, err)
+			}
+			bep, err := BatchTLEFindExactPasses(pairs, station, ps, pe, OpsModeAFSPC, false, nil)
+			if err != nil {
+				t.Fatalf("%s BatchTLEFindExactPasses: %v", tc.name, err)
+			}
+			gotBatchExact, err := bep.Values(0)
+			_ = bep.Close()
+			if err != nil || !reflect.DeepEqual(gotBatchExact, wantBatchExact) {
+				t.Fatalf("%s BatchTLEFindExactPasses mismatch: err=%v", tc.name, err)
+			}
+			scep, err := sc.ExactPasses(station, ps, pe, nil)
+			if err != nil {
+				t.Fatalf("%s SatelliteConstellation.ExactPasses: %v", tc.name, err)
+			}
+			gotSCExact, err := scep.Values()
+			_ = scep.Close()
+			if err != nil || !reflect.DeepEqual(gotSCExact, wantSCExact) {
+				t.Fatalf("%s SatelliteConstellation.ExactPasses mismatch: err=%v", tc.name, err)
+			}
+		}
+	})
+
+	t.Run("iso8601_offsets", func(t *testing.T) {
+		cases := []struct {
+			name          string
+			utcText       string
+			offsetText    string
+			offsetMinutes int16
+		}{
+			{
+				name:          "west_cross_prev_day",
+				utcText:       "2026-08-03T01:30:12.125Z",
+				offsetText:    "2026-08-02T17:30:12.125-08:00",
+				offsetMinutes: -480,
+			},
+			{
+				name:          "east_cross_next_day",
+				utcText:       "2026-08-03T22:30:12.125Z",
+				offsetText:    "2026-08-04T06:30:12.125+08:00",
+				offsetMinutes: +480,
+			},
+			{
+				name:          "half_hour_offset",
+				utcText:       "2026-01-01T00:15:00.5Z",
+				offsetText:    "2026-01-01T05:45:00.5+05:30",
+				offsetMinutes: +330,
+			},
+			{
+				name:          "leap_second_with_offset",
+				utcText:       "2016-12-31T23:59:60.25Z",
+				offsetText:    "2016-12-31T15:59:60.25-08:00",
+				offsetMinutes: -480,
+			},
+		}
+		for _, tc := range cases {
+			wantDT, err := ParseISO8601DateTime(tc.utcText, UTC, nil)
+			if err != nil {
+				t.Fatalf("%s utc ParseISO8601DateTime: %v", tc.name, err)
+			}
+			gotDT, err := ParseISO8601DateTime(tc.offsetText, UTC, nil)
+			if err != nil {
+				t.Fatalf("%s offset ParseISO8601DateTime: %v", tc.name, err)
+			}
+			if !gotDT.HasOffset || gotDT.OffsetMinutes != tc.offsetMinutes {
+				t.Fatalf("%s offset metadata = (%v, %d), want (true, %d)", tc.name, gotDT.HasOffset, gotDT.OffsetMinutes, tc.offsetMinutes)
+			}
+			if gotDT.Instant != wantDT.Instant || gotDT.Year != wantDT.Year || gotDT.Month != wantDT.Month ||
+				gotDT.Day != wantDT.Day || gotDT.Hour != wantDT.Hour || gotDT.Minute != wantDT.Minute ||
+				gotDT.Second != wantDT.Second || gotDT.Attosecond != wantDT.Attosecond {
+				t.Fatalf("%s normalized datetime = %+v, want %+v", tc.name, gotDT, wantDT)
+			}
+
+			wantInst, err := ParseISO8601Instant(tc.utcText, UTC, nil)
+			if err != nil {
+				t.Fatalf("%s utc ParseISO8601Instant: %v", tc.name, err)
+			}
+			gotInst, err := ParseISO8601Instant(tc.offsetText, UTC, nil)
+			if err != nil {
+				t.Fatalf("%s offset ParseISO8601Instant: %v", tc.name, err)
+			}
+			if gotInst != wantInst {
+				t.Fatalf("%s ParseISO8601Instant = %+v, want %+v", tc.name, gotInst, wantInst)
+			}
+
+			wantTS, err := ParseISO8601TimeScales(tc.utcText, UTC, nil)
+			if err != nil {
+				t.Fatalf("%s utc ParseISO8601TimeScales: %v", tc.name, err)
+			}
+			gotTS, err := ParseISO8601TimeScales(tc.offsetText, UTC, nil)
+			if err != nil {
+				t.Fatalf("%s offset ParseISO8601TimeScales: %v", tc.name, err)
+			}
+			if gotTS != wantTS {
+				t.Fatalf("%s ParseISO8601TimeScales = %+v, want %+v", tc.name, gotTS, wantTS)
 			}
 		}
 	})
