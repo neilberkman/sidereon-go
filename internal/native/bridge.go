@@ -67,6 +67,8 @@ type StatusError struct {
 	Geoid           *GeoidError
 	PreciseArtifact *PreciseArtifactError
 	SGP4            *SGP4ErrorInfo
+	HorizonMask     *HorizonMaskError
+	EOPFile         *EOPFileError
 }
 
 func (e *StatusError) Error() string {
@@ -110,6 +112,12 @@ func (e *StatusError) Unwrap() error {
 	}
 	if e.PreciseArtifact != nil {
 		details = append(details, e.PreciseArtifact)
+	}
+	if e.HorizonMask != nil {
+		details = append(details, e.HorizonMask)
+	}
+	if e.EOPFile != nil {
+		details = append(details, e.EOPFile)
 	}
 	return errors.Join(details...)
 }
