@@ -9,6 +9,36 @@ import (
 )
 
 func TestDenseOptimizationFixture(t *testing.T) {
+	checkTRLSInvalidArg := func(label, wantArg string, err error) {
+		t.Helper()
+		if err == nil {
+			t.Fatalf("%s: expected error", label)
+		}
+		var statusErr *StatusError
+		if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument {
+			t.Fatalf("%s: err = %v, want *StatusError{Code: StatusInvalidArgument}", label, err)
+		}
+		if statusErr.Engine == nil {
+			t.Fatalf("%s: statusErr.Engine is nil, want EngineErrorFamilyTrls", label)
+		}
+		var engineErr *EngineError
+		if !errors.As(err, &engineErr) || engineErr.Family != EngineErrorFamilyTrls || engineErr.FamilyName != "trls" || engineErr.Schema != 1 || engineErr.Kind != "invalid_argument" {
+			t.Fatalf("%s: engineErr = %+v, want family=trls schema=1 kind=invalid_argument", label, engineErr)
+		}
+		var fields struct {
+			Argument string `json:"argument"`
+			Reason   string `json:"reason"`
+		}
+		if uErr := engineErr.UnmarshalFields(&fields); uErr != nil || fields.Argument != wantArg || fields.Reason == "" {
+			t.Fatalf("%s: fields = (%+v, %v), want argument=%q non-empty reason", label, fields, uErr, wantArg)
+		}
+		if gotArg := engineErr.TypedFields["argument"]; gotArg.Kind != EngineJSONString || gotArg.String != wantArg {
+			t.Fatalf("%s: TypedFields[argument] = %+v, want %q", label, gotArg, wantArg)
+		}
+		if gotReason := engineErr.TypedFields["reason"]; gotReason.Kind != EngineJSONString || gotReason.String == "" {
+			t.Fatalf("%s: TypedFields[reason] = %+v, want non-empty string", label, gotReason)
+		}
+	}
 	checkInvalidArg := func(label string, err error) {
 		t.Helper()
 		if err == nil {
@@ -100,16 +130,41 @@ func TestDenseOptimizationFixture(t *testing.T) {
 		t.Fatalf("BVLS StartParameters x = (%v, %v)", pwX, err)
 	}
 
-	// Supplying both warm starts or invalid dimensions returns StatusInvalidArgument.
+	// Supplying both warm starts, invalid tolerance, overflows (C-side), and invalid dimensions (Go-side)
+	// all carry structured EngineErrorFamilyTrls invalid_argument details.
 	bothOpts := llsOpts
 	bothOpts.StartParameters = []float64{1, 0}
 	bothOpts.StartActiveMask = []int8{0, -1}
 	_, err = SolveBVLS(linProb, lb, ub, &bothOpts)
-	checkInvalidArg("BVLS both warm starts", err)
+	checkTRLSInvalidArg("BVLS both warm starts", "start", err)
+	negTolOpts := llsOpts
+	negTolOpts.Tolerance = -1.0
+	_, err = SolveBVLS(linProb, lb, ub, &negTolOpts)
+	checkTRLSInvalidArg("BVLS negative tolerance", "tol", err)
 	_, err = SolveBVLS(DenseLinearProblem{Rows: -1, Columns: 2}, lb, ub, nil)
-	checkInvalidArg("BVLS negative rows", err)
+	checkTRLSInvalidArg("BVLS negative rows", "b", err)
+	_, err = SolveBVLS(DenseLinearProblem{Rows: 2, Columns: -1}, nil, nil, nil)
+	checkTRLSInvalidArg("BVLS negative columns", "a", err)
+	_, err = SolveBVLS(DenseLinearProblem{Rows: 3, Columns: 2, A: []float64{1, 2}, B: []float64{1, 2, 3}}, lb, ub, nil)
+	checkTRLSInvalidArg("BVLS short A", "a", err)
+	_, err = SolveBVLS(DenseLinearProblem{Rows: 3, Columns: 0, A: nil, B: []float64{1}}, nil, nil, nil)
+	checkTRLSInvalidArg("BVLS zero columns mismatched B", "b", err)
+	_, err = SolveBVLS(DenseLinearProblem{Rows: 0, Columns: 0}, nil, nil, &LinearLeastSquaresOptions{
+		Tolerance:       llsOpts.Tolerance,
+		StartParameters: []float64{},
+		StartActiveMask: []int8{},
+	})
+	checkTRLSInvalidArg("BVLS zero columns both empty starts", "start", err)
 	_, err = SolveBVLS(linProb, []float64{0}, ub, nil)
-	checkInvalidArg("BVLS short lb", err)
+	checkTRLSInvalidArg("BVLS short lb", "lb", err)
+	_, err = SolveBVLS(linProb, lb, []float64{2}, nil)
+	checkTRLSInvalidArg("BVLS short ub", "ub", err)
+	_, err = SolveBVLS(DenseLinearProblem{Rows: 1 << 32, Columns: 1 << 32}, nil, nil, nil)
+	checkTRLSInvalidArg("BVLS overflowing Rows*Columns", "a", err)
+	_, err = SolveBVLS(DenseLinearProblem{Rows: maxDenseF64SliceLen + 1, Columns: 0}, nil, nil, nil)
+	checkTRLSInvalidArg("BVLS overflowing Rows", "b", err)
+	_, err = SolveBVLS(DenseLinearProblem{Rows: 0, Columns: maxDenseF64SliceLen + 1}, nil, nil, nil)
+	checkTRLSInvalidArg("BVLS overflowing Columns", "a", err)
 
 	// DefaultNNLSOptions and SolveNNLS cold start + StartParameters + StartActiveMask + error paths.
 	nnlsDef, err := DefaultNNLSOptions()
@@ -178,11 +233,23 @@ func TestDenseOptimizationFixture(t *testing.T) {
 		t.Fatalf("NNLS StartActiveMask x = (%v, %v)", amX, err)
 	}
 
-	// NNLS refuses upper-bound active mask (+1) and dual warm starts with StatusInvalidArgument.
+	// NNLS refuses upper-bound active mask (+1), dual warm starts, overflows, and invalid dimensions with structured TRLS details.
 	_, err = SolveNNLS(linProb, &NNLSOptions{StartActiveMask: []int8{1, 0}})
-	checkInvalidArg("NNLS upper-bound mask +1", err)
+	checkTRLSInvalidArg("NNLS upper-bound mask +1", "start", err)
 	_, err = SolveNNLS(linProb, &NNLSOptions{StartParameters: []float64{1, 0}, StartActiveMask: []int8{0, -1}})
-	checkInvalidArg("NNLS both warm starts", err)
+	checkTRLSInvalidArg("NNLS both warm starts", "start", err)
+	_, err = SolveNNLS(linProb, &NNLSOptions{StartParameters: []float64{1}})
+	checkTRLSInvalidArg("NNLS short StartParameters", "start", err)
+	_, err = SolveNNLS(linProb, &NNLSOptions{StartActiveMask: []int8{0}})
+	checkTRLSInvalidArg("NNLS short StartActiveMask", "start", err)
+	_, err = SolveNNLS(DenseLinearProblem{Rows: 2, Columns: 0, B: []float64{1}}, nil)
+	checkTRLSInvalidArg("NNLS zero columns mismatched B", "b", err)
+	_, err = SolveNNLS(DenseLinearProblem{Rows: 1 << 32, Columns: 1 << 32}, nil)
+	checkTRLSInvalidArg("NNLS overflowing Rows*Columns", "a", err)
+	_, err = SolveNNLS(DenseLinearProblem{Rows: maxDenseF64SliceLen + 1, Columns: 0}, nil)
+	checkTRLSInvalidArg("NNLS overflowing Rows", "b", err)
+	_, err = SolveNNLS(DenseLinearProblem{Rows: 0, Columns: maxDenseF64SliceLen + 1}, nil)
+	checkTRLSInvalidArg("NNLS overflowing Columns", "a", err)
 
 	// Dense QP 2-variable and 3-variable (with non-zero lower, upper, and equality multipliers) bit-for-bit.
 	qpOpts, err := DefaultDenseQPOptions()
@@ -328,15 +395,63 @@ func TestDenseOptimizationFixture(t *testing.T) {
 	_, err = SolveDenseQP(DenseQPProblem{
 		Hessian: []float64{2}, Linear: []float64{0}, LowerBounds: []float64{0}, UpperBounds: []float64{1}, Variables: 1,
 	}, &DenseQPOptions{Tolerance: -1.0, MaxSteps: 10})
-	checkInvalidArg("DenseQP negative tolerance", err)
+	checkTRLSInvalidArg("DenseQP negative tolerance", "tolerance", err)
 	_, err = SolveDenseQP(DenseQPProblem{Variables: -1}, nil)
-	checkInvalidArg("DenseQP negative Variables", err)
+	checkTRLSInvalidArg("DenseQP negative Variables", "h", err)
+	_, err = SolveDenseQP(DenseQPProblem{Variables: 0, Equalities: DenseQPConstraintBlock{Rows: -1}}, nil)
+	checkTRLSInvalidArg("DenseQP negative Equalities.Rows", "eq", err)
+	_, err = SolveDenseQP(DenseQPProblem{Variables: 0, Inequalities: DenseQPConstraintBlock{Rows: -1}}, nil)
+	checkTRLSInvalidArg("DenseQP negative Inequalities.Rows", "ineq", err)
 	_, err = SolveDenseQP(DenseQPProblem{Variables: 1 << 32}, nil)
-	checkInvalidArg("DenseQP overflowing Variables*Variables", err)
+	checkTRLSInvalidArg("DenseQP overflowing Variables*Variables (1<<32)", "h", err)
+	_, err = SolveDenseQP(DenseQPProblem{Variables: 1 << 31}, nil)
+	checkTRLSInvalidArg("DenseQP overflowing Variables*Variables (1<<31)", "h", err)
 	_, err = SolveDenseQP(DenseQPProblem{
 		Hessian: []float64{2, 0}, Linear: []float64{0, 0}, LowerBounds: []float64{0, 0}, UpperBounds: []float64{1, 1}, Variables: 2,
 	}, nil)
-	checkInvalidArg("DenseQP short Hessian", err)
+	checkTRLSInvalidArg("DenseQP short Hessian", "h", err)
+	_, err = SolveDenseQP(DenseQPProblem{
+		Hessian: []float64{2, 0, 0, 2}, Linear: []float64{0}, LowerBounds: []float64{0, 0}, UpperBounds: []float64{1, 1}, Variables: 2,
+	}, nil)
+	checkTRLSInvalidArg("DenseQP short Linear", "c", err)
+	_, err = SolveDenseQP(DenseQPProblem{
+		Hessian: []float64{2, 0, 0, 2}, Linear: []float64{0, 0}, LowerBounds: []float64{0}, UpperBounds: []float64{1, 1}, Variables: 2,
+	}, nil)
+	checkTRLSInvalidArg("DenseQP short LowerBounds", "lb", err)
+	_, err = SolveDenseQP(DenseQPProblem{
+		Hessian: []float64{2, 0, 0, 2}, Linear: []float64{0, 0}, LowerBounds: []float64{0, 0}, UpperBounds: []float64{1}, Variables: 2,
+	}, nil)
+	checkTRLSInvalidArg("DenseQP short UpperBounds", "ub", err)
+	_, err = SolveDenseQP(DenseQPProblem{
+		Hessian: []float64{2, 0, 0, 2}, Linear: []float64{0, 0}, LowerBounds: []float64{0, 0}, UpperBounds: []float64{1, 1}, Variables: 2,
+		Equalities: DenseQPConstraintBlock{Rows: maxDenseF64SliceLen/2 + 1},
+	}, nil)
+	checkTRLSInvalidArg("DenseQP overflowing Equalities matrix", "eq", err)
+	_, err = SolveDenseQP(DenseQPProblem{
+		Variables:  0,
+		Equalities: DenseQPConstraintBlock{Rows: maxDenseF64SliceLen + 1},
+	}, nil)
+	checkTRLSInvalidArg("DenseQP overflowing Equalities rows", "eq", err)
+	_, err = SolveDenseQP(DenseQPProblem{
+		Hessian: []float64{2, 0, 0, 2}, Linear: []float64{0, 0}, LowerBounds: []float64{0, 0}, UpperBounds: []float64{1, 1}, Variables: 2,
+		Inequalities: DenseQPConstraintBlock{Rows: maxDenseF64SliceLen/2 + 1},
+	}, nil)
+	checkTRLSInvalidArg("DenseQP overflowing Inequalities matrix", "ineq", err)
+	_, err = SolveDenseQP(DenseQPProblem{
+		Variables:    0,
+		Inequalities: DenseQPConstraintBlock{Rows: maxDenseF64SliceLen + 1},
+	}, nil)
+	checkTRLSInvalidArg("DenseQP overflowing Inequalities rows", "ineq", err)
+	_, err = SolveDenseQP(DenseQPProblem{
+		Hessian: []float64{2, 0, 0, 2}, Linear: []float64{0, 0}, LowerBounds: []float64{0, 0}, UpperBounds: []float64{1, 1}, Variables: 2,
+		Equalities: DenseQPConstraintBlock{Matrix: []float64{1}, RHS: []float64{1}, Rows: 1},
+	}, nil)
+	checkTRLSInvalidArg("DenseQP short Equalities matrix", "eq", err)
+	_, err = SolveDenseQP(DenseQPProblem{
+		Hessian: []float64{2, 0, 0, 2}, Linear: []float64{0, 0}, LowerBounds: []float64{0, 0}, UpperBounds: []float64{1, 1}, Variables: 2,
+		Inequalities: DenseQPConstraintBlock{Matrix: []float64{1}, RHS: []float64{1}, Rows: 1},
+	}, nil)
+	checkTRLSInvalidArg("DenseQP short Inequalities matrix", "ineq", err)
 
 	// TRLS SolveTRLSWithOptions & SolveTRLSDropOneWithOptions bit-for-bit check.
 	trlsOpts, err := DefaultTRLSSolveOptions()

@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -56,6 +57,93 @@ func TestNavigation47Fixture(t *testing.T) {
 		math.Float64bits(b11.FirstDelayM) != math.Float64bits(b13.FirstDelayM) ||
 		math.Float64bits(b11.SecondDelayM) != math.Float64bits(b13.FirstDelayM) {
 		t.Fatalf("BroadcastBeiDouGroupDelays(B1I, B1I) = %+v, want HasIonosphereFreeDelay=false and equal single-carrier delays", b11)
+	}
+
+	// Non-finite or overflowing active BeiDou group delays are refused by C with StatusInvalidArgument.
+	for _, bad := range []float64{math.NaN(), math.Inf(1), math.Inf(-1), 1.0e305, -1.0e305} {
+		d1 := BroadcastGroupDelays{HasBeiDouTGD1: true, BeiDouTGD1: bad}
+		for _, pair := range [][2]BeiDouSPPSignal{
+			{BeiDouSPPSignalB1I, BeiDouSPPSignalB2I},
+			{BeiDouSPPSignalB2I, BeiDouSPPSignalB1I},
+			{BeiDouSPPSignalB1I, BeiDouSPPSignalB3I},
+		} {
+			if _, err := BroadcastBeiDouGroupDelays(d1, pair[0], pair[1]); err == nil {
+				t.Fatalf("BroadcastBeiDouGroupDelays(TGD1=%v, %d, %d): expected error", bad, pair[0], pair[1])
+			} else {
+				var statusErr *StatusError
+				if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument || !strings.Contains(statusErr.Detail, "BeiDou group delay") {
+					t.Fatalf("BroadcastBeiDouGroupDelays(TGD1=%v, %d, %d) err = %v, want StatusInvalidArgument naming BeiDou group delay", bad, pair[0], pair[1], err)
+				}
+			}
+		}
+
+		d2 := BroadcastGroupDelays{HasBeiDouTGD2: true, BeiDouTGD2: bad}
+		for _, pair := range [][2]BeiDouSPPSignal{
+			{BeiDouSPPSignalB1I, BeiDouSPPSignalB2I},
+			{BeiDouSPPSignalB2I, BeiDouSPPSignalB1I},
+			{BeiDouSPPSignalB3I, BeiDouSPPSignalB2I},
+		} {
+			if _, err := BroadcastBeiDouGroupDelays(d2, pair[0], pair[1]); err == nil {
+				t.Fatalf("BroadcastBeiDouGroupDelays(TGD2=%v, %d, %d): expected error", bad, pair[0], pair[1])
+			} else {
+				var statusErr *StatusError
+				if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument || !strings.Contains(statusErr.Detail, "BeiDou group delay") {
+					t.Fatalf("BroadcastBeiDouGroupDelays(TGD2=%v, %d, %d) err = %v, want StatusInvalidArgument naming BeiDou group delay", bad, pair[0], pair[1], err)
+				}
+			}
+		}
+	}
+
+	// Inactive and unselected fields must not be checked.
+	inactiveDelays := BroadcastGroupDelays{
+		HasGPSTGD:          true,
+		GPSTGD:             math.NaN(),
+		HasGalileoBGDE5AE1: true,
+		GalileoBGDE5AE1:    math.Inf(1),
+		HasBeiDouTGD1:      false,
+		BeiDouTGD1:         math.NaN(),
+		HasBeiDouTGD2:      false,
+		BeiDouTGD2:         math.Inf(-1),
+	}
+	if got, err := BroadcastBeiDouGroupDelays(inactiveDelays, BeiDouSPPSignalB1I, BeiDouSPPSignalB2I); err != nil ||
+		math.Float64bits(got.FirstDelayM) != 0 || math.Float64bits(got.SecondDelayM) != 0 || !got.HasIonosphereFreeDelay || math.Float64bits(got.IonosphereFreeDelayM) != 0x8000000000000000 {
+		t.Fatalf("BroadcastBeiDouGroupDelays(inactive) = (%+v, %v)", got, err)
+	}
+	unselectedB2I := BroadcastGroupDelays{
+		HasBeiDouTGD1: true,
+		BeiDouTGD1:    1.2e-8,
+		HasBeiDouTGD2: true,
+		BeiDouTGD2:    math.NaN(),
+	}
+	if got, err := BroadcastBeiDouGroupDelays(unselectedB2I, BeiDouSPPSignalB1I, BeiDouSPPSignalB3I); err != nil ||
+		!got.HasIonosphereFreeDelay ||
+		math.Float64bits(got.FirstDelayM) != math.Float64bits(b13.FirstDelayM) ||
+		math.Float64bits(got.SecondDelayM) != 0 ||
+		math.Float64bits(got.IonosphereFreeDelayM) != math.Float64bits(b13.IonosphereFreeDelayM) {
+		t.Fatalf("BroadcastBeiDouGroupDelays(unselected B2I) = (%+v, %v)", got, err)
+	}
+	unselectedDelays := BroadcastGroupDelays{
+		HasBeiDouTGD1: true,
+		BeiDouTGD1:    math.NaN(),
+		HasBeiDouTGD2: true,
+		BeiDouTGD2:    1.0e305,
+	}
+	if got, err := BroadcastBeiDouGroupDelays(unselectedDelays, BeiDouSPPSignalB3I, BeiDouSPPSignalB1C); err != nil ||
+		math.Float64bits(got.FirstDelayM) != 0 || math.Float64bits(got.SecondDelayM) != 0 || !got.HasIonosphereFreeDelay {
+		t.Fatalf("BroadcastBeiDouGroupDelays(unselected B3I/B1C) = (%+v, %v)", got, err)
+	}
+	// Finite individual delay (5e299 s) whose ionosphere-free combination overflows f64 reports
+	// finite code delays and HasIonosphereFreeDelay == false, matching the engine.
+	largeFinite, err := BroadcastBeiDouGroupDelays(BroadcastGroupDelays{
+		HasBeiDouTGD1: true,
+		BeiDouTGD1:    5.0e299,
+	}, BeiDouSPPSignalB1I, BeiDouSPPSignalB2I)
+	if err != nil {
+		t.Fatalf("BroadcastBeiDouGroupDelays(5e299) err = %v", err)
+	}
+	if math.IsNaN(largeFinite.FirstDelayM) || math.IsInf(largeFinite.FirstDelayM, 0) ||
+		math.Float64bits(largeFinite.SecondDelayM) != 0 || largeFinite.HasIonosphereFreeDelay || math.Float64bits(largeFinite.IonosphereFreeDelayM) != 0 {
+		t.Fatalf("BroadcastBeiDouGroupDelays(5e299) unexpected result: %+v", largeFinite)
 	}
 
 	// ESBC broadcast ephemeris: SetOptions, BeiDouIonosphereFreeCodeAt, TransmissionTimes,
@@ -502,6 +590,136 @@ func TestNavigation47Fixture(t *testing.T) {
 	}
 	if _, err := SolveSPPWithDopplerVelocityV2(sp3, v2, dopplerRows, &DopplerVelocityOptions{EarthRotation: DopplerEarthRotation(99)}); err == nil {
 		t.Fatal("expected invalid DopplerEarthRotation error")
+	}
+
+	// Both V2 Doppler solves refuse non-default active input.Policy via C while leaving inactive subfields unchecked.
+	defaultVal, err := SolutionValidationOptionsInit()
+	if err != nil {
+		t.Fatal(err)
+	}
+	basePolicyV2 := v2
+	basePolicyV2.Policy = SPPSolvePolicy{
+		UseValidationOptions: true,
+		Validation:           defaultVal,
+	}
+
+	badCoarseDop := basePolicyV2
+	badCoarseDop.Policy.CoarseSearchEnabled = true
+	badCoarseDop.Policy.CoarseSearchSeeds = 4
+
+	badGDOPDop := basePolicyV2
+	badGDOPDop.Policy.Validation.HasMaxGDOP = true
+	badGDOPDop.Policy.Validation.MaxGDOP = 25.0
+
+	badPDOPDop := basePolicyV2
+	badPDOPDop.Policy.Validation.HasMaxPDOP = true
+	badPDOPDop.Policy.Validation.MaxPDOP = 20.0
+
+	badMinRadDop := basePolicyV2
+	badMinRadDop.Policy.Validation.MinPlausibleRadiusM = defaultVal.MinPlausibleRadiusM + 10.0
+
+	badMaxRadDop := basePolicyV2
+	badMaxRadDop.Policy.Validation.MaxPlausibleRadiusM = defaultVal.MaxPlausibleRadiusM - 10.0
+
+	badRMSDop := basePolicyV2
+	badRMSDop.Policy.Validation.MaxConvergedResidualRMSM = defaultVal.MaxConvergedResidualRMSM + 1.0
+
+	dopOpts := &DopplerVelocityOptions{EarthRotation: DopplerEarthRotationRTKLIBResdop}
+	for _, tc := range []struct {
+		name       string
+		in         SPPInputsV2
+		wantSubstr string
+	}{
+		{"coarse_search_enabled", badCoarseDop, "policy.coarse_search_enabled"},
+		{"max_gdop", badGDOPDop, "policy.validation"},
+		{"max_pdop", badPDOPDop, "policy.validation"},
+		{"min_plausible_radius_m", badMinRadDop, "policy.validation"},
+		{"max_plausible_radius_m", badMaxRadDop, "policy.validation"},
+		{"max_converged_residual_rms_m", badRMSDop, "policy.validation"},
+	} {
+		if _, err := SolveSPPWithDopplerVelocityV2(sp3, tc.in, dopplerRows, dopOpts); err == nil {
+			t.Fatalf("SolveSPPWithDopplerVelocityV2(%s): expected error", tc.name)
+		} else {
+			var statusErr *StatusError
+			if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument || !strings.Contains(statusErr.Detail, tc.wantSubstr) {
+				t.Fatalf("SolveSPPWithDopplerVelocityV2(%s) err = %v, want StatusInvalidArgument containing %q", tc.name, err, tc.wantSubstr)
+			}
+		}
+		if _, err := SolveBroadcastWithDopplerVelocityV2(nav, tc.in, dopplerRows, dopOpts); err == nil {
+			t.Fatalf("SolveBroadcastWithDopplerVelocityV2(%s): expected error", tc.name)
+		} else {
+			var statusErr *StatusError
+			if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument || !strings.Contains(statusErr.Detail, tc.wantSubstr) {
+				t.Fatalf("SolveBroadcastWithDopplerVelocityV2(%s) err = %v, want StatusInvalidArgument containing %q", tc.name, err, tc.wantSubstr)
+			}
+		}
+	}
+
+	// Inactive policy subfields are ignored by both V2 Doppler solves and reproduce exact reference bits.
+	inactiveValDop := basePolicyV2
+	inactiveValDop.Policy.UseValidationOptions = false
+	inactiveValDop.Policy.CoarseSearchSeeds = 16
+	inactiveValDop.Policy.Validation.HasMaxGDOP = true
+	inactiveValDop.Policy.Validation.MaxGDOP = math.NaN()
+	inactiveValDop.Policy.Validation.HasMaxPDOP = true
+	inactiveValDop.Policy.Validation.MaxPDOP = math.Inf(1)
+	inactiveValDop.Policy.Validation.MinPlausibleRadiusM = math.NaN()
+	inactiveValDop.Policy.Validation.MaxPlausibleRadiusM = math.Inf(1)
+	inactiveValDop.Policy.Validation.MaxConvergedResidualRMSM = math.NaN()
+
+	inactiveSubfieldsDop := basePolicyV2
+	inactiveSubfieldsDop.Policy.CoarseSearchSeeds = 16
+	inactiveSubfieldsDop.Policy.Validation.MaxGDOP = math.NaN()
+	inactiveSubfieldsDop.Policy.Validation.MaxPDOP = math.Inf(1)
+
+	for _, tc := range []struct {
+		name string
+		in   SPPInputsV2
+	}{
+		{"inactive_validation", inactiveValDop},
+		{"inactive_subfields", inactiveSubfieldsDop},
+	} {
+		gotSP3, err := SolveSPPWithDopplerVelocityV2(sp3, tc.in, dopplerRows, dopOpts)
+		if err != nil || !gotSP3.HasVelocity {
+			t.Fatalf("SolveSPPWithDopplerVelocityV2(%s) = (%+v, %v)", tc.name, gotSP3, err)
+		}
+		for i := 0; i < 3; i++ {
+			if math.Float64bits(gotSP3.Velocity.VelocityMPerS[i]) != math.Float64bits(sp3Resdop.Velocity.VelocityMPerS[i]) {
+				t.Fatalf("SolveSPPWithDopplerVelocityV2(%s) vel[%d] mismatch", tc.name, i)
+			}
+		}
+		gotNav, err := SolveBroadcastWithDopplerVelocityV2(nav, tc.in, dopplerRows, dopOpts)
+		if err != nil || !gotNav.HasVelocity {
+			t.Fatalf("SolveBroadcastWithDopplerVelocityV2(%s) = (%+v, %v)", tc.name, gotNav, err)
+		}
+		for i := 0; i < 3; i++ {
+			if math.Float64bits(gotNav.Velocity.VelocityMPerS[i]) != math.Float64bits(bcResdop.Velocity.VelocityMPerS[i]) {
+				t.Fatalf("SolveBroadcastWithDopplerVelocityV2(%s) vel[%d] mismatch", tc.name, i)
+			}
+		}
+	}
+
+	// V1 Doppler entry points preserve 4.6.0 behavior (refusing only enabled MaxGDOP).
+	if _, err := SolveSPPWithDopplerVelocity(sp3, badPDOPDop, dopplerRows); err != nil {
+		t.Fatalf("SolveSPPWithDopplerVelocity(badPDOP) unexpected error: %v", err)
+	}
+	if _, err := SolveSPPWithDopplerVelocity(sp3, badCoarseDop, dopplerRows); err != nil {
+		t.Fatalf("SolveSPPWithDopplerVelocity(badCoarse) unexpected error: %v", err)
+	}
+	if _, err := SolveSPPWithDopplerVelocity(sp3, badGDOPDop, dopplerRows); err == nil {
+		t.Fatal("SolveSPPWithDopplerVelocity(badGDOP): expected error")
+	}
+	cfgPDOP := v2.Base
+	pdopVal := badPDOPDop.Policy.Validation
+	cfgPDOP.Validation = &pdopVal
+	if _, err := SolveBroadcastWithDopplerVelocity(nav, cfgPDOP, dopplerRows); err != nil {
+		t.Fatalf("SolveBroadcastWithDopplerVelocity(badPDOP) unexpected error: %v", err)
+	}
+	cfgGDOP := v2.Base
+	gdopVal := badGDOPDop.Policy.Validation
+	cfgGDOP.Validation = &gdopVal
+	if _, err := SolveBroadcastWithDopplerVelocity(nav, cfgGDOP, dopplerRows); err == nil {
+		t.Fatal("SolveBroadcastWithDopplerVelocity(badGDOP): expected error")
 	}
 
 	// SBASIonoGrid.SetVarianceModel and SlantVarianceM2WithModel with non-zero T0J2000S.

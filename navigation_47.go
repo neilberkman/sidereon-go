@@ -282,7 +282,7 @@ func nativeDopplerVelocityOptions(options *DopplerVelocityOptions) *native.Doppl
 }
 
 // SolveSPPWithDopplerVelocityV2 solves SPP and Doppler velocity against an SP3 product with an explicit Earth-rotation convention.
-// Passing nil options selects RTKLIB resdop.
+// Passing nil options selects RTKLIB resdop. The solver uses the engine's built-in solve policy and refuses non-default input.Policy settings with StatusInvalidArgument.
 func SolveSPPWithDopplerVelocityV2(sp3 *SP3, input SPPInputsV2, rows []SPPDopplerObservation, options *DopplerVelocityOptions) (SPPDopplerSolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return SPPDopplerSolution{}, ErrClosed
@@ -308,7 +308,7 @@ func SolveSPPWithDopplerVelocityV2(sp3 *SP3, input SPPInputsV2, rows []SPPDopple
 }
 
 // SolveBroadcastWithDopplerVelocityV2 solves SPP and Doppler velocity against a broadcast ephemeris with an explicit Earth-rotation convention.
-// Passing nil options selects RTKLIB resdop.
+// Passing nil options selects RTKLIB resdop. The solver uses the engine's built-in solve policy and refuses non-default input.Policy settings with StatusInvalidArgument.
 func SolveBroadcastWithDopplerVelocityV2(broadcast *BroadcastEphemeris, input SPPInputsV2, rows []SPPDopplerObservation, options *DopplerVelocityOptions) (SPPDopplerSolution, error) {
 	if broadcast == nil || broadcast.handle == nil {
 		return SPPDopplerSolution{}, ErrClosed
