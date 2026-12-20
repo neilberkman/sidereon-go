@@ -35,6 +35,7 @@ type IonexInstantSlantRequest struct {
 	LatDeg, LonDeg, AzimuthDeg, ElevationDeg float64
 	Epoch                                    NativeClockEpoch
 	FrequencyHz                              float64
+	ReceiverHeightM                          *float64
 }
 type IonexInstantSlantRow struct {
 	IsOK        bool
@@ -157,7 +158,21 @@ func (i *Ionex) SlantDelayResultsAtInstants(values []IonexInstantSlantRequest, p
 				}
 				defer C.free(outMem)
 			}
-			status := C.sidereon_ionex_slant_delay_results_at_instants((*C.SidereonIonex)(p), ptr, C.size_t(len(values)), ionexPolicyToC(policy), (*C.SidereonIonexInstantSlantRowResult)(outMem))
+			heightMem, heightPtr, hasHeights, err := allocateIonexReceiverHeights(len(values), func(index int) *float64 {
+				return values[index].ReceiverHeightM
+			})
+			if err != nil {
+				return err
+			}
+			if heightMem != nil {
+				defer C.free(heightMem)
+			}
+			var status C.enum_SidereonStatus
+			if hasHeights {
+				status = C.sidereon_ionex_slant_delay_results_at_instants_v2((*C.SidereonIonex)(p), ptr, C.size_t(len(values)), heightPtr, ionexPolicyToC(policy), (*C.SidereonIonexInstantSlantRowResult)(outMem))
+			} else {
+				status = C.sidereon_ionex_slant_delay_results_at_instants((*C.SidereonIonex)(p), ptr, C.size_t(len(values)), ionexPolicyToC(policy), (*C.SidereonIonexInstantSlantRowResult)(outMem))
+			}
 			if err := statusErrorLocked(uint32(status)); err != nil {
 				return err
 			}
@@ -187,7 +202,21 @@ func (i *Ionex) SlantDelayResultsAtInstantsOwned(values []IonexInstantSlantReque
 			if requests != nil {
 				defer C.free(requests)
 			}
-			status := C.sidereon_ionex_slant_delay_results_at_instants_owned((*C.SidereonIonex)(p), ptr, C.size_t(len(values)), ionexPolicyToC(policy), &list)
+			heightMem, heightPtr, hasHeights, err := allocateIonexReceiverHeights(len(values), func(index int) *float64 {
+				return values[index].ReceiverHeightM
+			})
+			if err != nil {
+				return err
+			}
+			if heightMem != nil {
+				defer C.free(heightMem)
+			}
+			var status C.enum_SidereonStatus
+			if hasHeights {
+				status = C.sidereon_ionex_slant_delay_results_at_instants_owned_v2((*C.SidereonIonex)(p), ptr, C.size_t(len(values)), heightPtr, ionexPolicyToC(policy), &list)
+			} else {
+				status = C.sidereon_ionex_slant_delay_results_at_instants_owned((*C.SidereonIonex)(p), ptr, C.size_t(len(values)), ionexPolicyToC(policy), &list)
+			}
 			if err := statusErrorLocked(uint32(status)); err != nil {
 				return err
 			}
