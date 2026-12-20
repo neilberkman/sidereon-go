@@ -41,6 +41,25 @@ class ProductSourceTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, name):
                     verify_sources(wrong, dependency)
 
+    def test_pinned_git_revision(self):
+        from products import verify_sources
+
+        rev = "3a77edb9d44e4647e548e8359b1be1dd735d369d"
+        git_url = "https://github.com/neilberkman/sidereon"
+        dependency = {"git": git_url, "rev": rev}
+        source = f"git+{git_url}?rev={rev}#{rev}"
+        packages = [
+            {"name": "sidereon", "source": source, "version": "4.6.0"},
+            {"name": "sidereon-core", "source": source, "version": "4.6.0"},
+            {"name": "trust-region-least-squares", "source": source, "version": "0.13.1"},
+        ]
+        self.assertEqual(verify_sources(packages, dependency), "4.6.0")
+        for name in ("sidereon", "sidereon-core", "trust-region-least-squares"):
+            with self.subTest(name=name):
+                wrong = [dict(p, source="git+https://example.org/other") if p["name"] == name else p for p in packages]
+                with self.assertRaisesRegex(ValueError, name):
+                    verify_sources(wrong, dependency)
+
     def test_wrong_c_revision(self):
         from products import archive_native_source
 

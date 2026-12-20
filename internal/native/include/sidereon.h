@@ -136,6 +136,32 @@
 #define SIDEREON_BROADCAST_FIT_OPTIONS_ABI_VERSION 1
 
 /**
+ * Modified Julian Date of the `1950-01-01` agency epoch cited in CCSDS
+ * 301.0-B-4 Annex B3.2 (`33282`).
+ */
+#define SIDEREON_CCSDS_AGENCY_1950_EPOCH_MJD 33282
+
+/**
+ * ABI version for `SidereonCcsdsCdsDecodeOptionsV1`.
+ */
+#define SIDEREON_CCSDS_CDS_DECODE_OPTIONS_V1_ABI 1
+
+/**
+ * ABI version for `SidereonCcsdsCucDecodeOptionsV1`.
+ */
+#define SIDEREON_CCSDS_CUC_DECODE_OPTIONS_V1_ABI 1
+
+/**
+ * Julian Date of the CCSDS standard Level 1 epoch (`1958-01-01`, `2436204.5`).
+ */
+#define SIDEREON_CCSDS_EPOCH_JD 2436204.5
+
+/**
+ * Modified Julian Date of the CCSDS standard Level 1 epoch (`1958-01-01`, `36204`).
+ */
+#define SIDEREON_CCSDS_EPOCH_MJD 36204
+
+/**
  * ABI version for `SidereonClockJumpOptions`.
  */
 #define SIDEREON_CLOCK_JUMP_OPTIONS_ABI_VERSION 1
@@ -175,6 +201,11 @@
 #define SIDEREON_EXACT_CACHE_SINGLE_FLIGHT_OPTIONS_ABI_VERSION 1
 
 /**
+ * ABI version for `SidereonExactPassOptionsV1`.
+ */
+#define SIDEREON_EXACT_PASS_OPTIONS_V1_ABI 1
+
+/**
  * ABI version for `SidereonGapFitOptions`.
  */
 #define SIDEREON_GAP_FIT_OPTIONS_ABI_VERSION 1
@@ -189,6 +220,21 @@
  * semicircles per second (IS-GPS-200 Table 30-I).
  */
 #define SIDEREON_GPS_CNAV_OMEGA_DOT_REF_SEMICIRCLES_S -2.6e-9
+
+/**
+ * Julian Date of the GPS epoch (`1980-01-06T00:00:00`, `2444244.5`).
+ */
+#define SIDEREON_GPS_EPOCH_JD 2444244.5
+
+/**
+ * Integer Julian Day Number of the GPS epoch calendar day (`2444245`).
+ */
+#define SIDEREON_GPS_EPOCH_JDN 2444245
+
+/**
+ * Modified Julian Date of the GPS epoch (`1980-01-06T00:00:00`, `44244`).
+ */
+#define SIDEREON_GPS_EPOCH_MJD 44244
 
 /**
  * HAS clock delta satellite shall-not-be-used sentinel (+4095).
@@ -221,11 +267,43 @@
 #define SIDEREON_HAS_PHASE_BIAS_INVALID -1024
 
 /**
+ * ABI version for `SidereonIso8601FormatOptionsV1`.
+ */
+#define SIDEREON_ISO8601_FORMAT_OPTIONS_V1_ABI 1
+
+/**
+ * Fractional-second digits guaranteed to survive round-trip across a full
+ * 86,400-second day in a split Julian date (`11`).
+ */
+#define SIDEREON_ISO8601_GUARANTEED_FRACTIONAL_DIGITS 11
+
+/**
+ * Fractional-second digits guaranteed to survive round-trip inside a UTC or
+ * GLONASST `:60` leap second (`14`).
+ */
+#define SIDEREON_ISO8601_LEAP_SECOND_GUARANTEED_FRACTIONAL_DIGITS 14
+
+/**
+ * Maximum fixed fractional digit width accepted by ISO 8601 formatting (`18`).
+ */
+#define SIDEREON_ISO8601_MAX_FIXED_FRACTIONAL_DIGITS 18
+
+/**
+ * ABI version for `SidereonIso8601ParseOptionsV1`.
+ */
+#define SIDEREON_ISO8601_PARSE_OPTIONS_V1_ABI 1
+
+/**
  * Bit length of a single LNAV subframe (IS-GPS-200 Section 20.3.2). Each encode
  * output buffer and each decode input must hold exactly this many bytes (one
  * 0/1 bit per byte, most significant first).
  */
 #define SIDEREON_LNAV_SUBFRAME_LENGTH 300
+
+/**
+ * ABI version for `SidereonLookAngleOptionsV1`.
+ */
+#define SIDEREON_LOOK_ANGLE_OPTIONS_V1_ABI 1
 
 
 
@@ -233,6 +311,11 @@
  * LAMBDA's largest supported iteration limit.
  */
 #define SIDEREON_MAX_LAMBDA_SEARCH_ITERATIONS 10000000
+
+/**
+ * ABI version for `SidereonMediaPredictOptionsV1`.
+ */
+#define SIDEREON_MEDIA_PREDICT_OPTIONS_V1_ABI 1
 
 /**
  * Number of ocean-loading tidal constituents in a BLQ block (matches
@@ -454,6 +537,11 @@
  * Satellite-yaw singularity threshold, rad.
  */
 #define SIDEREON_TOLERANCE_YAW_SINGULARITY_EPS_RAD 1.0e-12
+
+/**
+ * ABI version for `SidereonTropoMappingOptionsV1`.
+ */
+#define SIDEREON_TROPO_MAPPING_OPTIONS_V1_ABI 1
 
 /**
  * Byte size of an `unknown_variant` field, terminator included.
@@ -2318,6 +2406,14 @@ typedef enum SidereonEngineErrorFamily {
      * Earth orientation or leap-second file parsing or conversion failure.
      */
     SIDEREON_ENGINE_ERROR_FAMILY_EOP_FILE = 104,
+    /**
+     * ISO 8601 or RFC 3339 timestamp parsing or formatting failure.
+     */
+    SIDEREON_ENGINE_ERROR_FAMILY_ISO8601 = 105,
+    /**
+     * CCSDS 301.0-B-4 CDS or CUC binary time code failure.
+     */
+    SIDEREON_ENGINE_ERROR_FAMILY_CCSDS_TIME = 106,
     /**
      * A family introduced by a later library version.
      */
@@ -4690,6 +4786,162 @@ typedef enum SidereonTurnTiming {
      */
     SIDEREON_TURN_TIMING_OREKIT_SINGLE_EPOCH = 1,
 } SidereonTurnTiming;
+
+/**
+ * Troposphere mapping function selector for versioned mapping options.
+ */
+typedef enum SidereonTropoMappingModel {
+    /**
+     * Niell (1996) mapping functions (NMF).
+     */
+    SIDEREON_TROPO_MAPPING_MODEL_NIELL = 0,
+    /**
+     * Vienna Mapping Function 1 (VMF1, Boehm 2006) site-wise form.
+     */
+    SIDEREON_TROPO_MAPPING_MODEL_VMF1 = 1,
+} SidereonTropoMappingModel;
+
+/**
+ * Ionosphere model selector for `SidereonMediaPredictOptionsV1`.
+ */
+typedef enum SidereonObservableIonosphereKind {
+    /**
+     * Disable ionospheric group delay.
+     */
+    SIDEREON_OBSERVABLE_IONOSPHERE_KIND_NONE = 0,
+    /**
+     * Broadcast GPS Klobuchar model (`klobuchar_alpha` / `klobuchar_beta`).
+     */
+    SIDEREON_OBSERVABLE_IONOSPHERE_KIND_BROADCAST_KLOBUCHAR = 1,
+    /**
+     * Broadcast compact Galileo NeQuick-G model (`galileo_nequick_ai0..ai2`).
+     */
+    SIDEREON_OBSERVABLE_IONOSPHERE_KIND_BROADCAST_GALILEO_NEQUICK_G = 2,
+    /**
+     * Parsed IONEX grid evaluated under the engine default slant policy.
+     */
+    SIDEREON_OBSERVABLE_IONOSPHERE_KIND_IONEX = 3,
+    /**
+     * Parsed IONEX grid evaluated under explicit `ionex_policy`.
+     */
+    SIDEREON_OBSERVABLE_IONOSPHERE_KIND_IONEX_WITH_POLICY = 4,
+} SidereonObservableIonosphereKind;
+
+/**
+ * Date layout emitted by ISO 8601 formatting.
+ */
+typedef enum SidereonIso8601DateFormat {
+    /**
+     * Extended calendar date `YYYY-MM-DD`.
+     */
+    SIDEREON_ISO8601_DATE_FORMAT_CALENDAR = 0,
+    /**
+     * Extended ordinal date `YYYY-DDD`.
+     */
+    SIDEREON_ISO8601_DATE_FORMAT_ORDINAL = 1,
+} SidereonIso8601DateFormat;
+
+/**
+ * Date-time separator emitted by ISO 8601 formatting.
+ */
+typedef enum SidereonIso8601Separator {
+    /**
+     * ISO 8601 `'T'` separator.
+     */
+    SIDEREON_ISO8601_SEPARATOR_T = 0,
+    /**
+     * RFC 3339 ASCII space `' '` separator.
+     */
+    SIDEREON_ISO8601_SEPARATOR_SPACE = 1,
+} SidereonIso8601Separator;
+
+/**
+ * Fractional-second precision policy for ISO 8601 formatting.
+ */
+typedef enum SidereonIso8601PrecisionMode {
+    /**
+     * Fixed number of fractional digits (`0..=18`), using `fractional_digits`.
+     */
+    SIDEREON_ISO8601_PRECISION_MODE_FIXED = 0,
+    /**
+     * Shortest decimal representation that parses back to exact split bits.
+     */
+    SIDEREON_ISO8601_PRECISION_MODE_FULL = 1,
+} SidereonIso8601PrecisionMode;
+
+/**
+ * UTC suffix policy for ISO 8601 formatting. Non-UTC scales never receive a suffix.
+ */
+typedef enum SidereonIso8601UtcSuffix {
+    /**
+     * Append `'Z'` for `TimeScale::Utc` only.
+     */
+    SIDEREON_ISO8601_UTC_SUFFIX_AUTO = 0,
+    /**
+     * Omit `'Z'` even for `TimeScale::Utc`.
+     */
+    SIDEREON_ISO8601_UTC_SUFFIX_NONE = 1,
+} SidereonIso8601UtcSuffix;
+
+/**
+ * Reference epoch kind for a CCSDS Day Segmented (CDS) time code.
+ */
+typedef enum SidereonCcsdsCdsEpochKind {
+    /**
+     * Level 1 standard epoch `1958-01-01T00:00:00 UTC` (MJD 36204).
+     */
+    SIDEREON_CCSDS_CDS_EPOCH_KIND_STANDARD1958 = 0,
+    /**
+     * Level 2 agency-defined epoch at `00:00:00 UTC` of `agency_mjd`.
+     */
+    SIDEREON_CCSDS_CDS_EPOCH_KIND_AGENCY = 1,
+} SidereonCcsdsCdsEpochKind;
+
+/**
+ * Day-counter width in a CCSDS CDS T-field.
+ */
+typedef enum SidereonCcsdsCdsDayWidth {
+    /**
+     * 16-bit unsigned big-endian day counter (`0..=65535`).
+     */
+    SIDEREON_CCSDS_CDS_DAY_WIDTH_BITS16 = 0,
+    /**
+     * 24-bit unsigned big-endian day counter (`0..=16777215`).
+     */
+    SIDEREON_CCSDS_CDS_DAY_WIDTH_BITS24 = 1,
+} SidereonCcsdsCdsDayWidth;
+
+/**
+ * Sub-millisecond resolution selector for CCSDS CDS time codes.
+ */
+typedef enum SidereonCcsdsCdsSubmillisResolution {
+    /**
+     * No sub-millisecond segment (millisecond resolution).
+     */
+    SIDEREON_CCSDS_CDS_SUBMILLIS_RESOLUTION_NONE = 0,
+    /**
+     * 16-bit microsecond-of-millisecond segment (`0..=999`).
+     */
+    SIDEREON_CCSDS_CDS_SUBMILLIS_RESOLUTION_MICROSECONDS = 1,
+    /**
+     * 32-bit picosecond-of-millisecond segment (`0..=999999999`).
+     */
+    SIDEREON_CCSDS_CDS_SUBMILLIS_RESOLUTION_PICOSECONDS = 2,
+} SidereonCcsdsCdsSubmillisResolution;
+
+/**
+ * Reference epoch kind for a CCSDS Unsegmented (CUC) time code.
+ */
+typedef enum SidereonCcsdsCucEpochKind {
+    /**
+     * Level 1 standard epoch `1958-01-01T00:00:00 TAI` (MJD 36204).
+     */
+    SIDEREON_CCSDS_CUC_EPOCH_KIND_STANDARD1958_TAI = 0,
+    /**
+     * Level 2 agency-defined epoch in a continuous time scale at `agency_epoch_mjd`.
+     */
+    SIDEREON_CCSDS_CUC_EPOCH_KIND_AGENCY = 1,
+} SidereonCcsdsCucEpochKind;
 
 /**
  * Station coordinates accepted by the terrain horizon calculator.
@@ -9365,6 +9617,13 @@ typedef struct SidereonExactEpoch SidereonExactEpoch;
 typedef struct SidereonExactEpochQuery SidereonExactEpochQuery;
 
 /**
+ * Full-precision satellite pass list. Opaque to C. Create with
+ * `sidereon_tle_find_exact_passes` or `sidereon_tle_find_exact_passes_with_validity`
+ * and release with `sidereon_exact_pass_list_free`.
+ */
+typedef struct SidereonExactPassList SidereonExactPassList;
+
+/**
  * Validated, source-independent requirements for one exact SP3 product.
  *
  * Create with `sidereon_sp3_exact_request_new` or
@@ -9584,11 +9843,12 @@ typedef struct SidereonLookAngles SidereonLookAngles;
 
 /**
  * Memory-mappable terrain reader backed by terrain store bytes. Create with
- * sidereon_mmap_terrain_from_bytes, sidereon_mmap_terrain_from_vec, or
- * sidereon_mmap_terrain_from_path. A trusted caller can defer payload hashing
- * with sidereon_mmap_terrain_from_path_attested. Release the handle with
- * sidereon_mmap_terrain_free. Terrain lookups use longitude, latitude degrees
- * and return orthometric height.
+ * sidereon_mmap_terrain_from_bytes, sidereon_mmap_terrain_from_vec,
+ * sidereon_mmap_terrain_from_path, sidereon_mmap_terrain_from_dted_tile_list,
+ * or sidereon_mmap_terrain_from_dted_tree. A trusted caller can defer payload
+ * hashing with sidereon_mmap_terrain_from_path_attested. Release the handle
+ * with sidereon_mmap_terrain_free. Terrain lookups use longitude, latitude
+ * degrees and return orthometric height.
  */
 typedef struct SidereonMmapTerrain SidereonMmapTerrain;
 
@@ -10110,6 +10370,14 @@ typedef struct SidereonRtklibSppSolution SidereonRtklibSppSolution;
 typedef struct SidereonSatelliteConstellation SidereonSatelliteConstellation;
 
 /**
+ * Flattened full-precision satellite passes over a fleet, each tagged with
+ * the fleet-order `satellite_index` it belongs to. Opaque to C. Create with
+ * `sidereon_satellite_constellation_exact_passes` and release with
+ * `sidereon_satellite_constellation_exact_passes_free`.
+ */
+typedef struct SidereonSatelliteConstellationExactPasses SidereonSatelliteConstellationExactPasses;
+
+/**
  * Per-satellite sub-satellite (ground-track) arcs over a fleet. Opaque to C.
  * Create with sidereon_satellite_constellation_ground_tracks and release with
  * sidereon_satellite_constellation_ground_tracks_free. Element i is satellite
@@ -10427,6 +10695,13 @@ typedef struct SidereonTecSamplesResult SidereonTecSamplesResult;
  * sidereon_tle_load and release with sidereon_tle_free.
  */
 typedef struct SidereonTle SidereonTle;
+
+/**
+ * Batched full-precision satellite pass result. Opaque to C. Create with
+ * `sidereon_tle_batch_find_exact_passes` and release with
+ * `sidereon_tle_batch_exact_passes_free`.
+ */
+typedef struct SidereonTleBatchExactPasses SidereonTleBatchExactPasses;
 
 /**
  * Batched sub-satellite (ground-track) geodetic result. Opaque to C. Create with
@@ -12913,6 +13188,123 @@ typedef struct SidereonPredictRequest {
 } SidereonPredictRequest;
 
 /**
+ * Versioned options for media-corrected batch observable prediction.
+ * Initialize with `sidereon_media_predict_options_v1_init`.
+ *
+ * Fields belonging to an inactive troposphere or ionosphere mode are not read
+ * or validated.
+ */
+typedef struct SidereonMediaPredictOptionsV1 {
+    /**
+     * ABI version; must be `SIDEREON_MEDIA_PREDICT_OPTIONS_V1_ABI` (1).
+     */
+    uint32_t abi_version;
+    /**
+     * Geometry, light-time, Sagnac, and carrier prediction options.
+     */
+    struct SidereonObservablesOptions prediction;
+    /**
+     * Enable Saastamoinen slant troposphere correction.
+     */
+    bool troposphere_enabled;
+    /**
+     * Surface meteorology; read only when `troposphere_enabled` is true.
+     */
+    struct SidereonMet met;
+    /**
+     * `SidereonTropoMappingModel` code; read only when `troposphere_enabled` is true.
+     */
+    uint32_t tropo_mapping_model;
+    /**
+     * Site-wise VMF1 hydrostatic `a` coefficient; read only when
+     * `troposphere_enabled` is true and `tropo_mapping_model == Vmf1`.
+     */
+    double tropo_vmf1_ah;
+    /**
+     * Site-wise VMF1 wet `a` coefficient; read only when
+     * `troposphere_enabled` is true and `tropo_mapping_model == Vmf1`.
+     */
+    double tropo_vmf1_aw;
+    /**
+     * `SidereonObservableIonosphereKind` code.
+     */
+    uint32_t ionosphere_kind;
+    /**
+     * GPS Klobuchar alpha coefficients `a0..a3`; read only when
+     * `ionosphere_kind == BroadcastKlobuchar`.
+     */
+    double klobuchar_alpha[4];
+    /**
+     * GPS Klobuchar beta coefficients `b0..b3`; read only when
+     * `ionosphere_kind == BroadcastKlobuchar`.
+     */
+    double klobuchar_beta[4];
+    /**
+     * Galileo NeQuick-G `ai0` coefficient; read only when
+     * `ionosphere_kind == BroadcastGalileoNequickG`.
+     */
+    double galileo_nequick_ai0;
+    /**
+     * Galileo NeQuick-G `ai1` coefficient; read only when
+     * `ionosphere_kind == BroadcastGalileoNequickG`.
+     */
+    double galileo_nequick_ai1;
+    /**
+     * Galileo NeQuick-G `ai2` coefficient; read only when
+     * `ionosphere_kind == BroadcastGalileoNequickG`.
+     */
+    double galileo_nequick_ai2;
+    /**
+     * Live `SidereonIonex` handle; read only when `ionosphere_kind` is
+     * `Ionex` or `IonexWithPolicy`.
+     */
+    const struct SidereonIonex *ionex;
+    /**
+     * Coverage, missing-node, and mapping policy; read only when
+     * `ionosphere_kind == IonexWithPolicy`.
+     */
+    struct SidereonIonexSlantPolicy ionex_policy;
+} SidereonMediaPredictOptionsV1;
+
+/**
+ * Media delays applied to a predicted tracking observable, mirroring
+ * `sidereon_core::observables::AppliedMediaCorrections`.
+ */
+typedef struct SidereonAppliedMediaCorrections {
+    /**
+     * Slant tropospheric delay in meters.
+     */
+    double troposphere_m;
+    /**
+     * Ionospheric group delay in meters on the requested carrier.
+     */
+    double ionosphere_m;
+    /**
+     * Sum of troposphere and ionosphere delays in meters.
+     */
+    double total_m;
+} SidereonAppliedMediaCorrections;
+
+/**
+ * Predicted observables together with a media-corrected range, mirroring
+ * `sidereon_core::observables::MediaPredictedObservables`.
+ */
+typedef struct SidereonMediaPredictedObservables {
+    /**
+     * Geometry, range-rate, Doppler, clock, and sky position prediction.
+     */
+    struct SidereonPredictedObservables prediction;
+    /**
+     * Range after adding the selected media delays, meters.
+     */
+    double range_m;
+    /**
+     * Media delays applied to `range_m`.
+     */
+    struct SidereonAppliedMediaCorrections media;
+} SidereonMediaPredictedObservables;
+
+/**
  * Full precision, scale-tagged clock epoch. For `JulianDate`, the nanosecond
  * pair is zero; for `Nanos`, the Julian fields are zero. The signed 128-bit
  * value is transported losslessly as two's-complement high/low words. Where a
@@ -13780,6 +14172,200 @@ typedef struct SidereonRtkRinexArcOptions {
      */
     bool include_prediction_time;
 } SidereonRtkRinexArcOptions;
+
+/**
+ * Versioned decode options for CCSDS CDS binary time codes.
+ */
+typedef struct SidereonCcsdsCdsDecodeOptionsV1 {
+    /**
+     * ABI version; must be `SIDEREON_CCSDS_CDS_DECODE_OPTIONS_V1_ABI` (1).
+     */
+    uint32_t abi_version;
+    /**
+     * When true, `implicit_p_field` supplies the P-field and the T-field starts at byte 0.
+     */
+    bool has_implicit_p_field;
+    /**
+     * Implicit 1-octet CDS P-field (read only when `has_implicit_p_field` is true).
+     */
+    uint8_t implicit_p_field;
+    /**
+     * When true, `agency_epoch_mjd` supplies the Level 2 agency MJD.
+     */
+    bool has_agency_epoch_mjd;
+    /**
+     * Agency epoch MJD (read only when `has_agency_epoch_mjd` is true).
+     */
+    int32_t agency_epoch_mjd;
+} SidereonCcsdsCdsDecodeOptionsV1;
+
+/**
+ * Reference epoch for a CCSDS CDS timestamp.
+ */
+typedef struct SidereonCcsdsCdsEpoch {
+    /**
+     * `SidereonCcsdsCdsEpochKind` code.
+     */
+    uint32_t kind;
+    /**
+     * Integer MJD of the agency epoch (read only when `kind == Agency`).
+     */
+    int32_t agency_mjd;
+} SidereonCcsdsCdsEpoch;
+
+/**
+ * CCSDS 301.0-B-4 Day Segmented (CDS) UTC timestamp, mirroring `CcsdsCdsTime`.
+ */
+typedef struct SidereonCcsdsCdsTime {
+    /**
+     * Reference epoch (`Standard1958` or `Agency`).
+     */
+    struct SidereonCcsdsCdsEpoch epoch;
+    /**
+     * `SidereonCcsdsCdsDayWidth` code.
+     */
+    uint32_t day_width;
+    /**
+     * Whole UTC days elapsed since `epoch`.
+     */
+    uint32_t days;
+    /**
+     * Milliseconds elapsed within the UTC day (`0..=86399999`, or up to `86400999` on a leap-second day).
+     */
+    uint32_t millis_of_day;
+    /**
+     * `SidereonCcsdsCdsSubmillisResolution` code.
+     */
+    uint32_t submillis_resolution;
+    /**
+     * Microseconds within the millisecond (`0..=999`, read only when `submillis_resolution == Microseconds`).
+     */
+    uint16_t microseconds;
+    /**
+     * Picoseconds within the millisecond (`0..=999999999`, read only when `submillis_resolution == Picoseconds`).
+     */
+    uint32_t picoseconds;
+} SidereonCcsdsCdsTime;
+
+/**
+ * Decoded 1-octet P-field for CCSDS Day Segmented (CDS) time.
+ */
+typedef struct SidereonCcsdsCdsPField {
+    /**
+     * False for Level 1 1958 epoch; true for Level 2 agency epoch.
+     */
+    bool agency_epoch;
+    /**
+     * `SidereonCcsdsCdsDayWidth` code.
+     */
+    uint32_t day_width;
+    /**
+     * `SidereonCcsdsCdsSubmillisResolution` code.
+     */
+    uint32_t submillis_resolution;
+} SidereonCcsdsCdsPField;
+
+/**
+ * Decoded 1- or 2-octet P-field for CCSDS Unsegmented (CUC) time.
+ */
+typedef struct SidereonCcsdsCucPField {
+    /**
+     * False for Level 1 1958 TAI (`001`); true for Level 2 agency (`010`).
+     */
+    bool agency_epoch;
+    /**
+     * Number of coarse whole-second octets (`1..=7`).
+     */
+    uint8_t coarse_octets;
+    /**
+     * Number of fine fractional-second octets (`0..=10`).
+     */
+    uint8_t fine_octets;
+    /**
+     * Mission-reserved bits 6-7 of the optional second P-field octet (`0..=3`).
+     */
+    uint8_t agency_reserved_bits;
+} SidereonCcsdsCucPField;
+
+/**
+ * Versioned decode options for CCSDS CUC binary time codes.
+ */
+typedef struct SidereonCcsdsCucDecodeOptionsV1 {
+    /**
+     * ABI version; must be `SIDEREON_CCSDS_CUC_DECODE_OPTIONS_V1_ABI` (1).
+     */
+    uint32_t abi_version;
+    /**
+     * When true, `implicit_p_field` supplies the P-field and the T-field starts at byte 0.
+     */
+    bool has_implicit_p_field;
+    /**
+     * Implicit CUC P-field (read only when `has_implicit_p_field` is true).
+     */
+    struct SidereonCcsdsCucPField implicit_p_field;
+    /**
+     * When true, `agency_scale` and `agency_epoch_mjd` supply the Level 2 agency epoch.
+     */
+    bool has_agency_epoch;
+    /**
+     * Continuous `SidereonTimeScale` (read only when `has_agency_epoch` is true).
+     */
+    uint32_t agency_scale;
+    /**
+     * Integer MJD of the agency epoch (read only when `has_agency_epoch` is true).
+     */
+    int32_t agency_epoch_mjd;
+} SidereonCcsdsCucDecodeOptionsV1;
+
+/**
+ * Reference epoch and continuous scale for a CCSDS CUC timestamp.
+ */
+typedef struct SidereonCcsdsCucEpoch {
+    /**
+     * `SidereonCcsdsCucEpochKind` code.
+     */
+    uint32_t kind;
+    /**
+     * Continuous `SidereonTimeScale` (read only when `kind == Agency`).
+     */
+    uint32_t agency_scale;
+    /**
+     * Integer MJD of the agency epoch (read only when `kind == Agency`).
+     */
+    int32_t agency_epoch_mjd;
+} SidereonCcsdsCucEpoch;
+
+/**
+ * CCSDS 301.0-B-4 Unsegmented (CUC) continuous binary timestamp, mirroring
+ * `CcsdsCucTime`. The unsigned 128-bit `fine_fraction` (up to 10 octets = 80
+ * bits) is carried losslessly in `fine_fraction_high` and `fine_fraction_low`.
+ */
+typedef struct SidereonCcsdsCucTime {
+    /**
+     * Reference epoch and continuous scale.
+     */
+    struct SidereonCcsdsCucEpoch epoch;
+    /**
+     * Number of coarse whole-second octets (`1..=7`).
+     */
+    uint8_t coarse_octets;
+    /**
+     * Number of fine fractional-second octets (`0..=10`).
+     */
+    uint8_t fine_octets;
+    /**
+     * Elapsed whole seconds since `epoch`.
+     */
+    uint64_t coarse_seconds;
+    /**
+     * High 64 bits of unsigned 128-bit binary fractional second (`fine_fraction >> 64`).
+     */
+    uint64_t fine_fraction_high;
+    /**
+     * Low 64 bits of unsigned 128-bit binary fractional second (`fine_fraction & u64::MAX`).
+     */
+    uint64_t fine_fraction_low;
+} SidereonCcsdsCucTime;
 
 /**
  * Detached numeric result of bridging an OMM into SGP4 elements.
@@ -16739,6 +17325,85 @@ typedef struct SidereonExactCacheSingleFlightOptions {
 } SidereonExactCacheSingleFlightOptions;
 
 /**
+ * One pass over a ground station.
+ */
+typedef struct SidereonSatellitePass {
+    /**
+     * Acquisition of signal, UTC unix microseconds.
+     */
+    int64_t aos_unix_us;
+    /**
+     * Loss of signal, UTC unix microseconds.
+     */
+    int64_t los_unix_us;
+    /**
+     * Culmination time, UTC unix microseconds.
+     */
+    int64_t culmination_unix_us;
+    /**
+     * Elevation at culmination in degrees.
+     */
+    double max_elevation_deg;
+    /**
+     * Pass duration in seconds.
+     */
+    double duration_s;
+} SidereonSatellitePass;
+
+/**
+ * One full-precision pass over a ground station, mirroring
+ * `sidereon_core::astro::passes::ExactSatellitePass`.
+ */
+typedef struct SidereonExactSatellitePass {
+    /**
+     * Acquisition of signal as a scale-tagged full-precision instant.
+     */
+    struct SidereonClockEpoch aos;
+    /**
+     * Loss of signal as a scale-tagged full-precision instant.
+     */
+    struct SidereonClockEpoch los;
+    /**
+     * Culmination time as a scale-tagged full-precision instant.
+     */
+    struct SidereonClockEpoch culmination;
+    /**
+     * Elevation at culmination in degrees.
+     */
+    double max_elevation_deg;
+} SidereonExactSatellitePass;
+
+/**
+ * Versioned full-precision pass-finder options. Initialize with
+ * `sidereon_exact_pass_options_v1_init` before overriding fields.
+ */
+typedef struct SidereonExactPassOptionsV1 {
+    /**
+     * ABI version; must be `SIDEREON_EXACT_PASS_OPTIONS_V1_ABI` (1).
+     */
+    uint32_t abi_version;
+    /**
+     * Elevation mask in degrees.
+     */
+    double elevation_mask_deg;
+    /**
+     * Coarse sampling step in seconds.
+     */
+    double step_seconds;
+    /**
+     * Zero selects the default exact event-finder search. A positive tolerance
+     * selects dense sampling with bisection to this many seconds.
+     */
+    double time_tolerance_s;
+    /**
+     * UT1 validity mode: false selects Strict (refuses instants outside the
+     * UT1 table), true selects Permissive (falls back to long-term UT1 and
+     * reports the departure via `sidereon_exact_pass_list_ut1_degraded`).
+     */
+    bool permissive_ut1;
+} SidereonExactPassOptionsV1;
+
+/**
  * One RAIM per-satellite inverse-variance weight for an FDE solve. Supplied as
  * an array on SidereonFdeOptions when weights_mode is BySatellite. A satellite
  * absent from the array defaults to unit weight, matching the engine RAIM
@@ -17026,9 +17691,13 @@ typedef struct SidereonTcaCandidate {
 
 /**
  * Collision-probability options for a TCA candidate, mirroring
- * sidereon_core::astro::tca::TcaPcOptions. When use_default_covariance is true
- * the fallback per-object position covariances are used and the matrix fields
- * are ignored.
+ * sidereon_core::astro::tca::TcaPcOptions. When `use_default_covariance` is
+ * true the fallback per-object position covariances are used and the matrix
+ * fields are ignored. Caller-supplied `primary_covariance_km2` and
+ * `secondary_covariance_km2` are read in GCRS (km^2), matching the frame into
+ * which `sidereon_tca_collision_probability` rotates the TEME relative state;
+ * rotate TEME position covariances at the TCA epoch with
+ * `sidereon_tca_teme_to_gcrs_position_covariance` first.
  */
 typedef struct SidereonTcaPcOptions {
     /**
@@ -17044,11 +17713,11 @@ typedef struct SidereonTcaPcOptions {
      */
     bool use_default_covariance;
     /**
-     * Primary GCRS position covariance, km^2 (row-major).
+     * Primary GCRS position covariance, km^2 (row-major; not TEME).
      */
     double primary_covariance_km2[3][3];
     /**
-     * Secondary GCRS position covariance, km^2 (row-major).
+     * Secondary GCRS position covariance, km^2 (row-major; not TEME).
      */
     double secondary_covariance_km2[3][3];
 } SidereonTcaPcOptions;
@@ -20160,6 +20829,46 @@ typedef struct SidereonYawTurnSeason {
 } SidereonYawTurnSeason;
 
 /**
+ * Scale-dependent continuous days elapsed since `1980-01-06T00:00:00` in
+ * `scale`, split into whole days and day fraction in `[0, 1)`.
+ * Mirrors `sidereon_core::astro::time::GpsCoordDays`.
+ */
+typedef struct SidereonGpsCoordDays {
+    /**
+     * `SidereonTimeScale` code.
+     */
+    uint32_t scale;
+    /**
+     * Whole days elapsed since `1980-01-06T00:00:00` in `scale`.
+     */
+    int64_t days;
+    /**
+     * Within-day fraction in `[0.0, 1.0)`.
+     */
+    double fraction;
+} SidereonGpsCoordDays;
+
+/**
+ * Scale-dependent continuous seconds elapsed since `1980-01-06T00:00:00` in
+ * `scale`, split into whole seconds and sub-second fraction in `[0, 1)`.
+ * Mirrors `sidereon_core::astro::time::GpsCoordSeconds`.
+ */
+typedef struct SidereonGpsCoordSeconds {
+    /**
+     * `SidereonTimeScale` code.
+     */
+    uint32_t scale;
+    /**
+     * Whole continuous seconds elapsed since `1980-01-06T00:00:00` in `scale`.
+     */
+    int64_t whole_s;
+    /**
+     * Sub-second residual in `[0.0, 1.0)`.
+     */
+    double frac_s;
+} SidereonGpsCoordSeconds;
+
+/**
  * Diagnostic report row for one HAS code-bias record evaluated during ingestion.
  */
 typedef struct SidereonHasCodeBiasIngestionRecord {
@@ -20843,6 +21552,90 @@ typedef struct SidereonInertialNavState {
 } SidereonInertialNavState;
 
 /**
+ * Scale-dependent two-part Modified Julian Date (`MJD = JD - 2400000.5`).
+ * Mirrors `sidereon_core::astro::time::ModifiedJulianDateSplit`.
+ */
+typedef struct SidereonModifiedJulianDateSplit {
+    /**
+     * `SidereonTimeScale` code.
+     */
+    uint32_t scale;
+    /**
+     * Whole Modified Julian Day (`0.0` is `1858-11-17T00:00:00`).
+     */
+    double mjd_whole;
+    /**
+     * Residual day fraction relative to `mjd_whole` in `[-1.0, 1.0]`.
+     */
+    double fraction;
+} SidereonModifiedJulianDateSplit;
+
+/**
+ * Versioned options controlling ISO 8601 / RFC 3339 parsing. Initialize with
+ * `sidereon_iso8601_parse_options_v1_default` or
+ * `sidereon_iso8601_parse_options_v1_rfc3339`.
+ */
+typedef struct SidereonIso8601ParseOptionsV1 {
+    /**
+     * ABI version; must be `SIDEREON_ISO8601_PARSE_OPTIONS_V1_ABI` (1).
+     */
+    uint32_t abi_version;
+    /**
+     * Accept `24:00:00` end-of-day notation.
+     */
+    bool allow_24_hour;
+    /**
+     * Require a UTC designator (`Z`/`z` or `±hh:mm`/`±hhmm`).
+     */
+    bool require_utc_designator;
+    /**
+     * Accept an ASCII space `' '` separator in addition to `'T'`.
+     */
+    bool allow_space_separator;
+    /**
+     * Accept ordinal dates (`YYYY-DDD`).
+     */
+    bool allow_ordinal_date;
+    /**
+     * Accept lowercase `'t'` and `'z'` (RFC 3339).
+     */
+    bool allow_lowercase;
+} SidereonIso8601ParseOptionsV1;
+
+/**
+ * Versioned options controlling ISO 8601 / RFC 3339 formatting. Initialize
+ * with `sidereon_iso8601_format_options_v1_full` or
+ * `sidereon_iso8601_format_options_v1_fixed`. `fractional_digits` is read
+ * only when `precision_mode == SIDEREON_ISO8601_PRECISION_MODE_FIXED`.
+ */
+typedef struct SidereonIso8601FormatOptionsV1 {
+    /**
+     * ABI version; must be `SIDEREON_ISO8601_FORMAT_OPTIONS_V1_ABI` (1).
+     */
+    uint32_t abi_version;
+    /**
+     * `SidereonIso8601DateFormat` code.
+     */
+    uint32_t date_format;
+    /**
+     * `SidereonIso8601Separator` code.
+     */
+    uint32_t separator;
+    /**
+     * `SidereonIso8601PrecisionMode` code.
+     */
+    uint32_t precision_mode;
+    /**
+     * Fixed fractional digit width (`0..=18`); read only when `precision_mode == Fixed`.
+     */
+    uint8_t fractional_digits;
+    /**
+     * `SidereonIso8601UtcSuffix` code.
+     */
+    uint32_t utc_suffix;
+} SidereonIso8601FormatOptionsV1;
+
+/**
  * Whole-grid IONEX vertical-TEC samples for sidereon_ionex_from_tec_grid_samples.
  * Arrays are caller-owned. Value buffers use [map][lat][lon] order.
  * Presence buffers are optional: if NULL, all corresponding values are treated as present.
@@ -21213,6 +22006,22 @@ typedef struct SidereonIonexInstantSlantRowResult {
 } SidereonIonexInstantSlantRowResult;
 
 /**
+ * A continuous epoch with separate integer and fractional seconds for RTKLIB
+ * time arithmetic. Whole seconds are measured from J2000 in the time system
+ * of the source product. Compare fields by value.
+ */
+typedef struct SidereonRtklibEpoch {
+    /**
+     * Whole seconds since J2000.
+     */
+    int64_t whole_j2000_s;
+    /**
+     * Fractional seconds, normally in `[0, 1)` (arithmetic may reach `1.0`).
+     */
+    double fraction_s;
+} SidereonRtklibEpoch;
+
+/**
  * One slant-delay query for batch evaluation.
  */
 typedef struct SidereonIonexSlantRequest {
@@ -21458,6 +22267,69 @@ typedef struct SidereonIonoFreeDropped {
      */
     uint32_t reason;
 } SidereonIonoFreeDropped;
+
+/**
+ * Validated civil date-time parsed from an ISO 8601 / RFC 3339 string,
+ * mirroring `sidereon_core::astro::time::Iso8601DateTime`.
+ */
+typedef struct SidereonIso8601DateTime {
+    /**
+     * Explicit `SidereonTimeScale` supplied by the caller.
+     */
+    uint32_t scale;
+    /**
+     * Proleptic Gregorian year (`0..=9999`), after offset and `24:00:00` normalization.
+     */
+    int32_t year;
+    /**
+     * Calendar month (`1..=12`).
+     */
+    uint8_t month;
+    /**
+     * Day of month (`1..=31`).
+     */
+    uint8_t day;
+    /**
+     * Hour of day (`0..=23`).
+     */
+    uint8_t hour;
+    /**
+     * Minute of hour (`0..=59`).
+     */
+    uint8_t minute;
+    /**
+     * Whole second of minute (`0..=60`).
+     */
+    uint8_t second;
+    /**
+     * Fractional second in attoseconds (`0..10^18`).
+     */
+    uint64_t attosecond;
+    /**
+     * True when the input carried a UTC designator (`Z` or numeric offset).
+     */
+    bool has_offset;
+    /**
+     * Signed UTC offset in minutes when `has_offset` is true; zero otherwise.
+     */
+    int16_t offset_minutes;
+    /**
+     * True when the input used an ordinal date (`YYYY-DDD`).
+     */
+    bool was_ordinal;
+    /**
+     * True when the input used end-of-day `24:00:00`.
+     */
+    bool was_end_of_day;
+    /**
+     * Day of year (`1..=366`) for the normalized civil date.
+     */
+    uint16_t day_of_year;
+    /**
+     * Scale-tagged `SidereonClockEpoch` at full split-Julian-date precision.
+     */
+    struct SidereonClockEpoch instant;
+} SidereonIso8601DateTime;
 
 /**
  * Steady-state scalar constant-velocity Kalman gain set.
@@ -22112,6 +22984,21 @@ typedef struct SidereonSourceLocateOptions {
      */
     size_t max_nfev;
 } SidereonSourceLocateOptions;
+
+/**
+ * Versioned look-angle validity options. Initialize with
+ * `sidereon_look_angle_options_v1_init` before overriding fields.
+ */
+typedef struct SidereonLookAngleOptionsV1 {
+    /**
+     * ABI version; must be `SIDEREON_LOOK_ANGLE_OPTIONS_V1_ABI` (1).
+     */
+    uint32_t abi_version;
+    /**
+     * UT1 validity mode: false selects Strict (default), true selects Permissive.
+     */
+    bool permissive_ut1;
+} SidereonLookAngleOptionsV1;
 
 /**
  * One topocentric look angle.
@@ -23729,32 +24616,6 @@ typedef struct SidereonPassFinderOptions {
      */
     double time_tolerance_s;
 } SidereonPassFinderOptions;
-
-/**
- * One pass over a ground station.
- */
-typedef struct SidereonSatellitePass {
-    /**
-     * Acquisition of signal, UTC unix microseconds.
-     */
-    int64_t aos_unix_us;
-    /**
-     * Loss of signal, UTC unix microseconds.
-     */
-    int64_t los_unix_us;
-    /**
-     * Culmination time, UTC unix microseconds.
-     */
-    int64_t culmination_unix_us;
-    /**
-     * Elevation at culmination in degrees.
-     */
-    double max_elevation_deg;
-    /**
-     * Pass duration in seconds.
-     */
-    double duration_s;
-} SidereonSatellitePass;
 
 /**
  * Post-event satellite state seeded from the first clean healthy broadcast
@@ -30352,22 +31213,6 @@ typedef struct SidereonRtkWideLaneFixedRinexMetadata {
 } SidereonRtkWideLaneFixedRinexMetadata;
 
 /**
- * A continuous epoch with separate integer and fractional seconds for RTKLIB
- * time arithmetic. Whole seconds are measured from J2000 in the time system
- * of the source product. Compare fields by value.
- */
-typedef struct SidereonRtklibEpoch {
-    /**
-     * Whole seconds since J2000.
-     */
-    int64_t whole_j2000_s;
-    /**
-     * Fractional seconds, normally in `[0, 1)` (arithmetic may reach `1.0`).
-     */
-    double fraction_s;
-} SidereonRtklibEpoch;
-
-/**
  * Current filter output. Both positions are ECEF metres. Fixed covariance
  * is column-major. Status uses SidereonRelposStatus values.
  */
@@ -30507,6 +31352,22 @@ typedef struct SidereonFleetPass {
      */
     struct SidereonSatellitePass pass;
 } SidereonFleetPass;
+
+/**
+ * One full-precision pass in a `sidereon_satellite_constellation_exact_passes`
+ * result: the exact pass plus the fleet-order `satellite_index` of the
+ * satellite it belongs to.
+ */
+typedef struct SidereonFleetExactPass {
+    /**
+     * Fleet-order index of the satellite this pass belongs to.
+     */
+    size_t satellite_index;
+    /**
+     * Full-precision pass geometry and event instants.
+     */
+    struct SidereonExactSatellitePass pass;
+} SidereonFleetExactPass;
 
 /**
  * One piece of evidence supporting an event (`EventEvidence`).
@@ -36651,6 +37512,30 @@ typedef struct SidereonMappingFactors {
 } SidereonMappingFactors;
 
 /**
+ * Versioned troposphere mapping options. Initialize with
+ * `sidereon_tropo_mapping_options_v1_init` before overriding fields.
+ * `vmf1_ah` and `vmf1_aw` are read only when `model == SIDEREON_TROPO_MAPPING_MODEL_VMF1`.
+ */
+typedef struct SidereonTropoMappingOptionsV1 {
+    /**
+     * ABI version; must be `SIDEREON_TROPO_MAPPING_OPTIONS_V1_ABI` (1).
+     */
+    uint32_t abi_version;
+    /**
+     * Mapping model selector (`SidereonTropoMappingModel`).
+     */
+    uint32_t model;
+    /**
+     * Hydrostatic `a` coefficient for VMF1 (read only when `model == Vmf1`).
+     */
+    double vmf1_ah;
+    /**
+     * Wet `a` coefficient for VMF1 (read only when `model == Vmf1`).
+     */
+    double vmf1_aw;
+} SidereonTropoMappingOptionsV1;
+
+/**
  * Typed troposphere mapping error detail.
  */
 typedef struct SidereonTropoMappingError {
@@ -38527,6 +39412,27 @@ enum SidereonStatus sidereon_broadcast_observables_batch(const struct SidereonBr
                                                          struct SidereonPredictedObservables *out,
                                                          bool *out_ok);
 
+/**
+ * Predict media-corrected observables for many `(satellite, receiver, epoch)`
+ * requests from a loaded broadcast ephemeris source in one call. Delegates to
+ * `sidereon_core::observables::predict_batch_with_media`.
+ *
+ * Same per-request `out` / `out_ok` and row-error contract as
+ * `sidereon_sp3_observables_batch_with_media`. `options` may be NULL for
+ * engine defaults (media disabled).
+ *
+ * Safety: `broadcast` must be a live handle; `requests` must point to `count`
+ * entries; `out` and `out_ok` must point to disjoint writable arrays of
+ * `count` entries (or be NULL when `count` is 0); `options` must be NULL or
+ * point to a `SidereonMediaPredictOptionsV1`.
+ */
+enum SidereonStatus sidereon_broadcast_observables_batch_with_media(const struct SidereonBroadcastEphemeris *broadcast,
+                                                                    const struct SidereonPredictRequest *requests,
+                                                                    size_t count,
+                                                                    const struct SidereonMediaPredictOptionsV1 *options,
+                                                                    struct SidereonMediaPredictedObservables *out,
+                                                                    bool *out_ok);
+
 struct SidereonBroadcastOptionsV1 sidereon_broadcast_options_v1_default(void);
 
 /**
@@ -38962,6 +39868,125 @@ enum SidereonStatus sidereon_carrier_wide_lane_cycles(double phi1_cycles,
  * Safety: out must point to a double.
  */
 enum SidereonStatus sidereon_carrier_wide_lane_wavelength(double f1_hz, double f2_hz, double *out);
+
+/**
+ * Decode a CCSDS 301.0-B-4 Day Segmented (CDS) binary time code. `options`
+ * may be NULL for an explicit P-field with the standard 1958 epoch. Delegates
+ * to `sidereon_core::astro::time::decode_ccsds_cds`.
+ *
+ * Safety: `bytes` must point to `len` readable bytes (or be NULL when `len` is
+ * 0); `out` must point to writable `SidereonCcsdsCdsTime` storage.
+ */
+enum SidereonStatus sidereon_ccsds_cds_decode(const uint8_t *bytes,
+                                              size_t len,
+                                              const struct SidereonCcsdsCdsDecodeOptionsV1 *options,
+                                              struct SidereonCcsdsCdsTime *out);
+
+/**
+ * Initialize default CCSDS CDS decode options (explicit P-field, Level 1 1958 epoch).
+ *
+ * Safety: `out` must point to writable storage.
+ */
+enum SidereonStatus sidereon_ccsds_cds_decode_options_v1_default(struct SidereonCcsdsCdsDecodeOptionsV1 *out);
+
+/**
+ * Encode a CCSDS 301.0-B-4 Day Segmented (CDS) timestamp to big-endian wire
+ * bytes. Uses the variable-length output contract. Delegates to
+ * `sidereon_core::astro::time::encode_ccsds_cds`.
+ *
+ * Safety: `time` must point to a `SidereonCcsdsCdsTime`; `out` must point to
+ * `out_len` writable bytes or be NULL when `out_len` is 0; `out_written` and
+ * `out_required` must point to `size_t` values.
+ */
+enum SidereonStatus sidereon_ccsds_cds_encode(const struct SidereonCcsdsCdsTime *time,
+                                              bool include_p_field,
+                                              uint8_t *out,
+                                              size_t out_len,
+                                              size_t *out_written,
+                                              size_t *out_required);
+
+/**
+ * Decode a 1-octet CCSDS CDS P-field byte. Delegates to
+ * `CcsdsCdsPField::from_byte`.
+ *
+ * Safety: `out` must point to writable storage.
+ */
+enum SidereonStatus sidereon_ccsds_cds_p_field_from_byte(uint8_t byte,
+                                                         struct SidereonCcsdsCdsPField *out);
+
+/**
+ * Encode a CCSDS CDS P-field descriptor to its wire octet. Delegates to
+ * `CcsdsCdsPField::to_byte`.
+ *
+ * Safety: `p_field` must point to a `SidereonCcsdsCdsPField`; `out_byte` must
+ * point to writable `uint8_t` storage.
+ */
+enum SidereonStatus sidereon_ccsds_cds_p_field_to_byte(const struct SidereonCcsdsCdsPField *p_field,
+                                                       uint8_t *out_byte);
+
+/**
+ * Decode a CCSDS 301.0-B-4 Unsegmented (CUC) binary time code. `options` may
+ * be NULL for an explicit P-field with the standard 1958 TAI epoch. Delegates
+ * to `sidereon_core::astro::time::decode_ccsds_cuc`.
+ *
+ * Safety: `bytes` must point to `len` readable bytes (or be NULL when `len` is
+ * 0); `out` must point to writable `SidereonCcsdsCucTime` storage.
+ */
+enum SidereonStatus sidereon_ccsds_cuc_decode(const uint8_t *bytes,
+                                              size_t len,
+                                              const struct SidereonCcsdsCucDecodeOptionsV1 *options,
+                                              struct SidereonCcsdsCucTime *out);
+
+/**
+ * Initialize default CCSDS CUC decode options (explicit P-field, Level 1 1958 TAI epoch).
+ *
+ * Safety: `out` must point to writable storage.
+ */
+enum SidereonStatus sidereon_ccsds_cuc_decode_options_v1_default(struct SidereonCcsdsCucDecodeOptionsV1 *out);
+
+/**
+ * Encode a CCSDS 301.0-B-4 Unsegmented (CUC) timestamp to big-endian wire
+ * bytes. Uses the variable-length output contract. Delegates to
+ * `sidereon_core::astro::time::encode_ccsds_cuc`.
+ *
+ * Safety: `time` must point to a `SidereonCcsdsCucTime`; `out` must point to
+ * `out_len` writable bytes or be NULL when `out_len` is 0; `out_written` and
+ * `out_required` must point to `size_t` values.
+ */
+enum SidereonStatus sidereon_ccsds_cuc_encode(const struct SidereonCcsdsCucTime *time,
+                                              bool include_p_field,
+                                              uint8_t *out,
+                                              size_t out_len,
+                                              size_t *out_written,
+                                              size_t *out_required);
+
+/**
+ * Decode a 1- or 2-octet CCSDS CUC P-field from the start of `bytes`, writing
+ * the decoded descriptor and consumed P-field length (`1` or `2`). Delegates
+ * to `CcsdsCucPField::from_bytes`.
+ *
+ * Safety: `bytes` must point to `len` readable bytes (or be NULL when `len` is
+ * 0); `out` and optional `out_p_field_len` must point to disjoint writable
+ * storage.
+ */
+enum SidereonStatus sidereon_ccsds_cuc_p_field_from_bytes(const uint8_t *bytes,
+                                                          size_t len,
+                                                          struct SidereonCcsdsCucPField *out,
+                                                          size_t *out_p_field_len);
+
+/**
+ * Encode a CCSDS CUC P-field descriptor to 1 or 2 wire octets. Uses the
+ * variable-length output contract. Delegates to `CcsdsCucPField::to_bytes`.
+ *
+ * Safety: `p_field` must point to a `SidereonCcsdsCucPField`; `out` must point
+ * to `out_len` writable bytes or be NULL when `out_len` is 0; `out_written`
+ * and `out_required` must point to `size_t` values.
+ */
+enum SidereonStatus sidereon_ccsds_cuc_p_field_to_bytes(const struct SidereonCcsdsCucPField *p_field,
+                                                        uint8_t *out,
+                                                        size_t out_len,
+                                                        size_t *out_written,
+                                                        size_t *out_required);
 
 /**
  * Release a CDM handle. Passing NULL is a no-op.
@@ -41615,6 +42640,13 @@ void sidereon_dgnss_corrections_free(struct SidereonDgnssCorrections *correction
  * settings, GLONASS channels, and the geodetic flag; its observation and
  * atmospheric-correction fields are replaced by the core DGNSS driver.
  *
+ * Duplicate base observations whose satellite tokens resolve to the same
+ * satellite (including distinct spellings such as `"G05"` and `"G5"`) fail
+ * with `SIDEREON_STATUS_INVALID_ARGUMENT` and
+ * `SIDEREON_ENGINE_ERROR_FAMILY_DGNSS` (`kind = "invalid_input"`,
+ * `field = "base_observations"`, `reason = "duplicate satellite observation"`)
+ * regardless of input order.
+ *
  * Safety: sp3 is a live handle; base_position_m points to 3 doubles;
  * base_observations points to base_count SidereonCodeObservation;
  * rover_observations points to rover_count SidereonCodeObservation; inputs
@@ -41635,6 +42667,13 @@ enum SidereonStatus sidereon_dgnss_position_solve(const struct SidereonSp3 *sp3,
  * SP3 product. On success writes a newly owned corrections handle. Delegates to
  * sidereon_core::dgnss::pseudorange_corrections (SP3 as the
  * ObservableEphemerisSource).
+ *
+ * Duplicate base observations whose satellite tokens resolve to the same
+ * satellite (including distinct spellings such as `"G05"` and `"G5"`) fail
+ * with `SIDEREON_STATUS_INVALID_ARGUMENT` and
+ * `SIDEREON_ENGINE_ERROR_FAMILY_DGNSS` (`kind = "invalid_input"`,
+ * `field = "base_observations"`, `reason = "duplicate satellite observation"`)
+ * regardless of input order.
  *
  * Safety: sp3 is a live handle; base_position_m points to 3 doubles;
  * base_observations points to base_count SidereonCodeObservation; out_corrections
@@ -43307,6 +44346,42 @@ enum SidereonStatus sidereon_ephemeris_epoch_count(const struct SidereonEphemeri
 void sidereon_ephemeris_free(struct SidereonEphemeris *ephemeris);
 
 /**
+ * Predict observables for many `(satellite, receiver, epoch)` requests from
+ * any ephemeris source described by `SidereonEphemerisSourceRef` (SP3,
+ * broadcast, precise interpolant, precise artifact, SBAS, or SSR). Delegates
+ * to `sidereon_core::observables::predict_batch`.
+ *
+ * Safety: `source` must point to a valid `SidereonEphemerisSourceRef` whose
+ * borrowed handles remain live; `requests` must point to `count` entries;
+ * `out` and `out_ok` must point to disjoint writable arrays of `count` entries
+ * (or be NULL when `count` is 0); `options` may be NULL for engine defaults.
+ */
+enum SidereonStatus sidereon_ephemeris_source_observables_batch(const struct SidereonEphemerisSourceRef *source,
+                                                                const struct SidereonPredictRequest *requests,
+                                                                size_t count,
+                                                                const struct SidereonObservablesOptions *options,
+                                                                struct SidereonPredictedObservables *out,
+                                                                bool *out_ok);
+
+/**
+ * Predict media-corrected observables for many `(satellite, receiver, epoch)`
+ * requests from any ephemeris source described by `SidereonEphemerisSourceRef`
+ * (SP3, broadcast, precise interpolant, precise artifact, SBAS, or SSR).
+ * Delegates to `sidereon_core::observables::predict_batch_with_media`.
+ *
+ * Safety: `source` must point to a valid `SidereonEphemerisSourceRef` whose
+ * borrowed handles remain live; `requests` must point to `count` entries;
+ * `out` and `out_ok` must point to disjoint writable arrays of `count` entries
+ * (or be NULL when `count` is 0); `options` may be NULL for engine defaults.
+ */
+enum SidereonStatus sidereon_ephemeris_source_observables_batch_with_media(const struct SidereonEphemerisSourceRef *source,
+                                                                           const struct SidereonPredictRequest *requests,
+                                                                           size_t count,
+                                                                           const struct SidereonMediaPredictOptionsV1 *options,
+                                                                           struct SidereonMediaPredictedObservables *out,
+                                                                           bool *out_ok);
+
+/**
  * Evaluate satellite position and optional clock at `t_j2000_s` (using
  * `selection_j2000_s` for ephemeris selection) from any
  * `SidereonEphemerisSourceRef`
@@ -43964,6 +45039,68 @@ enum SidereonStatus sidereon_exact_epoch_split_julian_date(const struct Sidereon
                                                            double *out_fraction);
 
 /**
+ * Write the number of passes in an exact pass-list handle to `*out_count`.
+ *
+ * Safety: `passes` must be a live handle; `out_count` must point to a `size_t`.
+ */
+enum SidereonStatus sidereon_exact_pass_list_count(const struct SidereonExactPassList *passes,
+                                                   size_t *out_count);
+
+/**
+ * Release a full-precision pass-list handle. Null is a no-op.
+ *
+ * Safety: `passes` must be NULL or a live handle from
+ * `sidereon_tle_find_exact_passes` or `sidereon_tle_find_exact_passes_with_validity`.
+ */
+void sidereon_exact_pass_list_free(struct SidereonExactPassList *passes);
+
+/**
+ * Convert every exact pass in a pass-list handle to its microsecond UTC
+ * `SidereonSatellitePass` form via `ExactSatellitePass::to_utc_pass`. Uses
+ * the variable-length output contract documented at the top of the header.
+ *
+ * Safety: `passes` must be a live handle; `out` must point to at least `len`
+ * writable entries or be NULL when `len` is 0; `out_written` and `out_required`
+ * must point to `size_t` values.
+ */
+enum SidereonStatus sidereon_exact_pass_list_to_utc_passes(const struct SidereonExactPassList *passes,
+                                                           struct SidereonSatellitePass *out,
+                                                           size_t len,
+                                                           size_t *out_written,
+                                                           size_t *out_required);
+
+/**
+ * Report the UT1 degradation code (`SidereonUt1Degradation`) recorded when
+ * the exact pass list was produced.
+ *
+ * Safety: `passes` must be a live handle; `out_degraded` must point to a `uint32_t`.
+ */
+enum SidereonStatus sidereon_exact_pass_list_ut1_degraded(const struct SidereonExactPassList *passes,
+                                                          uint32_t *out_degraded);
+
+/**
+ * Copy full-precision pass rows from an exact pass-list handle. Uses the
+ * variable-length output contract documented at the top of the header.
+ *
+ * Safety: `passes` must be a live handle; `out` must point to at least `len`
+ * writable entries or be NULL when `len` is 0; `out_written` and `out_required`
+ * must point to `size_t` values.
+ */
+enum SidereonStatus sidereon_exact_pass_list_values(const struct SidereonExactPassList *passes,
+                                                    struct SidereonExactSatellitePass *out,
+                                                    size_t len,
+                                                    size_t *out_written,
+                                                    size_t *out_required);
+
+/**
+ * Initialize versioned full-precision pass-finder options with engine defaults
+ * (strict UT1 validity).
+ *
+ * Safety: `out_options` must point to writable storage.
+ */
+enum SidereonStatus sidereon_exact_pass_options_v1_init(struct SidereonExactPassOptionsV1 *out_options);
+
+/**
  * Fill *out_options with the default FDE options: sidereon-core's
  * FdeOptions::default() (the solve's own variances as RAIM weights, the
  * engine false-alarm probability, RTKLIB demo5's single exclusion and 100 m
@@ -44171,7 +45308,8 @@ enum SidereonStatus sidereon_find_tca_candidates_from_tles(const char *primary_l
                                                            size_t *out_required);
 
 /**
- * Find TCA candidates between two TLE strings and compute Pc at each TCA.
+ * Find TCA candidates between two TLE strings and compute Pc in GCRS at each
+ * TCA (`pc_options` covariances are read in GCRS, km^2, not TEME).
  * Variable-length output contract. Delegates to
  * sidereon_core::astro::tca::find_tca_conjunctions_from_tles.
  *
@@ -45502,6 +46640,18 @@ enum SidereonStatus sidereon_frame_teme_to_gcrs(const double *position_km,
                                                 bool skyfield_compat,
                                                 double *out_position_km,
                                                 double *out_velocity_km_s);
+
+/**
+ * TEME->GCRS rotation matrix, row-major in out_matrix (9 doubles). Maps a
+ * TEME position vector to GCRS via `r_gcrs = R * r_teme` and rotates a 3x3
+ * TEME position covariance into GCRS via `P_gcrs = R * P_teme * R^T`.
+ * Delegates to `sidereon_core::astro::frames::transforms::teme_to_gcrs_matrix`.
+ *
+ * Safety: `ts` points to a `SidereonTimeScales`; `out_matrix` points to 9
+ * writable doubles.
+ */
+enum SidereonStatus sidereon_frame_teme_to_gcrs_matrix(const struct SidereonTimeScales *ts,
+                                                       double *out_matrix);
 
 /**
  * Carrier frequency in Hz for a (system, band) pair, or
@@ -47199,6 +48349,61 @@ enum SidereonStatus sidereon_gnss_week_tow_unrolled_week(const struct SidereonGn
                                                          uint32_t *out_week);
 
 /**
+ * Construct and validate a `SidereonGpsCoordDays`. Delegates to
+ * `GpsCoordDays::new`.
+ *
+ * Safety: `out` must point to writable storage.
+ */
+enum SidereonStatus sidereon_gps_coord_days_new(uint32_t scale,
+                                                int64_t days,
+                                                double fraction,
+                                                struct SidereonGpsCoordDays *out);
+
+/**
+ * Recombine a validated `SidereonGpsCoordDays` into a single `double` day
+ * count, rounded once to nearest (ties to even). Delegates to
+ * `GpsCoordDays::to_days`.
+ *
+ * Safety: `gps_days` must point to a `SidereonGpsCoordDays`; `out_days` must
+ * point to a writable double.
+ */
+enum SidereonStatus sidereon_gps_coord_days_to_days(const struct SidereonGpsCoordDays *gps_days,
+                                                    double *out_days);
+
+/**
+ * Split a finite floating-point GPS coordinate seconds value into whole and
+ * fractional seconds without intermediate cancellation. Delegates to
+ * `GpsCoordSeconds::from_seconds`.
+ *
+ * Safety: `out` must point to writable storage.
+ */
+enum SidereonStatus sidereon_gps_coord_seconds_from_seconds(uint32_t scale,
+                                                            double seconds,
+                                                            struct SidereonGpsCoordSeconds *out);
+
+/**
+ * Construct and validate a `SidereonGpsCoordSeconds`. Delegates to
+ * `GpsCoordSeconds::new`.
+ *
+ * Safety: `out` must point to writable storage.
+ */
+enum SidereonStatus sidereon_gps_coord_seconds_new(uint32_t scale,
+                                                   int64_t whole_s,
+                                                   double frac_s,
+                                                   struct SidereonGpsCoordSeconds *out);
+
+/**
+ * Recombine a validated `SidereonGpsCoordSeconds` into a single `double`,
+ * rounded once to nearest (ties to even). Delegates to
+ * `GpsCoordSeconds::to_seconds`.
+ *
+ * Safety: `coord` must point to a `SidereonGpsCoordSeconds`; `out_seconds`
+ * must point to a writable double.
+ */
+enum SidereonStatus sidereon_gps_coord_seconds_to_seconds(const struct SidereonGpsCoordSeconds *coord,
+                                                          double *out_seconds);
+
+/**
  * Published gps iia default yaw bias rad.
  */
 double sidereon_gps_iia_default_yaw_bias_rad(void);
@@ -48448,6 +49653,68 @@ enum SidereonStatus sidereon_inertial_velocity_from_earth_fixed(struct SidereonV
                                                                 struct SidereonVector3 *out);
 
 /**
+ * Convert a CCSDS CDS timestamp into a UTC `SidereonClockEpoch`. Delegates to
+ * `Instant::from_ccsds_cds`.
+ *
+ * Safety: `cds` must point to a `SidereonCcsdsCdsTime`; `out` must point to
+ * writable `SidereonClockEpoch` storage.
+ */
+enum SidereonStatus sidereon_instant_from_ccsds_cds(const struct SidereonCcsdsCdsTime *cds,
+                                                    struct SidereonClockEpoch *out);
+
+/**
+ * Convert a CCSDS CUC timestamp into a continuous-scale `SidereonClockEpoch`.
+ * Delegates to `Instant::from_ccsds_cuc`.
+ *
+ * Safety: `cuc` must point to a `SidereonCcsdsCucTime`; `out` must point to
+ * writable `SidereonClockEpoch` storage.
+ */
+enum SidereonStatus sidereon_instant_from_ccsds_cuc(const struct SidereonCcsdsCucTime *cuc,
+                                                    struct SidereonClockEpoch *out);
+
+/**
+ * Construct a `SidereonClockEpoch` from split `SidereonGpsCoordDays`.
+ * Delegates to `Instant::from_gps_coord_days`.
+ *
+ * Safety: `gps_days` must point to a `SidereonGpsCoordDays`; `out` must point
+ * to writable `SidereonClockEpoch` storage.
+ */
+enum SidereonStatus sidereon_instant_from_gps_coord_days(const struct SidereonGpsCoordDays *gps_days,
+                                                         struct SidereonClockEpoch *out);
+
+/**
+ * Construct a `SidereonClockEpoch` in `scale` from continuous coordinate
+ * seconds elapsed since `1980-01-06T00:00:00` in `scale`. Delegates to
+ * `Instant::from_gps_coord_seconds`.
+ *
+ * Safety: `out` must point to writable `SidereonClockEpoch` storage.
+ */
+enum SidereonStatus sidereon_instant_from_gps_coord_seconds(uint32_t scale,
+                                                            double seconds,
+                                                            struct SidereonClockEpoch *out);
+
+/**
+ * Construct a `SidereonClockEpoch` from split `SidereonGpsCoordSeconds` at
+ * full split-Julian-date precision. Delegates to
+ * `Instant::from_gps_coord_seconds_split`.
+ *
+ * Safety: `coord` must point to a `SidereonGpsCoordSeconds`; `out` must point
+ * to writable `SidereonClockEpoch` storage.
+ */
+enum SidereonStatus sidereon_instant_from_gps_coord_seconds_split(const struct SidereonGpsCoordSeconds *coord,
+                                                                  struct SidereonClockEpoch *out);
+
+/**
+ * Construct a `SidereonClockEpoch` from a `SidereonModifiedJulianDateSplit`.
+ * Delegates to `Instant::from_mjd_split`.
+ *
+ * Safety: `mjd` must point to a `SidereonModifiedJulianDateSplit`; `out` must
+ * point to writable `SidereonClockEpoch` storage.
+ */
+enum SidereonStatus sidereon_instant_from_mjd_split(const struct SidereonModifiedJulianDateSplit *mjd,
+                                                    struct SidereonClockEpoch *out);
+
+/**
  * Build a UTC Instant from civil-calendar fields and report its split Julian
  * date and continuous J2000 seconds. No leap second is applied. Delegates to
  * sidereon_core::astro::time::Instant::from_utc_civil.
@@ -48463,6 +49730,136 @@ enum SidereonStatus sidereon_instant_from_utc_civil(int32_t year,
                                                     double *out_jd_whole,
                                                     double *out_jd_fraction,
                                                     double *out_j2000_seconds);
+
+/**
+ * Extract split `SidereonGpsCoordDays` from a `SidereonClockEpoch`. Delegates
+ * to `Instant::gps_coord_days`.
+ *
+ * Safety: `instant` must point to a `SidereonClockEpoch`; `out` must point to
+ * writable `SidereonGpsCoordDays` storage.
+ */
+enum SidereonStatus sidereon_instant_gps_coord_days(const struct SidereonClockEpoch *instant,
+                                                    struct SidereonGpsCoordDays *out);
+
+/**
+ * Return an instant's continuous GPS coordinate seconds rounded once to
+ * nearest `double`. Delegates to `Instant::gps_coord_seconds`.
+ *
+ * Safety: `instant` must point to a `SidereonClockEpoch`; `out_seconds` must
+ * point to a writable double.
+ */
+enum SidereonStatus sidereon_instant_gps_coord_seconds(const struct SidereonClockEpoch *instant,
+                                                       double *out_seconds);
+
+/**
+ * Extract split `SidereonGpsCoordSeconds` from a `SidereonClockEpoch`.
+ * Delegates to `Instant::gps_coord_seconds_split`.
+ *
+ * Safety: `instant` must point to a `SidereonClockEpoch`; `out` must point to
+ * writable `SidereonGpsCoordSeconds` storage.
+ */
+enum SidereonStatus sidereon_instant_gps_coord_seconds_split(const struct SidereonClockEpoch *instant,
+                                                             struct SidereonGpsCoordSeconds *out);
+
+/**
+ * Extract a `SidereonModifiedJulianDateSplit` from a `SidereonClockEpoch`.
+ * Delegates to `Instant::mjd_split`.
+ *
+ * Safety: `instant` must point to a `SidereonClockEpoch`; `out` must point to
+ * writable `SidereonModifiedJulianDateSplit` storage.
+ */
+enum SidereonStatus sidereon_instant_mjd_split(const struct SidereonClockEpoch *instant,
+                                               struct SidereonModifiedJulianDateSplit *out);
+
+/**
+ * Parse a complete ISO 8601 / RFC 3339 timestamp directly into a scale-tagged
+ * `SidereonClockEpoch`. `options` may be NULL for engine defaults. Delegates
+ * to `Instant::parse_iso8601`.
+ *
+ * Safety: `text` must point to `text_len` readable UTF-8 bytes (or be NULL
+ * when `text_len` is 0); `out` must point to writable `SidereonClockEpoch`.
+ */
+enum SidereonStatus sidereon_instant_parse_iso8601(const uint8_t *text,
+                                                   size_t text_len,
+                                                   uint32_t scale,
+                                                   const struct SidereonIso8601ParseOptionsV1 *options,
+                                                   struct SidereonClockEpoch *out);
+
+/**
+ * Convert a UTC `SidereonClockEpoch` into a `SidereonCcsdsCdsTime`. Delegates
+ * to `Instant::to_ccsds_cds`.
+ *
+ * Safety: `instant` must point to a `SidereonClockEpoch`; `out` must point to
+ * writable `SidereonCcsdsCdsTime` storage.
+ */
+enum SidereonStatus sidereon_instant_to_ccsds_cds(const struct SidereonClockEpoch *instant,
+                                                  struct SidereonCcsdsCdsEpoch epoch,
+                                                  uint32_t day_width,
+                                                  uint32_t resolution,
+                                                  struct SidereonCcsdsCdsTime *out);
+
+/**
+ * Convert a continuous-scale `SidereonClockEpoch` into a
+ * `SidereonCcsdsCucTime`. Refuses UTC and GLONASST scales with
+ * `SIDEREON_ENGINE_ERROR_FAMILY_CCSDS_TIME`. Delegates to
+ * `Instant::to_ccsds_cuc`.
+ *
+ * Safety: `instant` must point to a `SidereonClockEpoch`; `out` must point to
+ * writable `SidereonCcsdsCucTime` storage.
+ */
+enum SidereonStatus sidereon_instant_to_ccsds_cuc(const struct SidereonClockEpoch *instant,
+                                                  struct SidereonCcsdsCucEpoch epoch,
+                                                  uint8_t coarse_octets,
+                                                  uint8_t fine_octets,
+                                                  struct SidereonCcsdsCucTime *out);
+
+/**
+ * Format a `SidereonClockEpoch` as calendar ISO 8601 with `fractional_digits`
+ * (`0..=18`) digits after the decimal point. Uses the variable-length UTF-8
+ * byte output contract. Delegates to `Instant::to_iso8601`.
+ *
+ * Safety: `instant` must point to a `SidereonClockEpoch`; `out` must point to
+ * `out_len` writable bytes or be NULL when `out_len` is 0; `out_written` and
+ * `out_required` must point to `size_t` values.
+ */
+enum SidereonStatus sidereon_instant_to_iso8601(const struct SidereonClockEpoch *instant,
+                                                uint8_t fractional_digits,
+                                                uint8_t *out,
+                                                size_t out_len,
+                                                size_t *out_written,
+                                                size_t *out_required);
+
+/**
+ * Format a `SidereonClockEpoch` using the shortest decimal representation
+ * that parses back to exact split bits. Uses the variable-length UTF-8 byte
+ * output contract. Delegates to `Instant::to_iso8601_full_precision`.
+ *
+ * Safety: `instant` must point to a `SidereonClockEpoch`; `out` must point to
+ * `out_len` writable bytes or be NULL when `out_len` is 0; `out_written` and
+ * `out_required` must point to `size_t` values.
+ */
+enum SidereonStatus sidereon_instant_to_iso8601_full_precision(const struct SidereonClockEpoch *instant,
+                                                               uint8_t *out,
+                                                               size_t out_len,
+                                                               size_t *out_written,
+                                                               size_t *out_required);
+
+/**
+ * Format a `SidereonClockEpoch` as ISO 8601 / RFC 3339 with explicit layout,
+ * separator, precision, and UTC suffix options (`options` may be NULL for
+ * full-precision defaults). Uses the variable-length UTF-8 byte output
+ * contract. Delegates to `Instant::to_iso8601_with_options`.
+ *
+ * Safety: `instant` must point to a `SidereonClockEpoch`; `out` must point to
+ * `out_len` writable bytes or be NULL when `out_len` is 0; `out_written` and
+ * `out_required` must point to `size_t` values.
+ */
+enum SidereonStatus sidereon_instant_to_iso8601_with_options(const struct SidereonClockEpoch *instant,
+                                                             const struct SidereonIso8601FormatOptionsV1 *options,
+                                                             uint8_t *out,
+                                                             size_t out_len,
+                                                             size_t *out_written,
+                                                             size_t *out_required);
 
 /**
  * Default numerical integration options with automatic method selection.
@@ -49690,6 +51087,24 @@ enum SidereonStatus sidereon_ionex_slant_delay_at_instant_with_policy(const stru
                                                                       struct SidereonIonexEpochError *out_epoch_error);
 
 /**
+ * Evaluate an IONEX slant delay in meters at a UTC `SidereonRtklibEpoch`
+ * under the engine's default policy. Delegates to
+ * `sidereon_core::atmosphere::ionosphere::ionex_slant_delay_at_rtklib_epoch`.
+ *
+ * Safety: `ionex` must be a live handle; `out_delay_m` must point to writable
+ * storage; `out_epoch_error` may be NULL or point to disjoint writable
+ * storage.
+ */
+enum SidereonStatus sidereon_ionex_slant_delay_at_rtklib_epoch(const struct SidereonIonex *ionex,
+                                                               struct SidereonGeodetic receiver,
+                                                               double elevation_rad,
+                                                               double azimuth_rad,
+                                                               struct SidereonRtklibEpoch epoch,
+                                                               double frequency_hz,
+                                                               double *out_delay_m,
+                                                               struct SidereonIonexEpochError *out_epoch_error);
+
+/**
  * Evaluate a batch of IONEX slant delays into a newly owned result list.
  *
  * Every input row appears in the list in its input order, whether the engine
@@ -49843,6 +51258,28 @@ enum SidereonStatus sidereon_ionex_slant_delay_with_policy(const struct Sidereon
                                                            struct SidereonIonexSlantPolicy policy,
                                                            struct SidereonIonexSlantDelayEvaluation *out,
                                                            struct SidereonIonexSlantError *out_error);
+
+/**
+ * Evaluate an IONEX slant delay at a UTC `SidereonRtklibEpoch` with explicit
+ * coverage, missing-node, and mapping policies. Preserves the binary64 second
+ * fraction of the RTKLIB epoch and the full receiver geodetic coordinates
+ * (`lat_rad`, `lon_rad`, `height_m`). Delegates to
+ * `sidereon_core::atmosphere::ionosphere::ionex_slant_delay_with_policy_at_rtklib_epoch`.
+ *
+ * Safety: `ionex` must be a live handle; `out` must point to writable storage;
+ * `out_error` and `out_epoch_error` may be NULL or point to disjoint writable
+ * storage.
+ */
+enum SidereonStatus sidereon_ionex_slant_delay_with_policy_at_rtklib_epoch(const struct SidereonIonex *ionex,
+                                                                           struct SidereonGeodetic receiver,
+                                                                           double elevation_rad,
+                                                                           double azimuth_rad,
+                                                                           struct SidereonRtklibEpoch epoch,
+                                                                           double frequency_hz,
+                                                                           struct SidereonIonexSlantPolicy policy,
+                                                                           struct SidereonIonexSlantDelayEvaluation *out,
+                                                                           struct SidereonIonexSlantError *out_error,
+                                                                           struct SidereonIonexEpochError *out_epoch_error);
 
 /**
  * Batch IONEX slant delays into a caller-allocated array of `count` doubles
@@ -50349,6 +51786,64 @@ enum SidereonStatus sidereon_iono_free_pseudoranges_dropped(const struct Sidereo
  * sidereon_combination_ionosphere_free_pseudoranges or NULL.
  */
 void sidereon_iono_free_pseudoranges_free(struct SidereonIonoFreePseudoranges *result);
+
+/**
+ * Initialize fixed-precision ISO 8601 format options.
+ *
+ * Safety: `out` must point to writable storage.
+ */
+enum SidereonStatus sidereon_iso8601_format_options_v1_fixed(uint8_t fractional_digits,
+                                                             struct SidereonIso8601FormatOptionsV1 *out);
+
+/**
+ * Initialize full-precision ISO 8601 format options.
+ *
+ * Safety: `out` must point to writable storage.
+ */
+enum SidereonStatus sidereon_iso8601_format_options_v1_full(struct SidereonIso8601FormatOptionsV1 *out);
+
+/**
+ * Parse a complete ISO 8601 / RFC 3339 timestamp into civil components,
+ * offset metadata, and a full-precision `SidereonClockEpoch`. `options` may
+ * be NULL for engine defaults. Parse errors record their zero-based byte
+ * `position` under `SIDEREON_ENGINE_ERROR_FAMILY_ISO8601`. Delegates to
+ * `sidereon_core::astro::time::Iso8601DateTime::parse`.
+ *
+ * Safety: `text` must point to `text_len` readable UTF-8 bytes (or be NULL
+ * when `text_len` is 0); `out` must point to writable storage.
+ */
+enum SidereonStatus sidereon_iso8601_parse_datetime(const uint8_t *text,
+                                                    size_t text_len,
+                                                    uint32_t scale,
+                                                    const struct SidereonIso8601ParseOptionsV1 *options,
+                                                    struct SidereonIso8601DateTime *out);
+
+/**
+ * Initialize default ISO 8601 / RFC 3339 parse options.
+ *
+ * Safety: `out` must point to writable storage.
+ */
+enum SidereonStatus sidereon_iso8601_parse_options_v1_default(struct SidereonIso8601ParseOptionsV1 *out);
+
+/**
+ * Initialize strict RFC 3339 parse options.
+ *
+ * Safety: `out` must point to writable storage.
+ */
+enum SidereonStatus sidereon_iso8601_parse_options_v1_rfc3339(struct SidereonIso8601ParseOptionsV1 *out);
+
+/**
+ * Parse an ISO 8601 / RFC 3339 timestamp and resolve its `SidereonTimeScales`
+ * directly via `Iso8601DateTime::parse` and `Iso8601DateTime::to_time_scales`.
+ *
+ * Safety: `text` must point to `text_len` readable UTF-8 bytes (or be NULL
+ * when `text_len` is 0); `out` must point to writable `SidereonTimeScales`.
+ */
+enum SidereonStatus sidereon_iso8601_parse_time_scales(const uint8_t *text,
+                                                       size_t text_len,
+                                                       uint32_t scale,
+                                                       const struct SidereonIso8601ParseOptionsV1 *options,
+                                                       struct SidereonTimeScales *out);
 
 /**
  * Civil calendar instant from integer J2000 seconds. Delegates to
@@ -50894,6 +52389,14 @@ enum SidereonStatus sidereon_locate_source_with(const struct SidereonSourceSenso
                                                 struct SidereonSourceSolution **out_solution);
 
 /**
+ * Initialize versioned look-angle validity options with engine defaults
+ * (strict UT1 validity).
+ *
+ * Safety: `out_options` must point to writable storage.
+ */
+enum SidereonStatus sidereon_look_angle_options_v1_init(struct SidereonLookAngleOptionsV1 *out_options);
+
+/**
  * Write the number of epochs in a look-angle arc to *out_count.
  *
  * Safety: look_angles must be a live handle; out_count must point to a size_t.
@@ -50971,6 +52474,15 @@ enum SidereonStatus sidereon_mean_to_eccentric_anomaly(double mean_anomaly_rad,
 enum SidereonStatus sidereon_mean_to_true_anomaly(double mean_anomaly_rad,
                                                   double eccentricity,
                                                   double *out);
+
+/**
+ * Populate `*out_options` with engine defaults for media-corrected batch
+ * observable prediction (L1 carrier, light-time and Sagnac enabled, media
+ * corrections disabled).
+ *
+ * Safety: `out_options` must point to writable storage.
+ */
+enum SidereonStatus sidereon_media_predict_options_v1_init(struct SidereonMediaPredictOptionsV1 *out_options);
 
 enum SidereonStatus sidereon_mee2coe(const struct SidereonModifiedEquinoctialElements *mee,
                                      struct SidereonClassicalElements *out);
@@ -51062,6 +52574,27 @@ enum SidereonStatus sidereon_metadata_validity_contains(struct SidereonMetadataV
 double sidereon_min_velocity_half_step_s(void);
 
 /**
+ * Construct and validate a `SidereonModifiedJulianDateSplit`. Delegates to
+ * `ModifiedJulianDateSplit::new`.
+ *
+ * Safety: `out` must point to writable storage.
+ */
+enum SidereonStatus sidereon_mjd_split_new(uint32_t scale,
+                                           double mjd_whole,
+                                           double fraction,
+                                           struct SidereonModifiedJulianDateSplit *out);
+
+/**
+ * Recombine a validated `SidereonModifiedJulianDateSplit` into a single
+ * `double` MJD. Delegates to `ModifiedJulianDateSplit::to_mjd`.
+ *
+ * Safety: `mjd` must point to a `SidereonModifiedJulianDateSplit`; `out_mjd`
+ * must point to a writable double.
+ */
+enum SidereonStatus sidereon_mjd_split_to_mjd(const struct SidereonModifiedJulianDateSplit *mjd,
+                                              double *out_mjd);
+
+/**
  * Return an FNV-1a checksum of the full terrain store byte span.
  *
  * Safety: terrain must be a live handle; out_checksum64 must point to a
@@ -51143,6 +52676,35 @@ void sidereon_mmap_terrain_free(struct SidereonMmapTerrain *terrain);
 enum SidereonStatus sidereon_mmap_terrain_from_bytes(const uint8_t *bytes,
                                                      size_t len,
                                                      struct SidereonMmapTerrain **out_terrain);
+
+/**
+ * Build a canonical memory-mappable terrain store from an explicit DTED tile
+ * list and open it directly without re-hashing the tile payloads that were
+ * just built. The returned handle carries `SIDEREON_DIGEST_PROVENANCE_VERIFIED`
+ * and byte-identical store bytes to `sidereon_dted_tile_list_to_mmap_store`.
+ * Delegates to `sidereon_core::terrain_store::MmapTerrain::from_dted_tile_list`.
+ *
+ * Safety: `entries` points to `entry_count` `SidereonDtedTileListEntry` values
+ * (or is NULL when `entry_count` is zero); each `path` is a non-empty UTF-8 C
+ * string; `out_terrain` must point to a `SidereonMmapTerrain*`.
+ */
+enum SidereonStatus sidereon_mmap_terrain_from_dted_tile_list(const struct SidereonDtedTileListEntry *entries,
+                                                              size_t entry_count,
+                                                              struct SidereonMmapTerrain **out_terrain);
+
+/**
+ * Build a canonical memory-mappable terrain store from a DTED tile tree rooted
+ * at `root` and open it directly without re-hashing the tile payloads that
+ * were just built. The returned handle carries
+ * `SIDEREON_DIGEST_PROVENANCE_VERIFIED` and byte-identical store bytes to
+ * `sidereon_dted_tree_to_mmap_store`. Delegates to
+ * `sidereon_core::terrain_store::MmapTerrain::from_dted_tree`.
+ *
+ * Safety: `root` must be a non-empty UTF-8 C string; `out_terrain` must point
+ * to a `SidereonMmapTerrain*`.
+ */
+enum SidereonStatus sidereon_mmap_terrain_from_dted_tree(const char *root,
+                                                         struct SidereonMmapTerrain **out_terrain);
 
 /**
  * Read and parse a memory-mappable terrain store file. Terrain lookup APIs use
@@ -53763,6 +55325,17 @@ enum SidereonStatus sidereon_parse_tle_file_with_policy(const uint8_t *text,
  * Safety: out_options must point to a SidereonPassFinderOptions.
  */
 enum SidereonStatus sidereon_pass_finder_options_init(struct SidereonPassFinderOptions *out_options);
+
+/**
+ * Convert a full-precision pass event instant (`SidereonClockEpoch`) into a
+ * UTC `SidereonRtklibEpoch`, preserving its binary64 second fraction without
+ * nanosecond truncation. Delegates to `sidereon::passes::pass_instant_to_utc_epoch`.
+ *
+ * Safety: `instant` must point to a `SidereonClockEpoch`; `out_epoch` must
+ * point to writable `SidereonRtklibEpoch` storage.
+ */
+enum SidereonStatus sidereon_pass_instant_to_utc_epoch(const struct SidereonClockEpoch *instant,
+                                                       struct SidereonRtklibEpoch *out_epoch);
 
 /**
  * Write the number of passes in a pass-list handle to *out_count.
@@ -61754,6 +63327,95 @@ enum SidereonStatus sidereon_satellite_constellation_catalog_number(const struct
                                                                     size_t *out_required);
 
 /**
+ * Find full-precision satellite passes over a ground station within
+ * `[start_unix_us, end_unix_us)` for every satellite in the constellation,
+ * flattened across the fleet: each `SidereonFleetExactPass` carries the
+ * fleet-order `satellite_index` it belongs to. `options` may be NULL for
+ * strict defaults. A satellite that fails to scan contributes no passes and
+ * records its typed error payload for
+ * `sidereon_satellite_constellation_exact_passes_error_payload`. Release the
+ * handle with `sidereon_satellite_constellation_exact_passes_free`.
+ *
+ * Safety: `constellation` must be a live handle; `station` must point to a
+ * `SidereonGroundStation`; `out_passes` must point to handle storage.
+ */
+enum SidereonStatus sidereon_satellite_constellation_exact_passes(const struct SidereonSatelliteConstellation *constellation,
+                                                                  const struct SidereonGroundStation *station,
+                                                                  int64_t start_unix_us,
+                                                                  int64_t end_unix_us,
+                                                                  const struct SidereonExactPassOptionsV1 *options,
+                                                                  struct SidereonSatelliteConstellationExactPasses **out_passes);
+
+/**
+ * Write the number of exact passes in a constellation pass handle to `*out_count`.
+ *
+ * Safety: `passes` must be a live handle; `out_count` must point to a `size_t`.
+ */
+enum SidereonStatus sidereon_satellite_constellation_exact_passes_count(const struct SidereonSatelliteConstellationExactPasses *passes,
+                                                                        size_t *out_count);
+
+/**
+ * Copy the complete typed error payload for a failed satellite exact-pass scan.
+ * Uses the variable-length output contract.
+ *
+ * Safety: `passes` must be a live handle; when `len` is nonzero, `out_payload`
+ * must point to `len` writable bytes; `out_written` and `out_required` must
+ * point to `size_t` values.
+ */
+enum SidereonStatus sidereon_satellite_constellation_exact_passes_error_payload(const struct SidereonSatelliteConstellationExactPasses *passes,
+                                                                                size_t satellite_index,
+                                                                                uint8_t *out_payload,
+                                                                                size_t len,
+                                                                                size_t *out_written,
+                                                                                size_t *out_required);
+
+/**
+ * Release a constellation exact-pass result handle. Null is a no-op.
+ *
+ * Safety: `passes` must be NULL or a live handle from
+ * `sidereon_satellite_constellation_exact_passes`.
+ */
+void sidereon_satellite_constellation_exact_passes_free(struct SidereonSatelliteConstellationExactPasses *passes);
+
+/**
+ * Convert every flattened exact pass in a constellation pass handle to its
+ * microsecond UTC `SidereonFleetPass` form via `ExactSatellitePass::to_utc_pass`.
+ * Uses the variable-length output contract.
+ *
+ * Safety: `passes` must be a live handle; `out` must point to `len` writable
+ * entries or be NULL when `len` is 0; `out_written` and `out_required` must
+ * point to `size_t` values.
+ */
+enum SidereonStatus sidereon_satellite_constellation_exact_passes_to_utc_passes(const struct SidereonSatelliteConstellationExactPasses *passes,
+                                                                                struct SidereonFleetPass *out,
+                                                                                size_t len,
+                                                                                size_t *out_written,
+                                                                                size_t *out_required);
+
+/**
+ * Report the UT1 degradation code (`SidereonUt1Degradation`) recorded for
+ * `satellite_index` in a constellation exact-pass result.
+ *
+ * Safety: `passes` must be a live handle; `out_degraded` must point to a `uint32_t`.
+ */
+enum SidereonStatus sidereon_satellite_constellation_exact_passes_ut1_degraded(const struct SidereonSatelliteConstellationExactPasses *passes,
+                                                                               size_t satellite_index,
+                                                                               uint32_t *out_degraded);
+
+/**
+ * Copy flattened fleet exact-pass rows. Uses the variable-length output contract.
+ *
+ * Safety: `passes` must be a live handle; `out` must point to `len` writable
+ * entries or be NULL when `len` is 0; `out_written` and `out_required` must
+ * point to `size_t` values.
+ */
+enum SidereonStatus sidereon_satellite_constellation_exact_passes_values(const struct SidereonSatelliteConstellationExactPasses *passes,
+                                                                         struct SidereonFleetExactPass *out,
+                                                                         size_t len,
+                                                                         size_t *out_written,
+                                                                         size_t *out_required);
+
+/**
  * Release a satellite constellation handle. Null is a no-op. A non-null handle
  * must come from sidereon_satellite_constellation_build and must be freed
  * exactly once with this function. The TLE handles it was built from are
@@ -61865,6 +63527,28 @@ enum SidereonStatus sidereon_satellite_constellation_look_angle_arcs(const struc
                                                                      struct SidereonSatelliteConstellationLookAngles **out_arcs);
 
 /**
+ * Compute topocentric az/el/range arcs from a ground station for every
+ * satellite in the constellation over a shared grid of full-precision
+ * scale-tagged instants (`SidereonClockEpoch`), in fleet order. `options` may
+ * be NULL for strict UT1 validity. A satellite that fails to evaluate yields
+ * an empty arc whose typed error is available through
+ * `sidereon_satellite_constellation_look_angles_error_payload`. Release the
+ * handle with `sidereon_satellite_constellation_look_angles_free`.
+ *
+ * Safety: `constellation` must be a live handle; `station` must point to a
+ * `SidereonGroundStation`; `instants` must point to `instant_count` entries
+ * (or be NULL when `instant_count` is 0); `out_arcs` must point to handle
+ * storage.
+ */
+enum SidereonStatus sidereon_satellite_constellation_look_angle_arcs_at_instants(const struct SidereonSatelliteConstellation *constellation,
+                                                                                 const struct SidereonGroundStation *station,
+                                                                                 const struct SidereonClockEpoch *instants,
+                                                                                 size_t instant_count,
+                                                                                 bool parallel,
+                                                                                 const struct SidereonLookAngleOptionsV1 *options,
+                                                                                 struct SidereonSatelliteConstellationLookAngles **out_arcs);
+
+/**
  * Write the number of look angles in the arc of the satellite at index to
  * *out_len. An out-of-range index returns InvalidArgument. Use this to split the
  * flattened sidereon_satellite_constellation_look_angles_values output back into
@@ -61910,6 +63594,16 @@ void sidereon_satellite_constellation_look_angles_free(struct SidereonSatelliteC
  */
 enum SidereonStatus sidereon_satellite_constellation_look_angles_satellite_count(const struct SidereonSatelliteConstellationLookAngles *arcs,
                                                                                  size_t *out_count);
+
+/**
+ * Report the UT1 degradation code (`SidereonUt1Degradation`) recorded for
+ * `satellite_index` in a constellation look-angle result.
+ *
+ * Safety: `arcs` must be a live handle; `out_degraded` must point to a `uint32_t`.
+ */
+enum SidereonStatus sidereon_satellite_constellation_look_angles_ut1_degraded(const struct SidereonSatelliteConstellationLookAngles *arcs,
+                                                                              size_t satellite_index,
+                                                                              uint32_t *out_degraded);
 
 /**
  * Copy the flattened satellite-major look-angle rows from a constellation
@@ -63540,7 +65234,8 @@ enum SidereonStatus sidereon_screen_tca_catalog(const struct SidereonTcaCatalogE
 
 /**
  * Serially screen a primary TLE against a secondary TLE catalog and compute Pc
- * for each threshold breach. Variable-length output contract. Delegates to
+ * in GCRS for each threshold breach (`pc_options` covariances are read in
+ * GCRS, km^2, not TEME). Variable-length output contract. Delegates to
  * sidereon_core::astro::tca::screen_tca_conjunctions_from_tle_catalog_serial.
  *
  * Safety: the two primary line pointers are null-terminated TLE lines;
@@ -66957,6 +68652,30 @@ enum SidereonStatus sidereon_sp3_observables_batch(const struct SidereonSp3 *sp3
                                                    bool *out_ok);
 
 /**
+ * Predict media-corrected observables for many `(satellite, receiver, epoch)`
+ * requests from a loaded SP3 product in one call. Delegates to
+ * `sidereon_core::observables::predict_batch_with_media`.
+ *
+ * `out` and `out_ok` are caller-owned arrays of `count` entries: `out[i]`
+ * holds the media-corrected observables for `requests[i]` when `out_ok[i]` is
+ * true. A per-request failure sets `out_ok[i]` false, zeroes `out[i]`, and
+ * records the structured `Observables` row error retrievable via
+ * `sidereon_observable_row_errors_snapshot`. `options` may be NULL for engine
+ * defaults (media disabled).
+ *
+ * Safety: `sp3` must be a live handle; `requests` must point to `count`
+ * entries; `out` and `out_ok` must point to disjoint writable arrays of
+ * `count` entries (or be NULL when `count` is 0); `options` must be NULL or
+ * point to a `SidereonMediaPredictOptionsV1`.
+ */
+enum SidereonStatus sidereon_sp3_observables_batch_with_media(const struct SidereonSp3 *sp3,
+                                                              const struct SidereonPredictRequest *requests,
+                                                              size_t count,
+                                                              const struct SidereonMediaPredictOptionsV1 *options,
+                                                              struct SidereonMediaPredictedObservables *out,
+                                                              bool *out_ok);
+
+/**
  * Return default `SidereonSp3OrbitEventOptions` matching `Sp3OrbitEventOptions::default()`.
  */
 struct SidereonSp3OrbitEventOptions sidereon_sp3_orbit_event_options_default(void);
@@ -69285,7 +71004,11 @@ enum SidereonStatus sidereon_tca_catalog_report_stage_counts(const struct Sidere
 struct SidereonTcaCatalogScreeningOptionsV1 sidereon_tca_catalog_screening_options_v1_default(void);
 
 /**
- * Compute Pc for an already-refined TCA candidate. Delegates to
+ * Compute Pc in GCRS for an already-refined TEME TCA candidate.
+ * `options.primary_covariance_km2` and `options.secondary_covariance_km2` are
+ * read in GCRS (km^2), not TEME; rotate TEME covariances at `candidate`'s TCA
+ * epoch with `sidereon_tca_teme_to_gcrs_position_covariance` (or
+ * `sidereon_frame_teme_to_gcrs_matrix`) before calling. Delegates to
  * sidereon_core::astro::tca::tca_collision_probability.
  *
  * Safety: candidate points to a SidereonTcaCandidate; options to a
@@ -69301,6 +71024,22 @@ enum SidereonStatus sidereon_tca_collision_probability(const struct SidereonTcaC
  * Safety: out_options must point to writable storage.
  */
 enum SidereonStatus sidereon_tca_finder_options_init(struct SidereonTcaFinderOptions *out_options);
+
+/**
+ * Rotate a 3x3 Cartesian TEME position covariance matrix (km^2, row-major)
+ * into GCRS at `(jd_whole, jd_fraction)` (`P_gcrs = R * P_teme * R^T`),
+ * writing the 9 row-major doubles into `out_covariance_gcrs_km2`. Uses the
+ * same TEME->GCRS rotation matrix `R` that `sidereon_tca_collision_probability`
+ * applies to the candidate relative state. Delegates to
+ * `sidereon_core::astro::tca::teme_to_gcrs_position_covariance`.
+ *
+ * Safety: `covariance_teme_km2` points to 9 readable doubles;
+ * `out_covariance_gcrs_km2` points to 9 writable doubles (may alias the input).
+ */
+enum SidereonStatus sidereon_tca_teme_to_gcrs_position_covariance(const double *covariance_teme_km2,
+                                                                  double jd_whole,
+                                                                  double jd_fraction,
+                                                                  double *out_covariance_gcrs_km2);
 
 /**
  * Convert TT seconds past J2000 to TDB seconds past J2000.
@@ -70561,6 +72300,39 @@ enum SidereonStatus sidereon_timescales_from_scale_with_eop(uint32_t scale,
                                                             struct SidereonTimeScales *out);
 
 /**
+ * Resolve the split-Julian-date time scales directly from a split Terrestrial
+ * Time Julian date `(jd_whole, tt_fraction)`. Non-finite or overflowing inputs
+ * fail with `SIDEREON_ENGINE_ERROR_FAMILY_TIME_COVERAGE`. Outside UT1 table
+ * coverage, falls back to the long-term delta-T curve and records the
+ * departure in `out->ut1_degraded`. Delegates to
+ * `sidereon_core::astro::time::TimeScales::from_tt_split`.
+ *
+ * Safety: `out` must point to writable `SidereonTimeScales` storage.
+ */
+enum SidereonStatus sidereon_timescales_from_tt_split(double jd_whole,
+                                                      double tt_fraction,
+                                                      struct SidereonTimeScales *out);
+
+/**
+ * Resolve the split-Julian-date time scales directly from a split Terrestrial
+ * Time Julian date under an explicit UT1 validity mode. When `permissive_ut1`
+ * is false (Strict), instants outside UT1 table coverage return
+ * `SIDEREON_STATUS_UT1_OUTSIDE_COVERAGE` with
+ * `SIDEREON_ENGINE_ERROR_FAMILY_TIME_COVERAGE`. When `permissive_ut1` is true
+ * (Permissive), the departure is written to `*out_degraded` (when non-NULL)
+ * and `out->ut1_degraded`. Delegates to
+ * `sidereon_core::astro::time::TimeScales::from_tt_split_validated`.
+ *
+ * Safety: `out` must point to writable `SidereonTimeScales` storage;
+ * `out_degraded` may be NULL or disjoint writable `uint32_t` storage.
+ */
+enum SidereonStatus sidereon_timescales_from_tt_split_validated(double jd_whole,
+                                                                double tt_fraction,
+                                                                bool permissive_ut1,
+                                                                struct SidereonTimeScales *out,
+                                                                uint32_t *out_degraded);
+
+/**
  * Resolve the split-Julian-date time scales for a UTC calendar instant.
  * Delegates to sidereon_core::astro::time::scales::TimeScales::from_utc.
  *
@@ -70573,6 +72345,96 @@ enum SidereonStatus sidereon_timescales_from_utc(int32_t year,
                                                  int32_t minute,
                                                  double second,
                                                  struct SidereonTimeScales *out);
+
+/**
+ * Release a batched full-precision pass handle. Null is a no-op.
+ *
+ * Safety: `batch` must be NULL or a live handle from
+ * `sidereon_tle_batch_find_exact_passes`.
+ */
+void sidereon_tle_batch_exact_passes_free(struct SidereonTleBatchExactPasses *batch);
+
+/**
+ * Write the number of passes for `satellite_index` in a batched exact-pass
+ * handle to `*out_count`.
+ *
+ * Safety: `batch` must be a live handle; `out_count` must point to a `size_t`.
+ */
+enum SidereonStatus sidereon_tle_batch_exact_passes_pass_count(const struct SidereonTleBatchExactPasses *batch,
+                                                               size_t satellite_index,
+                                                               size_t *out_count);
+
+/**
+ * Write the number of satellites in a batched exact-pass handle to `*out_count`.
+ *
+ * Safety: `batch` must be a live handle; `out_count` must point to a `size_t`.
+ */
+enum SidereonStatus sidereon_tle_batch_exact_passes_satellite_count(const struct SidereonTleBatchExactPasses *batch,
+                                                                    size_t *out_count);
+
+/**
+ * Convert the exact passes for `satellite_index` in a batched exact-pass
+ * handle into microsecond UTC `SidereonSatellitePass` rows via
+ * `ExactSatellitePass::to_utc_pass`. Uses the variable-length output contract.
+ *
+ * Safety: `batch` must be a live handle; `out` must point to `len` writable
+ * entries or be NULL when `len` is 0; `out_written` and `out_required` must
+ * point to `size_t` values.
+ */
+enum SidereonStatus sidereon_tle_batch_exact_passes_to_utc_passes(const struct SidereonTleBatchExactPasses *batch,
+                                                                  size_t satellite_index,
+                                                                  struct SidereonSatellitePass *out,
+                                                                  size_t len,
+                                                                  size_t *out_written,
+                                                                  size_t *out_required);
+
+/**
+ * Report the UT1 degradation code (`SidereonUt1Degradation`) for
+ * `satellite_index` in a batched exact-pass handle.
+ *
+ * Safety: `batch` must be a live handle; `out_degraded` must point to a `uint32_t`.
+ */
+enum SidereonStatus sidereon_tle_batch_exact_passes_ut1_degraded(const struct SidereonTleBatchExactPasses *batch,
+                                                                 size_t satellite_index,
+                                                                 uint32_t *out_degraded);
+
+/**
+ * Copy full-precision passes for `satellite_index` in a batched exact-pass
+ * handle. Uses the variable-length output contract.
+ *
+ * Safety: `batch` must be a live handle; `out` must point to `len` writable
+ * entries or be NULL when `len` is 0; `out_written` and `out_required` must
+ * point to `size_t` values.
+ */
+enum SidereonStatus sidereon_tle_batch_exact_passes_values(const struct SidereonTleBatchExactPasses *batch,
+                                                           size_t satellite_index,
+                                                           struct SidereonExactSatellitePass *out,
+                                                           size_t len,
+                                                           size_t *out_written,
+                                                           size_t *out_required);
+
+/**
+ * Find full-precision satellite passes for a fleet of TLE line pairs.
+ * `opsmode` is one of `SidereonTleOpsMode_*` encoded as `uint32_t`. When
+ * `parallel` is true, delegates to
+ * `sidereon::passes::find_exact_passes_batch_parallel_with_validity`;
+ * otherwise delegates to `find_exact_passes_batch_serial_with_validity`.
+ * `options` may be NULL for strict defaults. Release the returned handle with
+ * `sidereon_tle_batch_exact_passes_free`.
+ *
+ * Safety: `tles` must point to `tle_count` line pairs (or be NULL when
+ * `tle_count` is 0); `station` must point to a `SidereonGroundStation`;
+ * `out_batch` must point to handle storage.
+ */
+enum SidereonStatus sidereon_tle_batch_find_exact_passes(const struct SidereonTlePair *tles,
+                                                         size_t tle_count,
+                                                         const struct SidereonGroundStation *station,
+                                                         int64_t start_unix_us,
+                                                         int64_t end_unix_us,
+                                                         uint32_t opsmode,
+                                                         bool parallel,
+                                                         const struct SidereonExactPassOptionsV1 *options,
+                                                         struct SidereonTleBatchExactPasses **out_batch);
 
 /**
  * Compute sub-satellite (ground-track) geodetic points for a fleet of TLEs
@@ -70648,6 +72510,49 @@ enum SidereonStatus sidereon_tle_batch_look_angles(const struct SidereonTlePair 
                                                    uint32_t opsmode,
                                                    bool parallel,
                                                    struct SidereonTleBatchLookAngles **out_batch);
+
+/**
+ * Compute topocentric look angles for a fleet of TLEs over a shared grid of
+ * full-precision scale-tagged instants under strict UT1 validity. Delegates
+ * to `look_angle_batch_at_instants_serial` or `_parallel`. Release the handle
+ * with `sidereon_tle_batch_look_angles_free`.
+ *
+ * Safety: `tles` must point to `tle_count` line pairs; `station` must point
+ * to a `SidereonGroundStation`; `instants` must point to `instant_count`
+ * entries; `out_batch` must point to handle storage.
+ */
+enum SidereonStatus sidereon_tle_batch_look_angles_at_instants(const struct SidereonTlePair *tles,
+                                                               size_t tle_count,
+                                                               const struct SidereonGroundStation *station,
+                                                               const struct SidereonClockEpoch *instants,
+                                                               size_t instant_count,
+                                                               uint32_t opsmode,
+                                                               bool parallel,
+                                                               struct SidereonTleBatchLookAngles **out_batch);
+
+/**
+ * Compute topocentric look angles for a fleet of TLEs over a shared grid of
+ * full-precision scale-tagged instants under an explicit UT1 validity mode.
+ * `options` may be NULL for strict UT1 validity; `out_degraded` may be NULL.
+ * Delegates to `look_angle_batch_at_instants_serial_with_validity` or
+ * `look_angle_batch_at_instants_parallel_with_validity`. Release the handle
+ * with `sidereon_tle_batch_look_angles_free`.
+ *
+ * Safety: `tles` must point to `tle_count` line pairs; `station` must point
+ * to a `SidereonGroundStation`; `instants` must point to `instant_count`
+ * entries; `out_batch` and optional `out_degraded` must point to disjoint
+ * writable storage.
+ */
+enum SidereonStatus sidereon_tle_batch_look_angles_at_instants_with_validity(const struct SidereonTlePair *tles,
+                                                                             size_t tle_count,
+                                                                             const struct SidereonGroundStation *station,
+                                                                             const struct SidereonClockEpoch *instants,
+                                                                             size_t instant_count,
+                                                                             uint32_t opsmode,
+                                                                             bool parallel,
+                                                                             const struct SidereonLookAngleOptionsV1 *options,
+                                                                             uint32_t *out_degraded,
+                                                                             struct SidereonTleBatchLookAngles **out_batch);
 
 /**
  * Release a batched look-angle handle. Null is a no-op. A non-null handle must
@@ -70844,6 +72749,41 @@ enum SidereonStatus sidereon_tle_file_skipped(const struct SidereonTleFile *file
                                               size_t *out_skipped);
 
 /**
+ * Find full-precision satellite passes over a ground station within
+ * `[start_unix_us, end_unix_us)`, preserving split-Julian-date Terrestrial
+ * Time instants for interior events and exact UTC instants for window edges.
+ * `options` may be NULL for engine defaults. Delegates to
+ * `sidereon::passes::find_exact_passes_for_satellite`. Release the returned
+ * handle with `sidereon_exact_pass_list_free`.
+ *
+ * Safety: `tle` must be a live handle; `station` must point to a
+ * `SidereonGroundStation`; `out_passes` must point to handle storage.
+ */
+enum SidereonStatus sidereon_tle_find_exact_passes(const struct SidereonTle *tle,
+                                                   const struct SidereonGroundStation *station,
+                                                   int64_t start_unix_us,
+                                                   int64_t end_unix_us,
+                                                   const struct SidereonPassFinderOptions *options,
+                                                   struct SidereonExactPassList **out_passes);
+
+/**
+ * Find full-precision satellite passes over a ground station under an
+ * explicit UT1 validity mode. `options` may be NULL for strict defaults.
+ * Delegates to `sidereon::passes::find_exact_passes_for_satellite_with_validity`.
+ * Query any UT1 departure with `sidereon_exact_pass_list_ut1_degraded`, and
+ * release the handle with `sidereon_exact_pass_list_free`.
+ *
+ * Safety: `tle` must be a live handle; `station` must point to a
+ * `SidereonGroundStation`; `out_passes` must point to handle storage.
+ */
+enum SidereonStatus sidereon_tle_find_exact_passes_with_validity(const struct SidereonTle *tle,
+                                                                 const struct SidereonGroundStation *station,
+                                                                 int64_t start_unix_us,
+                                                                 int64_t end_unix_us,
+                                                                 const struct SidereonExactPassOptionsV1 *options,
+                                                                 struct SidereonExactPassList **out_passes);
+
+/**
  * Find dense passes over a ground station within [start_unix_us, end_unix_us).
  * options may be NULL for defaults. On success writes a newly owned pass-list
  * handle to *out_passes. Release it with sidereon_pass_list_free.
@@ -70910,6 +72850,37 @@ enum SidereonStatus sidereon_tle_load_with_policy(const char *line1,
                                                   struct SidereonTle **out_tle);
 
 /**
+ * Compute a single topocentric look angle from a TLE at one full-precision
+ * scale-tagged instant under strict UT1 validity. Delegates to
+ * `sidereon::passes::look_angle_arc_at_instants` (preserving the TLE handle's
+ * loaded SGP4 opsmode, matching `look_angle_at_instant` bit for bit).
+ *
+ * Safety: `tle` must be a live handle; `station`, `instant`, and `out` must
+ * point to valid storage.
+ */
+enum SidereonStatus sidereon_tle_look_angle_at_instant(const struct SidereonTle *tle,
+                                                       const struct SidereonGroundStation *station,
+                                                       const struct SidereonClockEpoch *instant,
+                                                       struct SidereonLookAngle *out);
+
+/**
+ * Compute a single topocentric look angle from a TLE at one full-precision
+ * scale-tagged instant under an explicit UT1 validity mode. `options` may be
+ * NULL for strict UT1 validity; `out_degraded` may be NULL. Delegates to
+ * `sidereon::passes::look_angle_arc_at_instants_with_validity`.
+ *
+ * Safety: `tle` must be a live handle; `station`, `instant`, and `out` must
+ * point to valid storage; `out_degraded` may be NULL or disjoint writable
+ * `uint32_t` storage.
+ */
+enum SidereonStatus sidereon_tle_look_angle_at_instant_with_validity(const struct SidereonTle *tle,
+                                                                     const struct SidereonGroundStation *station,
+                                                                     const struct SidereonClockEpoch *instant,
+                                                                     const struct SidereonLookAngleOptionsV1 *options,
+                                                                     struct SidereonLookAngle *out,
+                                                                     uint32_t *out_degraded);
+
+/**
  * Compute topocentric look angles from a TLE over UTC unix-microsecond epochs.
  * On success writes a newly owned handle to *out_look_angles. Release it with
  * sidereon_look_angles_free.
@@ -70923,6 +72894,43 @@ enum SidereonStatus sidereon_tle_look_angles(const struct SidereonTle *tle,
                                              const int64_t *epochs_unix_us,
                                              size_t epoch_count,
                                              struct SidereonLookAngles **out_look_angles);
+
+/**
+ * Compute topocentric look angles from a TLE over full-precision scale-tagged
+ * instants under strict UT1 validity. Delegates to
+ * `sidereon::passes::look_angle_arc_at_instants`. Release the returned handle
+ * with `sidereon_look_angles_free`.
+ *
+ * Safety: `tle` must be a live handle; `station` must point to a
+ * `SidereonGroundStation`; `instants` must point to `instant_count` entries
+ * (or be NULL when `instant_count` is 0); `out_look_angles` must point to
+ * handle storage.
+ */
+enum SidereonStatus sidereon_tle_look_angles_at_instants(const struct SidereonTle *tle,
+                                                         const struct SidereonGroundStation *station,
+                                                         const struct SidereonClockEpoch *instants,
+                                                         size_t instant_count,
+                                                         struct SidereonLookAngles **out_look_angles);
+
+/**
+ * Compute topocentric look angles from a TLE over full-precision scale-tagged
+ * instants under an explicit UT1 validity mode. `options` may be NULL for
+ * strict UT1 validity; `out_degraded` may be NULL. Delegates to
+ * `sidereon::passes::look_angle_arc_at_instants_with_validity`. Release the
+ * returned handle with `sidereon_look_angles_free`.
+ *
+ * Safety: `tle` must be a live handle; `station` must point to a
+ * `SidereonGroundStation`; `instants` must point to `instant_count` entries
+ * (or be NULL when `instant_count` is 0); `out_look_angles` and optional
+ * `out_degraded` must point to disjoint writable storage.
+ */
+enum SidereonStatus sidereon_tle_look_angles_at_instants_with_validity(const struct SidereonTle *tle,
+                                                                       const struct SidereonGroundStation *station,
+                                                                       const struct SidereonClockEpoch *instants,
+                                                                       size_t instant_count,
+                                                                       const struct SidereonLookAngleOptionsV1 *options,
+                                                                       uint32_t *out_degraded,
+                                                                       struct SidereonLookAngles **out_look_angles);
 
 /**
  * Copy parsed TLE metadata into *out_metadata.
@@ -71564,6 +73572,20 @@ enum SidereonStatus sidereon_tropo_mapping_factors(double elevation_rad,
                                                    struct SidereonMappingFactors *out);
 
 /**
+ * Hydrostatic and wet troposphere mapping factors at an RTKLIB epoch.
+ * `options` may be NULL for Niell mapping. Delegates to
+ * `sidereon_core::atmosphere::troposphere::tropo_mapping_at_rtklib_epoch`.
+ *
+ * Safety: `options` must be NULL or point to a `SidereonTropoMappingOptionsV1`;
+ * `out` must point to a `SidereonMappingFactors`.
+ */
+enum SidereonStatus sidereon_tropo_mapping_factors_at_rtklib_epoch(double elevation_rad,
+                                                                   struct SidereonGeodetic receiver,
+                                                                   struct SidereonRtklibEpoch epoch,
+                                                                   const struct SidereonTropoMappingOptionsV1 *options,
+                                                                   struct SidereonMappingFactors *out);
+
+/**
  * Hydrostatic and wet mapping factors with typed low-elevation error detail.
  *
  * Safety: out must point to a SidereonMappingFactors; out_error must point to
@@ -71576,6 +73598,29 @@ enum SidereonStatus sidereon_tropo_mapping_factors_checked(double elevation_rad,
                                                            double jd_fraction,
                                                            struct SidereonMappingFactors *out,
                                                            struct SidereonTropoMappingError *out_error);
+
+/**
+ * Hydrostatic and wet troposphere mapping factors at an RTKLIB epoch with
+ * typed low-elevation error detail. `options` may be NULL for Niell mapping.
+ * Delegates to `sidereon_core::atmosphere::troposphere::tropo_mapping_at_rtklib_epoch`.
+ *
+ * Safety: `options` must be NULL or point to a `SidereonTropoMappingOptionsV1`;
+ * `out` and `out_error` must point to disjoint writable storage.
+ */
+enum SidereonStatus sidereon_tropo_mapping_factors_checked_at_rtklib_epoch(double elevation_rad,
+                                                                           struct SidereonGeodetic receiver,
+                                                                           struct SidereonRtklibEpoch epoch,
+                                                                           const struct SidereonTropoMappingOptionsV1 *options,
+                                                                           struct SidereonMappingFactors *out,
+                                                                           struct SidereonTropoMappingError *out_error);
+
+/**
+ * Initialize versioned troposphere mapping options with the engine default
+ * (Niell mapping).
+ *
+ * Safety: `out_options` must point to writable storage.
+ */
+enum SidereonStatus sidereon_tropo_mapping_options_v1_init(struct SidereonTropoMappingOptionsV1 *out_options);
 
 /**
  * Total slant troposphere delay in meters (Saastamoinen zenith, Niell mapping).
@@ -71591,6 +73636,19 @@ enum SidereonStatus sidereon_tropo_slant_delay(double elevation_rad,
                                                double jd_whole,
                                                double jd_fraction,
                                                double *out);
+
+/**
+ * Total slant troposphere delay in meters (Saastamoinen zenith, Niell mapping)
+ * at an RTKLIB epoch. Delegates to
+ * `sidereon_core::atmosphere::troposphere::tropo_slant_at_rtklib_epoch`.
+ *
+ * Safety: `met` must point to a `SidereonMet`; `out` must point to a double.
+ */
+enum SidereonStatus sidereon_tropo_slant_delay_at_rtklib_epoch(double elevation_rad,
+                                                               struct SidereonGeodetic receiver,
+                                                               const struct SidereonMet *met,
+                                                               struct SidereonRtklibEpoch epoch,
+                                                               double *out);
 
 /**
  * Zenith hydrostatic and wet troposphere delay for a receiver and surface met.
