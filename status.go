@@ -633,6 +633,10 @@ const (
 	EngineErrorFamilyIGSERP EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyIGSERP)
 	// EngineErrorFamilyEOPFile identifies Earth orientation and leap-second file parsing and conversion errors.
 	EngineErrorFamilyEOPFile EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyEOPFile)
+	// EngineErrorFamilyISO8601 identifies ISO 8601 and RFC 3339 timestamp parsing and formatting errors.
+	EngineErrorFamilyISO8601 EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyISO8601)
+	// EngineErrorFamilyCCSDSTime identifies CCSDS 301.0-B-4 CDS and CUC binary time code errors.
+	EngineErrorFamilyCCSDSTime EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyCCSDSTime)
 	// EngineErrorFamilyUnknown identifies typed engine errors from an unrecognized engine subsystem.
 	EngineErrorFamilyUnknown EngineErrorFamily = 999
 )

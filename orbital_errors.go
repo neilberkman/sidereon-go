@@ -99,6 +99,12 @@ type IGSERPError struct{ orbitalError }
 // EOPFileError reports an Earth orientation or leap-second file parsing or conversion failure.
 type EOPFileError struct{ orbitalError }
 
+// ISO8601Error reports an ISO 8601 or RFC 3339 timestamp parsing or formatting failure.
+type ISO8601Error struct{ orbitalError }
+
+// CCSDSTimeError reports a CCSDS 301.0-B-4 CDS or CUC binary time code failure.
+type CCSDSTimeError struct{ orbitalError }
+
 // Equal compares the RTKLIB SPP failure kinds.
 func (err *RTKLIBSPPError) Equal(other *RTKLIBSPPError) bool {
 	if err == nil || other == nil {
@@ -169,6 +175,10 @@ func orbitEngineError(engine *EngineError, detail string) error {
 		return &IGSERPError{value}
 	case EngineErrorFamilyEOPFile:
 		return &EOPFileError{value}
+	case EngineErrorFamilyISO8601:
+		return &ISO8601Error{value}
+	case EngineErrorFamilyCCSDSTime:
+		return &CCSDSTimeError{value}
 	default:
 		return nil
 	}

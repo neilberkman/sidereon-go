@@ -122,6 +122,8 @@ const (
 	EngineErrorFamilyGNSSAlmanac         EngineErrorFamily = 102
 	EngineErrorFamilyIGSERP              EngineErrorFamily = 103
 	EngineErrorFamilyEOPFile             EngineErrorFamily = 104
+	EngineErrorFamilyISO8601             EngineErrorFamily = 105
+	EngineErrorFamilyCCSDSTime           EngineErrorFamily = 106
 )
 
 func (f EngineErrorFamily) Name() string {
@@ -334,6 +336,10 @@ func (f EngineErrorFamily) Name() string {
 		return "igs_erp"
 	case EngineErrorFamilyEOPFile:
 		return "eop_file"
+	case EngineErrorFamilyISO8601:
+		return "iso8601"
+	case EngineErrorFamilyCCSDSTime:
+		return "ccsds_time"
 	case EngineErrorFamilyPppKinematic:
 		return "ppp_kinematic"
 	case EngineErrorFamilyUnknown:
@@ -557,6 +563,10 @@ func EngineErrorFamilyFromName(name string) EngineErrorFamily {
 		return EngineErrorFamilyIGSERP
 	case "eop_file":
 		return EngineErrorFamilyEOPFile
+	case "iso8601":
+		return EngineErrorFamilyISO8601
+	case "ccsds_time":
+		return EngineErrorFamilyCCSDSTime
 	case "ppp_kinematic":
 		return EngineErrorFamilyPppKinematic
 	default:

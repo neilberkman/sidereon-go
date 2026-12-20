@@ -15,16 +15,31 @@ REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 
 
 def verify_sources(packages, core_pin):
-    core_version = core_pin.removeprefix("=")
-    if core_version == core_pin:
-        raise ValueError("sidereon-core requires an exact registry version")
-    releases = {"sidereon": core_version, "sidereon-core": core_version,
-                "trust-region-least-squares": "0.13.1"}
-    for name, version in releases.items():
-        resolved = [(p["version"], p["source"]) for p in packages if p["name"] == name]
-        if resolved != [(version, REGISTRY)]:
-            raise ValueError(f"{name} must resolve to crates.io {version}, got {resolved}")
-    return core_version
+    if isinstance(core_pin, str):
+        core_version = core_pin.removeprefix("=")
+        if core_version == core_pin:
+            raise ValueError("sidereon-core requires an exact registry version")
+        releases = {"sidereon": core_version, "sidereon-core": core_version,
+                    "trust-region-least-squares": "0.13.1"}
+        for name, version in releases.items():
+            resolved = [(p["version"], p["source"]) for p in packages if p["name"] == name]
+            if resolved != [(version, REGISTRY)]:
+                raise ValueError(f"{name} must resolve to crates.io {version}, got {resolved}")
+        return core_version
+    if isinstance(core_pin, dict) and {"git", "rev"}.issubset(core_pin):
+        git_url = core_pin["git"]
+        rev = core_pin["rev"]
+        expected_source = f"git+{git_url}?rev={rev}#{rev}"
+        core_matches = [p for p in packages if p["name"] == "sidereon-core"]
+        if len(core_matches) != 1 or core_matches[0]["source"] != expected_source:
+            raise ValueError(f"sidereon-core must resolve to {expected_source}, got {core_matches}")
+        core_version = core_matches[0]["version"]
+        for name in ("sidereon", "sidereon-core", "trust-region-least-squares"):
+            resolved = [p["source"] for p in packages if p["name"] == name]
+            if resolved != [expected_source]:
+                raise ValueError(f"{name} must resolve to {expected_source}, got {resolved}")
+        return core_version
+    raise ValueError("sidereon-core requires an exact registry version or pinned git revision")
 
 
 def archive_native_source(manifest, revision, destination):
