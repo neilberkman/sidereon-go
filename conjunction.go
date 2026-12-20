@@ -197,6 +197,10 @@ func FindTCACandidates(primaryLine1, primaryLine2, secondaryLine1, secondaryLine
 
 // TCAPCOptions supplies the C TCA collision-probability inputs. When
 // UseDefaultCovariance is true, the two covariance matrices are ignored.
+// Caller-supplied PrimaryCovarianceKm2 and SecondaryCovarianceKm2 are read in
+// GCRS (km^2), matching the frame into which TCACollisionProbability rotates
+// the TEME relative state; rotate TEME position covariances at the TCA epoch
+// with TCATEMEToGCRSPositionCovariance first.
 type TCAPCOptions struct {
 	// HardBodyRadiusKm is the hard body radius km in kilometres.
 	HardBodyRadiusKm float64
@@ -204,9 +208,9 @@ type TCAPCOptions struct {
 	Method PCMethod
 	// UseDefaultCovariance selects C's default covariance when true.
 	UseDefaultCovariance bool
-	// PrimaryCovarianceKm2 is the primary position covariance in square kilometres.
+	// PrimaryCovarianceKm2 is the primary GCRS position covariance in square kilometres (not TEME).
 	PrimaryCovarianceKm2 [3][3]float64
-	// SecondaryCovarianceKm2 is the secondary position covariance in square kilometres.
+	// SecondaryCovarianceKm2 is the secondary GCRS position covariance in square kilometres (not TEME).
 	SecondaryCovarianceKm2 [3][3]float64
 }
 
@@ -275,14 +279,27 @@ type TCAScreeningConjunctionHit struct {
 	Conjunction TCAConjunction
 }
 
-// TCACollisionProbability computes Pc for a candidate already refined by C.
+// TCATEMEToGCRSPositionCovariance rotates a 3x3 Cartesian TEME position
+// covariance matrix (km^2, row-major) into GCRS at the split Julian date
+// epoch (P_gcrs = R * P_teme * R^T). It uses the same TEME-to-GCRS rotation
+// matrix that TCACollisionProbability applies to the candidate relative state.
+func TCATEMEToGCRSPositionCovariance(covarianceTEMEKm2 [3][3]float64, epoch JulianDate) ([3][3]float64, error) {
+	value, err := native.TCATEMEToGCRSPositionCovariance(covarianceTEMEKm2, epoch.Whole, epoch.Fraction)
+	return value, publicError(err)
+}
+
+// TCACollisionProbability computes Pc in GCRS for a TEME candidate already
+// refined by C. options.PrimaryCovarianceKm2 and options.SecondaryCovarianceKm2
+// are read in GCRS (km^2), not TEME; rotate TEME covariances at candidate.TCA()
+// with TCATEMEToGCRSPositionCovariance (or FrameTEMEToGCRSMatrix) first.
 func TCACollisionProbability(candidate TCACandidate, options TCAPCOptions) (TCAConjunction, error) {
 	value, err := native.TCACollisionProbability(native.TCACandidate{TCATimeJDWhole: candidate.TCATimeJDWhole, TCATimeJDFraction: candidate.TCATimeJDFraction, TCASecondsSinceWindowStart: candidate.TCASecondsSinceWindowStart, MissDistanceKm: candidate.MissDistanceKm, RelativePositionKm: candidate.RelativePositionKm, RelativeVelocityKmPerS: candidate.RelativeVelocityKmPerS}, native.TCAPCOptions{HardBodyRadiusKm: options.HardBodyRadiusKm, Method: uint32(options.Method), UseDefaultCovariance: options.UseDefaultCovariance, PrimaryCovarianceKm2: options.PrimaryCovarianceKm2, SecondaryCovarianceKm2: options.SecondaryCovarianceKm2})
 	return publicTCAConjunction(value), publicError(err)
 }
 
-// FindTCAConjunctions combines C TCA refinement and collision-probability
+// FindTCAConjunctions combines C TCA refinement and GCRS collision-probability
 // evaluation for every local minimum in a TLE pair's search window.
+// pcOptions covariances are read in GCRS (km^2), not TEME.
 func FindTCAConjunctions(primaryLine1, primaryLine2, secondaryLine1, secondaryLine2 string, start, end JulianDate, tcaOptions *TCAFinderOptions, pcOptions TCAPCOptions) ([]TCAConjunction, error) {
 	var nativeOptions *native.TCAFinderOptions
 	if tcaOptions != nil {
@@ -357,8 +374,9 @@ func ScreenTCACandidatesFromTLECatalog(primaryLine1, primaryLine2 string, second
 }
 
 // ScreenTCAConjunctionsFromTLECatalog serially screens a primary TLE against
-// the supplied catalog and computes C collision probabilities for threshold
-// breaches. Secondary indices and result ordering are preserved.
+// the supplied catalog and computes C collision probabilities in GCRS for
+// threshold breaches. pcOptions covariances are read in GCRS (km^2), not TEME.
+// Secondary indices and result ordering are preserved.
 func ScreenTCAConjunctionsFromTLECatalog(primaryLine1, primaryLine2 string, secondaries []TCATLEPair, start, end JulianDate, missDistanceThresholdKm float64, tcaOptions *TCAFinderOptions, pcOptions TCAPCOptions) ([]TCAScreeningConjunctionHit, error) {
 	nativeSecondaries := make([]native.TCATLEPair, len(secondaries))
 	for i, pair := range secondaries {

@@ -145,6 +145,18 @@ func FrameMeanOfDateToITRSMatrixWithPolarMotion(scales TimeScales, xpArcsec, ypA
 	return flatToMatrix(&out), nil
 }
 
+func FrameTEMEToGCRSMatrix(scales TimeScales) (matrix3, error) {
+	ts := cTimeScales(scales)
+	var out [9]C.double
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_frame_teme_to_gcrs_matrix(&ts, &out[0]))
+	})
+	if err != nil {
+		return matrix3{}, err
+	}
+	return flatToMatrix(&out), nil
+}
+
 func FrameTEMEToGCRS(positionKm, velocityKmS [3]float64, scales TimeScales, skyfieldCompatible bool) (FrameTEMEToGCRSResult, error) {
 	position := [3]C.double{C.double(positionKm[0]), C.double(positionKm[1]), C.double(positionKm[2])}
 	velocity := [3]C.double{C.double(velocityKmS[0]), C.double(velocityKmS[1]), C.double(velocityKmS[2])}

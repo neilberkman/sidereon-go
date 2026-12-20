@@ -927,6 +927,23 @@ func cTCAPCOptions(value TCAPCOptions) (C.SidereonTcaPcOptions, error) {
 	return out, nil
 }
 
+func TCATEMEToGCRSPositionCovariance(covarianceTEMEKm2 [3][3]float64, jdWhole, jdFraction float64) ([3][3]float64, error) {
+	var in [9]C.double
+	for row := 0; row < 3; row++ {
+		for col := 0; col < 3; col++ {
+			in[row*3+col] = C.double(covarianceTEMEKm2[row][col])
+		}
+	}
+	var out [9]C.double
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_tca_teme_to_gcrs_position_covariance(&in[0], C.double(jdWhole), C.double(jdFraction), &out[0]))
+	})
+	if err != nil {
+		return [3][3]float64{}, err
+	}
+	return [3][3]float64(flatToMatrix(&out)), nil
+}
+
 func TCACollisionProbability(candidate TCACandidate, options TCAPCOptions) (TCAConjunction, error) {
 	c := C.SidereonTcaCandidate{tca_time_jd_whole: C.double(candidate.TCATimeJDWhole), tca_time_jd_fraction: C.double(candidate.TCATimeJDFraction), tca_seconds_since_window_start: C.double(candidate.TCASecondsSinceWindowStart), miss_distance_km: C.double(candidate.MissDistanceKm)}
 	for i := 0; i < 3; i++ {
