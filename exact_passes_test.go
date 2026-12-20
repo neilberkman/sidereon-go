@@ -601,3 +601,181 @@ func TestPassInstantToUTCEpochWholeDayAndJan1(t *testing.T) {
 		}
 	}
 }
+
+func TestBatchTLELookAnglesAtInstantsErrorPaths(t *testing.T) {
+	line1, line2, _ := loadISSTLEForExactPasses(t)
+	pairs := []TLEPair{{Line1: line1, Line2: line2}}
+	station := PassStation{LatitudeDeg: 37.7749, LongitudeDeg: -122.4194, AltitudeM: 50.0}
+	farInstant, err := ParseISO8601Instant("2100-01-01T00:00:00Z", UTC, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inRangeInstant, err := ParseISO8601Instant("2018-07-04T00:00:00Z", UTC, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Strict UT1 outside-coverage failure must record the exact C operation name
+	// for BatchTLELookAnglesAtInstants in both serial and parallel modes.
+	for _, parallel := range []bool{false, true} {
+		batch, err := BatchTLELookAnglesAtInstants(pairs, station, []ClockEpoch{farInstant}, OpsModeImproved, parallel)
+		if err == nil {
+			_ = batch.Close()
+			t.Fatalf("BatchTLELookAnglesAtInstants(parallel=%v) accepted out-of-coverage 2100 instant", parallel)
+		}
+		var statusErr *StatusError
+		if !errors.As(err, &statusErr) {
+			t.Fatalf("BatchTLELookAnglesAtInstants(parallel=%v) error type = %T, want *StatusError", parallel, err)
+		}
+		if statusErr.Code != StatusSolve {
+			t.Fatalf("BatchTLELookAnglesAtInstants(parallel=%v) status = %v, want StatusSolve", parallel, statusErr.Code)
+		}
+		if statusErr.Engine == nil {
+			t.Fatalf("BatchTLELookAnglesAtInstants(parallel=%v) missing EngineError: %v", parallel, statusErr)
+		}
+		if statusErr.Engine.Family != EngineErrorFamilyLookAngle {
+			t.Fatalf("BatchTLELookAnglesAtInstants(parallel=%v) family = %v, want EngineErrorFamilyLookAngle", parallel, statusErr.Engine.Family)
+		}
+		if statusErr.Engine.Operation != "sidereon_tle_batch_look_angles_at_instants" {
+			t.Fatalf("BatchTLELookAnglesAtInstants(parallel=%v) operation = %q, want %q",
+				parallel, statusErr.Engine.Operation, "sidereon_tle_batch_look_angles_at_instants")
+		}
+		if !strings.HasPrefix(statusErr.Detail, "sidereon_tle_batch_look_angles_at_instants:") {
+			t.Fatalf("BatchTLELookAnglesAtInstants(parallel=%v) detail = %q, want prefix %q",
+				parallel, statusErr.Detail, "sidereon_tle_batch_look_angles_at_instants:")
+		}
+	}
+
+	// Pre-engine validation failure must carry the exact operation prefix and
+	// clear any retained engine error from the preceding failure.
+	if batch, err := BatchTLELookAnglesAtInstants(pairs, station, []ClockEpoch{inRangeInstant}, OpsMode(99), false); err == nil {
+		_ = batch.Close()
+		t.Fatal("BatchTLELookAnglesAtInstants accepted unknown OpsMode 99")
+	} else {
+		var statusErr *StatusError
+		if !errors.As(err, &statusErr) {
+			t.Fatalf("invalid OpsMode error type = %T, want *StatusError", err)
+		}
+		if statusErr.Code != StatusInvalidArgument {
+			t.Fatalf("invalid OpsMode status = %v, want StatusInvalidArgument", statusErr.Code)
+		}
+		if statusErr.Engine != nil {
+			t.Fatalf("invalid OpsMode retained prior EngineError: %+v", statusErr.Engine)
+		}
+		if !strings.HasPrefix(statusErr.Detail, "sidereon_tle_batch_look_angles_at_instants:") {
+			t.Fatalf("invalid OpsMode detail = %q, want prefix %q",
+				statusErr.Detail, "sidereon_tle_batch_look_angles_at_instants:")
+		}
+	}
+
+	// Companion BatchTLELookAnglesAtInstantsWithValidity keeps its own operation name.
+	defOpts, err := DefaultLookAngleOptions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if batch, _, err := BatchTLELookAnglesAtInstantsWithValidity(pairs, station, []ClockEpoch{farInstant}, OpsModeImproved, false, &defOpts); err == nil {
+		_ = batch.Close()
+		t.Fatal("strict BatchTLELookAnglesAtInstantsWithValidity accepted out-of-coverage 2100 instant")
+	} else {
+		var statusErr *StatusError
+		if !errors.As(err, &statusErr) || statusErr.Code != StatusSolve || statusErr.Engine == nil {
+			t.Fatalf("strict BatchTLELookAnglesAtInstantsWithValidity err = %v, want StatusSolve with EngineError", err)
+		}
+		if statusErr.Engine.Family != EngineErrorFamilyLookAngle {
+			t.Fatalf("with_validity family = %v, want EngineErrorFamilyLookAngle", statusErr.Engine.Family)
+		}
+		if statusErr.Engine.Operation != "sidereon_tle_batch_look_angles_at_instants_with_validity" {
+			t.Fatalf("with_validity operation = %q, want %q",
+				statusErr.Engine.Operation, "sidereon_tle_batch_look_angles_at_instants_with_validity")
+		}
+		if !strings.HasPrefix(statusErr.Detail, "sidereon_tle_batch_look_angles_at_instants_with_validity:") {
+			t.Fatalf("with_validity detail = %q, want prefix %q",
+				statusErr.Detail, "sidereon_tle_batch_look_angles_at_instants_with_validity:")
+		}
+	}
+}
+
+func TestTropoMappingFactorsCheckedAtRTKLIBEpochErrorPaths(t *testing.T) {
+	degToRad := math.Pi / 180.0
+	validEl := 25.0 * degToRad
+	lowEl := 1.0 * degToRad
+	rxGeo := Geodetic{
+		LatitudeRad:  37.7749 * degToRad,
+		LongitudeRad: -122.4194 * degToRad,
+		HeightM:      50.0,
+	}
+	epoch, err := RTKLIBEpochFromCivil(2020, 6, 25, 4, 15, 12.25)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	assertCheckedInvalidInput := func(name string, el float64, geo Geodetic, ep RTKLIBEpoch, opts *TropoMappingOptions) {
+		t.Helper()
+		_, detail, err := TropoMappingFactorsCheckedAtRTKLIBEpoch(el, geo, ep, opts)
+		if err == nil {
+			t.Fatalf("%s: expected error, got nil (detail=%+v)", name, detail)
+		}
+		var statusErr *StatusError
+		if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument {
+			t.Fatalf("%s: err = %v, want StatusInvalidArgument", name, err)
+		}
+		if detail.Kind != TropoMappingErrorInvalidInput {
+			t.Fatalf("%s: detail.Kind = %v, want TropoMappingErrorInvalidInput", name, detail.Kind)
+		}
+		if math.Float64bits(detail.ElevationRad) != math.Float64bits(el) {
+			t.Fatalf("%s: detail.ElevationRad = %x, want %x", name, math.Float64bits(detail.ElevationRad), math.Float64bits(el))
+		}
+		if !strings.HasPrefix(statusErr.Detail, "sidereon_tropo_mapping_factors_checked_at_rtklib_epoch:") {
+			t.Fatalf("%s: status detail = %q, want prefix %q",
+				name, statusErr.Detail, "sidereon_tropo_mapping_factors_checked_at_rtklib_epoch:")
+		}
+	}
+
+	// Pre-core invalid inputs must report TropoMappingErrorInvalidInput.
+	assertCheckedInvalidInput(
+		"out-of-range epoch fraction",
+		validEl, rxGeo, RTKLIBEpoch{WholeJ2000S: 0, FractionS: 1.5}, nil,
+	)
+	assertCheckedInvalidInput(
+		"non-finite epoch fraction",
+		validEl, rxGeo, RTKLIBEpoch{WholeJ2000S: 0, FractionS: math.NaN()}, nil,
+	)
+	assertCheckedInvalidInput(
+		"invalid receiver latitude",
+		validEl, Geodetic{LatitudeRad: 2.0, LongitudeRad: rxGeo.LongitudeRad, HeightM: rxGeo.HeightM}, epoch, nil,
+	)
+	assertCheckedInvalidInput(
+		"unknown mapping model",
+		validEl, rxGeo, epoch, &TropoMappingOptions{Model: TropoMappingModel(99)},
+	)
+
+	// Invalid VMF1 coefficients combined with low elevation must classify as
+	// TropoMappingErrorInvalidInput (core validates model before elevation).
+	for _, tc := range []struct {
+		name string
+		ah   float64
+		aw   float64
+	}{
+		{"negative VMF1 ah at low elevation", -0.01, 0.00055},
+		{"NaN VMF1 ah at low elevation", math.NaN(), 0.00055},
+		{"negative VMF1 aw at low elevation", 0.00123, -0.01},
+		{"NaN VMF1 aw at low elevation", 0.00123, math.NaN()},
+	} {
+		opts := TropoMappingOptions{Model: TropoMappingModelVMF1, VMF1Ah: tc.ah, VMF1Aw: tc.aw}
+		assertCheckedInvalidInput(tc.name, lowEl, rxGeo, epoch, &opts)
+	}
+
+	// Valid VMF1 coefficients at low elevation still report TropoMappingErrorLowElevation.
+	validVMF1 := TropoMappingOptions{Model: TropoMappingModelVMF1, VMF1Ah: 0.00123, VMF1Aw: 0.00055}
+	_, lowDetail, lowErr := TropoMappingFactorsCheckedAtRTKLIBEpoch(lowEl, rxGeo, epoch, &validVMF1)
+	if lowErr == nil {
+		t.Fatal("valid VMF1 at low elevation: expected error, got nil")
+	}
+	var statusErr *StatusError
+	if !errors.As(lowErr, &statusErr) || statusErr.Code != StatusInvalidArgument {
+		t.Fatalf("valid VMF1 at low elevation: err = %v, want StatusInvalidArgument", lowErr)
+	}
+	if lowDetail.Kind != TropoMappingErrorLowElevation {
+		t.Fatalf("valid VMF1 at low elevation: detail.Kind = %v, want TropoMappingErrorLowElevation", lowDetail.Kind)
+	}
+}
