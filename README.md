@@ -738,6 +738,66 @@ with an explicit yaw rate.
   `IntegrityMetricSigma`, `IntegrityMetricCross`, `IntegrityNormalQ`,
   `IntegrityErfcInv`, `IntegrityNormalQInv`, `EngineTolerances`, and the
   `Tolerance*` constants.
+- **Terrain horizon masks**: `DefaultHorizonMaskOptions`,
+  `TerrainHorizonFromDTED`, `(*DTEDTerrain).HorizonMask`,
+  `TerrainHorizonFromMMap`, `(*MMapTerrain).HorizonMask`, `HorizonMask`
+  (`Sectors`, `SectorAtAzimuthRad`, `SectorAtAzimuthDeg`, `VerdictRad`,
+  `VerdictDeg`, `VerdictForTarget`), `HorizonStationFromITRF`,
+  `HorizonStationFromGeodetic`, `HorizonStationFromTerrainSurfaceRad`,
+  `HorizonStationFromTerrainSurfaceDeg`, and typed `HorizonMaskError`.
+- **Regional geoid grids and datum-checked queries**: `GeoidGridFromPROJGTX`,
+  `GeoidGridFromNGSBin`, `GeoidGridFromISG`, `GeoidGridFromSamples`,
+  `(*GeoidGrid).ReferenceText`, `(*GeoidGrid).PrescribedInterpolation`,
+  `(*GeoidGrid).Reference`, and `(*GeoidGrid).Query` (`GeoidQuery`,
+  `GeoidQueryResult`).
+- **Custom geodesic ellipsoids and polygons**: `NewGeodesicEllipsoid`,
+  `(*GeodesicEllipsoid).Direct`, `(*GeodesicEllipsoid).Inverse`,
+  `NewGeodesicPolygon`, `(*GeodesicEllipsoid).NewPolygon`, `GeodesicPolygon`
+  (`AddPoint`, `AddEdge`, `Compute`, `TestPoint`, `TestEdge`),
+  `GeodesicPolygonWithHolesAreaPerimeter`, and
+  `(*GeodesicEllipsoid).PolygonWithHolesAreaPerimeter`.
+- **ITRF plate motion models**: `PlateMotionPoles`, `PlateVelocity`,
+  `PlateVelocityENU`, `PlateDisplacement`, `PropagatePositionOnPlate`, and
+  `TransformTerrestrialBetweenEpochs` (`PlateMotionModel`,
+  `PlateRotationPole`).
+- **Extended NMEA sentences and writers**: `ParseNMEAMessage`,
+  `ParseNMEAMessageJSON`, `RewriteNMEAMessage`, `WriteNMEAVTG`, and
+  `WriteNMEAGST` covering GNS, HDT, THS, ROT, and proprietary sentences.
+- **GNSS almanacs (SEM and YUMA)**: `ParseGNSSAlmanac`, `NewGNSSAlmanac`,
+  `(*GNSSAlmanac).Records`, `(*GNSSAlmanac).Write`, and
+  `(*GNSSAlmanac).SatelliteStateAt`.
+- **IGS ERP files, EOP and leap-second files, and EOP product catalog**:
+  `ParseIGSERP` (`EvaluateAtUTCMJD`, `RecordsJSON`, `Records`,
+  `ToIERS2010Provider`), `ParseEOPFile`, `DefaultEOPConversionOptions`,
+  `(*EOPFile).InfoJSON`, `(*EOPFile).RowJSON`, `(*EOPFile).TAIMinusUTCAtMJD`,
+  `(*EOPFile).ToIERS2010Provider`, `(*EOPFile).ToPolarMotionProvider`
+  (`EOPPolarMotionProvider`), `TimeScalesFromScaleWithEOP`,
+  `DataEarthOrientationProductJSON`, `DataEarthOrientationProduct`, and
+  typed `EOPFileError`.
+- **Split-JD almanac, all-pairs TCA catalog screening, and Eckstein–Hechler terms**:
+  `AlmanacSeasonsJD`, `AlmanacMoonPhasesJD`, `AlmanacLunarSolarEclipsesJD`,
+  `AlmanacMoonPhaseDegJD`, `DefaultTCACatalogScreeningOptions`,
+  `ScreenTCACatalog`, `TCACatalogScreeningReport` (`Hits`, `HitName`,
+  `ErrorsJSON`, `Errors`, `StageCounts`), `EcksteinHechlerTerms`,
+  `EcksteinHechlerMeanElementsWithTerms`,
+  `EcksteinHechlerOsculatingElementsWithTerms`,
+  `EcksteinHechlerPropagatorFromMeanElementsWithTerms`,
+  `NewEcksteinHechlerPropagatorWithTerms`, and
+  `(*EcksteinHechlerPropagator).Terms`.
+- **Navigation, LAMBDA, Relpos V2, IONEX receiver heights, and dense optimization**:
+  `DefaultBroadcastOptions`, `(*BroadcastEphemeris).SetOptions`,
+  `BroadcastBeiDouGroupDelays`,
+  `(*BroadcastEphemeris).BeiDouIonosphereFreeCodeAt`,
+  `(*BroadcastEphemeris).TransmissionTimes`, `RINEXNavFrameTransmissionTimes`,
+  `SolveSPPWithPlacementPseudoranges`, `SolveSPPWithDopplerVelocityV2`,
+  `SolveBroadcastWithDopplerVelocityV2`, `(*SBASIonoGrid).SetVarianceModel`,
+  `(*SBASIonoGrid).SlantVarianceM2WithModel`, `DefaultLambdaSearchOptions`,
+  `LambdaILSWithOptions`, `DefaultRelposOptionsV2`, `NewRTKLIBRelposV2`,
+  optional `ReceiverHeightM` on `IONEXSlantRequest` and
+  `IONEXInstantSlantRequest`, `DefaultLinearLeastSquaresOptions`, `SolveBVLS`,
+  `SolveNNLS`, `LinearLeastSquaresSolution`, `DefaultDenseQPOptions`,
+  `SolveDenseQP`, `DenseQPSolution`, `DefaultTRLSSolveOptions`,
+  `SolveTRLSWithOptions`, and `SolveTRLSDropOneWithOptions`.
 
 ## Ownership, concurrency, and I/O
 
