@@ -305,3 +305,45 @@ func BrouwerLyddanePropagatorNewWithOrekitTerms(initial CartesianState, gravity 
 	})
 	return newOrbitBrouwerLyddanePropagator(value, err)
 }
+
+func ComputeEcksteinHechlerMeanElementsWithTerms(state AnalyticCartesian, gravity ZonalHarmonics, options MeanConversionOptions, terms EcksteinHechlerTerms) (EcksteinHechlerMeanElements, error) {
+	var value C.SidereonEcksteinHechlerMeanElements
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_eckstein_hechler_mean_elements_with_terms(orbitAnalyticCartesianToC(state), orbitZonalHarmonicsToC(gravity), orbitMeanConversionOptionsToC(options), C.uint32_t(terms), &value))
+	})
+	return orbitEcksteinHechlerMeanElementsFromC(value), err
+}
+
+func EcksteinHechlerOsculatingElementsWithTerms(mean CircularElements, gravity ZonalHarmonics, terms EcksteinHechlerTerms) (CircularElements, error) {
+	var value C.SidereonCircularElements
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_eckstein_hechler_osculating_elements_with_terms(orbitCircularElementsToC(mean), orbitZonalHarmonicsToC(gravity), C.uint32_t(terms), &value))
+	})
+	return orbitCircularElementsFromC(value), err
+}
+
+func EcksteinHechlerPropagatorFromMeanElementsWithTerms(epochTDBSeconds float64, mean CircularElements, gravity ZonalHarmonics, terms EcksteinHechlerTerms) (*EcksteinHechlerPropagator, error) {
+	var value *C.SidereonEcksteinHechlerPropagator
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_eckstein_hechler_propagator_from_mean_elements_with_terms(C.double(epochTDBSeconds), orbitCircularElementsToC(mean), orbitZonalHarmonicsToC(gravity), C.uint32_t(terms), &value))
+	})
+	return newOrbitEcksteinHechlerPropagator(value, err)
+}
+
+func EcksteinHechlerPropagatorNewWithTerms(initial CartesianState, gravity ZonalHarmonics, options MeanConversionOptions, terms EcksteinHechlerTerms) (*EcksteinHechlerPropagator, error) {
+	var value *C.SidereonEcksteinHechlerPropagator
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_eckstein_hechler_propagator_new_with_terms(cCartesianState(initial), orbitZonalHarmonicsToC(gravity), orbitMeanConversionOptionsToC(options), C.uint32_t(terms), &value))
+	})
+	return newOrbitEcksteinHechlerPropagator(value, err)
+}
+
+func EcksteinHechlerPropagatorTerms(propagator *EcksteinHechlerPropagator) (EcksteinHechlerTerms, error) {
+	return withOrbitHandles([]*positioningHandle{propagator.orbitHandle()}, func(pointers []unsafe.Pointer) (EcksteinHechlerTerms, error) {
+		var value C.SidereonEcksteinHechlerTerms
+		err := callStatus(func() uint32 {
+			return uint32(C.sidereon_eckstein_hechler_propagator_terms((*C.SidereonEcksteinHechlerPropagator)(pointers[0]), &value))
+		})
+		return EcksteinHechlerTerms(value), err
+	})
+}
