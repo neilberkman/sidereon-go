@@ -200,6 +200,15 @@ type FrameTEMEToGCRSResult struct {
 	VelocityKmPerS [3]float64
 }
 
+// FrameTEMEToGCRSMatrix returns the row-major 3x3 TEME-to-GCRS rotation matrix
+// for the supplied time scales. It maps a TEME position vector to GCRS via
+// r_gcrs = R * r_teme and rotates a 3x3 TEME position covariance into GCRS via
+// P_gcrs = R * P_teme * R^T.
+func FrameTEMEToGCRSMatrix(scales TimeScales) (Matrix3, error) {
+	value, err := native.FrameTEMEToGCRSMatrix(nativeTimeScales(scales))
+	return Matrix3(value), publicError(err)
+}
+
 // FrameTEMEToGCRS transforms a TEME position and velocity to GCRS using the
 // supplied time scales and compatibility choice.
 func FrameTEMEToGCRS(positionKm, velocityKmPerS [3]float64, scales TimeScales, skyfieldCompatible bool) (FrameTEMEToGCRSResult, error) {

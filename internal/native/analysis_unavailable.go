@@ -216,6 +216,9 @@ func TCAFinderDefaults() (TCAFinderOptions, error) { return TCAFinderOptions{}, 
 func FindTCACandidates([4]string, float64, float64, float64, float64, *TCAFinderOptions) ([]TCACandidate, error) {
 	return nil, orbitalUnavailable()
 }
+func TCATEMEToGCRSPositionCovariance([3][3]float64, float64, float64) ([3][3]float64, error) {
+	return [3][3]float64{}, orbitalUnavailable()
+}
 func TCACollisionProbability(TCACandidate, TCAPCOptions) (TCAConjunction, error) {
 	return TCAConjunction{}, orbitalUnavailable()
 }

@@ -52,6 +52,9 @@ func FrameMeanOfDateToITRSMatrix(TimeScales) (matrix3, error) {
 func FrameMeanOfDateToITRSMatrixWithPolarMotion(TimeScales, float64, float64) (matrix3, error) {
 	return matrix3{}, unavailable()
 }
+func FrameTEMEToGCRSMatrix(TimeScales) (matrix3, error) {
+	return matrix3{}, unavailable()
+}
 func FrameTEMEToGCRS([3]float64, [3]float64, TimeScales, bool) (FrameTEMEToGCRSResult, error) {
 	return FrameTEMEToGCRSResult{}, unavailable()
 }
