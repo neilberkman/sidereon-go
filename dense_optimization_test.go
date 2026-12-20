@@ -9,7 +9,18 @@ import (
 )
 
 func TestDenseOptimizationFixture(t *testing.T) {
-	// BVLS cold start and warm start.
+	checkInvalidArg := func(label string, err error) {
+		t.Helper()
+		if err == nil {
+			t.Fatalf("%s: expected error", label)
+		}
+		var statusErr *StatusError
+		if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument {
+			t.Fatalf("%s: err = %v, want *StatusError{Code: StatusInvalidArgument}", label, err)
+		}
+	}
+
+	// BVLS cold start, active-mask warm start, parameter warm start, and error paths.
 	llsOpts, err := DefaultLinearLeastSquaresOptions()
 	if err != nil {
 		t.Fatal(err)
@@ -70,18 +81,45 @@ func TestDenseOptimizationFixture(t *testing.T) {
 	t.Cleanup(func() { _ = bvlsWarm.Close() })
 	warmX, err := bvlsWarm.Parameters()
 	if err != nil || math.Float64bits(warmX[0]) != 0x4000000000000000 || math.Float64bits(warmX[1]) != 0x0000000000000000 {
-		t.Fatalf("BVLS warm-start parameters = (%v, %v)", warmX, err)
+		t.Fatalf("BVLS active-mask warm-start parameters = (%v, %v)", warmX, err)
 	}
 
-	// Supplying both warm starts is rejected.
+	paramWarmOpts := llsOpts
+	paramWarmOpts.StartParameters = []float64{1.0, 0.0}
+	bvlsParamWarm, err := SolveBVLS(linProb, lb, ub, &paramWarmOpts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = bvlsParamWarm.Close() })
+	pwSum, err := bvlsParamWarm.Summary()
+	if err != nil || pwSum.Iterations != 1 || math.Float64bits(pwSum.Cost) != 0x4004000000000000 {
+		t.Fatalf("BVLS StartParameters summary = (%+v, %v)", pwSum, err)
+	}
+	pwX, err := bvlsParamWarm.Parameters()
+	if err != nil || math.Float64bits(pwX[0]) != 0x4000000000000000 || math.Float64bits(pwX[1]) != 0x0000000000000000 {
+		t.Fatalf("BVLS StartParameters x = (%v, %v)", pwX, err)
+	}
+
+	// Supplying both warm starts or invalid dimensions returns StatusInvalidArgument.
 	bothOpts := llsOpts
 	bothOpts.StartParameters = []float64{1, 0}
 	bothOpts.StartActiveMask = []int8{0, -1}
-	if _, err := SolveBVLS(linProb, lb, ub, &bothOpts); err == nil {
-		t.Fatal("expected error when both StartParameters and StartActiveMask are supplied")
+	_, err = SolveBVLS(linProb, lb, ub, &bothOpts)
+	checkInvalidArg("BVLS both warm starts", err)
+	_, err = SolveBVLS(DenseLinearProblem{Rows: -1, Columns: 2}, lb, ub, nil)
+	checkInvalidArg("BVLS negative rows", err)
+	_, err = SolveBVLS(linProb, []float64{0}, ub, nil)
+	checkInvalidArg("BVLS short lb", err)
+
+	// DefaultNNLSOptions and SolveNNLS cold start + StartParameters + StartActiveMask + error paths.
+	nnlsDef, err := DefaultNNLSOptions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if nnlsDef.MaxIterations != 0 || nnlsDef.StartParameters != nil || nnlsDef.StartActiveMask != nil {
+		t.Fatalf("unexpected DefaultNNLSOptions: %+v", nnlsDef)
 	}
 
-	// NNLS bit-for-bit check.
 	nnls, err := SolveNNLS(linProb, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -106,7 +144,47 @@ func TestDenseOptimizationFixture(t *testing.T) {
 		t.Fatal("expected Residuals() to fail on NNLS solution")
 	}
 
-	// Dense QP bit-for-bit check.
+	nnlsSP, err := SolveNNLS(linProb, &NNLSOptions{
+		MaxIterations:   10,
+		StartParameters: []float64{1.0, 0.0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = nnlsSP.Close() })
+	spSum, err := nnlsSP.Summary()
+	if err != nil || spSum.Factorizations != 1 || math.Float64bits(spSum.ResidualNorm) != 0x3ffbb67ae8584caa {
+		t.Fatalf("NNLS StartParameters summary = (%+v, %v)", spSum, err)
+	}
+	spX, err := nnlsSP.Parameters()
+	if err != nil || math.Float64bits(spX[0]) != 0x4008000000000000 || math.Float64bits(spX[1]) != 0x0000000000000000 {
+		t.Fatalf("NNLS StartParameters x = (%v, %v)", spX, err)
+	}
+
+	nnlsAM, err := SolveNNLS(linProb, &NNLSOptions{
+		MaxIterations:   10,
+		StartActiveMask: []int8{-1, 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = nnlsAM.Close() })
+	amSum, err := nnlsAM.Summary()
+	if err != nil || amSum.Factorizations != 3 || math.Float64bits(amSum.ResidualNorm) != 0x3ffbb67ae8584caa {
+		t.Fatalf("NNLS StartActiveMask summary = (%+v, %v)", amSum, err)
+	}
+	amX, err := nnlsAM.Parameters()
+	if err != nil || math.Float64bits(amX[0]) != 0x4008000000000000 || math.Float64bits(amX[1]) != 0x0000000000000000 {
+		t.Fatalf("NNLS StartActiveMask x = (%v, %v)", amX, err)
+	}
+
+	// NNLS refuses upper-bound active mask (+1) and dual warm starts with StatusInvalidArgument.
+	_, err = SolveNNLS(linProb, &NNLSOptions{StartActiveMask: []int8{1, 0}})
+	checkInvalidArg("NNLS upper-bound mask +1", err)
+	_, err = SolveNNLS(linProb, &NNLSOptions{StartParameters: []float64{1, 0}, StartActiveMask: []int8{0, -1}})
+	checkInvalidArg("NNLS both warm starts", err)
+
+	// Dense QP 2-variable and 3-variable (with non-zero lower, upper, and equality multipliers) bit-for-bit.
 	qpOpts, err := DefaultDenseQPOptions()
 	if err != nil {
 		t.Fatal(err)
@@ -157,6 +235,108 @@ func TestDenseOptimizationFixture(t *testing.T) {
 		active[1] != (DenseQPConstraint{Kind: DenseQPConstraintInequality, Index: 0}) {
 		t.Fatalf("DenseQP active set = (%+v, %v)", active, err)
 	}
+
+	// 3-variable DenseQP exercising Equality, UpperBound, and LowerBound active multipliers bit-for-bit.
+	qp3, err := SolveDenseQP(DenseQPProblem{
+		Hessian:      []float64{2, 0, 0, 0, 2, 0, 0, 0, 2},
+		Linear:       []float64{-6, 4, -2},
+		LowerBounds:  []float64{0, 0, 0},
+		UpperBounds:  []float64{1, 5, 5},
+		Variables:    3,
+		Equalities:   DenseQPConstraintBlock{Matrix: []float64{1, 1, 1}, RHS: []float64{3}, Rows: 1},
+		Inequalities: DenseQPConstraintBlock{Matrix: []float64{0, 0, 1}, RHS: []float64{1.5}, Rows: 1},
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = qp3.Close() })
+	q3Sum, err := qp3.Summary()
+	if err != nil || q3Sum.Steps != 3 || math.Float64bits(q3Sum.Objective) != 0xc013ffffffffffff {
+		t.Fatalf("DenseQP(3-var) summary = (%+v, %v)", q3Sum, err)
+	}
+	q3X, err := qp3.Parameters()
+	if err != nil || len(q3X) != 3 ||
+		math.Float64bits(q3X[0]) != 0x3ff0000000000000 ||
+		math.Float64bits(q3X[1]) != 0x0000000000000000 ||
+		math.Float64bits(q3X[2]) != 0x4000000000000001 {
+		t.Fatalf("DenseQP(3-var) x = (%v, %v)", q3X, err)
+	}
+	q3Eq, err := qp3.EqualityMultipliers()
+	if err != nil || len(q3Eq) != 1 || math.Float64bits(q3Eq[0]) != 0x4000000000000002 {
+		t.Fatalf("DenseQP(3-var) eqM = (%v, %v)", q3Eq, err)
+	}
+	q3Ineq, err := qp3.InequalityMultipliers()
+	if err != nil || len(q3Ineq) != 1 || math.Float64bits(q3Ineq[0]) != 0x0000000000000000 {
+		t.Fatalf("DenseQP(3-var) ineqM = (%v, %v)", q3Ineq, err)
+	}
+	q3LB, err := qp3.LowerMultipliers()
+	if err != nil || len(q3LB) != 3 ||
+		math.Float64bits(q3LB[0]) != 0x0000000000000000 ||
+		math.Float64bits(q3LB[1]) != 0x3ffffffffffffff8 ||
+		math.Float64bits(q3LB[2]) != 0x0000000000000000 {
+		t.Fatalf("DenseQP(3-var) lM = (%v, %v)", q3LB, err)
+	}
+	q3UB, err := qp3.UpperMultipliers()
+	if err != nil || len(q3UB) != 3 ||
+		math.Float64bits(q3UB[0]) != 0x4018000000000000 ||
+		math.Float64bits(q3UB[1]) != 0x0000000000000000 ||
+		math.Float64bits(q3UB[2]) != 0x0000000000000000 {
+		t.Fatalf("DenseQP(3-var) uM = (%v, %v)", q3UB, err)
+	}
+	q3Active, err := qp3.ActiveSet()
+	if err != nil || len(q3Active) != 3 ||
+		q3Active[0] != (DenseQPConstraint{Kind: DenseQPConstraintEquality, Index: 0}) ||
+		q3Active[1] != (DenseQPConstraint{Kind: DenseQPConstraintUpperBound, Index: 0}) ||
+		q3Active[2] != (DenseQPConstraint{Kind: DenseQPConstraintLowerBound, Index: 1}) {
+		t.Fatalf("DenseQP(3-var) active set = (%+v, %v)", q3Active, err)
+	}
+
+	// DenseQP error paths: infeasible, non_convex, invalid options, and invalid/overflowing dimensions.
+	_, err = SolveDenseQP(DenseQPProblem{
+		Hessian:     []float64{2, 0, 0, 2},
+		Linear:      []float64{0, 0},
+		LowerBounds: []float64{2, 2},
+		UpperBounds: []float64{5, 5},
+		Variables:   2,
+		Equalities:  DenseQPConstraintBlock{Matrix: []float64{1, 1}, RHS: []float64{1}, Rows: 1},
+	}, nil)
+	if err == nil {
+		t.Fatal("expected infeasible QP error")
+	} else {
+		var statusErr *StatusError
+		if !errors.As(err, &statusErr) || statusErr.Engine == nil ||
+			statusErr.Engine.Family != EngineErrorFamilyTrls || statusErr.Engine.Kind != "infeasible" {
+			t.Fatalf("infeasible QP err = %v (status=%+v)", err, statusErr)
+		}
+	}
+	_, err = SolveDenseQP(DenseQPProblem{
+		Hessian:     []float64{-2, 0, 0, -2},
+		Linear:      []float64{0, 0},
+		LowerBounds: []float64{0, 0},
+		UpperBounds: []float64{1, 1},
+		Variables:   2,
+	}, nil)
+	if err == nil {
+		t.Fatal("expected non_convex QP error")
+	} else {
+		var statusErr *StatusError
+		if !errors.As(err, &statusErr) || statusErr.Engine == nil ||
+			statusErr.Engine.Family != EngineErrorFamilyTrls || statusErr.Engine.Kind != "non_convex" {
+			t.Fatalf("non_convex QP err = %v (status=%+v)", err, statusErr)
+		}
+	}
+	_, err = SolveDenseQP(DenseQPProblem{
+		Hessian: []float64{2}, Linear: []float64{0}, LowerBounds: []float64{0}, UpperBounds: []float64{1}, Variables: 1,
+	}, &DenseQPOptions{Tolerance: -1.0, MaxSteps: 10})
+	checkInvalidArg("DenseQP negative tolerance", err)
+	_, err = SolveDenseQP(DenseQPProblem{Variables: -1}, nil)
+	checkInvalidArg("DenseQP negative Variables", err)
+	_, err = SolveDenseQP(DenseQPProblem{Variables: 1 << 32}, nil)
+	checkInvalidArg("DenseQP overflowing Variables*Variables", err)
+	_, err = SolveDenseQP(DenseQPProblem{
+		Hessian: []float64{2, 0}, Linear: []float64{0, 0}, LowerBounds: []float64{0, 0}, UpperBounds: []float64{1, 1}, Variables: 2,
+	}, nil)
+	checkInvalidArg("DenseQP short Hessian", err)
 
 	// TRLS SolveTRLSWithOptions & SolveTRLSDropOneWithOptions bit-for-bit check.
 	trlsOpts, err := DefaultTRLSSolveOptions()
@@ -212,6 +392,7 @@ func TestDenseOptimizationFixture(t *testing.T) {
 		t.Fatalf("TRLS PerParameter x = (%v, %v)", tXP, err)
 	}
 
+	// SolveTRLSDropOneWithOptions pinned bit-for-bit on every dropped row.
 	dropOne, err := SolveTRLSDropOneWithOptions(trlsProb, minpackOpts)
 	if err != nil {
 		t.Fatal(err)
@@ -225,13 +406,46 @@ func TestDenseOptimizationFixture(t *testing.T) {
 	if err != nil || math.Float64bits(baseSum.Cost) != math.Float64bits(tSum.Cost) {
 		t.Fatalf("TRLS drop-one base summary = (%+v, %v), want cost 0x%016x", baseSum, err, math.Float64bits(tSum.Cost))
 	}
-
-	// Inactive-mode options must be refused rather than silently ignored.
-	if _, err := SolveTRLSWithOptions(trlsProb, &TRLSSolveOptions{DiffStep: DiffStepDefault, DiffStepScalar: 1e-6}); err == nil {
-		t.Fatal("expected error when DiffStepScalar is set under DiffStepDefault")
+	deltas, err := dropOne.CostDeltas()
+	if err != nil || len(deltas) != 3 {
+		t.Fatalf("TRLS drop-one CostDeltas = (%v, %v)", deltas, err)
 	}
-	if _, err := SolveTRLSWithOptions(trlsProb, &TRLSSolveOptions{DiffStep: DiffStepScalar, DiffStepScalar: 1e-6, DiffStepValues: []float64{1e-6, 1e-6}}); err == nil {
-		t.Fatal("expected error when DiffStepValues is set under DiffStepScalar")
+	wantDrops := []struct {
+		cost, delta, x0, x1 uint64
+	}{
+		{0x3b6a760fc4000000, 0xbfbbe02468acf132, 0x3ff1999999985061, 0x3fd999999999999a},
+		{0x3b575ae1d2000000, 0xbfbbe02468acf132, 0x3fd999999999999a, 0x3ff19999999a744d},
+		{0x0000000000000000, 0xbfbbe02468acf132, 0x3fd999999999999a, 0x3fd999999999999a},
+	}
+	for i, want := range wantDrops {
+		if bits := math.Float64bits(deltas[i]); bits != want.delta {
+			t.Fatalf("TRLS drop[%d] delta = 0x%016x, want 0x%016x", i, bits, want.delta)
+		}
+		dSum, err := dropOne.Summary(i)
+		if err != nil || math.Float64bits(dSum.Cost) != want.cost {
+			t.Fatalf("TRLS drop[%d] cost = (0x%016x, %v), want 0x%016x", i, math.Float64bits(dSum.Cost), err, want.cost)
+		}
+		dX, err := dropOne.X(i)
+		if err != nil || len(dX) != 2 || math.Float64bits(dX[0]) != want.x0 || math.Float64bits(dX[1]) != want.x1 {
+			t.Fatalf("TRLS drop[%d] x = (0x%016x, 0x%016x, %v), want (0x%016x, 0x%016x)",
+				i, math.Float64bits(dX[0]), math.Float64bits(dX[1]), err, want.x0, want.x1)
+		}
+	}
+
+	// Inactive-mode DiffStep fields pass straight to C and return C's StatusInvalidArgument.
+	for _, tc := range []struct {
+		name string
+		opts TRLSSolveOptions
+	}{
+		{"Default+Scalar", TRLSSolveOptions{DiffStep: DiffStepDefault, DiffStepScalar: 1e-6}},
+		{"Default+NaNScalar", TRLSSolveOptions{DiffStep: DiffStepDefault, DiffStepScalar: math.NaN()}},
+		{"Default+Values", TRLSSolveOptions{DiffStep: DiffStepDefault, DiffStepValues: []float64{1e-6, 1e-6}}},
+		{"Scalar+Values", TRLSSolveOptions{DiffStep: DiffStepScalar, DiffStepScalar: 1e-6, DiffStepValues: []float64{1e-6, 1e-6}}},
+		{"PerParam+Scalar", TRLSSolveOptions{DiffStep: DiffStepPerParameter, DiffStepScalar: 1e-6, DiffStepValues: []float64{1e-6, 1e-6}}},
+		{"PerParam+NaNScalar", TRLSSolveOptions{DiffStep: DiffStepPerParameter, DiffStepScalar: math.NaN(), DiffStepValues: []float64{1e-6, 1e-6}}},
+	} {
+		_, err := SolveTRLSWithOptions(trlsProb, &tc.opts)
+		checkInvalidArg("TRLS "+tc.name, err)
 	}
 
 	// Closed handles return ErrClosed.

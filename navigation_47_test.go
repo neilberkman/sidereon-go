@@ -3,6 +3,7 @@
 package sidereon
 
 import (
+	"encoding/json"
 	"errors"
 	"math"
 	"os"
@@ -47,6 +48,15 @@ func TestNavigation47Fixture(t *testing.T) {
 		math.Float64bits(b12.IonosphereFreeDelayM) != 0x40265a884319831e {
 		t.Fatalf("BroadcastBeiDouGroupDelays(B1I,B2I) mismatch: %+v", b12)
 	}
+	b11, err := BroadcastBeiDouGroupDelays(delays, BeiDouSPPSignalB1I, BeiDouSPPSignalB1I)
+	if err != nil {
+		t.Fatalf("BroadcastBeiDouGroupDelays(B1I, B1I) err = %v", err)
+	}
+	if b11.HasIonosphereFreeDelay ||
+		math.Float64bits(b11.FirstDelayM) != math.Float64bits(b13.FirstDelayM) ||
+		math.Float64bits(b11.SecondDelayM) != math.Float64bits(b13.FirstDelayM) {
+		t.Fatalf("BroadcastBeiDouGroupDelays(B1I, B1I) = %+v, want HasIonosphereFreeDelay=false and equal single-carrier delays", b11)
+	}
 
 	// ESBC broadcast ephemeris: SetOptions, BeiDouIonosphereFreeCodeAt, TransmissionTimes,
 	// SolveSPPWithPlacementPseudoranges, and DopplerVelocityV2.
@@ -73,10 +83,10 @@ func TestNavigation47Fixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	if bits := math.Float64bits(c10IF); bits != 0x418249b5f914f298 {
-		t.Fatalf("BeiDouIonosphereFreeCodeAt(C10) bits = 0x%016x, want 0x418249b5f914f298", bits)
+		t.Fatalf("BeiDouIonosphereFreeCodeAt(C10, B1I/B3I) bits = 0x%016x, want 0x418249b5f914f298", bits)
 	}
 
-	// SetOptions to LatestUsable + B1I/B2I, then restore defaults.
+	// SetOptions to B1I/B2I changes BeiDouIonosphereFreeCodeAt bit-for-bit against the engine.
 	if err := nav.SetOptions(BroadcastOptions{
 		SelectionPolicy: BroadcastSelectionLatestUsable,
 		BeiDouFirst:     BeiDouSPPSignalB1I,
@@ -84,18 +94,140 @@ func TestNavigation47Fixture(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	c10B12, err := nav.BeiDouIonosphereFreeCodeAt("C10", rxEpoch, 38352566.929, 38352559.892)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bits := math.Float64bits(c10B12); bits != 0x418249b5ef7194c7 {
+		t.Fatalf("BeiDouIonosphereFreeCodeAt(C10, B1I/B2I) bits = 0x%016x, want 0x418249b5ef7194c7", bits)
+	}
 	if err := nav.SetOptions(bOpts); err != nil {
 		t.Fatal(err)
 	}
 	if err := nav.SetOptions(BroadcastOptions{SelectionPolicy: BroadcastSelectionPolicy(99)}); err == nil {
 		t.Fatal("expected invalid SelectionPolicy error")
+	} else {
+		var statusErr *StatusError
+		if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument {
+			t.Fatalf("invalid SelectionPolicy err = %v, want StatusInvalidArgument", err)
+		}
+	}
+	if err := nav.SetOptions(BroadcastOptions{
+		SelectionPolicy: BroadcastSelectionRTKLIBNearestReference,
+		BeiDouFirst:     BeiDouSPPSignalB1I,
+		BeiDouSecond:    BeiDouSPPSignalB1I,
+	}); err == nil {
+		t.Fatal("expected equal BeiDou signals refusal in SetOptions")
+	} else {
+		var statusErr *StatusError
+		if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument {
+			t.Fatalf("equal BeiDou signals err = %v, want StatusInvalidArgument", err)
+		}
 	}
 
-	// TransmissionTimes on BroadcastEphemeris and RINEXNavFrameTransmissionTimes on RINEX 4 file.
-	ttRows, err := nav.TransmissionTimes()
-	if err != nil || len(ttRows) == 0 {
-		t.Fatalf("BroadcastEphemeris.TransmissionTimes() = (len %d, %v)", len(ttRows), err)
+	// SetOptions SelectionPolicy effect on a 2-record synthetic GPS RINEX 3 nav:
+	// at 2026-06-29 00:50:00 GPST (sow 89400), record 0 (toe 86400) is nearest
+	// while record 1 (toe 93600, t_trans 87000) is the latest usable record.
+	synthNavPol := []byte(
+		"     3.04           N: GNSS NAV DATA    G: GPS              RINEX VERSION / TYPE\n" +
+			"                                                            END OF HEADER\n" +
+			"G01 2026 06 29 00 00 00 1.000000000000D-04 0.000000000000D+00 0.000000000000D+00\n" +
+			"     1.000000000000D+01 0.000000000000D+00 4.500000000000D-09 0.000000000000D+00\n" +
+			"     0.000000000000D+00 1.000000000000D-02 0.000000000000D+00 5.153650000000D+03\n" +
+			"     8.640000000000D+04 0.000000000000D+00 0.000000000000D+00 0.000000000000D+00\n" +
+			"     9.600000000000D-01 0.000000000000D+00 0.000000000000D+00-8.000000000000D-09\n" +
+			"     0.000000000000D+00 1.000000000000D+00 2.425000000000D+03 0.000000000000D+00\n" +
+			"     2.000000000000D+00 0.000000000000D+00 0.000000000000D+00 1.000000000000D+01\n" +
+			"     8.280000000000D+04 4.000000000000D+00\n" +
+			"G01 2026 06 29 02 00 00 2.000000000000D-04 0.000000000000D+00 0.000000000000D+00\n" +
+			"     1.100000000000D+01 0.000000000000D+00 4.500000000000D-09 5.000000000000D-01\n" +
+			"     0.000000000000D+00 1.000000000000D-02 0.000000000000D+00 5.153650000000D+03\n" +
+			"     9.360000000000D+04 0.000000000000D+00 0.000000000000D+00 0.000000000000D+00\n" +
+			"     9.600000000000D-01 0.000000000000D+00 0.000000000000D+00-8.000000000000D-09\n" +
+			"     0.000000000000D+00 1.000000000000D+00 2.425000000000D+03 0.000000000000D+00\n" +
+			"     2.000000000000D+00 0.000000000000D+00 0.000000000000D+00 1.100000000000D+01\n" +
+			"     8.700000000000D+04 4.000000000000D+00\n",
+	)
+	polNav, err := ParseBroadcastEphemeris(synthNavPol)
+	if err != nil {
+		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = polNav.Close() })
+	const polEpochJ2000 = 835966200.0
+	stNear, err := polNav.PositionOptionalClockSelectedAtJ2000S("G01", polEpochJ2000, polEpochJ2000)
+	if err != nil || !stNear.HasState || !stNear.HasClock {
+		t.Fatalf("NearestReference state = (%+v, %v)", stNear, err)
+	}
+	if math.Float64bits(stNear.ClockS) != 0x3f1a363ab590fdf8 ||
+		math.Float64bits(stNear.PositionECEFM[0]) != 0x417777eba6d572b0 {
+		t.Fatalf("NearestReference bits mismatch: clk=0x%016x x=0x%016x", math.Float64bits(stNear.ClockS), math.Float64bits(stNear.PositionECEFM[0]))
+	}
+	if err := polNav.SetOptions(BroadcastOptions{
+		SelectionPolicy: BroadcastSelectionLatestUsable,
+		BeiDouFirst:     BeiDouSPPSignalB1I,
+		BeiDouSecond:    BeiDouSPPSignalB3I,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	stLatest, err := polNav.PositionOptionalClockSelectedAtJ2000S("G01", polEpochJ2000, polEpochJ2000)
+	if err != nil || !stLatest.HasState || !stLatest.HasClock {
+		t.Fatalf("LatestUsable state = (%+v, %v)", stLatest, err)
+	}
+	if math.Float64bits(stLatest.ClockS) != 0x3f2a36f93e103186 ||
+		math.Float64bits(stLatest.PositionECEFM[0]) != 0x4177d64ed572bb61 {
+		t.Fatalf("LatestUsable bits mismatch: clk=0x%016x x=0x%016x", math.Float64bits(stLatest.ClockS), math.Float64bits(stLatest.PositionECEFM[0]))
+	}
+
+	// TransmissionTimes on BroadcastEphemeris: pin exact count and boundary rows against the engine.
+	ttRows, err := nav.TransmissionTimes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ttRows) != 1435 {
+		t.Fatalf("BroadcastEphemeris.TransmissionTimes() len = %d, want 1435", len(ttRows))
+	}
+	if first := ttRows[0]; first.Satellite != "C05" ||
+		first.RecordKind != BroadcastTransmissionKeplerian ||
+		first.RecordIndex != 0 ||
+		!first.HasStated || !first.HasKnown ||
+		math.Float64bits(first.StatedS) != 0x4114a7ee66666666 ||
+		math.Float64bits(first.KnownS) != 0x4114a7ee66666666 {
+		t.Fatalf("TransmissionTimes[0] mismatch: %+v", first)
+	}
+	if last := ttRows[len(ttRows)-1]; last.Satellite != "G32" ||
+		last.RecordKind != BroadcastTransmissionKeplerian ||
+		last.RecordIndex != 1434 ||
+		!last.HasStated || !last.HasKnown ||
+		math.Float64bits(last.StatedS) != 0x41190cc800000000 ||
+		math.Float64bits(last.KnownS) != 0x41190cc800000000 {
+		t.Fatalf("TransmissionTimes[last] mismatch: %+v", last)
+	}
+
+	// Keplerian record carrying the .9999E+09 sentinel reports HasStated=true and HasKnown=false.
+	synthSentinelNav := []byte(
+		"     3.04           N: GNSS NAV DATA    G: GPS              RINEX VERSION / TYPE\n" +
+			"                                                            END OF HEADER\n" +
+			"G01 2026 06 29 00 00 00 1.000000000000D-04 0.000000000000D+00 0.000000000000D+00\n" +
+			"     1.000000000000D+01 0.000000000000D+00 4.500000000000D-09 0.000000000000D+00\n" +
+			"     0.000000000000D+00 1.000000000000D-02 0.000000000000D+00 5.153650000000D+03\n" +
+			"     8.640000000000D+04 0.000000000000D+00 0.000000000000D+00 0.000000000000D+00\n" +
+			"     9.600000000000D-01 0.000000000000D+00 0.000000000000D+00-8.000000000000D-09\n" +
+			"     0.000000000000D+00 1.000000000000D+00 2.425000000000D+03 0.000000000000D+00\n" +
+			"     2.000000000000D+00 0.000000000000D+00 0.000000000000D+00 1.000000000000D+01\n" +
+			"     0.999900000000D+09 4.000000000000D+00\n",
+	)
+	sentNav, err := ParseBroadcastEphemeris(synthSentinelNav)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = sentNav.Close() })
+	sentRows, err := sentNav.TransmissionTimes()
+	if err != nil || len(sentRows) != 1 || !sentRows[0].HasStated || sentRows[0].HasKnown ||
+		math.Float64bits(sentRows[0].StatedS) != math.Float64bits(9.999e8) {
+		t.Fatalf("Keplerian sentinel TransmissionTimes = (%+v, %v)", sentRows, err)
+	}
+
+	// RINEXNavFrameTransmissionTimes on real RINEX 4 fixture (0 STO/EOP frames in trim) and synthetic STO+EOP.
 	rnx4Bytes, err := os.ReadFile(filepath.Join("testdata", "nav", "BRD400DLR_S_20261800000_01H_MN_trim.rnx"))
 	if err != nil {
 		t.Fatal(err)
@@ -104,38 +236,84 @@ func TestNavigation47Fixture(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RINEXNavFrameTransmissionTimes failed: %v", err)
 	}
-	_ = frameRows
-	// Sentinel .9999E+09 sets HasStated=true and HasKnown=false on a RINEX 4 STO/EOP frame.
-	sentinelRNX4 := []byte(
+	if len(frameRows) != 0 {
+		t.Fatalf("RINEXNavFrameTransmissionTimes(BRD400DLR trim) len = %d, want 0", len(frameRows))
+	}
+
+	synthFramesRNX4 := []byte(
 		"     4.00           N: GNSS NAV DATA    M: MIXED            RINEX VERSION / TYPE\n" +
 			"                                                            END OF HEADER\n" +
 			"> STO G01 LNAV\n" +
 			"    2026 06 29 00 00 00 GPUT\n" +
-			"     0.999900000000E+09 0.000000000000E+00 0.000000000000E+00 0.000000000000E+00\n",
+			"     0.999900000000E+09 0.000000000000E+00 0.000000000000E+00 0.000000000000E+00\n" +
+			"> EOP G02 CNAV\n" +
+			"    2026 06 29 00 00 00 0.100000000000E+00 0.000000000000E+00 0.000000000000E+00\n" +
+			"                        0.200000000000E+00 0.000000000000E+00 0.000000000000E+00\n" +
+			"     8.640000000000E+04 0.300000000000E+00 0.000000000000E+00 0.000000000000E+00\n",
 	)
-	sentFrames, err := RINEXNavFrameTransmissionTimes(sentinelRNX4)
+	sentFrames, err := RINEXNavFrameTransmissionTimes(synthFramesRNX4)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(sentFrames) != 1 || sentFrames[0].RecordKind != BroadcastTransmissionSystemTimeOffset || !sentFrames[0].HasStated || sentFrames[0].HasKnown {
-		t.Fatalf("sentinel RINEX 4 STO frame = %+v, want HasStated=true HasKnown=false", sentFrames)
+	if len(sentFrames) != 2 {
+		t.Fatalf("RINEXNavFrameTransmissionTimes(STO+EOP) len = %d, want 2", len(sentFrames))
+	}
+	if sentFrames[0].Satellite != "G01" ||
+		sentFrames[0].RecordKind != BroadcastTransmissionSystemTimeOffset ||
+		sentFrames[0].RecordIndex != 0 ||
+		!sentFrames[0].HasStated || sentFrames[0].HasKnown ||
+		math.Float64bits(sentFrames[0].StatedS) != math.Float64bits(9.999e8) {
+		t.Fatalf("STO sentinel frame mismatch: %+v", sentFrames[0])
+	}
+	if sentFrames[1].Satellite != "G02" ||
+		sentFrames[1].RecordKind != BroadcastTransmissionEarthOrientation ||
+		sentFrames[1].RecordIndex != 1 ||
+		!sentFrames[1].HasStated || !sentFrames[1].HasKnown ||
+		math.Float64bits(sentFrames[1].StatedS) != math.Float64bits(86400.0) ||
+		math.Float64bits(sentFrames[1].KnownS) != math.Float64bits(86400.0) {
+		t.Fatalf("EOP known frame mismatch: %+v", sentFrames[1])
 	}
 
-	// SolveSPPWithPlacementPseudoranges.
+	// Invalid RINEX nav records EngineErrorFamilyFacade / rinex_nav.
+	if _, err := RINEXNavFrameTransmissionTimes([]byte("     4.00           N: GNSS NAV DATA    M: MIXED            RINEX VERSION / TYPE\n")); err == nil {
+		t.Fatal("expected parse error for RINEX nav missing END OF HEADER")
+	} else {
+		var statusErr *StatusError
+		if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument ||
+			statusErr.Engine == nil || statusErr.Engine.Family != EngineErrorFamilyFacade ||
+			statusErr.Engine.Kind != "rinex_nav" {
+			t.Fatalf("unexpected invalid RINEX nav error: %v (status=%+v)", err, statusErr)
+		}
+		var fields struct {
+			Cause struct {
+				Kind string `json:"kind"`
+			} `json:"cause"`
+		}
+		if err := json.Unmarshal(statusErr.Engine.Fields, &fields); err != nil || fields.Cause.Kind != "missing_header_end" {
+			t.Fatalf("unexpected rinex_nav fields: %s (err=%v)", string(statusErr.Engine.Fields), err)
+		}
+	}
+
+	// SolveSPPWithPlacementPseudoranges: identical raw codes, distinct raw codes (SF + IF),
+	// BeiDouIFBiasCorrected false vs true, and non-default policy refusal.
 	v3, err := SPPInputsV3Init()
 	if err != nil {
 		t.Fatal(err)
 	}
 	v3.Base = v2
-	var placementRows []SPPPlacementPseudorange
+	var identicalRows, shiftedRows []SPPPlacementPseudorange
 	for _, obsRow := range v2.Base.Observations {
-		placementRows = append(placementRows, SPPPlacementPseudorange{
+		identicalRows = append(identicalRows, SPPPlacementPseudorange{
 			Satellite:    obsRow.SatelliteID,
 			PseudorangeM: obsRow.PseudorangeM,
 		})
+		shiftedRows = append(shiftedRows, SPPPlacementPseudorange{
+			Satellite:    obsRow.SatelliteID,
+			PseudorangeM: obsRow.PseudorangeM + 50.0,
+		})
 	}
 	pSolH, err := SolveSPPWithPlacementPseudoranges(EphemerisSourceFromBroadcast(nav), v3, SPPPlacementOptions{
-		Pseudoranges:          placementRows,
+		Pseudoranges:          identicalRows,
 		BeiDouIFBiasCorrected: false,
 	})
 	if err != nil {
@@ -146,16 +324,128 @@ func TestNavigation47Fixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Using identical raw placement pseudoranges reproduces the single-frequency SPP solution bit-for-bit.
 	wantSF := [3]uint64{0x414b544bf22a6934, 0x412040db9e50714a, 0x4153f61cc7d31913}
 	for i := 0; i < 3; i++ {
 		if bits := math.Float64bits(pSol.PositionM[i]); bits != wantSF[i] {
-			t.Fatalf("SolveSPPWithPlacementPseudoranges pos[%d] = 0x%016x, want 0x%016x", i, bits, wantSF[i])
+			t.Fatalf("SolveSPPWithPlacementPseudoranges(identical) pos[%d] = 0x%016x, want 0x%016x", i, bits, wantSF[i])
 		}
 	}
 
-	// SolveBroadcastWithDopplerVelocityV2 and SolveSPPWithDopplerVelocityV2:
-	// nil options matches RTKLIBResdop bit-for-bit, and RangeDerivative produces a distinct velocity.
+	// Distinct raw placement pseudoranges (+50 m) on single-frequency inputs.
+	pShiftedSFH, err := SolveSPPWithPlacementPseudoranges(EphemerisSourceFromBroadcast(nav), v3, SPPPlacementOptions{
+		Pseudoranges:          shiftedRows,
+		BeiDouIFBiasCorrected: false,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pShiftedSFH.Close() })
+	pShiftedSF, err := pShiftedSFH.Solution()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantShiftedSF := [3]uint64{0x414b544bf22aa383, 0x412040db9e47683a, 0x4153f61cc7d2575e}
+	for i := 0; i < 3; i++ {
+		if bits := math.Float64bits(pShiftedSF.PositionM[i]); bits != wantShiftedSF[i] {
+			t.Fatalf("placement(SF,+50) pos[%d] = 0x%016x, want 0x%016x", i, bits, wantShiftedSF[i])
+		}
+	}
+	if math.Float64bits(pShiftedSF.ReceiverClockS) != 0x3f3f849d3aea560b {
+		t.Fatalf("placement(SF,+50) clk = 0x%016x, want 0x3f3f849d3aea560b", math.Float64bits(pShiftedSF.ReceiverClockS))
+	}
+
+	// BeiDouIFBiasCorrected=true is refused on single-frequency inputs.
+	if _, err := SolveSPPWithPlacementPseudoranges(EphemerisSourceFromBroadcast(nav), v3, SPPPlacementOptions{
+		Pseudoranges:          shiftedRows,
+		BeiDouIFBiasCorrected: true,
+	}); err == nil {
+		t.Fatal("expected BeiDouIFBiasCorrected=true refusal on single-frequency inputs")
+	}
+
+	// Distinct raw placement pseudoranges on ionosphere-free inputs: BeiDouIFBiasCorrected false vs true.
+	v3IF := v3
+	v3IF.PseudorangeCode = PseudorangeCodeIonosphereFree
+	v3IF.Base.Base.Ionosphere = false
+	pIFFalseH, err := SolveSPPWithPlacementPseudoranges(EphemerisSourceFromBroadcast(nav), v3IF, SPPPlacementOptions{
+		Pseudoranges:          shiftedRows,
+		BeiDouIFBiasCorrected: false,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pIFFalseH.Close() })
+	pIFFalse, err := pIFFalseH.Solution()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantIFFalse := [3]uint64{0x414b544b5fa511cd, 0x412040db127a4b5c, 0x4153f61f7edf2578}
+	for i := 0; i < 3; i++ {
+		if bits := math.Float64bits(pIFFalse.PositionM[i]); bits != wantIFFalse[i] {
+			t.Fatalf("placement(IF,false) pos[%d] = 0x%016x, want 0x%016x", i, bits, wantIFFalse[i])
+		}
+	}
+	if math.Float64bits(pIFFalse.ReceiverClockS) != 0x3f3f84ed74ffe795 {
+		t.Fatalf("placement(IF,false) clk = 0x%016x, want 0x3f3f84ed74ffe795", math.Float64bits(pIFFalse.ReceiverClockS))
+	}
+
+	pIFTrueH, err := SolveSPPWithPlacementPseudoranges(EphemerisSourceFromBroadcast(nav), v3IF, SPPPlacementOptions{
+		Pseudoranges:          shiftedRows,
+		BeiDouIFBiasCorrected: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pIFTrueH.Close() })
+	pIFTrue, err := pIFTrueH.Solution()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantIFTrue := [3]uint64{0x414b544cb6249e6e, 0x412040dadfbdf67f, 0x4153f61d263f07f4}
+	for i := 0; i < 3; i++ {
+		if bits := math.Float64bits(pIFTrue.PositionM[i]); bits != wantIFTrue[i] {
+			t.Fatalf("placement(IF,true) pos[%d] = 0x%016x, want 0x%016x", i, bits, wantIFTrue[i])
+		}
+	}
+	if math.Float64bits(pIFTrue.ReceiverClockS) != 0x3f3f84b5ec796412 {
+		t.Fatalf("placement(IF,true) clk = 0x%016x, want 0x3f3f84b5ec796412", math.Float64bits(pIFTrue.ReceiverClockS))
+	}
+
+	// Non-default Base.Policy is refused by SolveSPPWithPlacementPseudoranges,
+	// while inactive Validation fields (UseValidationOptions=false) are ignored.
+	badCoarse := v3
+	badCoarse.Base.Policy.CoarseSearchEnabled = true
+	badCoarse.Base.Policy.CoarseSearchSeeds = 4
+	if _, err := SolveSPPWithPlacementPseudoranges(EphemerisSourceFromBroadcast(nav), badCoarse, SPPPlacementOptions{Pseudoranges: shiftedRows}); err == nil {
+		t.Fatal("expected refusal for CoarseSearchEnabled in SolveSPPWithPlacementPseudoranges")
+	} else {
+		var statusErr *StatusError
+		if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument {
+			t.Fatalf("CoarseSearchEnabled err = %v, want StatusInvalidArgument", err)
+		}
+	}
+	badVal := v3
+	badVal.Base.Policy.UseValidationOptions = true
+	badVal.Base.Policy.Validation.HasMaxGDOP = true
+	badVal.Base.Policy.Validation.MaxGDOP = 25.0
+	if _, err := SolveSPPWithPlacementPseudoranges(EphemerisSourceFromBroadcast(nav), badVal, SPPPlacementOptions{Pseudoranges: shiftedRows}); err == nil {
+		t.Fatal("expected refusal for custom Validation policy in SolveSPPWithPlacementPseudoranges")
+	} else {
+		var statusErr *StatusError
+		if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument {
+			t.Fatalf("custom Validation err = %v, want StatusInvalidArgument", err)
+		}
+	}
+	inactiveVal := v3
+	inactiveVal.Base.Policy.UseValidationOptions = false
+	inactiveVal.Base.Policy.Validation.HasMaxGDOP = true
+	inactiveVal.Base.Policy.Validation.MaxGDOP = 25.0
+	inactiveH, err := SolveSPPWithPlacementPseudoranges(EphemerisSourceFromBroadcast(nav), inactiveVal, SPPPlacementOptions{Pseudoranges: shiftedRows})
+	if err != nil {
+		t.Fatalf("inactive Validation policy should be accepted: %v", err)
+	}
+	_ = inactiveH.Close()
+
+	// SolveBroadcastWithDopplerVelocityV2 and SolveSPPWithDopplerVelocityV2 pinned bit-for-bit.
 	var dopplerRows []SPPDopplerObservation
 	for _, obsRow := range v2.Base.Observations {
 		if len(obsRow.SatelliteID) > 0 && obsRow.SatelliteID[0] == 'G' {
@@ -178,18 +468,6 @@ func TestNavigation47Fixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bcDefault.HasVelocity || !bcResdop.HasVelocity || !bcRangeDeriv.HasVelocity {
-		t.Fatalf("expected Doppler velocity solutions: default=%v resdop=%v deriv=%v", bcDefault.HasVelocity, bcResdop.HasVelocity, bcRangeDeriv.HasVelocity)
-	}
-	for i := 0; i < 3; i++ {
-		if math.Float64bits(bcDefault.Velocity.VelocityMPerS[i]) != math.Float64bits(bcResdop.Velocity.VelocityMPerS[i]) {
-			t.Fatalf("Broadcast Doppler nil vs RTKLIBResdop vel[%d] mismatch", i)
-		}
-	}
-	if math.Float64bits(bcDefault.Velocity.VelocityMPerS[0]) == math.Float64bits(bcRangeDeriv.Velocity.VelocityMPerS[0]) {
-		t.Fatal("DopplerEarthRotationRangeDerivative must change Doppler velocity")
-	}
-
 	sp3Resdop, err := SolveSPPWithDopplerVelocityV2(sp3, v2, dopplerRows, &DopplerVelocityOptions{EarthRotation: DopplerEarthRotationRTKLIBResdop})
 	if err != nil {
 		t.Fatal(err)
@@ -198,11 +476,29 @@ func TestNavigation47Fixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !sp3Resdop.HasVelocity || !sp3RangeDeriv.HasVelocity {
-		t.Fatalf("expected SP3 Doppler velocity solutions: resdop=%v deriv=%v", sp3Resdop.HasVelocity, sp3RangeDeriv.HasVelocity)
-	}
-	if math.Float64bits(sp3Resdop.Velocity.VelocityMPerS[0]) == math.Float64bits(sp3RangeDeriv.Velocity.VelocityMPerS[0]) {
-		t.Fatal("SP3 DopplerEarthRotationRangeDerivative must change Doppler velocity")
+	for _, tc := range []struct {
+		name  string
+		got   SPPDopplerSolution
+		vel   [3]uint64
+		drift uint64
+	}{
+		{"bcDefault", bcDefault, [3]uint64{0x40402fe39d10bad3, 0x40809ac3843691ec, 0x4082379300d2dca1}, 0x3ec19d603ba4e5a4},
+		{"bcResdop", bcResdop, [3]uint64{0x40402fe39d10bad3, 0x40809ac3843691ec, 0x4082379300d2dca1}, 0x3ec19d603ba4e5a4},
+		{"bcRangeDeriv", bcRangeDeriv, [3]uint64{0x4040300dc543f5dd, 0x40809ac33991bd36, 0x4082378d681f0cee}, 0x3ec19d5c4e1e900c},
+		{"sp3Resdop", sp3Resdop, [3]uint64{0x40402fdc82bfa371, 0x40809ac39115a29b, 0x40823792a980dc36}, 0x3ec19d5ffcd17de8},
+		{"sp3RangeDeriv", sp3RangeDeriv, [3]uint64{0x40403006aafb07fb, 0x40809ac34670ff3b, 0x4082378d10cd2bac}, 0x3ec19d5c0f4b3da4},
+	} {
+		if !tc.got.HasVelocity {
+			t.Fatalf("%s: expected HasVelocity=true", tc.name)
+		}
+		for i := 0; i < 3; i++ {
+			if bits := math.Float64bits(tc.got.Velocity.VelocityMPerS[i]); bits != tc.vel[i] {
+				t.Fatalf("%s vel[%d] = 0x%016x, want 0x%016x", tc.name, i, bits, tc.vel[i])
+			}
+		}
+		if bits := math.Float64bits(tc.got.Velocity.ClockDriftSPerS); bits != tc.drift {
+			t.Fatalf("%s drift = 0x%016x, want 0x%016x", tc.name, bits, tc.drift)
+		}
 	}
 	if _, err := SolveSPPWithDopplerVelocityV2(sp3, v2, dopplerRows, &DopplerVelocityOptions{EarthRotation: DopplerEarthRotation(99)}); err == nil {
 		t.Fatal("expected invalid DopplerEarthRotation error")
@@ -233,16 +529,92 @@ func TestNavigation47Fixture(t *testing.T) {
 	if err != nil || !ok || math.Float64bits(vDO) != 0x3fd4a2e934503dd9 {
 		t.Fatalf("SBAS DO229 variance = (0x%016x, %v, %v), want 0x3fd4a2e934503dd9", math.Float64bits(vDO), ok, err)
 	}
-	if err := grid.SetVarianceModel(SBASIonoVarianceDO229); err != nil {
-		t.Fatal(err)
+	// Uncovered point returns (0, false, nil) and invalid model returns an error.
+	farRx := Geodetic{LatitudeRad: degToRad(-30.0), LongitudeRad: degToRad(140.0), HeightM: 50.0}
+	if _, ok, err := grid.SlantVarianceM2WithModel(farRx, degToRad(60.0), 0.0, 1575.42e6, 2000.0, SBASIonoVarianceDO229); err != nil || ok {
+		t.Fatalf("uncovered SlantVarianceM2WithModel = (_, %v, %v), want (false, nil)", ok, err)
+	}
+	if _, _, err := grid.SlantVarianceM2WithModel(rx, degToRad(60.0), 0.0, 1575.42e6, 2000.0, SBASIonoVarianceModel(99)); err == nil {
+		t.Fatal("expected invalid model error from SlantVarianceM2WithModel")
 	}
 	if err := grid.SetVarianceModel(SBASIonoVarianceModel(99)); err == nil {
 		t.Fatal("expected invalid SBASIonoVarianceModel error")
+	}
+
+	// Verify SetVarianceModel changes downstream SolveSPPV3 weights bit-for-bit.
+	t0 := v2.Base.TRxJ2000S - 1000.0
+	var esbcIGPs []SBASIGPV2
+	for lat := 35; lat <= 75; lat += 5 {
+		lonStep := 5
+		if lat > 55 {
+			lonStep = 10
+		}
+		for lon := -20; lon <= 40; lon += lonStep {
+			esbcIGPs = append(esbcIGPs, SBASIGPV2{
+				Base: SBASIGP{
+					LatitudeDeg:     float64(lat),
+					LongitudeDeg:    float64(lon),
+					VerticalDelayM:  2.5 + 0.01*float64(lat-50),
+					HasGIVEVariance: true,
+					GIVEVarianceM2:  0.25 + 0.02*(float64(lon+20)/10.0),
+				},
+				T0J2000S: t0,
+			})
+		}
+	}
+	esbcSBAS, err := NewSBASIonoGrid(3, esbcIGPs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = esbcSBAS.Close() })
+	v3SBAS := v3
+	v3SBAS.SBASIono = esbcSBAS
+	sbasRTKH, err := SolveSPPV3(EphemerisSourceFromBroadcast(nav), v3SBAS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = sbasRTKH.Close() })
+	sbasRTK, err := sbasRTKH.Solution()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantSBASRTK := [3]uint64{0x414b544b380300fd, 0x412040db3785c1cf, 0x4153f61c54431b6f}
+	for i := 0; i < 3; i++ {
+		if bits := math.Float64bits(sbasRTK.PositionM[i]); bits != wantSBASRTK[i] {
+			t.Fatalf("SolveSPPV3(SBAS RTKLIBAgeScaled) pos[%d] = 0x%016x, want 0x%016x", i, bits, wantSBASRTK[i])
+		}
+	}
+	if math.Float64bits(sbasRTK.ReceiverClockS) != 0x3f3f846ea6f00329 {
+		t.Fatalf("SolveSPPV3(SBAS RTKLIBAgeScaled) clk = 0x%016x, want 0x3f3f846ea6f00329", math.Float64bits(sbasRTK.ReceiverClockS))
+	}
+	if err := esbcSBAS.SetVarianceModel(SBASIonoVarianceDO229); err != nil {
+		t.Fatal(err)
+	}
+	sbasDOH, err := SolveSPPV3(EphemerisSourceFromBroadcast(nav), v3SBAS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = sbasDOH.Close() })
+	sbasDO, err := sbasDOH.Solution()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantSBASDO := [3]uint64{0x414b544b3ba14080, 0x412040db34671510, 0x4153f61c5418ef4e}
+	for i := 0; i < 3; i++ {
+		if bits := math.Float64bits(sbasDO.PositionM[i]); bits != wantSBASDO[i] {
+			t.Fatalf("SolveSPPV3(SBAS DO229) pos[%d] = 0x%016x, want 0x%016x", i, bits, wantSBASDO[i])
+		}
+	}
+	if math.Float64bits(sbasDO.ReceiverClockS) != 0x3f3f846ec2b89902 {
+		t.Fatalf("SolveSPPV3(SBAS DO229) clk = 0x%016x, want 0x3f3f846ec2b89902", math.Float64bits(sbasDO.ReceiverClockS))
 	}
 
 	// Closed handles return ErrClosed.
 	_ = grid.Close()
 	if err := grid.SetVarianceModel(SBASIonoVarianceDO229); !errors.Is(err, ErrClosed) {
 		t.Fatalf("closed SetVarianceModel err = %v, want ErrClosed", err)
+	}
+	if _, _, err := grid.SlantVarianceM2WithModel(rx, degToRad(60.0), 0.0, 1575.42e6, 2000.0, SBASIonoVarianceDO229); !errors.Is(err, ErrClosed) {
+		t.Fatalf("closed SlantVarianceM2WithModel err = %v, want ErrClosed", err)
 	}
 }

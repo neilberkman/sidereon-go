@@ -9,6 +9,11 @@ import (
 )
 
 func TestGeodesicExtendedFixture(t *testing.T) {
+	defOpts := DefaultGeodesicPolygonOptions()
+	if defOpts.Reverse || !defOpts.SignedArea {
+		t.Fatalf("unexpected DefaultGeodesicPolygonOptions: %+v", defOpts)
+	}
+
 	grs80, err := NewGeodesicEllipsoid(6_378_137.0, 1.0/298.257222101)
 	if err != nil {
 		t.Fatal(err)
@@ -81,17 +86,24 @@ func TestGeodesicExtendedFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = poly.Close() })
+	// AddEdge / TestEdge on empty polygon must return an error.
+	if err := poly.AddEdge(90.0, 1000.0); err == nil {
+		t.Fatal("expected AddEdge error on empty polygon")
+	}
+	if _, err := poly.TestEdge(90.0, 1000.0, nil); err == nil {
+		t.Fatal("expected TestEdge error on empty polygon")
+	}
 	for _, pt := range [][2]float64{{0, 0}, {0, 1}, {1, 1}, {1, 0}} {
 		if err := poly.AddPoint(pt[0], pt[1]); err != nil {
 			t.Fatal(err)
 		}
 	}
-	pc, err := poly.Compute(nil)
+	pc, err := poly.Compute(&defOpts)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if pc.Vertices != 4 || !pc.HasArea || math.Float64bits(pc.PerimeterM) != 0x411b15ebab413a32 || math.Float64bits(pc.AreaM2) != 0x4206ed486bc88240 {
-		t.Fatalf("grs80 Compute(nil) = %+v", pc)
+		t.Fatalf("grs80 Compute(default) = %+v", pc)
 	}
 
 	revOpts := &GeodesicPolygonOptions{Reverse: true, SignedArea: false}
@@ -119,7 +131,7 @@ func TestGeodesicExtendedFixture(t *testing.T) {
 		t.Fatalf("grs80 TestEdge = %+v", peRes)
 	}
 
-	// Open polyline with AddPoint + AddEdge on WGS84 (nil ellipsoid).
+	// Open polyline with AddPoint + AddEdge + TestPoint + TestEdge on WGS84 (nil ellipsoid) pinned bit-for-bit.
 	line, err := NewGeodesicPolygon(nil, true)
 	if err != nil {
 		t.Fatal(err)
@@ -135,11 +147,19 @@ func TestGeodesicExtendedFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if lineRes.HasArea || lineRes.Vertices != 2 || math.Abs(lineRes.PerimeterM-50_000.0) > 1e-6 {
-		t.Fatalf("polyline Compute = %+v", lineRes)
+	if lineRes.HasArea || lineRes.Vertices != 2 || math.Float64bits(lineRes.PerimeterM) != 0x40e86a0000000000 {
+		t.Fatalf("polyline Compute = %+v, want perim 0x40e86a0000000000", lineRes)
+	}
+	lineTP, err := line.TestPoint(0.5, 1.0, nil)
+	if err != nil || lineTP.HasArea || lineTP.Vertices != 3 || math.Float64bits(lineTP.PerimeterM) != 0x41002e984253d1d8 {
+		t.Fatalf("polyline TestPoint = (%+v, %v), want perim 0x41002e984253d1d8", lineTP, err)
+	}
+	lineTE, err := line.TestEdge(0.0, 25_000.0, nil)
+	if err != nil || lineTE.HasArea || lineTE.Vertices != 3 || math.Float64bits(lineTE.PerimeterM) != 0x40f24f8000000000 {
+		t.Fatalf("polyline TestEdge = (%+v, %v), want perim 0x40f24f8000000000", lineTE, err)
 	}
 
-	// Polygon with holes on GRS80 and nil (WGS84).
+	// Polygon with holes on GRS80 and nil (WGS84), pinned bit-for-bit.
 	outer := [][2]float64{{0, 0}, {0, 4}, {4, 4}, {4, 0}}
 	hole := [][2]float64{{1, 1}, {1, 2}, {2, 2}, {2, 1}}
 	ph, err := grs80.PolygonWithHolesAreaPerimeter(outer, [][][2]float64{hole}, nil)
@@ -153,18 +173,42 @@ func TestGeodesicExtendedFixture(t *testing.T) {
 		math.Float64bits(ph.PerimeterM) != 0x4140eb9fca3e47db {
 		t.Fatalf("grs80 PolygonWithHoles = %+v", ph)
 	}
-	wgsHoles, err := GeodesicPolygonWithHolesAreaPerimeter(nil, outer, nil, nil)
-	if err != nil || wgsHoles.HoleCount != 0 || wgsHoles.AreaM2 <= 0 {
-		t.Fatalf("WGS84 PolygonWithHoles(no holes) = (%+v, %v)", wgsHoles, err)
+	wgsNoHoles, err := GeodesicPolygonWithHolesAreaPerimeter(nil, outer, nil, nil)
+	if err != nil || wgsNoHoles.HoleCount != 0 ||
+		math.Float64bits(wgsNoHoles.AreaM2) != 0x4246eb2bd7af6715 ||
+		math.Float64bits(wgsNoHoles.PerimeterM) != 0x413b1206abd9e772 {
+		t.Fatalf("WGS84 PolygonWithHoles(no holes) = (%+v, %v)", wgsNoHoles, err)
+	}
+	wgsWithHole, err := GeodesicPolygonWithHolesAreaPerimeter(nil, outer, [][][2]float64{hole}, nil)
+	if err != nil || wgsWithHole.HoleCount != 1 ||
+		math.Float64bits(wgsWithHole.ExteriorAreaM2) != 0x4246eb2bd7af6715 ||
+		math.Float64bits(wgsWithHole.HolesAreaM2) != 0x4206eb8ae97857dc ||
+		math.Float64bits(wgsWithHole.AreaM2) != 0x42457c732917e197 ||
+		math.Float64bits(wgsWithHole.PerimeterM) != 0x4140eb9fca3f78cc {
+		t.Fatalf("WGS84 PolygonWithHoles(with hole) = (%+v, %v)", wgsWithHole, err)
 	}
 
-	// Invalid ellipsoid parameters and closed handle behavior.
+	// Invalid coordinates and invalid ellipsoid parameters return errors.
+	if err := poly.AddPoint(95.0, 0.0); err == nil {
+		t.Fatal("expected error for out-of-range latitude 95.0")
+	}
+	if err := poly.AddPoint(math.NaN(), 0.0); err == nil {
+		t.Fatal("expected error for NaN latitude")
+	}
+	if _, err := grs80.Direct(95.0, 0.0, 0.0, 100.0); err == nil {
+		t.Fatal("expected error for Direct with latitude 95.0")
+	}
+	if _, err := grs80.Inverse(0.0, 0.0, math.NaN(), 0.0); err == nil {
+		t.Fatal("expected error for Inverse with NaN latitude")
+	}
 	if _, err := NewGeodesicEllipsoid(0, 0); err == nil {
 		t.Fatal("expected error for zero equatorial radius")
 	}
 	if _, err := NewGeodesicEllipsoid(6_378_137.0, 1.0); err == nil {
 		t.Fatal("expected error for flattening >= 1")
 	}
+
+	// Closed handle behavior.
 	if err := poly.Close(); err != nil {
 		t.Fatal(err)
 	}
