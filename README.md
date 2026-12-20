@@ -806,6 +806,56 @@ with an explicit yaw rate.
   `DefaultDenseQPOptions`, `SolveDenseQP`, `DenseQPSolution`,
   `DefaultTRLSSolveOptions`, `SolveTRLSWithOptions`, and
   `SolveTRLSDropOneWithOptions`.
+- **Full-precision passes, instant look angles, and `RTKLIBEpoch` atmosphere**:
+  `ExactSatellitePass`, `ExactPassOptions`, `DefaultExactPassOptions`,
+  `LookAngleOptions`, `DefaultLookAngleOptions`, `ExactPassList`,
+  `(*TLE).FindExactPasses`, `(*TLE).FindExactPassesValues`,
+  `(*TLE).FindExactPassesWithValidity`, `TLEBatchExactPasses`,
+  `BatchTLEFindExactPasses`, `ConstellationExactPasses`,
+  `(*SatelliteConstellation).ExactPasses`,
+  `(*SatelliteConstellation).LookAnglesAtInstants`,
+  `(*ConstellationLookAngleArcs).UT1Degraded`, `(*TLE).LookAngleAtInstant`,
+  `(*TLE).LookAngleAtInstantWithValidity`, `(*TLE).LookAnglesAtInstants`,
+  `(*TLE).LookAnglesAtInstantsWithValidity`, `BatchTLELookAnglesAtInstants`,
+  `BatchTLELookAnglesAtInstantsWithValidity`, `PassInstantToUTCEpoch`,
+  `TropoMappingModel`, `TropoMappingOptions`, `DefaultTropoMappingOptions`,
+  `TropoMappingFactorsAtRTKLIBEpoch`,
+  `TropoMappingFactorsCheckedAtRTKLIBEpoch`, `TropoSlantDelayAtRTKLIBEpoch`,
+  `(*IONEX).SlantDelayAtRTKLIBEpoch`, and
+  `(*IONEX).SlantDelayWithPolicyAtRTKLIBEpoch`.
+- **TEME-to-GCRS rotation and close-approach covariance frame**:
+  `FrameTEMEToGCRSMatrix` and `TCATEMEToGCRSPositionCovariance` for rotating
+  TEME vectors and 3x3 position covariances into GCRS before
+  `TCACollisionProbability`.
+- **Time formats and split Terrestrial Time**: `TimeScalesFromTTSplit`,
+  `TimeScalesFromTTSplitValidated`, ISO 8601 / RFC 3339 codecs
+  (`DefaultISO8601ParseOptions`, `RFC3339ParseOptions`,
+  `FullPrecisionISO8601FormatOptions`, `FixedPrecisionISO8601FormatOptions`,
+  `ParseISO8601DateTime`, `ParseISO8601TimeScales`, `ParseISO8601Instant`,
+  `(ClockEpoch).ToISO8601`, `(ClockEpoch).ToISO8601FullPrecision`,
+  `(ClockEpoch).ToISO8601WithOptions`, `EngineErrorFamilyISO8601`,
+  `ISO8601Error`), GPS coordinate seconds and days (`NewGPSCoordSeconds`,
+  `GPSCoordSecondsFromSeconds`, `InstantFromGPSCoordSeconds`,
+  `(ClockEpoch).GPSCoordSeconds`, `InstantFromGPSCoordSecondsSplit`,
+  `(ClockEpoch).GPSCoordSecondsSplit`, `NewGPSCoordDays`,
+  `InstantFromGPSCoordDays`, `(ClockEpoch).GPSCoordDays`), split Modified
+  Julian Dates (`NewModifiedJulianDateSplit`,
+  `InstantFromModifiedJulianDateSplit`, `(ClockEpoch).ModifiedJulianDateSplit`),
+  and CCSDS 301.0-B-4 CDS and CUC binary time codes
+  (`DefaultCCSDSCDSDecodeOptions`, `CCSDSCDSPFieldFromByte`, `DecodeCCSDSCDS`,
+  `EncodeCCSDSCDS`, `InstantFromCCSDSCDS`, `(ClockEpoch).ToCCSDSCDS`,
+  `DefaultCCSDSCUCDecodeOptions`, `CCSDSCUCPFieldFromBytes`, `DecodeCCSDSCUC`,
+  `EncodeCCSDSCUC`, `InstantFromCCSDSCUC`, `(ClockEpoch).ToCCSDSCUC`,
+  `EngineErrorFamilyCCSDSTime`, `CCSDSTimeError`).
+- **Media-corrected batch observables and direct DTED terrain stores**:
+  `ObservableIonosphereKind`, `MediaPredictOptions`,
+  `DefaultMediaPredictOptions`, `AppliedMediaCorrections`,
+  `MediaPredictedObservables`, `PredictedObservableRow`,
+  `MediaPredictedObservableRow`, `(*SP3).PredictObservablesBatchWithMedia`,
+  `(*BroadcastEphemeris).PredictObservablesBatchWithMedia`,
+  `(EphemerisSourceRef).PredictObservablesBatch`,
+  `(EphemerisSourceRef).PredictObservablesBatchWithMedia`,
+  `MMapTerrainFromDTEDTileList`, and `MMapTerrainFromDTEDTree`.
 
 ## Ownership, concurrency, and I/O
 
