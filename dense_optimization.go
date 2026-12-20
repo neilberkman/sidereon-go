@@ -1,6 +1,11 @@
 package sidereon
 
-import "sidereon.dev/go/v4/internal/native"
+import (
+	"encoding/json"
+	"fmt"
+
+	"sidereon.dev/go/v4/internal/native"
+)
 
 // LinearLeastSquaresKind identifies whether a dense linear least-squares solution came from BVLS or NNLS.
 type LinearLeastSquaresKind uint32
@@ -110,34 +115,91 @@ func DefaultNNLSOptions() (NNLSOptions, error) {
 	}, nil
 }
 
-func validateDenseLinearProblem(problem DenseLinearProblem) (native.DenseLinearProblem, error) {
-	if problem.Rows < 0 || problem.Columns < 0 {
-		return native.DenseLinearProblem{}, invalidStatusArgument("linear least-squares dimensions must not be negative")
+const maxDenseF64SliceLen = int(^uint(0)>>1) / 8
+
+func denseProductExceedsF64Limit(a, b int) bool {
+	if a < 0 || b < 0 {
+		return false
 	}
-	expectedA, ok := trlsProduct(problem.Rows, problem.Columns)
-	if !ok || len(problem.A) != expectedA {
-		return native.DenseLinearProblem{}, invalidStatusArgument("linear least-squares matrix A length does not match Rows*Columns")
+	if a > maxDenseF64SliceLen || b > maxDenseF64SliceLen {
+		return true
+	}
+	return a != 0 && b > maxDenseF64SliceLen/a
+}
+
+func trlsInvalidArgumentError(operation, argument, reason string) error {
+	fields := map[string]string{
+		"argument": argument,
+		"reason":   reason,
+	}
+	fieldsJSON, _ := json.Marshal(fields)
+	envelope := map[string]any{
+		"schema_version": 1,
+		"family":         EngineErrorFamilyTrls.Name(),
+		"operation":      operation,
+		"error": map[string]any{
+			"kind":   "invalid_argument",
+			"fields": fields,
+		},
+	}
+	payloadJSON, _ := json.Marshal(envelope)
+	return &StatusError{
+		Code:   StatusInvalidArgument,
+		Text:   "invalid argument",
+		Detail: fmt.Sprintf("%s: %s: %s", operation, argument, reason),
+		Engine: &EngineError{
+			Family:     EngineErrorFamilyTrls,
+			FamilyName: EngineErrorFamilyTrls.Name(),
+			Schema:     1,
+			Operation:  operation,
+			Kind:       "invalid_argument",
+			Fields:     fieldsJSON,
+			TypedFields: map[string]EngineJSONValue{
+				"argument": {Kind: EngineJSONString, String: argument},
+				"reason":   {Kind: EngineJSONString, String: reason},
+			},
+			Payload: payloadJSON,
+		},
+	}
+}
+
+func validateDenseLinearProblem(operation string, problem DenseLinearProblem) (native.DenseLinearProblem, bool, error) {
+	if problem.Rows < 0 {
+		return native.DenseLinearProblem{}, false, trlsInvalidArgumentError(operation, "b", "row count must not be negative")
+	}
+	if problem.Columns < 0 {
+		return native.DenseLinearProblem{}, false, trlsInvalidArgumentError(operation, "a", "column count must not be negative")
+	}
+	if denseProductExceedsF64Limit(problem.Rows, problem.Columns) {
+		return native.DenseLinearProblem{
+			Rows:    problem.Rows,
+			Columns: problem.Columns,
+		}, true, nil
+	}
+	expectedA := problem.Rows * problem.Columns
+	if len(problem.A) != expectedA {
+		return native.DenseLinearProblem{}, false, trlsInvalidArgumentError(operation, "a", "length must be Rows*Columns")
 	}
 	if len(problem.B) != problem.Rows {
-		return native.DenseLinearProblem{}, invalidStatusArgument("linear least-squares vector B length does not match Rows")
+		return native.DenseLinearProblem{}, false, trlsInvalidArgumentError(operation, "b", "length must be Rows")
 	}
 	return native.DenseLinearProblem{
 		A:       append([]float64(nil), problem.A...),
 		B:       append([]float64(nil), problem.B...),
 		Rows:    problem.Rows,
 		Columns: problem.Columns,
-	}, nil
+	}, false, nil
 }
 
-func validateLinearStart(columns int, startParameters []float64, startActiveMask []int8) ([]float64, []int8, error) {
+func validateLinearStart(operation string, columns int, startParameters []float64, startActiveMask []int8) ([]float64, []int8, error) {
 	if startParameters != nil && startActiveMask != nil && columns == 0 {
-		return nil, nil, invalidStatusArgument("linear least-squares accepts at most one starting point")
+		return nil, nil, trlsInvalidArgumentError(operation, "start", "supply only one starting point")
 	}
 	if startParameters != nil && len(startParameters) != columns {
-		return nil, nil, invalidStatusArgument("linear least-squares start parameters length does not match Columns")
+		return nil, nil, trlsInvalidArgumentError(operation, "start", "start parameters length must be Columns")
 	}
 	if startActiveMask != nil && len(startActiveMask) != columns {
-		return nil, nil, invalidStatusArgument("linear least-squares start active mask length does not match Columns")
+		return nil, nil, trlsInvalidArgumentError(operation, "start", "start active mask length must be Columns")
 	}
 	var copiedParams []float64
 	var copiedMask []int8
@@ -153,13 +215,21 @@ func validateLinearStart(columns int, startParameters []float64, startActiveMask
 // SolveBVLS solves bounded-variable least squares with per-parameter lower and upper bounds.
 // Passing nil options uses the engine defaults. Infinite bounds omit that side; equal finite bounds fix a variable.
 func SolveBVLS(problem DenseLinearProblem, lowerBounds, upperBounds []float64, options *LinearLeastSquaresOptions) (*LinearLeastSquaresSolution, error) {
-	nProblem, err := validateDenseLinearProblem(problem)
+	const op = "sidereon_lsq_linear_bvls"
+	nProblem, forwardOverflow, err := validateDenseLinearProblem(op, problem)
 	if err != nil {
 		return nil, err
 	}
+	if forwardOverflow {
+		handle, callErr := native.SolveBVLS(nProblem, nil, nil, nil)
+		if callErr != nil {
+			return nil, publicError(callErr)
+		}
+		return &LinearLeastSquaresSolution{handle: handle}, nil
+	}
 	var nOpts *native.LinearLeastSquaresOptions
 	if options != nil {
-		params, mask, startErr := validateLinearStart(problem.Columns, options.StartParameters, options.StartActiveMask)
+		params, mask, startErr := validateLinearStart(op, problem.Columns, options.StartParameters, options.StartActiveMask)
 		if startErr != nil {
 			return nil, startErr
 		}
@@ -170,8 +240,11 @@ func SolveBVLS(problem DenseLinearProblem, lowerBounds, upperBounds []float64, o
 			StartActiveMask: mask,
 		}
 	}
-	if len(lowerBounds) != problem.Columns || len(upperBounds) != problem.Columns {
-		return nil, invalidStatusArgument("BVLS lower and upper bounds lengths must match Columns")
+	if len(lowerBounds) != problem.Columns {
+		return nil, trlsInvalidArgumentError(op, "lb", "length must be Columns")
+	}
+	if len(upperBounds) != problem.Columns {
+		return nil, trlsInvalidArgumentError(op, "ub", "length must be Columns")
 	}
 	handle, err := native.SolveBVLS(nProblem, append([]float64(nil), lowerBounds...), append([]float64(nil), upperBounds...), nOpts)
 	if err != nil {
@@ -183,13 +256,21 @@ func SolveBVLS(problem DenseLinearProblem, lowerBounds, upperBounds []float64, o
 // SolveNNLS solves nonnegative least squares with optional warm-start and iteration-budget options.
 // Passing nil options uses the engine defaults.
 func SolveNNLS(problem DenseLinearProblem, options *NNLSOptions) (*LinearLeastSquaresSolution, error) {
-	nProblem, err := validateDenseLinearProblem(problem)
+	const op = "sidereon_nnls"
+	nProblem, forwardOverflow, err := validateDenseLinearProblem(op, problem)
 	if err != nil {
 		return nil, err
 	}
+	if forwardOverflow {
+		handle, callErr := native.SolveNNLS(nProblem, nil)
+		if callErr != nil {
+			return nil, publicError(callErr)
+		}
+		return &LinearLeastSquaresSolution{handle: handle}, nil
+	}
 	var nOpts *native.NNLSOptions
 	if options != nil {
-		params, mask, startErr := validateLinearStart(problem.Columns, options.StartParameters, options.StartActiveMask)
+		params, mask, startErr := validateLinearStart(op, problem.Columns, options.StartParameters, options.StartActiveMask)
 		if startErr != nil {
 			return nil, startErr
 		}
@@ -352,40 +433,15 @@ func DefaultDenseQPOptions() (DenseQPOptions, error) {
 // SolveDenseQP minimizes 0.5*x^T*H*x + c^T*x subject to the supplied bounds and linear constraints.
 // Passing nil options uses the engine defaults.
 func SolveDenseQP(problem DenseQPProblem, options *DenseQPOptions) (*DenseQPSolution, error) {
-	if problem.Variables < 0 || problem.Equalities.Rows < 0 || problem.Inequalities.Rows < 0 {
-		return nil, invalidStatusArgument("dense QP dimensions must not be negative")
+	const op = "sidereon_solve_dense_qp"
+	if problem.Variables < 0 {
+		return nil, trlsInvalidArgumentError(op, "h", "variable count must not be negative")
 	}
-	expectedH, ok := trlsProduct(problem.Variables, problem.Variables)
-	if !ok || len(problem.Hessian) != expectedH {
-		return nil, invalidStatusArgument("dense QP Hessian length does not match Variables*Variables")
+	if problem.Equalities.Rows < 0 {
+		return nil, trlsInvalidArgumentError(op, "eq", "equality constraint row count must not be negative")
 	}
-	if len(problem.Linear) != problem.Variables || len(problem.LowerBounds) != problem.Variables || len(problem.UpperBounds) != problem.Variables {
-		return nil, invalidStatusArgument("dense QP linear and bound vector lengths must match Variables")
-	}
-	expectedEq, ok := trlsProduct(problem.Equalities.Rows, problem.Variables)
-	if !ok || len(problem.Equalities.Matrix) != expectedEq || len(problem.Equalities.RHS) != problem.Equalities.Rows {
-		return nil, invalidStatusArgument("dense QP equality block dimensions do not match Rows and Variables")
-	}
-	expectedIneq, ok := trlsProduct(problem.Inequalities.Rows, problem.Variables)
-	if !ok || len(problem.Inequalities.Matrix) != expectedIneq || len(problem.Inequalities.RHS) != problem.Inequalities.Rows {
-		return nil, invalidStatusArgument("dense QP inequality block dimensions do not match Rows and Variables")
-	}
-	nProblem := native.DenseQPProblem{
-		Hessian:     append([]float64(nil), problem.Hessian...),
-		Linear:      append([]float64(nil), problem.Linear...),
-		LowerBounds: append([]float64(nil), problem.LowerBounds...),
-		UpperBounds: append([]float64(nil), problem.UpperBounds...),
-		Variables:   problem.Variables,
-		Equalities: native.DenseQPConstraintBlock{
-			Matrix: append([]float64(nil), problem.Equalities.Matrix...),
-			RHS:    append([]float64(nil), problem.Equalities.RHS...),
-			Rows:   problem.Equalities.Rows,
-		},
-		Inequalities: native.DenseQPConstraintBlock{
-			Matrix: append([]float64(nil), problem.Inequalities.Matrix...),
-			RHS:    append([]float64(nil), problem.Inequalities.RHS...),
-			Rows:   problem.Inequalities.Rows,
-		},
+	if problem.Inequalities.Rows < 0 {
+		return nil, trlsInvalidArgumentError(op, "ineq", "inequality constraint row count must not be negative")
 	}
 	var nOpts *native.DenseQPOptions
 	if options != nil {
@@ -393,6 +449,67 @@ func SolveDenseQP(problem DenseQPProblem, options *DenseQPOptions) (*DenseQPSolu
 			Tolerance: options.Tolerance,
 			MaxSteps:  options.MaxSteps,
 		}
+	}
+	if denseProductExceedsF64Limit(problem.Variables, problem.Variables) {
+		handle, err := native.SolveDenseQP(native.DenseQPProblem{Variables: problem.Variables}, nOpts)
+		if err != nil {
+			return nil, publicError(err)
+		}
+		return &DenseQPSolution{handle: handle}, nil
+	}
+	expectedH := problem.Variables * problem.Variables
+	if len(problem.Hessian) != expectedH {
+		return nil, trlsInvalidArgumentError(op, "h", "length must be Variables*Variables")
+	}
+	if len(problem.Linear) != problem.Variables {
+		return nil, trlsInvalidArgumentError(op, "c", "length must be Variables")
+	}
+	if len(problem.LowerBounds) != problem.Variables {
+		return nil, trlsInvalidArgumentError(op, "lb", "length must be Variables")
+	}
+	if len(problem.UpperBounds) != problem.Variables {
+		return nil, trlsInvalidArgumentError(op, "ub", "length must be Variables")
+	}
+	nProblem := native.DenseQPProblem{
+		Hessian:     append([]float64(nil), problem.Hessian...),
+		Linear:      append([]float64(nil), problem.Linear...),
+		LowerBounds: append([]float64(nil), problem.LowerBounds...),
+		UpperBounds: append([]float64(nil), problem.UpperBounds...),
+		Variables:   problem.Variables,
+	}
+	if denseProductExceedsF64Limit(problem.Equalities.Rows, problem.Variables) {
+		nProblem.Equalities = native.DenseQPConstraintBlock{Rows: problem.Equalities.Rows}
+		handle, err := native.SolveDenseQP(nProblem, nOpts)
+		if err != nil {
+			return nil, publicError(err)
+		}
+		return &DenseQPSolution{handle: handle}, nil
+	}
+	expectedEq := problem.Equalities.Rows * problem.Variables
+	if len(problem.Equalities.Matrix) != expectedEq || len(problem.Equalities.RHS) != problem.Equalities.Rows {
+		return nil, trlsInvalidArgumentError(op, "eq", "constraint matrix and RHS lengths must match Rows and Variables")
+	}
+	nProblem.Equalities = native.DenseQPConstraintBlock{
+		Matrix: append([]float64(nil), problem.Equalities.Matrix...),
+		RHS:    append([]float64(nil), problem.Equalities.RHS...),
+		Rows:   problem.Equalities.Rows,
+	}
+	if denseProductExceedsF64Limit(problem.Inequalities.Rows, problem.Variables) {
+		nProblem.Inequalities = native.DenseQPConstraintBlock{Rows: problem.Inequalities.Rows}
+		handle, err := native.SolveDenseQP(nProblem, nOpts)
+		if err != nil {
+			return nil, publicError(err)
+		}
+		return &DenseQPSolution{handle: handle}, nil
+	}
+	expectedIneq := problem.Inequalities.Rows * problem.Variables
+	if len(problem.Inequalities.Matrix) != expectedIneq || len(problem.Inequalities.RHS) != problem.Inequalities.Rows {
+		return nil, trlsInvalidArgumentError(op, "ineq", "constraint matrix and RHS lengths must match Rows and Variables")
+	}
+	nProblem.Inequalities = native.DenseQPConstraintBlock{
+		Matrix: append([]float64(nil), problem.Inequalities.Matrix...),
+		RHS:    append([]float64(nil), problem.Inequalities.RHS...),
+		Rows:   problem.Inequalities.Rows,
 	}
 	handle, err := native.SolveDenseQP(nProblem, nOpts)
 	if err != nil {

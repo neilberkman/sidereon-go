@@ -13,14 +13,6 @@ import (
 
 func invalidArgument(detail string) error { return fmt.Errorf("sidereon: %s", detail) }
 
-func invalidStatusArgument(detail string) error {
-	return &StatusError{
-		Code:   StatusInvalidArgument,
-		Text:   "invalid argument",
-		Detail: detail,
-	}
-}
-
 // StatusCode is the numeric status returned by the C ABI.
 type StatusCode int
 

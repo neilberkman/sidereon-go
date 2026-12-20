@@ -385,7 +385,7 @@ func TestEOPFilesFixture(t *testing.T) {
 		t.Fatal("expected error passing finals file as leap-second file to TimeScalesFromScaleWithEOP")
 	}
 
-	// Out-of-coverage TimeScalesFromScaleWithEOP records TimeCoverageError.
+	// Out-of-coverage and invalid-input TimeScalesFromScaleWithEOP record TimeCoverageError with exact fields.
 	if _, err := TimeScalesFromScaleWithEOP(UTC, CivilDateTime{Year: 1990, Month: 1, Day: 1}, finals, nil, nil); err == nil {
 		t.Fatal("expected out-of-coverage error for 1990-01-01 on 2026 finals excerpt")
 	} else {
@@ -400,6 +400,51 @@ func TestEOPFilesFixture(t *testing.T) {
 			t.Fatalf("TimeCoverageError fields = (%+v, %v), want before_coverage", tcFields, err)
 		}
 	}
+
+	checkTimeCoverageInvalidInput := func(label, wantKind string, err error) {
+		t.Helper()
+		if err == nil {
+			t.Fatalf("%s: expected error", label)
+		}
+		var statusErr *StatusError
+		if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument || statusErr.Engine == nil {
+			t.Fatalf("%s: err = %v, want *StatusError{Code: StatusInvalidArgument, Engine != nil}", label, err)
+		}
+		var tcErr *TimeCoverageError
+		if !errors.As(err, &tcErr) || tcErr.Family != EngineErrorFamilyTimeCoverage || tcErr.Kind != "invalid_input" {
+			t.Fatalf("%s: tcErr = %+v (err=%v), want TimeCoverageError invalid_input", label, tcErr, err)
+		}
+		var fields struct {
+			Field string `json:"field"`
+			Kind  string `json:"kind"`
+		}
+		if uErr := tcErr.UnmarshalFields(&fields); uErr != nil || fields.Field == "" || fields.Kind != wantKind {
+			t.Fatalf("%s: fields = (%+v, %v), want non-empty field and kind=%q", label, fields, uErr, wantKind)
+		}
+	}
+
+	// Single-row finals table records TimeCoverage invalid_input kind="missing".
+	firstLineEnd := bytes.IndexByte(finalsBytes, '\n')
+	if firstLineEnd < 0 {
+		t.Fatal("expected newline in finals2000A excerpt")
+	}
+	singleRowFinals, err := ParseEOPFile(finalsBytes[:firstLineEnd+1], EOPFileFormatFinals2000A)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = singleRowFinals.Close() })
+	_, err = TimeScalesFromScaleWithEOP(UTC, CivilDateTime{Year: 2026, Month: 11, Day: 1}, singleRowFinals, nil, nil)
+	checkTimeCoverageInvalidInput("single-row finals table", "missing", err)
+
+	// Invalid civil date, invalid civil time, invalid leap second, and NaN second record exact kinds.
+	_, err = TimeScalesFromScaleWithEOP(UTC, CivilDateTime{Year: 2001, Month: 2, Day: 29}, finals, nil, nil)
+	checkTimeCoverageInvalidInput("invalid civil date 2001-02-29", "invalid_civil_date", err)
+	_, err = TimeScalesFromScaleWithEOP(UTC, CivilDateTime{Year: 2026, Month: 11, Day: 1, Hour: 25}, finals, nil, nil)
+	checkTimeCoverageInvalidInput("invalid civil hour 25", "invalid_civil_time", err)
+	_, err = TimeScalesFromScaleWithEOP(UTC, CivilDateTime{Year: 2026, Month: 11, Day: 1, Hour: 23, Minute: 59, Second: 60.5}, finals, nil, nil)
+	checkTimeCoverageInvalidInput("invalid leap second 23:59:60.5", "invalid_civil_time", err)
+	_, err = TimeScalesFromScaleWithEOP(UTC, CivilDateTime{Year: 2026, Month: 11, Day: 1, Second: math.NaN()}, finals, nil, nil)
+	checkTimeCoverageInvalidInput("NaN second", "non_finite", err)
 
 	// Structured EOPFileError kinds and fields: malformed_line, checksum_mismatch, missing_checksum, empty, not_utf8.
 	_, err = ParseEOPFile([]byte("not a valid leap second line\n"), EOPFileFormatIERSLeapSecondDat)
@@ -449,7 +494,7 @@ func TestEOPFilesFixture(t *testing.T) {
 		t.Fatalf("expected EOPFileError not_utf8, got %v (%+v)", err, utf8Err)
 	}
 
-	// DataEarthOrientationProduct catalog resolution and structured StatusInvalidArgument refusal.
+	// DataEarthOrientationProduct catalog resolution and structured EngineErrorFamilyCatalog refusal.
 	prod, err := DataEarthOrientationProduct("finals2000a_all")
 	if err != nil {
 		t.Fatal(err)
@@ -457,8 +502,32 @@ func TestEOPFilesFixture(t *testing.T) {
 	if prod.Code != "finals2000a_all" || prod.Filename == "" || prod.ArchiveURL == "" || prod.CacheRelpath == "" {
 		t.Fatalf("unexpected DataEarthOrientationProduct: %+v", prod)
 	}
+	checkUnknownEOPProduct := func(label string, err error) {
+		t.Helper()
+		if err == nil {
+			t.Fatalf("%s: expected error", label)
+		}
+		var statusErr *StatusError
+		if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument || statusErr.Engine == nil {
+			t.Fatalf("%s: err = %v, want *StatusError{Code: StatusInvalidArgument, Engine != nil}", label, err)
+		}
+		if statusErr.Engine.Family != EngineErrorFamilyCatalog || statusErr.Engine.Kind != "unknown_product_type" {
+			t.Fatalf("%s: Engine = %+v, want Family=EngineErrorFamilyCatalog Kind=unknown_product_type", label, statusErr.Engine)
+		}
+		var fields struct {
+			ProductType string `json:"product_type"`
+		}
+		if uErr := statusErr.Engine.UnmarshalFields(&fields); uErr != nil || fields.ProductType != "not-a-real-eop-product" {
+			t.Fatalf("%s: fields = (%+v, %v), want product_type=not-a-real-eop-product", label, fields, uErr)
+		}
+		if gotPT := statusErr.Engine.TypedFields["product_type"]; gotPT.Kind != EngineJSONString || gotPT.String != "not-a-real-eop-product" {
+			t.Fatalf("%s: TypedFields[product_type] = %+v, want not-a-real-eop-product", label, gotPT)
+		}
+	}
 	_, err = DataEarthOrientationProduct("not-a-real-eop-product")
-	checkInvalidArg("unknown EOP product code", err)
+	checkUnknownEOPProduct("DataEarthOrientationProduct unknown code", err)
+	_, err = DataEarthOrientationProductJSON("not-a-real-eop-product")
+	checkUnknownEOPProduct("DataEarthOrientationProductJSON unknown code", err)
 
 	// Closed handle checks.
 	if err := pmProv.Close(); err != nil {
