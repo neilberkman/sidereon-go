@@ -129,3 +129,23 @@ func BrouwerLyddanePropagatorFromMeanElementsWithOrekitTerms(_ float64, _ Analyt
 func BrouwerLyddanePropagatorNewWithOrekitTerms(_ CartesianState, _ ZonalHarmonics, _ float64, _ MeanConversionOptions) (*BrouwerLyddanePropagator, error) {
 	return nil, ErrUnavailable
 }
+
+func ComputeEcksteinHechlerMeanElementsWithTerms(_ AnalyticCartesian, _ ZonalHarmonics, _ MeanConversionOptions, _ EcksteinHechlerTerms) (EcksteinHechlerMeanElements, error) {
+	return EcksteinHechlerMeanElements{}, ErrUnavailable
+}
+
+func EcksteinHechlerOsculatingElementsWithTerms(_ CircularElements, _ ZonalHarmonics, _ EcksteinHechlerTerms) (CircularElements, error) {
+	return CircularElements{}, ErrUnavailable
+}
+
+func EcksteinHechlerPropagatorFromMeanElementsWithTerms(_ float64, _ CircularElements, _ ZonalHarmonics, _ EcksteinHechlerTerms) (*EcksteinHechlerPropagator, error) {
+	return nil, ErrUnavailable
+}
+
+func EcksteinHechlerPropagatorNewWithTerms(_ CartesianState, _ ZonalHarmonics, _ MeanConversionOptions, _ EcksteinHechlerTerms) (*EcksteinHechlerPropagator, error) {
+	return nil, ErrUnavailable
+}
+
+func EcksteinHechlerPropagatorTerms(_ *EcksteinHechlerPropagator) (EcksteinHechlerTerms, error) {
+	return 0, ErrUnavailable
+}
