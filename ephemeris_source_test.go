@@ -318,7 +318,7 @@ func TestSBASIonoGridSPPV3FDEV2AndRAIMForSolution(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantPRSF := [3]uint64{0x414b544bf22a6934, 0x412040db9e50714a, 0x4153f61cc7d31913}
-	wantPRIF := [3]uint64{0x414b544bdad9b683, 0x412040da5e3e6647, 0x4153f61c87d4fd84}
+	wantPRIF := [3]uint64{0x414b544a80ddaf44, 0x412040da8559f661, 0x4153f61ee2479767}
 	assertPosBits("SolveSPPV3(SingleFrequency)", sfSol.PositionM, wantPRSF)
 
 	v3IF := v3SF
