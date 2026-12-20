@@ -230,6 +230,11 @@
 
 
 /**
+ * LAMBDA's largest supported iteration limit.
+ */
+#define SIDEREON_MAX_LAMBDA_SEARCH_ITERATIONS 10000000
+
+/**
  * Number of ocean-loading tidal constituents in a BLQ block (matches
  * sidereon_core::ppp_corrections::NUM_OCEAN_CONSTITUENTS).
  */
@@ -297,7 +302,7 @@
 /**
  * Largest one-based RTKLIB satellite number.
  */
-#define SIDEREON_RTKLIB_MAXSAT 204
+#define SIDEREON_RTKLIB_MAXSAT 221
 
 /**
  * ABI version for `SidereonRtkWideLaneFixedArcConfig`.
@@ -996,6 +1001,25 @@ typedef enum SidereonCarrierBand {
     SIDEREON_CARRIER_BAND_G2 = 15,
 } SidereonCarrierBand;
 
+enum SidereonDenseQpConstraintKind
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_DENSE_QP_CONSTRAINT_KIND_EQUALITY = 0,
+    SIDEREON_DENSE_QP_CONSTRAINT_KIND_INEQUALITY = 1,
+    SIDEREON_DENSE_QP_CONSTRAINT_KIND_LOWER_BOUND = 2,
+    SIDEREON_DENSE_QP_CONSTRAINT_KIND_UPPER_BOUND = 3,
+    SIDEREON_DENSE_QP_CONSTRAINT_KIND_FIXED_BOUND = 4,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonDenseQpConstraintKind SidereonDenseQpConstraintKind;
+#else
+typedef uint32_t SidereonDenseQpConstraintKind;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
 /**
  * Which terrain lookup failure a lookup reported.
  */
@@ -1189,6 +1213,25 @@ typedef enum SidereonDtedTileErrorKind {
      */
     SIDEREON_DTED_TILE_ERROR_KIND_UNKNOWN = 999,
 } SidereonDtedTileErrorKind;
+
+/**
+ * Select the terms used for Eckstein-Hechler analytical propagation.
+ */
+enum SidereonEcksteinHechlerTerms
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_ECKSTEIN_HECHLER_TERMS_OREKIT = 0,
+    SIDEREON_ECKSTEIN_HECHLER_TERMS_PUBLISHED = 1,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonEcksteinHechlerTerms SidereonEcksteinHechlerTerms;
+#else
+typedef uint32_t SidereonEcksteinHechlerTerms;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
 
 /**
  * Yaw law mode.
@@ -1576,6 +1619,42 @@ typedef enum SidereonHasPhaseBiasConversionKind {
      */
     SIDEREON_HAS_PHASE_BIAS_CONVERSION_KIND_INVALID_INPUT = 3,
 } SidereonHasPhaseBiasConversionKind;
+
+enum SidereonHorizonSectorStatus
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_HORIZON_SECTOR_STATUS_KNOWN = 0,
+    SIDEREON_HORIZON_SECTOR_STATUS_ALL_SAMPLES_VOID = 1,
+    SIDEREON_HORIZON_SECTOR_STATUS_MISSING_TILE = 2,
+    SIDEREON_HORIZON_SECTOR_STATUS_GEOID_NO_DATA = 3,
+    SIDEREON_HORIZON_SECTOR_STATUS_UNKNOWN = 255,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonHorizonSectorStatus SidereonHorizonSectorStatus;
+#else
+typedef uint32_t SidereonHorizonSectorStatus;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+enum SidereonHorizonVerdict
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_HORIZON_VERDICT_BLOCKED = 0,
+    SIDEREON_HORIZON_VERDICT_CLEAR = 1,
+    SIDEREON_HORIZON_VERDICT_UNKNOWN = 2,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonHorizonVerdict SidereonHorizonVerdict;
+#else
+typedef uint32_t SidereonHorizonVerdict;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
 
 typedef enum SidereonInertialErrorKind {
     SIDEREON_INERTIAL_ERROR_KIND_NONE = 0,
@@ -2225,6 +2304,30 @@ typedef enum SidereonEngineErrorFamily {
     SIDEREON_ENGINE_ERROR_FAMILY_UNKNOWN = 999,
 } SidereonEngineErrorFamily;
 
+enum SidereonEopFileErrorKind
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_EOP_FILE_ERROR_KIND_NONE = 0,
+    SIDEREON_EOP_FILE_ERROR_KIND_NOT_UTF8 = 1,
+    SIDEREON_EOP_FILE_ERROR_KIND_EMPTY = 2,
+    SIDEREON_EOP_FILE_ERROR_KIND_MALFORMED_LINE = 3,
+    SIDEREON_EOP_FILE_ERROR_KIND_NON_FINITE = 4,
+    SIDEREON_EOP_FILE_ERROR_KIND_MISSING_CHECKSUM = 5,
+    SIDEREON_EOP_FILE_ERROR_KIND_CHECKSUM_MISMATCH = 6,
+    SIDEREON_EOP_FILE_ERROR_KIND_NON_MONOTONIC_EPOCH = 7,
+    SIDEREON_EOP_FILE_ERROR_KIND_CONVERSION = 8,
+    SIDEREON_EOP_FILE_ERROR_KIND_UNKNOWN = 255,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonEopFileErrorKind SidereonEopFileErrorKind;
+#else
+typedef uint32_t SidereonEopFileErrorKind;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
 /**
  * Why an FDE solve ended with a fault still detected
  * (sidereon_core::quality::FdeUnresolvedReason).
@@ -2249,6 +2352,32 @@ typedef enum SidereonFdeUnresolvedReason {
      */
     SIDEREON_FDE_UNRESOLVED_REASON_UNKNOWN = 999,
 } SidereonFdeUnresolvedReason;
+
+enum SidereonHorizonMaskErrorKind
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_HORIZON_MASK_ERROR_KIND_NONE = 0,
+    SIDEREON_HORIZON_MASK_ERROR_KIND_INVALID_INPUT = 1,
+    SIDEREON_HORIZON_MASK_ERROR_KIND_UNDEFINED_LOCAL_FRAME = 2,
+    SIDEREON_HORIZON_MASK_ERROR_KIND_MISSING_TILE = 3,
+    SIDEREON_HORIZON_MASK_ERROR_KIND_TERRAIN = 4,
+    SIDEREON_HORIZON_MASK_ERROR_KIND_STATION_ELEVATION_UNAVAILABLE = 5,
+    SIDEREON_HORIZON_MASK_ERROR_KIND_GEOID_NO_DATA = 6,
+    SIDEREON_HORIZON_MASK_ERROR_KIND_STATION_GEOID_NO_DATA = 7,
+    SIDEREON_HORIZON_MASK_ERROR_KIND_SAMPLE_COUNT_OVERFLOW = 8,
+    SIDEREON_HORIZON_MASK_ERROR_KIND_COINCIDENT_SAMPLE = 9,
+    SIDEREON_HORIZON_MASK_ERROR_KIND_NON_FINITE_SAMPLE = 10,
+    SIDEREON_HORIZON_MASK_ERROR_KIND_UNKNOWN = 255,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonHorizonMaskErrorKind SidereonHorizonMaskErrorKind;
+#else
+typedef uint32_t SidereonHorizonMaskErrorKind;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
 
 /**
  * Stable kind of the most recent `sidereon_core::quality::QualityError` from a
@@ -4591,6 +4720,322 @@ typedef enum SidereonTurnTiming {
      */
     SIDEREON_TURN_TIMING_OREKIT_SINGLE_EPOCH = 1,
 } SidereonTurnTiming;
+
+/**
+ * Station coordinates accepted by the terrain horizon calculator.
+ */
+enum SidereonHorizonStationKind
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_HORIZON_STATION_KIND_ITRF = 0,
+    SIDEREON_HORIZON_STATION_KIND_GEODETIC = 1,
+    SIDEREON_HORIZON_STATION_KIND_TERRAIN_SURFACE_RAD = 2,
+    SIDEREON_HORIZON_STATION_KIND_TERRAIN_SURFACE_DEG = 3,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonHorizonStationKind SidereonHorizonStationKind;
+#else
+typedef uint32_t SidereonHorizonStationKind;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+enum SidereonHorizonCoveragePolicy
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_HORIZON_COVERAGE_POLICY_REQUIRE_COMPLETE = 0,
+    SIDEREON_HORIZON_COVERAGE_POLICY_ALLOW_PARTIAL = 1,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonHorizonCoveragePolicy SidereonHorizonCoveragePolicy;
+#else
+typedef uint32_t SidereonHorizonCoveragePolicy;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+enum SidereonGeoidInterpolation
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_GEOID_INTERPOLATION_BILINEAR = 0,
+    SIDEREON_GEOID_INTERPOLATION_BILINEAR_PROJ_FUSED = 1,
+    SIDEREON_GEOID_INTERPOLATION_NGS_BIQUADRATIC = 2,
+    SIDEREON_GEOID_INTERPOLATION_NGS_INTG_SPLINE = 3,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonGeoidInterpolation SidereonGeoidInterpolation;
+#else
+typedef uint32_t SidereonGeoidInterpolation;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+enum SidereonGeoidLengthUnit
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_GEOID_LENGTH_UNIT_METERS = 0,
+    SIDEREON_GEOID_LENGTH_UNIT_MILLIMETERS = 1,
+    SIDEREON_GEOID_LENGTH_UNIT_CENTIMETERS = 2,
+    SIDEREON_GEOID_LENGTH_UNIT_FEET = 3,
+    SIDEREON_GEOID_LENGTH_UNIT_US_SURVEY_FEET = 4,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonGeoidLengthUnit SidereonGeoidLengthUnit;
+#else
+typedef uint32_t SidereonGeoidLengthUnit;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+enum SidereonGeoidReferenceField
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_GEOID_REFERENCE_FIELD_REFERENCE_FRAME = 0,
+    SIDEREON_GEOID_REFERENCE_FIELD_VERTICAL_DATUM = 1,
+    SIDEREON_GEOID_REFERENCE_FIELD_MODEL_NAME = 2,
+    SIDEREON_GEOID_REFERENCE_FIELD_MODEL_YEAR = 3,
+    SIDEREON_GEOID_REFERENCE_FIELD_REFERENCE_ELLIPSOID = 4,
+    SIDEREON_GEOID_REFERENCE_FIELD_TIDE_SYSTEM = 5,
+    SIDEREON_GEOID_REFERENCE_FIELD_EPSG_CODE = 6,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonGeoidReferenceField SidereonGeoidReferenceField;
+#else
+typedef uint32_t SidereonGeoidReferenceField;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+enum SidereonGeoidQueryKind
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_GEOID_QUERY_KIND_UNDULATION = 0,
+    SIDEREON_GEOID_QUERY_KIND_ORTHOMETRIC_HEIGHT = 1,
+    SIDEREON_GEOID_QUERY_KIND_ELLIPSOIDAL_HEIGHT = 2,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonGeoidQueryKind SidereonGeoidQueryKind;
+#else
+typedef uint32_t SidereonGeoidQueryKind;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+enum SidereonPlateMotionModel
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_PLATE_MOTION_MODEL_ITRF2014_PMM = 0,
+    SIDEREON_PLATE_MOTION_MODEL_ITRF2020_PMM = 1,
+    SIDEREON_PLATE_MOTION_MODEL_ITRF2020_PMM_ROTATION_ONLY = 2,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonPlateMotionModel SidereonPlateMotionModel;
+#else
+typedef uint32_t SidereonPlateMotionModel;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+enum SidereonGnssAlmanacFormat
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_GNSS_ALMANAC_FORMAT_SEM = 0,
+    SIDEREON_GNSS_ALMANAC_FORMAT_YUMA = 1,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonGnssAlmanacFormat SidereonGnssAlmanacFormat;
+#else
+typedef uint32_t SidereonGnssAlmanacFormat;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+enum SidereonEopFileFormat
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_EOP_FILE_FORMAT_FINALS2000A = 0,
+    SIDEREON_EOP_FILE_FORMAT_FINALS_IAU1980 = 1,
+    SIDEREON_EOP_FILE_FORMAT_EOP20_C04 = 2,
+    SIDEREON_EOP_FILE_FORMAT_EOP14_C04 = 3,
+    SIDEREON_EOP_FILE_FORMAT_LEAP_SECONDS_LIST = 4,
+    SIDEREON_EOP_FILE_FORMAT_IERS_LEAP_SECOND_DAT = 5,
+    SIDEREON_EOP_FILE_FORMAT_TAI_UTC_DAT = 6,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonEopFileFormat SidereonEopFileFormat;
+#else
+typedef uint32_t SidereonEopFileFormat;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+enum SidereonAlmanacTimeScale
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_ALMANAC_TIME_SCALE_TT = 0,
+    SIDEREON_ALMANAC_TIME_SCALE_TDB = 1,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonAlmanacTimeScale SidereonAlmanacTimeScale;
+#else
+typedef uint32_t SidereonAlmanacTimeScale;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+enum SidereonBroadcastSelectionPolicy
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_BROADCAST_SELECTION_POLICY_RTKLIB_NEAREST_REFERENCE = 0,
+    SIDEREON_BROADCAST_SELECTION_POLICY_LATEST_USABLE = 1,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonBroadcastSelectionPolicy SidereonBroadcastSelectionPolicy;
+#else
+typedef uint32_t SidereonBroadcastSelectionPolicy;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+enum SidereonBeidouSppSignal
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_BEIDOU_SPP_SIGNAL_B1I = 0,
+    SIDEREON_BEIDOU_SPP_SIGNAL_B2I = 1,
+    SIDEREON_BEIDOU_SPP_SIGNAL_B3I = 2,
+    SIDEREON_BEIDOU_SPP_SIGNAL_B1C = 3,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonBeidouSppSignal SidereonBeidouSppSignal;
+#else
+typedef uint32_t SidereonBeidouSppSignal;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+enum SidereonDopplerEarthRotation
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_DOPPLER_EARTH_ROTATION_RTKLIB_RESDOP = 0,
+    SIDEREON_DOPPLER_EARTH_ROTATION_RANGE_DERIVATIVE = 1,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonDopplerEarthRotation SidereonDopplerEarthRotation;
+#else
+typedef uint32_t SidereonDopplerEarthRotation;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+enum SidereonSbasIonoVarianceModel
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_SBAS_IONO_VARIANCE_MODEL_RTKLIB_AGE_SCALED = 0,
+    SIDEREON_SBAS_IONO_VARIANCE_MODEL_DO229 = 1,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonSbasIonoVarianceModel SidereonSbasIonoVarianceModel;
+#else
+typedef uint32_t SidereonSbasIonoVarianceModel;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+enum SidereonTrustRegionSubproblem
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_TRUST_REGION_SUBPROBLEM_SCI_PY = 0,
+    SIDEREON_TRUST_REGION_SUBPROBLEM_MINPACK_LMPAR = 1,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonTrustRegionSubproblem SidereonTrustRegionSubproblem;
+#else
+typedef uint32_t SidereonTrustRegionSubproblem;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+enum SidereonDiffStep
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_DIFF_STEP_DEFAULT = 0,
+    SIDEREON_DIFF_STEP_SCALAR = 1,
+    SIDEREON_DIFF_STEP_PER_PARAMETER = 2,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonDiffStep SidereonDiffStep;
+#else
+typedef uint32_t SidereonDiffStep;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+enum SidereonFiniteDiffScaling
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_FINITE_DIFF_SCALING_UNSCALED = 0,
+    SIDEREON_FINITE_DIFF_SCALING_FROM_X_SCALE = 1,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonFiniteDiffScaling SidereonFiniteDiffScaling;
+#else
+typedef uint32_t SidereonFiniteDiffScaling;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+enum SidereonDenseQpValues
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+    SIDEREON_DENSE_QP_VALUES_PARAMETERS = 0,
+    SIDEREON_DENSE_QP_VALUES_EQUALITY_MULTIPLIERS = 1,
+    SIDEREON_DENSE_QP_VALUES_INEQUALITY_MULTIPLIERS = 2,
+    SIDEREON_DENSE_QP_VALUES_LOWER_MULTIPLIERS = 3,
+    SIDEREON_DENSE_QP_VALUES_UPPER_MULTIPLIERS = 4,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum SidereonDenseQpValues SidereonDenseQpValues;
+#else
+typedef uint32_t SidereonDenseQpValues;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
 
 typedef enum SidereonRelposStatus {
     SIDEREON_RELPOS_STATUS_NONE = 0,
@@ -8849,6 +9294,11 @@ typedef struct SidereonDeEphemeris SidereonDeEphemeris;
 typedef struct SidereonDenseOutput SidereonDenseOutput;
 
 /**
+ * Owned quadratic program optimum. Release with sidereon_dense_qp_free.
+ */
+typedef struct SidereonDenseQp SidereonDenseQp;
+
+/**
  * The result of applying DGNSS corrections to rover observations. Opaque to C.
  * Create with sidereon_dgnss_apply_corrections; release with
  * sidereon_dgnss_applied_free.
@@ -8898,6 +9348,17 @@ typedef struct SidereonEclipseSeasons SidereonEclipseSeasons;
  * sidereon_egm96_15m_geoid_free.
  */
 typedef struct SidereonEgm96FifteenMinuteGeoid SidereonEgm96FifteenMinuteGeoid;
+
+/**
+ * Parsed Earth-orientation or leap-second file. Release with sidereon_eop_file_free.
+ */
+typedef struct SidereonEopFile SidereonEopFile;
+
+/**
+ * Skyfield-style Earth orientation with caller-loaded polar motion and UT1.
+ * Release with sidereon_eop_polar_motion_provider_free.
+ */
+typedef struct SidereonEopPolarMotionProvider SidereonEopPolarMotionProvider;
 
 /**
  * Numerical Cartesian-state ephemeris. Opaque to C. Create with
@@ -8984,6 +9445,17 @@ typedef struct SidereonFusionRtsHistory SidereonFusionRtsHistory;
 typedef struct SidereonFusionRtsHistoryBuilder SidereonFusionRtsHistoryBuilder;
 
 /**
+ * A Karney geodesic ellipsoid. Release with sidereon_geodesic_ellipsoid_free.
+ */
+typedef struct SidereonGeodesicEllipsoid SidereonGeodesicEllipsoid;
+
+/**
+ * Polygon or polyline accumulator. Calls to add points or edges require
+ * exclusive access. Release with sidereon_geodesic_polygon_free.
+ */
+typedef struct SidereonGeodesicPolygon SidereonGeodesicPolygon;
+
+/**
  * Network motion field handle. Create with sidereon_geodetic_network_field and
  * release with sidereon_geodetic_motion_field_free.
  */
@@ -9006,6 +9478,11 @@ typedef struct SidereonGeofence SidereonGeofence;
  * sidereon_geoid_grid_* constructor; release with sidereon_geoid_grid_free.
  */
 typedef struct SidereonGeoidGrid SidereonGeoidGrid;
+
+/**
+ * A SEM or YUMA GNSS almanac. Release with sidereon_gnss_almanac_free.
+ */
+typedef struct SidereonGnssAlmanac SidereonGnssAlmanac;
 
 /**
  * Owned GNSS satellite attitude law. Release with sidereon_gnss_attitude_law_free.
@@ -9053,6 +9530,12 @@ typedef struct SidereonHasMt1Context SidereonHasMt1Context;
 typedef struct SidereonHasMt1Message SidereonHasMt1Message;
 
 /**
+ * An immutable terrain horizon, independent of the terrain and geoid handles
+ * used at construction. Release with sidereon_horizon_mask_free.
+ */
+typedef struct SidereonHorizonMask SidereonHorizonMask;
+
+/**
  * Owned IAU 2006 orientation with separate celestial and terrestrial rotations
  * through the celestial intermediate reference system (CIRS). Create with
  * `sidereon_iau2006_rotation_new` or `sidereon_iau2006_rotation_from_utc` and
@@ -9070,6 +9553,11 @@ typedef struct SidereonIcgemGravityField SidereonIcgemGravityField;
  * sidereon_iers2010_earth_orientation_provider_free.
  */
 typedef struct SidereonIers2010EarthOrientationProvider SidereonIers2010EarthOrientationProvider;
+
+/**
+ * Parsed IGS Earth Rotation Parameters. Release with sidereon_igs_erp_free.
+ */
+typedef struct SidereonIgsErp SidereonIgsErp;
 
 typedef struct SidereonImuSimulator SidereonImuSimulator;
 
@@ -9112,6 +9600,11 @@ typedef struct SidereonIonexWarningList SidereonIonexWarningList;
  * sidereon_iono_free_pseudoranges_free.
  */
 typedef struct SidereonIonoFreePseudoranges SidereonIonoFreePseudoranges;
+
+/**
+ * Owned result of BVLS or NNLS. Release with sidereon_linear_least_squares_free.
+ */
+typedef struct SidereonLinearLeastSquares SidereonLinearLeastSquares;
 
 /**
  * Topocentric look-angle arc from a TLE. Opaque to C. Create with
@@ -9888,6 +10381,11 @@ typedef struct SidereonStaticPositionSolution SidereonStaticPositionSolution;
 typedef struct SidereonStaticReferenceStationSolution SidereonStaticReferenceStationSolution;
 
 /**
+ * Owned catalog screening report. Release with sidereon_tca_catalog_report_free.
+ */
+typedef struct SidereonTcaCatalogScreeningReport SidereonTcaCatalogScreeningReport;
+
+/**
  * A parsed CCSDS Tracking Data Message. Opaque to C. Create with
  * sidereon_tdm_parse_kvn, serialize with sidereon_tdm_to_kvn, and release
  * with sidereon_tdm_free.
@@ -10095,6 +10593,34 @@ typedef struct SidereonAlmanacEclipseEvent {
 } SidereonAlmanacEclipseEvent;
 
 /**
+ * An integral Julian day and its fractional part.
+ */
+typedef struct SidereonAlmanacJulianDate {
+    double jd_whole;
+    double fraction;
+} SidereonAlmanacJulianDate;
+
+typedef struct SidereonAlmanacJdWindowV1 {
+    struct SidereonAlmanacJulianDate start;
+    struct SidereonAlmanacJulianDate end;
+    /**
+     * SidereonAlmanacTimeScale code.
+     */
+    uint32_t scale;
+    double step_seconds;
+    double time_tolerance_seconds;
+} SidereonAlmanacJdWindowV1;
+
+typedef struct SidereonAlmanacEclipseEventJd {
+    struct SidereonAlmanacJulianDate time_maximum;
+    enum SidereonAlmanacEclipseKind kind;
+    double magnitude;
+    double moon_latitude_deg;
+    double gamma;
+    uint8_t uncertain;
+} SidereonAlmanacEclipseEventJd;
+
+/**
  * A geodetic ground station for the Sun/Moon observation helpers.
  */
 typedef struct SidereonGeodeticStation {
@@ -10123,6 +10649,11 @@ typedef struct SidereonMoonPhaseEvent {
     enum SidereonMoonPhaseKind kind;
 } SidereonMoonPhaseEvent;
 
+typedef struct SidereonMoonPhaseEventJd {
+    struct SidereonAlmanacJulianDate time;
+    enum SidereonMoonPhaseKind kind;
+} SidereonMoonPhaseEventJd;
+
 typedef struct SidereonPlanetaryEvent {
     int64_t time_unix_us;
     enum SidereonPlanet planet;
@@ -10134,6 +10665,11 @@ typedef struct SidereonSeasonEvent {
     int64_t time_unix_us;
     enum SidereonSeasonKind kind;
 } SidereonSeasonEvent;
+
+typedef struct SidereonSeasonEventJd {
+    struct SidereonAlmanacJulianDate time;
+    enum SidereonSeasonKind kind;
+} SidereonSeasonEventJd;
 
 /**
  * State of one scalar level and rate alpha-beta channel.
@@ -11311,6 +11847,115 @@ typedef struct SidereonIlsResult {
 } SidereonIlsResult;
 
 /**
+ * All optional group-delay fields carried by one broadcast navigation record.
+ * A `has_*` flag distinguishes an absent header/record field from a zero
+ * delay. This is the lossless value form used by the raw NAV list routes.
+ */
+typedef struct SidereonBroadcastGroupDelays {
+    /**
+     * Whether `gps_tgd_s` is present.
+     */
+    bool has_gps_tgd_s;
+    /**
+     * GPS LNAV TGD, seconds.
+     */
+    double gps_tgd_s;
+    /**
+     * Whether `galileo_bgd_e5a_e1_s` is present.
+     */
+    bool has_galileo_bgd_e5a_e1_s;
+    /**
+     * Galileo BGD E5a/E1, seconds.
+     */
+    double galileo_bgd_e5a_e1_s;
+    /**
+     * Whether `galileo_bgd_e5b_e1_s` is present.
+     */
+    bool has_galileo_bgd_e5b_e1_s;
+    /**
+     * Galileo BGD E5b/E1, seconds.
+     */
+    double galileo_bgd_e5b_e1_s;
+    /**
+     * Whether `beidou_tgd1_s` is present.
+     */
+    bool has_beidou_tgd1_s;
+    /**
+     * BeiDou TGD1, seconds.
+     */
+    double beidou_tgd1_s;
+    /**
+     * Whether `beidou_tgd2_s` is present.
+     */
+    bool has_beidou_tgd2_s;
+    /**
+     * BeiDou TGD2, seconds.
+     */
+    double beidou_tgd2_s;
+    /**
+     * Whether `cnav_isc_l1ca_s` is present.
+     */
+    bool has_cnav_isc_l1ca_s;
+    /**
+     * GPS/QZSS CNAV ISC for L1 C/A, seconds.
+     */
+    double cnav_isc_l1ca_s;
+    /**
+     * Whether `cnav_isc_l2c_s` is present.
+     */
+    bool has_cnav_isc_l2c_s;
+    /**
+     * GPS/QZSS CNAV ISC for L2C, seconds.
+     */
+    double cnav_isc_l2c_s;
+    /**
+     * Whether `cnav_isc_l5i5_s` is present.
+     */
+    bool has_cnav_isc_l5i5_s;
+    /**
+     * GPS/QZSS CNAV ISC for L5 I5, seconds.
+     */
+    double cnav_isc_l5i5_s;
+    /**
+     * Whether `cnav_isc_l5q5_s` is present.
+     */
+    bool has_cnav_isc_l5q5_s;
+    /**
+     * GPS/QZSS CNAV ISC for L5 Q5, seconds.
+     */
+    double cnav_isc_l5q5_s;
+    /**
+     * Whether `cnav_isc_l1cd_s` is present.
+     */
+    bool has_cnav_isc_l1cd_s;
+    /**
+     * GPS/QZSS CNAV-2 ISC for L1C data, seconds.
+     */
+    double cnav_isc_l1cd_s;
+    /**
+     * Whether `cnav_isc_l1cp_s` is present.
+     */
+    bool has_cnav_isc_l1cp_s;
+    /**
+     * GPS/QZSS CNAV-2 ISC for L1C pilot, seconds.
+     */
+    double cnav_isc_l1cp_s;
+} SidereonBroadcastGroupDelays;
+
+/**
+ * One delay for a selected BeiDou code, and the combined delay for a
+ * two-carrier ionosphere-free pseudorange.
+ */
+typedef struct SidereonBeidouGroupDelay {
+    double first_delay_m;
+    double second_delay_m;
+    double first_frequency_hz;
+    double second_frequency_hz;
+    uint8_t has_ionosphere_free_delay;
+    double ionosphere_free_delay_m;
+} SidereonBeidouGroupDelay;
+
+/**
  * One comparison epoch, mirroring
  * sidereon_core::broadcast_comparison::EpochInputs. The precise/plus/minus
  * fields are split Julian dates (whole + fraction) at which the precise SP3 is
@@ -11875,102 +12520,6 @@ typedef struct SidereonClockPolynomial {
 } SidereonClockPolynomial;
 
 /**
- * All optional group-delay fields carried by one broadcast navigation record.
- * A `has_*` flag distinguishes an absent header/record field from a zero
- * delay. This is the lossless value form used by the raw NAV list routes.
- */
-typedef struct SidereonBroadcastGroupDelays {
-    /**
-     * Whether `gps_tgd_s` is present.
-     */
-    bool has_gps_tgd_s;
-    /**
-     * GPS LNAV TGD, seconds.
-     */
-    double gps_tgd_s;
-    /**
-     * Whether `galileo_bgd_e5a_e1_s` is present.
-     */
-    bool has_galileo_bgd_e5a_e1_s;
-    /**
-     * Galileo BGD E5a/E1, seconds.
-     */
-    double galileo_bgd_e5a_e1_s;
-    /**
-     * Whether `galileo_bgd_e5b_e1_s` is present.
-     */
-    bool has_galileo_bgd_e5b_e1_s;
-    /**
-     * Galileo BGD E5b/E1, seconds.
-     */
-    double galileo_bgd_e5b_e1_s;
-    /**
-     * Whether `beidou_tgd1_s` is present.
-     */
-    bool has_beidou_tgd1_s;
-    /**
-     * BeiDou TGD1, seconds.
-     */
-    double beidou_tgd1_s;
-    /**
-     * Whether `beidou_tgd2_s` is present.
-     */
-    bool has_beidou_tgd2_s;
-    /**
-     * BeiDou TGD2, seconds.
-     */
-    double beidou_tgd2_s;
-    /**
-     * Whether `cnav_isc_l1ca_s` is present.
-     */
-    bool has_cnav_isc_l1ca_s;
-    /**
-     * GPS/QZSS CNAV ISC for L1 C/A, seconds.
-     */
-    double cnav_isc_l1ca_s;
-    /**
-     * Whether `cnav_isc_l2c_s` is present.
-     */
-    bool has_cnav_isc_l2c_s;
-    /**
-     * GPS/QZSS CNAV ISC for L2C, seconds.
-     */
-    double cnav_isc_l2c_s;
-    /**
-     * Whether `cnav_isc_l5i5_s` is present.
-     */
-    bool has_cnav_isc_l5i5_s;
-    /**
-     * GPS/QZSS CNAV ISC for L5 I5, seconds.
-     */
-    double cnav_isc_l5i5_s;
-    /**
-     * Whether `cnav_isc_l5q5_s` is present.
-     */
-    bool has_cnav_isc_l5q5_s;
-    /**
-     * GPS/QZSS CNAV ISC for L5 Q5, seconds.
-     */
-    double cnav_isc_l5q5_s;
-    /**
-     * Whether `cnav_isc_l1cd_s` is present.
-     */
-    bool has_cnav_isc_l1cd_s;
-    /**
-     * GPS/QZSS CNAV-2 ISC for L1C data, seconds.
-     */
-    double cnav_isc_l1cd_s;
-    /**
-     * Whether `cnav_isc_l1cp_s` is present.
-     */
-    bool has_cnav_isc_l1cp_s;
-    /**
-     * GPS/QZSS CNAV-2 ISC for L1C pilot, seconds.
-     */
-    double cnav_isc_l1cp_s;
-} SidereonBroadcastGroupDelays;
-
-/**
  * Complete CNAV/CNAV-2 extension carried by a broadcast record.
  */
 typedef struct SidereonBroadcastCnavParameters {
@@ -12179,6 +12728,35 @@ typedef struct SidereonEphemerisSampleRow {
     bool has_clock_s;
     double clock_s;
 } SidereonEphemerisSampleRow;
+
+typedef struct SidereonBroadcastOptionsV1 {
+    /**
+     * SidereonBroadcastSelectionPolicy code.
+     */
+    uint32_t selection_policy;
+    /**
+     * SidereonBeidouSppSignal codes for the dual-frequency combination.
+     */
+    uint32_t beidou_first;
+    uint32_t beidou_second;
+} SidereonBroadcastOptionsV1;
+
+/**
+ * A broadcast transmission time has independent stated and usable values.
+ */
+typedef struct SidereonBroadcastTransmissionTime {
+    struct SidereonSatelliteToken satellite;
+    /**
+     * 0 is Keplerian broadcast, 1 GLONASS, 2 SBAS, 3 system time offset,
+     * and 4 Earth orientation.
+     */
+    uint32_t record_kind;
+    uint64_t record_index;
+    uint8_t has_stated;
+    uint8_t has_known;
+    double stated_s;
+    double known_s;
+} SidereonBroadcastTransmissionTime;
 
 /**
  * Satellite selector passed inside event detector options (`SatelliteSelection`).
@@ -14680,6 +15258,24 @@ typedef struct SidereonDenseOutputCoverage {
     double end_tdb_seconds;
 } SidereonDenseOutputCoverage;
 
+typedef struct SidereonDenseQpConstraint {
+    SidereonDenseQpConstraintKind kind;
+    /**
+     * Zero-based index into the corresponding constraint block or bounds.
+     */
+    uint64_t index;
+} SidereonDenseQpConstraint;
+
+typedef struct SidereonDenseQpOptionsV1 {
+    double tolerance;
+    uint64_t max_steps;
+} SidereonDenseQpOptionsV1;
+
+typedef struct SidereonDenseQpSummary {
+    double objective;
+    uint64_t steps;
+} SidereonDenseQpSummary;
+
 /**
  * One epoch of single-satellite dual-frequency observables for arc smoothing.
  * Optional fields use NaN (for the f64 fields) or the has_* flags (for LLI) to
@@ -15897,6 +16493,61 @@ typedef struct SidereonEncounterFrame {
      */
     double relative_speed_km_s;
 } SidereonEncounterFrame;
+
+/**
+ * Options for projecting parsed EOP rows to time and frame tables. Flags
+ * take 0 or 1. The default includes predictions, prefers Bulletin B, uses
+ * pole rates and substitutes zero for blank optional values.
+ */
+typedef struct SidereonEopConversionOptionsV1 {
+    uint8_t prefer_bulletin_b;
+    uint8_t include_predictions;
+    uint8_t use_pole_rates;
+    uint8_t skip_missing_lod;
+    uint8_t skip_missing_celestial_pole;
+} SidereonEopConversionOptionsV1;
+
+/**
+ * Earth orientation at one instant. Matrices use row-major order.
+ */
+typedef struct SidereonEarthOrientation {
+    /**
+     * Time scales at the instant and UT1 coverage status.
+     */
+    struct SidereonTimeScales time_scales;
+    /**
+     * Polar motion X and Y in radians.
+     */
+    double polar_motion_rad[2];
+    /**
+     * Earth spin vector in ITRF, in radians per second.
+     */
+    double earth_rotation_vector_itrf_rad_s[3];
+    /**
+     * Rotation from GCRF to ITRF.
+     */
+    double gcrf_to_itrf_matrix[3][3];
+    /**
+     * Rotation from ITRF to GCRF.
+     */
+    double itrf_to_gcrf_matrix[3][3];
+    /**
+     * Time derivative of the GCRF to ITRF rotation.
+     */
+    double gcrf_to_itrf_rotation_rate_matrix[3][3];
+    /**
+     * Time derivative of the ITRF to GCRF rotation.
+     */
+    double itrf_to_gcrf_rotation_rate_matrix[3][3];
+    /**
+     * Whether an IERS 2010 rotation quaternion is available.
+     */
+    bool has_iers2010_quaternion;
+    /**
+     * IERS 2010 rotation quaternion in scalar-first order when available.
+     */
+    double iers2010_quaternion[4];
+} SidereonEarthOrientation;
 
 /**
  * A 2D confidence ellipse from a 2x2 covariance block. Mirrors the core
@@ -17648,6 +18299,24 @@ typedef struct SidereonTerrestrialPosition {
 } SidereonTerrestrialPosition;
 
 /**
+ * Published pole and model origin-rate bias. String fields are NUL-terminated.
+ */
+typedef struct SidereonPlateRotationPole {
+    char plate_code[5];
+    uint32_t reference_frame;
+    uint32_t site_count;
+    double omega_mas_per_year[3];
+    double omega_rad_per_year[3];
+    double omega_sigma_mas_per_year[3];
+    double angular_rate_deg_per_myr;
+    double angular_rate_sigma_deg_per_myr;
+    double residual_wrms_en_mm_per_year[2];
+    uint8_t has_origin_rate_bias;
+    double origin_rate_bias_mm_per_year[3];
+    double origin_rate_bias_sigma_mm_per_year[3];
+} SidereonPlateRotationPole;
+
+/**
  * Cartesian terrestrial station velocity in meters per year.
  */
 typedef struct SidereonTerrestrialVelocity {
@@ -18616,24 +19285,6 @@ typedef struct SidereonGeodesicDirectDetailedResult {
 } SidereonGeodesicDirectDetailedResult;
 
 /**
- * Geodesic inverse solution on WGS84.
- */
-typedef struct SidereonGeodesicInverseResult {
-    /**
-     * Ellipsoidal distance in meters.
-     */
-    double distance_m;
-    /**
-     * Forward azimuth at the first point, degrees clockwise from north.
-     */
-    double initial_azimuth_deg;
-    /**
-     * Forward azimuth at the second point, degrees clockwise from north.
-     */
-    double final_azimuth_deg;
-} SidereonGeodesicInverseResult;
-
-/**
  * WGS84 inverse geodesic with differential quantities.
  */
 typedef struct SidereonGeodesicInverseDetailedResult {
@@ -18666,6 +19317,62 @@ typedef struct SidereonGeodesicInverseDetailedResult {
      */
     double scale21;
 } SidereonGeodesicInverseDetailedResult;
+
+/**
+ * Geodesic inverse solution on WGS84.
+ */
+typedef struct SidereonGeodesicInverseResult {
+    /**
+     * Ellipsoidal distance in meters.
+     */
+    double distance_m;
+    /**
+     * Forward azimuth at the first point, degrees clockwise from north.
+     */
+    double initial_azimuth_deg;
+    /**
+     * Forward azimuth at the second point, degrees clockwise from north.
+     */
+    double final_azimuth_deg;
+} SidereonGeodesicInverseResult;
+
+typedef struct SidereonGeodesicPolygonOptionsV1 {
+    /**
+     * 1 counts clockwise traversal as positive. Default is 0.
+     */
+    uint8_t reverse;
+    /**
+     * 1 returns signed area. Default is 1.
+     */
+    uint8_t signed_area;
+} SidereonGeodesicPolygonOptionsV1;
+
+typedef struct SidereonGeodesicPolygonResult {
+    uint64_t vertices;
+    double perimeter_m;
+    /**
+     * 0 for an open polyline and 1 for a closed polygon.
+     */
+    uint8_t has_area;
+    double area_m2;
+} SidereonGeodesicPolygonResult;
+
+/**
+ * A building block for a polygon with separate exterior and hole rings.
+ * Each vertex contains latitude and longitude in degrees.
+ */
+typedef struct SidereonGeodesicRing {
+    const double (*vertices_deg)[2];
+    size_t count;
+} SidereonGeodesicRing;
+
+typedef struct SidereonGeodesicPolygonWithHolesResult {
+    double exterior_area_m2;
+    double holes_area_m2;
+    double area_m2;
+    double perimeter_m;
+    uint64_t hole_count;
+} SidereonGeodesicPolygonWithHolesResult;
 
 /**
  * One position sample in a station time series.
@@ -19218,6 +19925,80 @@ typedef struct SidereonEgm2008RasterWindow {
 } SidereonEgm2008RasterWindow;
 
 /**
+ * Metadata labels are UTF-8 C strings. NULL selects an unspecified frame or
+ * datum or omits an optional field. The grid takes a copy of all labels.
+ */
+typedef struct SidereonGeoidReferenceV1 {
+    const char *reference_frame;
+    const char *vertical_datum;
+    const char *model_name;
+    const char *model_year;
+    const char *reference_ellipsoid;
+    const char *tide_system;
+    const char *epsg_code;
+    /**
+     * SidereonGeoidInterpolation code, or -1 when unspecified.
+     */
+    int32_t prescribed_interpolation;
+} SidereonGeoidReferenceV1;
+
+/**
+ * Origin, spacing, sample order and metadata for a caller-provided grid.
+ * Node registration is 0, cell registration is 1. Row order 0 starts in the
+ * south and 1 starts in the north. Columns always start in the west.
+ */
+typedef struct SidereonGeoidGridSpecV1 {
+    double lat_min_deg;
+    double lon_min_deg;
+    double dlat_deg;
+    double dlon_deg;
+    uint32_t n_lat;
+    uint32_t n_lon;
+    uint32_t registration;
+    uint32_t row_order;
+    /**
+     * SidereonGeoidLengthUnit code.
+     */
+    uint32_t unit;
+    /**
+     * 1 enables the sentinel, in source units. 0 disables it.
+     */
+    uint8_t has_nodata;
+    double nodata;
+    const struct SidereonGeoidReferenceV1 *reference;
+} SidereonGeoidGridSpecV1;
+
+/**
+ * Options for checked interpolation or height conversion. Coordinates are
+ * radians when degrees is 0 and degrees when it is 1. A null coordinate
+ * frame means unspecified. Frame matching applies to height conversions.
+ */
+typedef struct SidereonGeoidQueryV1 {
+    /**
+     * SidereonGeoidQueryKind code.
+     */
+    uint32_t kind;
+    /**
+     * SidereonGeoidInterpolation code.
+     */
+    uint32_t method;
+    double latitude;
+    double longitude;
+    double height_m;
+    const char *coordinate_frame;
+    uint8_t degrees;
+    /**
+     * 1 reports a masked stencil as a successful gap.
+     */
+    uint8_t allow_gap;
+} SidereonGeoidQueryV1;
+
+typedef struct SidereonGeoidQueryResult {
+    uint8_t has_value;
+    double value_m;
+} SidereonGeoidQueryResult;
+
+/**
  * Typed detail returned by sidereon_geoid_grid_undulation_proj_rad.
  */
 typedef struct SidereonProjVgridshiftError {
@@ -19246,6 +20027,52 @@ typedef struct SidereonGeometryQualityThresholds {
      */
     double gdop_cutoff;
 } SidereonGeometryQualityThresholds;
+
+typedef struct SidereonGnssAlmanacRecord {
+    /**
+     * SidereonGnssSystem code.
+     */
+    uint32_t system;
+    uint8_t satellite_prn;
+    /**
+     * PRN stored in the file. Zero selects the canonical file PRN on input.
+     */
+    uint16_t file_prn;
+    /**
+     * -1 marks absent SEM metadata.
+     */
+    int32_t svn;
+    int32_t ura;
+    int32_t satellite_config;
+    uint8_t health;
+    uint32_t week;
+    uint32_t raw_week;
+    double toa_s;
+    double eccentricity;
+    double inclination_rad;
+    double omega_dot_rad_s;
+    double sqrt_a_m_sqrt;
+    double omega0_rad;
+    double argument_of_perigee_rad;
+    double mean_anomaly_rad;
+    double af0_s;
+    double af1_s_s;
+} SidereonGnssAlmanacRecord;
+
+typedef struct SidereonGnssAlmanacParseOptionsV1 {
+    /**
+     * SidereonGnssSystem code.
+     */
+    uint32_t default_system;
+    uint8_t auto_detect_qzss_prns;
+    uint32_t rollover_modulus;
+} SidereonGnssAlmanacParseOptionsV1;
+
+typedef struct SidereonGnssAlmanacState {
+    double position_ecef_m[3];
+    double clock_bias_s;
+    double tk_s;
+} SidereonGnssAlmanacState;
 
 /**
  * Satellite body axes and yaw from a GNSS attitude law. Compare fields by value.
@@ -19702,6 +20529,45 @@ typedef struct SidereonHasPhaseBiasConversion {
 } SidereonHasPhaseBiasConversion;
 
 /**
+ * Initialize with sidereon_horizon_mask_options_v1_default. Use at most one
+ * geoid handle, or leave both null to use the embedded one-degree EGM96.
+ */
+typedef struct SidereonHorizonMaskOptionsV1 {
+    double azimuth_step_deg;
+    double min_range_m;
+    double max_range_m;
+    double range_step_m;
+    double antenna_height_m;
+    /**
+     * SidereonDtedInterpolation code.
+     */
+    uint32_t interpolation;
+    /**
+     * SidereonHorizonCoveragePolicy code.
+     */
+    uint32_t coverage;
+    const struct SidereonGeoidGrid *geoid_grid;
+    const struct SidereonEgm96FifteenMinuteGeoid *egm96_fifteen_minute;
+} SidereonHorizonMaskOptionsV1;
+
+typedef struct SidereonHorizonSector {
+    double azimuth_rad;
+    double azimuth_deg;
+    SidereonHorizonSectorStatus status;
+    /**
+     * Elevation and ranges are present only when status is Known.
+     */
+    double elevation_rad;
+    double range_m;
+    double horizontal_range_m;
+    /**
+     * Tile indices are present only when status is MissingTile.
+     */
+    int32_t lat_index;
+    int32_t lon_index;
+} SidereonHorizonSector;
+
+/**
  * A daily IERS Earth orientation sample. Compare fields by value.
  */
 typedef struct SidereonIers2010EopSample {
@@ -19889,47 +20755,31 @@ typedef struct SidereonIcgemTimeVariableTerm {
     double valid_until_tt_seconds;
 } SidereonIcgemTimeVariableTerm;
 
-/**
- * Earth orientation at one instant. Matrices use row-major order.
- */
-typedef struct SidereonEarthOrientation {
+typedef struct SidereonIgsErpEvalOptionsV1 {
     /**
-     * Time scales at the instant and UT1 coverage status.
+     * 0 refuses regularized values and 1 restores IERS 2010 zonal tides.
      */
-    struct SidereonTimeScales time_scales;
+    uint8_t restore_zonal_tides;
     /**
-     * Polar motion X and Y in radians.
+     * 0 requires coverage and 1 uses RTKLIB extrapolation.
      */
-    double polar_motion_rad[2];
-    /**
-     * Earth spin vector in ITRF, in radians per second.
-     */
-    double earth_rotation_vector_itrf_rad_s[3];
-    /**
-     * Rotation from GCRF to ITRF.
-     */
-    double gcrf_to_itrf_matrix[3][3];
-    /**
-     * Rotation from ITRF to GCRF.
-     */
-    double itrf_to_gcrf_matrix[3][3];
-    /**
-     * Time derivative of the GCRF to ITRF rotation.
-     */
-    double gcrf_to_itrf_rotation_rate_matrix[3][3];
-    /**
-     * Time derivative of the ITRF to GCRF rotation.
-     */
-    double itrf_to_gcrf_rotation_rate_matrix[3][3];
-    /**
-     * Whether an IERS 2010 rotation quaternion is available.
-     */
-    bool has_iers2010_quaternion;
-    /**
-     * IERS 2010 rotation quaternion in scalar-first order when available.
-     */
-    double iers2010_quaternion[4];
-} SidereonEarthOrientation;
+    uint8_t extrapolate;
+} SidereonIgsErpEvalOptionsV1;
+
+typedef struct SidereonIgsErpValue {
+    double mjd_utc;
+    double xp_rad;
+    double yp_rad;
+    double ut1_minus_utc_s;
+    double ut1_minus_tai_s;
+    double lod_s_d;
+    double xpr_rad_d;
+    double ypr_rad_d;
+    uint8_t has_xpr;
+    uint8_t has_ypr;
+    uint8_t extrapolated;
+    uint8_t zonal_tides_restored;
+} SidereonIgsErpValue;
 
 typedef struct SidereonInertialSimulationOptions {
     uint32_t output;
@@ -20432,6 +21282,17 @@ typedef struct SidereonIonexInstantSlantRequest {
 } SidereonIonexInstantSlantRequest;
 
 /**
+ * Ellipsoidal receiver height for one IONEX batch request.
+ */
+typedef struct SidereonIonexReceiverHeight {
+    /**
+     * 0 selects sea level and 1 supplies height_m.
+     */
+    uint8_t present;
+    double height_m;
+} SidereonIonexReceiverHeight;
+
+/**
  * One row of an owned IONEX slant-delay result list.
  *
  * `is_ok` selects which of the two payloads carries meaning: a successful row
@@ -20637,6 +21498,13 @@ typedef struct SidereonScalarKalmanGains {
     double rate_gain;
 } SidereonScalarKalmanGains;
 
+typedef struct SidereonLambdaSearchOptionsV1 {
+    /**
+     * Total iteration budget, including recovery. Defaults to 1,000,000.
+     */
+    uint64_t iteration_limit;
+} SidereonLambdaSearchOptionsV1;
+
 /**
  * Fixed numeric payload of the last bias operation error on this thread.
  */
@@ -20680,6 +21548,14 @@ typedef struct SidereonEngineErrorInfo {
      */
     size_t payload_len;
 } SidereonEngineErrorInfo;
+
+typedef struct SidereonEopFileError {
+    SidereonEopFileErrorKind kind;
+    /**
+     * One-based line number, or 0 when inapplicable.
+     */
+    uint64_t line;
+} SidereonEopFileError;
 
 /**
  * The state the most recent FDE solve on this thread stopped in with a fault
@@ -20887,6 +21763,48 @@ typedef struct SidereonLeapSecondTableInfo {
      */
     size_t source_len;
 } SidereonLeapSecondTableInfo;
+
+typedef struct SidereonLinearLeastSquaresOptionsV1 {
+    /**
+     * BVLS optimality and relative cost tolerance.
+     */
+    double tolerance;
+    /**
+     * Zero selects the solver's default iteration budget.
+     */
+    uint64_t max_iterations;
+    /**
+     * Optional warm-start parameters of length columns.
+     */
+    const double *start_parameters;
+    /**
+     * Optional warm-start active mask of length columns. Supply only one
+     * start. Mask values are -1 lower bound, 0 free, and 1 upper bound.
+     */
+    const int8_t *start_active_mask;
+} SidereonLinearLeastSquaresOptionsV1;
+
+typedef struct SidereonLinearLeastSquaresSummary {
+    /**
+     * 0 for BVLS and 1 for NNLS.
+     */
+    uint32_t kind;
+    uint64_t factorizations;
+    /**
+     * BVLS-only fields.
+     */
+    double cost;
+    double optimality;
+    uint64_t iterations;
+    /**
+     * BVLS status: 0 budget, 1 optimality, 2 cost change, 3 unconstrained.
+     */
+    uint8_t status;
+    /**
+     * NNLS-only residual norm.
+     */
+    double residual_norm;
+} SidereonLinearLeastSquaresSummary;
 
 /**
  * Decoded LNAV clock and ephemeris parameters, mirroring
@@ -21245,6 +22163,16 @@ typedef struct SidereonLookAngle {
      */
     double range_km;
 } SidereonLookAngle;
+
+/**
+ * Row-major design matrix and right-hand side for a dense linear fit.
+ */
+typedef struct SidereonDenseLinearProblem {
+    const double *a;
+    const double *b;
+    size_t rows;
+    size_t columns;
+} SidereonDenseLinearProblem;
 
 /**
  * Half-open validity interval (`sidereon::sat_metadata::Validity`).
@@ -21776,6 +22704,15 @@ typedef struct SidereonNmeaDiagnosticInfo {
     size_t payload_len;
 } SidereonNmeaDiagnosticInfo;
 
+/**
+ * Strictness options for the extended NMEA parser. Set either flag to 1
+ * to enable it. NULL options allow proprietary messages and missing checksums.
+ */
+typedef struct SidereonNmeaParseOptionsV1 {
+    uint8_t allow_proprietary;
+    uint8_t require_checksum;
+} SidereonNmeaParseOptionsV1;
+
 typedef struct SidereonNmeaGgaOptions {
     char talker[NMEA_TALKER_C_BYTES];
     double utc_seconds_of_day;
@@ -21785,6 +22722,37 @@ typedef struct SidereonNmeaGgaOptions {
     double hdop;
     uint8_t coordinate_decimals;
 } SidereonNmeaGgaOptions;
+
+/**
+ * Bits 0 through 6 of present select the numeric fields in declaration order.
+ * Time is an optional HHMMSS[.fraction] C string.
+ */
+typedef struct SidereonNmeaGstOptionsV1 {
+    char talker[NMEA_TALKER_C_BYTES];
+    uint8_t present;
+    const char *time;
+    double rms_range_residual_m;
+    double semi_major_error_m;
+    double semi_minor_error_m;
+    double orientation_deg;
+    double latitude_sigma_m;
+    double longitude_sigma_m;
+    double altitude_sigma_m;
+} SidereonNmeaGstOptionsV1;
+
+/**
+ * Bits 0 through 3 of present select the four numeric fields in declaration
+ * order. FAA mode is an ASCII character or zero for absent.
+ */
+typedef struct SidereonNmeaVtgOptionsV1 {
+    char talker[NMEA_TALKER_C_BYTES];
+    uint8_t present;
+    uint8_t faa_mode;
+    double course_true_deg;
+    double course_magnetic_deg;
+    double speed_kn;
+    double speed_kmh;
+} SidereonNmeaVtgOptionsV1;
 
 /**
  * Nominal yaw and body axes. Compare fields by value.
@@ -26153,6 +27121,17 @@ typedef struct SidereonRelposOptions {
     double antenna_offset_enu_m[2][3][3];
     double antenna_delta_enu_m[2][3];
 } SidereonRelposOptions;
+
+/**
+ * Relative positioning options with an explicit hydrostatic delay switch.
+ */
+typedef struct SidereonRelposOptionsV2 {
+    struct SidereonRelposOptions base;
+    /**
+     * 1 applies the hydrostatic troposphere term. 0 disables it.
+     */
+    uint8_t hydrostatic_troposphere;
+} SidereonRelposOptionsV2;
 
 /**
  * Jarque-Bera normality test result.
@@ -30712,6 +31691,28 @@ typedef struct SidereonTcaScreeningHit {
 } SidereonTcaScreeningHit;
 
 /**
+ * Named TLE input. Name and both lines are NUL-terminated UTF-8 strings.
+ */
+typedef struct SidereonTcaCatalogEntry {
+    const char *name;
+    const char *line1;
+    const char *line2;
+    /**
+     * SidereonTleOpsMode code.
+     */
+    uint32_t opsmode;
+} SidereonTcaCatalogEntry;
+
+typedef struct SidereonTcaCatalogScreeningOptionsV1 {
+    struct SidereonTcaFinderOptions finder;
+    uint64_t max_grid_memory_bytes;
+    /**
+     * 0 selects serial execution and 1 selects parallel execution.
+     */
+    uint8_t parallel;
+} SidereonTcaCatalogScreeningOptionsV1;
+
+/**
  * One threshold-screening hit with Pc, mirroring
  * sidereon_core::astro::tca::TcaScreeningConjunctionHit.
  */
@@ -31433,6 +32434,63 @@ typedef struct SidereonSppDopplerObservation {
     double sat_clock_drift_s_s;
 } SidereonSppDopplerObservation;
 
+typedef struct SidereonDopplerVelocityOptionsV1 {
+    /**
+     * SidereonDopplerEarthRotation code.
+     */
+    uint32_t earth_rotation;
+} SidereonDopplerVelocityOptionsV1;
+
+/**
+ * Additional trust-region iteration options for a SidereonDataProblem.
+ */
+typedef struct SidereonTrlsSolveOptionsV1 {
+    /**
+     * SidereonTrustRegionSubproblem code.
+     */
+    uint32_t subproblem;
+    /**
+     * SidereonDiffStep code.
+     */
+    uint32_t diff_step;
+    /**
+     * SidereonFiniteDiffScaling code.
+     */
+    uint32_t diff_step_scaling;
+    double diff_step_scalar;
+    /**
+     * Vector of relative steps for SidereonDiffStep PerParameter.
+     */
+    const double *diff_step_values;
+    size_t diff_step_len;
+} SidereonTrlsSolveOptionsV1;
+
+/**
+ * A row-major constraint matrix and right-hand side. A block with zero rows
+ * can use null pointers.
+ */
+typedef struct SidereonDenseQpConstraintBlock {
+    const double *matrix;
+    const double *rhs;
+    size_t rows;
+} SidereonDenseQpConstraintBlock;
+
+typedef struct SidereonDenseQpProblem {
+    /**
+     * Symmetric row-major Hessian with variables squared entries.
+     */
+    const double *hessian;
+    const double *linear;
+    const double *lower_bounds;
+    const double *upper_bounds;
+    size_t variables;
+    struct SidereonDenseQpConstraintBlock equalities;
+    /**
+     * Inequality rows use G x >= rhs.
+     */
+    struct SidereonDenseQpConstraintBlock inequalities;
+} SidereonDenseQpProblem;
+
 typedef struct SidereonKeplerSolution {
     double anomaly_rad;
     size_t iterations;
@@ -31896,6 +32954,21 @@ typedef struct SidereonSppBatchInputV2 {
     struct SidereonSppInputsV2 inputs;
     struct SidereonSppModelOptions models;
 } SidereonSppBatchInputV2;
+
+typedef struct SidereonSppPlacementPseudorange {
+    const char *satellite;
+    double pseudorange_m;
+} SidereonSppPlacementPseudorange;
+
+typedef struct SidereonSppPlacementOptionsV1 {
+    const struct SidereonSppPlacementPseudorange *pseudoranges;
+    size_t count;
+    /**
+     * Set to 1 when fitted BeiDou ionosphere-free codes already account for
+     * broadcast code biases.
+     */
+    uint8_t beidou_if_bias_corrected;
+} SidereonSppPlacementOptionsV1;
 
 /**
  * One static-position epoch, expressed with the existing SPP V2 input bundle.
@@ -34535,6 +35608,23 @@ typedef struct SidereonSurfacePoint {
     double longitude_deg;
 } SidereonSurfacePoint;
 
+typedef struct SidereonTcaCatalogHit {
+    uint64_t primary_index;
+    uint64_t secondary_index;
+    struct SidereonTcaCandidate candidate;
+} SidereonTcaCatalogHit;
+
+typedef struct SidereonTcaCatalogStageCounts {
+    uint64_t pairs_total;
+    uint64_t discarded_radial;
+    uint64_t discarded_orbit_geometry;
+    uint64_t discarded_time_window;
+    uint64_t discarded_grid;
+    uint64_t searched_pairs;
+    uint64_t unbounded_satellites;
+    uint64_t time_tiles;
+} SidereonTcaCatalogStageCounts;
+
 /**
  * Borrowed UTF-8 input text. A NULL pointer is valid only when len is zero.
  */
@@ -35231,6 +36321,19 @@ typedef struct SidereonTecSamplesOutcome {
 } SidereonTecSamplesOutcome;
 
 /**
+ * Interpret coordinates as XYZ metres for ITRF, or latitude, longitude and
+ * ellipsoidal height for geodetic. Terrain stations use only the first two
+ * coordinates, with angular units selected by kind.
+ */
+typedef struct SidereonHorizonStation {
+    /**
+     * SidereonHorizonStationKind code.
+     */
+    uint32_t kind;
+    double coordinates[3];
+} SidereonHorizonStation;
+
+/**
  * A line whose column 69 did not confirm its checksum.
  */
 typedef struct SidereonTleChecksumWarning {
@@ -35720,6 +36823,16 @@ enum SidereonStatus sidereon_almanac_lunar_solar_eclipses(const struct SidereonS
                                                           size_t *out_written,
                                                           size_t *out_required);
 
+/**
+ * Search a split Julian date interval. Results use the input dynamical scale.
+ */
+enum SidereonStatus sidereon_almanac_lunar_solar_eclipses_jd(const struct SidereonSpk *spk,
+                                                             const struct SidereonAlmanacJdWindowV1 *window,
+                                                             struct SidereonAlmanacEclipseEventJd *out,
+                                                             size_t len,
+                                                             size_t *out_written,
+                                                             size_t *out_required);
+
 enum SidereonStatus sidereon_almanac_meridian_transits(const struct SidereonSpk *spk,
                                                        uint32_t body_kind,
                                                        uint32_t planet,
@@ -35733,6 +36846,14 @@ enum SidereonStatus sidereon_almanac_meridian_transits(const struct SidereonSpk 
                                                        size_t *out_written,
                                                        size_t *out_required);
 
+/**
+ * Compute the lunar phase angle in degrees at a split TT or TDB Julian date.
+ */
+enum SidereonStatus sidereon_almanac_moon_phase_deg_jd(const struct SidereonSpk *spk,
+                                                       struct SidereonAlmanacJulianDate at,
+                                                       uint32_t scale,
+                                                       double *out);
+
 enum SidereonStatus sidereon_almanac_moon_phases(const struct SidereonSpk *spk,
                                                  int64_t start_unix_us,
                                                  int64_t end_unix_us,
@@ -35742,6 +36863,16 @@ enum SidereonStatus sidereon_almanac_moon_phases(const struct SidereonSpk *spk,
                                                  size_t len,
                                                  size_t *out_written,
                                                  size_t *out_required);
+
+/**
+ * Search a split Julian date interval. Results use the input dynamical scale.
+ */
+enum SidereonStatus sidereon_almanac_moon_phases_jd(const struct SidereonSpk *spk,
+                                                    const struct SidereonAlmanacJdWindowV1 *window,
+                                                    struct SidereonMoonPhaseEventJd *out,
+                                                    size_t len,
+                                                    size_t *out_written,
+                                                    size_t *out_required);
 
 enum SidereonStatus sidereon_almanac_planetary_events(const struct SidereonSpk *spk,
                                                       uint32_t planet,
@@ -35764,6 +36895,16 @@ enum SidereonStatus sidereon_almanac_seasons(const struct SidereonSpk *spk,
                                              size_t len,
                                              size_t *out_written,
                                              size_t *out_required);
+
+/**
+ * Search a split Julian date interval. Results use the input dynamical scale.
+ */
+enum SidereonStatus sidereon_almanac_seasons_jd(const struct SidereonSpk *spk,
+                                                const struct SidereonAlmanacJdWindowV1 *window,
+                                                struct SidereonSeasonEventJd *out,
+                                                size_t len,
+                                                size_t *out_written,
+                                                size_t *out_required);
 
 /**
  * Run one scalar alpha-beta predict and measurement update.
@@ -36940,6 +38081,23 @@ enum SidereonStatus sidereon_bounded_ils_search(const double *float_cycles,
                                                 int64_t *out_fixed,
                                                 struct SidereonIlsResult *out_result);
 
+enum SidereonStatus sidereon_broadcast_beidou_group_delays(const struct SidereonBroadcastGroupDelays *delays,
+                                                           uint32_t first,
+                                                           uint32_t second,
+                                                           struct SidereonBeidouGroupDelay *out);
+
+/**
+ * Form the bias-corrected BeiDou ionosphere-free code using the navigation
+ * record selected at a split GPST epoch in seconds since J2000.
+ */
+enum SidereonStatus sidereon_broadcast_beidou_ionosphere_free_code_at(const struct SidereonBroadcastEphemeris *broadcast,
+                                                                      const char *satellite,
+                                                                      int64_t receive_whole_j2000_s,
+                                                                      double receive_fraction_s,
+                                                                      double first_m,
+                                                                      double second_m,
+                                                                      double *out);
+
 enum SidereonStatus sidereon_broadcast_clock_relativity_at_epoch_query(const struct SidereonBroadcastEphemeris *broadcast,
                                                                        const char *sat_id,
                                                                        const struct SidereonExactEpochQuery *epoch,
@@ -37224,6 +38382,23 @@ enum SidereonStatus sidereon_broadcast_ephemeris_select_by_issue(const struct Si
 enum SidereonStatus sidereon_broadcast_ephemeris_set_nav_message_preference(struct SidereonBroadcastEphemeris *broadcast,
                                                                             uint32_t preference);
 
+/**
+ * Apply a selection policy and BeiDou carrier pair. Existing source handles
+ * sharing the underlying navigation store retain their original configuration.
+ */
+enum SidereonStatus sidereon_broadcast_ephemeris_set_options_v1(struct SidereonBroadcastEphemeris *broadcast,
+                                                                const struct SidereonBroadcastOptionsV1 *options);
+
+/**
+ * Copy transmission times in store order within each record kind. Unknown
+ * sentinel values are retained in stated_s but have has_known set to zero.
+ */
+enum SidereonStatus sidereon_broadcast_ephemeris_transmission_times(const struct SidereonBroadcastEphemeris *broadcast,
+                                                                    struct SidereonBroadcastTransmissionTime *out,
+                                                                    size_t len,
+                                                                    size_t *out_written,
+                                                                    size_t *out_required);
+
 enum SidereonStatus sidereon_broadcast_ephemeris_variance_at_epoch_queries(const struct SidereonBroadcastEphemeris *broadcast,
                                                                            const char *sat_id,
                                                                            const struct SidereonExactEpochQuery *state_epoch,
@@ -37368,6 +38543,8 @@ enum SidereonStatus sidereon_broadcast_observables_batch(const struct SidereonBr
                                                          const struct SidereonObservablesOptions *options,
                                                          struct SidereonPredictedObservables *out,
                                                          bool *out_ok);
+
+struct SidereonBroadcastOptionsV1 sidereon_broadcast_options_v1_default(void);
 
 /**
  * Build a broadcast orbit scored from the supplied prediction origin.
@@ -39825,6 +41002,16 @@ enum SidereonStatus sidereon_data_distribution_location(const char *center,
                                                         struct SidereonDistributionLocation *out_location);
 
 /**
+ * Resolve an Earth-orientation product by catalog code. The JSON record
+ * carries its filename, archive URL and cache-relative path.
+ */
+enum SidereonStatus sidereon_data_earth_orientation_product_json(const char *code,
+                                                                 uint8_t *out,
+                                                                 size_t len,
+                                                                 size_t *out_written,
+                                                                 size_t *out_required);
+
+/**
  * Parse an archive listing body and copy the newest published issue of one
  * center + product family as a JSON object, or JSON `null` when the listing
  * is readable but holds no object of the line.
@@ -40307,6 +41494,29 @@ enum SidereonStatus sidereon_dense_output_coverage_tdb_seconds(const struct Side
  * Safety: output is NULL or a live owned handle with no concurrent users.
  */
 void sidereon_dense_output_free(struct SidereonDenseOutput *output);
+
+enum SidereonStatus sidereon_dense_qp_active_set(const struct SidereonDenseQp *solution,
+                                                 struct SidereonDenseQpConstraint *out,
+                                                 size_t len,
+                                                 size_t *out_written,
+                                                 size_t *out_required);
+
+void sidereon_dense_qp_free(struct SidereonDenseQp *solution);
+
+struct SidereonDenseQpOptionsV1 sidereon_dense_qp_options_v1_default(void);
+
+enum SidereonStatus sidereon_dense_qp_summary(const struct SidereonDenseQp *solution,
+                                              struct SidereonDenseQpSummary *out);
+
+/**
+ * Copy the selected vector of parameters or constraint multipliers.
+ */
+enum SidereonStatus sidereon_dense_qp_values(const struct SidereonDenseQp *solution,
+                                             uint32_t field,
+                                             double *out,
+                                             size_t len,
+                                             size_t *out_written,
+                                             size_t *out_required);
 
 /**
  * Classify cycle slips over a single-satellite carrier-phase arc. One result is
@@ -40896,6 +42106,12 @@ enum SidereonStatus sidereon_eckstein_hechler_mean_elements(struct SidereonAnaly
                                                             struct SidereonMeanConversionOptions options,
                                                             struct SidereonEcksteinHechlerMeanElements *out);
 
+enum SidereonStatus sidereon_eckstein_hechler_mean_elements_with_terms(struct SidereonAnalyticCartesian state,
+                                                                       struct SidereonZonalHarmonics gravity,
+                                                                       struct SidereonMeanConversionOptions options,
+                                                                       uint32_t terms,
+                                                                       struct SidereonEcksteinHechlerMeanElements *out);
+
 /**
  * Convert mean elements to osculating elements at the same epoch.
  *
@@ -40904,6 +42120,11 @@ enum SidereonStatus sidereon_eckstein_hechler_mean_elements(struct SidereonAnaly
 enum SidereonStatus sidereon_eckstein_hechler_osculating_elements(struct SidereonCircularElements mean,
                                                                   struct SidereonZonalHarmonics gravity,
                                                                   struct SidereonCircularElements *out);
+
+enum SidereonStatus sidereon_eckstein_hechler_osculating_elements_with_terms(struct SidereonCircularElements mean,
+                                                                             struct SidereonZonalHarmonics gravity,
+                                                                             uint32_t terms,
+                                                                             struct SidereonCircularElements *out);
 
 /**
  * Evaluate inertial states in the order of the TDB epoch array.
@@ -40946,6 +42167,15 @@ enum SidereonStatus sidereon_eckstein_hechler_propagator_from_mean_elements(doub
                                                                             struct SidereonEcksteinHechlerPropagator **out);
 
 /**
+ * Create a propagator from mean elements with explicit theory terms.
+ */
+enum SidereonStatus sidereon_eckstein_hechler_propagator_from_mean_elements_with_terms(double epoch_tdb_seconds,
+                                                                                       struct SidereonCircularElements mean,
+                                                                                       struct SidereonZonalHarmonics gravity,
+                                                                                       uint32_t terms,
+                                                                                       struct SidereonEcksteinHechlerPropagator **out);
+
+/**
  * Read the zonal gravity coefficients.
  *
  * Safety: propagator is live and out points to writable disjoint storage.
@@ -40972,6 +42202,15 @@ enum SidereonStatus sidereon_eckstein_hechler_propagator_new(struct SidereonCart
                                                              struct SidereonEcksteinHechlerPropagator **out);
 
 /**
+ * Create a propagator from osculating state with explicit theory terms.
+ */
+enum SidereonStatus sidereon_eckstein_hechler_propagator_new_with_terms(struct SidereonCartesianState initial,
+                                                                        struct SidereonZonalHarmonics gravity,
+                                                                        struct SidereonMeanConversionOptions options,
+                                                                        uint32_t terms,
+                                                                        struct SidereonEcksteinHechlerPropagator **out);
+
+/**
  * Evaluate osculating elements at the TDB epoch.
  *
  * Safety: propagator is live and out points to writable disjoint storage.
@@ -40988,6 +42227,9 @@ enum SidereonStatus sidereon_eckstein_hechler_propagator_osculating_elements(con
 enum SidereonStatus sidereon_eckstein_hechler_propagator_propagate(const struct SidereonEcksteinHechlerPropagator *propagator,
                                                                    double epoch_tdb_seconds,
                                                                    struct SidereonCartesianState *out);
+
+enum SidereonStatus sidereon_eckstein_hechler_propagator_terms(const struct SidereonEcksteinHechlerPropagator *propagator,
+                                                               SidereonEcksteinHechlerTerms *out);
 
 /**
  * Evaluate the fraction in lunar shadow.
@@ -41996,6 +43238,71 @@ enum SidereonStatus sidereon_encounter_frame(const double *r1_km,
 enum SidereonStatus sidereon_encounter_plane_covariance(const struct SidereonEncounterFrame *frame,
                                                         const double *cov_km2,
                                                         double *out);
+
+struct SidereonEopConversionOptionsV1 sidereon_eop_conversion_options_v1_default(void);
+
+void sidereon_eop_file_free(struct SidereonEopFile *file);
+
+/**
+ * Read format metadata and row count. For leap-second files this also
+ * reports update and expiration information if declared.
+ */
+enum SidereonStatus sidereon_eop_file_info_json(const struct SidereonEopFile *file,
+                                                uint8_t *out,
+                                                size_t len,
+                                                size_t *out_written,
+                                                size_t *out_required);
+
+enum SidereonStatus sidereon_eop_file_parse(const uint8_t *data,
+                                            size_t len,
+                                            uint32_t format,
+                                            struct SidereonEopFile **out);
+
+/**
+ * Read one row with its published column units. Blank columns are null.
+ */
+enum SidereonStatus sidereon_eop_file_row_json(const struct SidereonEopFile *file,
+                                               size_t index,
+                                               uint8_t *out,
+                                               size_t len,
+                                               size_t *out_written,
+                                               size_t *out_required);
+
+void sidereon_eop_polar_motion_provider_free(struct SidereonEopPolarMotionProvider *provider);
+
+/**
+ * Evaluate terrestrial orientation at TDB seconds since J2000.
+ */
+enum SidereonStatus sidereon_eop_polar_motion_provider_orientation_at_tdb_seconds(const struct SidereonEopPolarMotionProvider *provider,
+                                                                                  double epoch_tdb_seconds,
+                                                                                  struct SidereonEarthOrientation *out);
+
+/**
+ * Look up the file's TAI - UTC offset including pre-1972 drift when present.
+ * has_value reports whether the epoch is covered.
+ */
+enum SidereonStatus sidereon_eop_tai_minus_utc_at_mjd(const struct SidereonEopFile *file,
+                                                      double mjd_utc,
+                                                      double *out,
+                                                      uint8_t *has_value);
+
+/**
+ * Build an IERS 2010 provider for the frame and propagation APIs. NULL leap
+ * file uses the embedded leap-second table. NULL options use defaults.
+ */
+enum SidereonStatus sidereon_eop_to_iers2010_provider(const struct SidereonEopFile *file,
+                                                      const struct SidereonEopFile *leap_file,
+                                                      const struct SidereonEopConversionOptionsV1 *options,
+                                                      struct SidereonIers2010EarthOrientationProvider **out);
+
+/**
+ * Build a polar-motion-series provider from a C04 or finals table.
+ * NULL leap file uses embedded leap seconds.
+ */
+enum SidereonStatus sidereon_eop_to_polar_motion_provider(const struct SidereonEopFile *file,
+                                                          const struct SidereonEopFile *leap_file,
+                                                          const struct SidereonEopConversionOptionsV1 *options,
+                                                          struct SidereonEopPolarMotionProvider **out);
 
 /**
  * Write the number of epochs in a numerical ephemeris to *out_count.
@@ -43827,6 +45134,36 @@ enum SidereonStatus sidereon_frame_catalog_entry(uint32_t from,
                                                  struct SidereonHelmertTransform *out_transform);
 
 /**
+ * Compute plate displacement in ECEF metres for two decimal years.
+ */
+enum SidereonStatus sidereon_frame_catalog_plate_displacement(const struct SidereonTerrestrialPosition *position,
+                                                              const char *plate,
+                                                              uint32_t model,
+                                                              double from_epoch_year,
+                                                              double to_epoch_year,
+                                                              struct SidereonTerrestrialPosition *out);
+
+/**
+ * Copy the rotation poles for a SidereonPlateMotionModel using the
+ * variable-length output contract.
+ */
+enum SidereonStatus sidereon_frame_catalog_plate_motion_poles(uint32_t model,
+                                                              struct SidereonPlateRotationPole *out,
+                                                              size_t len,
+                                                              size_t *out_written,
+                                                              size_t *out_required);
+
+/**
+ * Plate velocity in metres per year. Use local_enu = 0 for XYZ or 1 for
+ * east, north, up. The plate string accepts a name or four-letter code.
+ */
+enum SidereonStatus sidereon_frame_catalog_plate_velocity(const struct SidereonTerrestrialPosition *position,
+                                                          const char *plate,
+                                                          uint32_t model,
+                                                          uint8_t local_enu,
+                                                          struct SidereonTerrestrialVelocity *out);
+
+/**
  * Propagate a terrestrial station position between decimal-year epochs.
  *
  * Safety: position, velocity, and out_position must point to their documented
@@ -43839,6 +45176,16 @@ enum SidereonStatus sidereon_frame_catalog_propagate_position(const struct Sider
                                                               struct SidereonTerrestrialPosition *out_position);
 
 /**
+ * Propagate an ECEF station position on a tectonic plate between decimal years.
+ */
+enum SidereonStatus sidereon_frame_catalog_propagate_position_on_plate(const struct SidereonTerrestrialPosition *position,
+                                                                       const char *plate,
+                                                                       uint32_t model,
+                                                                       double from_epoch_year,
+                                                                       double to_epoch_year,
+                                                                       struct SidereonTerrestrialPosition *out);
+
+/**
  * Transform a terrestrial position and optional velocity between frames.
  *
  * Safety: state and out_state must point to their documented storage.
@@ -43848,6 +45195,19 @@ enum SidereonStatus sidereon_frame_catalog_transform(const struct SidereonTerres
                                                      uint32_t to,
                                                      double epoch_year,
                                                      struct SidereonTerrestrialState *out_state);
+
+/**
+ * Transform a station position between terrestrial frames and decimal years
+ * using plate motion in the supplied model's reference frame.
+ */
+enum SidereonStatus sidereon_frame_catalog_transform_between_epochs(const struct SidereonTerrestrialPosition *position,
+                                                                    uint32_t from,
+                                                                    double source_epoch_year,
+                                                                    uint32_t to,
+                                                                    double target_epoch_year,
+                                                                    const char *plate,
+                                                                    uint32_t model,
+                                                                    struct SidereonTerrestrialState *out);
 
 /**
  * Propagate a station to a transform epoch, then transform it between frames.
@@ -44675,6 +46035,36 @@ enum SidereonStatus sidereon_geodesic_direct_detailed(double lat1_deg,
                                                       struct SidereonGeodesicDirectDetailedResult *out_result);
 
 /**
+ * Detailed direct geodesic on the supplied ellipsoid. NULL selects WGS84.
+ */
+enum SidereonStatus sidereon_geodesic_ellipsoid_direct(const struct SidereonGeodesicEllipsoid *ellipsoid,
+                                                       double lat_deg,
+                                                       double lon_deg,
+                                                       double azimuth_deg,
+                                                       double distance_m,
+                                                       struct SidereonGeodesicDirectDetailedResult *out);
+
+void sidereon_geodesic_ellipsoid_free(struct SidereonGeodesicEllipsoid *ellipsoid);
+
+/**
+ * Detailed inverse geodesic on the supplied ellipsoid. NULL selects WGS84.
+ */
+enum SidereonStatus sidereon_geodesic_ellipsoid_inverse(const struct SidereonGeodesicEllipsoid *ellipsoid,
+                                                        double lat1_deg,
+                                                        double lon1_deg,
+                                                        double lat2_deg,
+                                                        double lon2_deg,
+                                                        struct SidereonGeodesicInverseDetailedResult *out);
+
+/**
+ * Initialize an ellipsoid from equatorial radius in metres and flattening.
+ * Zero flattening describes a sphere. Negative values describe prolate ellipsoids.
+ */
+enum SidereonStatus sidereon_geodesic_ellipsoid_new(double radius_m,
+                                                    double flattening,
+                                                    struct SidereonGeodesicEllipsoid **out);
+
+/**
  * Solve the WGS84 Karney inverse geodesic from point 1 to point 2.
  *
  * Safety: out_result must point to writable SidereonGeodesicInverseResult
@@ -44696,6 +46086,60 @@ enum SidereonStatus sidereon_geodesic_inverse_detailed(double lat1_deg,
                                                        double lat2_deg,
                                                        double lon2_deg,
                                                        struct SidereonGeodesicInverseDetailedResult *out_result);
+
+enum SidereonStatus sidereon_geodesic_polygon_add_edge(struct SidereonGeodesicPolygon *polygon,
+                                                       double azimuth_deg,
+                                                       double distance_m);
+
+enum SidereonStatus sidereon_geodesic_polygon_add_point(struct SidereonGeodesicPolygon *polygon,
+                                                        double lat_deg,
+                                                        double lon_deg);
+
+/**
+ * Measure the accumulated polygon or polyline. NULL options use defaults.
+ */
+enum SidereonStatus sidereon_geodesic_polygon_compute(const struct SidereonGeodesicPolygon *polygon,
+                                                      const struct SidereonGeodesicPolygonOptionsV1 *options,
+                                                      struct SidereonGeodesicPolygonResult *out);
+
+void sidereon_geodesic_polygon_free(struct SidereonGeodesicPolygon *polygon);
+
+/**
+ * Create a closed polygon (polyline = 0) or open polyline (polyline = 1).
+ * NULL ellipsoid selects WGS84. The accumulator owns a copy of the ellipsoid.
+ */
+enum SidereonStatus sidereon_geodesic_polygon_new(const struct SidereonGeodesicEllipsoid *ellipsoid,
+                                                  uint8_t polyline,
+                                                  struct SidereonGeodesicPolygon **out);
+
+/**
+ * Preview a final edge without changing the accumulator. NULL options use defaults.
+ */
+enum SidereonStatus sidereon_geodesic_polygon_test_edge(const struct SidereonGeodesicPolygon *polygon,
+                                                        double azimuth_deg,
+                                                        double distance_m,
+                                                        const struct SidereonGeodesicPolygonOptionsV1 *options,
+                                                        struct SidereonGeodesicPolygonResult *out);
+
+/**
+ * Preview a final point without changing the accumulator. NULL options use defaults.
+ */
+enum SidereonStatus sidereon_geodesic_polygon_test_point(const struct SidereonGeodesicPolygon *polygon,
+                                                         double lat_deg,
+                                                         double lon_deg,
+                                                         const struct SidereonGeodesicPolygonOptionsV1 *options,
+                                                         struct SidereonGeodesicPolygonResult *out);
+
+/**
+ * Measure a polygon with an exterior ring and zero or more hole rings.
+ * NULL ellipsoid selects WGS84. NULL options use signed exterior area.
+ */
+enum SidereonStatus sidereon_geodesic_polygon_with_holes_area_perimeter(const struct SidereonGeodesicEllipsoid *ellipsoid,
+                                                                        struct SidereonGeodesicRing exterior,
+                                                                        const struct SidereonGeodesicRing *holes,
+                                                                        size_t hole_count,
+                                                                        const struct SidereonGeodesicPolygonOptionsV1 *options,
+                                                                        struct SidereonGeodesicPolygonWithHolesResult *out);
 
 /**
  * Detect candidate displacement steps. Uses the variable-length output
@@ -45026,6 +46470,22 @@ enum SidereonStatus sidereon_geoid_grid_from_egm96_dac(const uint8_t *data,
                                                        struct SidereonGeoidGrid **out_grid);
 
 /**
+ * Read an ISG 2.0 text grid and its metadata from bytes.
+ */
+enum SidereonStatus sidereon_geoid_grid_from_isg(const uint8_t *data,
+                                                 size_t len,
+                                                 struct SidereonGeoidGrid **out);
+
+/**
+ * Read a NOAA NGS binary grid in either byte order. Use NULL for the
+ * format's default metadata.
+ */
+enum SidereonStatus sidereon_geoid_grid_from_ngs_bin(const uint8_t *data,
+                                                     size_t len,
+                                                     const struct SidereonGeoidReferenceV1 *reference,
+                                                     struct SidereonGeoidGrid **out);
+
+/**
  * Parse PROJ's public EGM96 15-arcminute `egm96_15.gtx` byte stream. On
  * success writes a newly owned generic geoid-grid handle to *out_grid.
  * Delegates to sidereon_core::geoid::GeoidGrid::from_proj_egm96_gtx.
@@ -45036,6 +46496,22 @@ enum SidereonStatus sidereon_geoid_grid_from_egm96_dac(const uint8_t *data,
 enum SidereonStatus sidereon_geoid_grid_from_proj_egm96_gtx(const uint8_t *data,
                                                             size_t len,
                                                             struct SidereonGeoidGrid **out_grid);
+
+/**
+ * Read a regional or global PROJ GTX grid. Unit is a SidereonGeoidLengthUnit.
+ */
+enum SidereonStatus sidereon_geoid_grid_from_proj_gtx(const uint8_t *data,
+                                                      size_t len,
+                                                      uint32_t unit,
+                                                      struct SidereonGeoidGrid **out);
+
+/**
+ * Construct a node- or cell-centred grid from caller-provided samples.
+ */
+enum SidereonStatus sidereon_geoid_grid_from_samples(const struct SidereonGeoidGridSpecV1 *spec,
+                                                     const double *values,
+                                                     size_t len,
+                                                     struct SidereonGeoidGrid **out);
 
 /**
  * Parse a geoid grid from the documented whitespace text format. On success
@@ -45073,6 +46549,30 @@ enum SidereonStatus sidereon_geoid_grid_orthometric_height_rad(const struct Side
                                                                double lat_rad,
                                                                double lon_rad,
                                                                double *out_height_m);
+
+/**
+ * Return the prescribed SidereonGeoidInterpolation code, or -1 when absent.
+ */
+enum SidereonStatus sidereon_geoid_grid_prescribed_interpolation(const struct SidereonGeoidGrid *grid,
+                                                                 int32_t *out);
+
+/**
+ * Evaluate a grid with explicit interpolation and no-data handling.
+ */
+enum SidereonStatus sidereon_geoid_grid_query(const struct SidereonGeoidGrid *grid,
+                                              const struct SidereonGeoidQueryV1 *query,
+                                              struct SidereonGeoidQueryResult *out);
+
+/**
+ * Copy a reference metadata field as UTF-8 bytes. Missing metadata has
+ * length zero. Use the variable-length output contract.
+ */
+enum SidereonStatus sidereon_geoid_grid_reference_text(const struct SidereonGeoidGrid *grid,
+                                                       uint32_t field,
+                                                       uint8_t *out,
+                                                       size_t len,
+                                                       size_t *out_written,
+                                                       size_t *out_required);
 
 /**
  * Bilinearly interpolated undulation N (metres) at a geodetic position in
@@ -45195,6 +46695,57 @@ double sidereon_glonass_m_default_yaw_rate_rad_s(void);
  * Published glonass m shadow limit rad.
  */
 double sidereon_glonass_m_shadow_limit_rad(void);
+
+void sidereon_gnss_almanac_free(struct SidereonGnssAlmanac *almanac);
+
+/**
+ * Construct an almanac from caller-owned records. The handle owns a copy.
+ */
+enum SidereonStatus sidereon_gnss_almanac_new(uint32_t format,
+                                              const struct SidereonGnssAlmanacRecord *records,
+                                              size_t len,
+                                              struct SidereonGnssAlmanac **out);
+
+/**
+ * Parse SEM or YUMA bytes using the continuous reference week in the selected
+ * constellation's time scale. NULL options use the GPS and QZSS defaults.
+ */
+enum SidereonStatus sidereon_gnss_almanac_parse(const uint8_t *data,
+                                                size_t len,
+                                                uint32_t format,
+                                                uint32_t reference_week,
+                                                const struct SidereonGnssAlmanacParseOptionsV1 *options,
+                                                struct SidereonGnssAlmanac **out);
+
+/**
+ * Copy records in file order with the variable-length output contract.
+ */
+enum SidereonStatus sidereon_gnss_almanac_records(const struct SidereonGnssAlmanac *almanac,
+                                                  struct SidereonGnssAlmanacRecord *out,
+                                                  size_t len,
+                                                  size_t *out_written,
+                                                  size_t *out_required);
+
+/**
+ * Evaluate the record at a scale-tagged epoch.
+ */
+enum SidereonStatus sidereon_gnss_almanac_satellite_state_at(const struct SidereonGnssAlmanac *almanac,
+                                                             size_t index,
+                                                             const struct SidereonClockEpoch *epoch,
+                                                             struct SidereonGnssAlmanacState *out);
+
+/**
+ * Serialize to SEM or YUMA. Week mode 1 emits truncated weeks and 0 emits
+ * continuous weeks. For SEM, NULL title uses the input title or CURRENT.ALM.
+ */
+enum SidereonStatus sidereon_gnss_almanac_write(const struct SidereonGnssAlmanac *almanac,
+                                                uint32_t format,
+                                                uint8_t week_modulo_1024,
+                                                const char *title,
+                                                uint8_t *out,
+                                                size_t len,
+                                                size_t *out_written,
+                                                size_t *out_required);
 
 /**
  * Evaluate a GNSS yaw law along a trajectory at TDB seconds past J2000.
@@ -46178,6 +47729,45 @@ enum SidereonStatus sidereon_has_validity_interval_s(uint8_t index,
  */
 enum SidereonStatus sidereon_hessian_trace(const double *jacobian, size_t m, size_t n, double *out);
 
+void sidereon_horizon_mask_free(struct SidereonHorizonMask *mask);
+
+struct SidereonHorizonMaskOptionsV1 sidereon_horizon_mask_options_v1_default(void);
+
+/**
+ * Query the nearest sector. Pass 0 for radians or 1 for degrees.
+ */
+enum SidereonStatus sidereon_horizon_mask_sector_at_azimuth(const struct SidereonHorizonMask *mask,
+                                                            double azimuth,
+                                                            uint8_t degrees,
+                                                            struct SidereonHorizonSector *out);
+
+/**
+ * Copy sectors in ascending azimuth order using the variable-length output contract.
+ */
+enum SidereonStatus sidereon_horizon_mask_sectors(const struct SidereonHorizonMask *mask,
+                                                  struct SidereonHorizonSector *out,
+                                                  size_t len,
+                                                  size_t *out_written,
+                                                  size_t *out_required);
+
+/**
+ * Classify a look direction. Pass 0 for radians or 1 for degrees.
+ */
+enum SidereonStatus sidereon_horizon_mask_verdict(const struct SidereonHorizonMask *mask,
+                                                  double azimuth,
+                                                  double elevation,
+                                                  uint8_t degrees,
+                                                  SidereonHorizonVerdict *out);
+
+/**
+ * Classify an ITRF target given in metres.
+ */
+enum SidereonStatus sidereon_horizon_mask_verdict_for_target(const struct SidereonHorizonMask *mask,
+                                                             double x_m,
+                                                             double y_m,
+                                                             double z_m,
+                                                             SidereonHorizonVerdict *out);
+
 /**
  * Read the 3x3 CIRS-to-ITRS rotation matrix in row-major order.
  *
@@ -46484,6 +48074,37 @@ enum SidereonStatus sidereon_iers2010_earth_orientation_provider_orientation_at_
 enum SidereonStatus sidereon_iers2010_earth_orientation_provider_with_validity(const struct SidereonIers2010EarthOrientationProvider *provider,
                                                                                bool permissive,
                                                                                struct SidereonIers2010EarthOrientationProvider **out);
+
+/**
+ * Evaluate at UTC MJD. NULL options use strict coverage and require full UT1 and LOD.
+ */
+enum SidereonStatus sidereon_igs_erp_evaluate_at_utc_mjd(const struct SidereonIgsErp *erp,
+                                                         double mjd_utc,
+                                                         const struct SidereonIgsErpEvalOptionsV1 *options,
+                                                         struct SidereonIgsErpValue *out);
+
+void sidereon_igs_erp_free(struct SidereonIgsErp *erp);
+
+enum SidereonStatus sidereon_igs_erp_parse(const uint8_t *data,
+                                           size_t len,
+                                           struct SidereonIgsErp **out);
+
+/**
+ * Serialize the file's header and native rows as JSON. Absent measurements
+ * are null. UT1 and LOD offsets use the conventions stated in the header.
+ */
+enum SidereonStatus sidereon_igs_erp_records_json(const struct SidereonIgsErp *erp,
+                                                  uint8_t *out,
+                                                  size_t len,
+                                                  size_t *out_written,
+                                                  size_t *out_required);
+
+/**
+ * Convert ERP data to an Earth orientation provider for frame functions.
+ */
+enum SidereonStatus sidereon_igs_erp_to_iers2010_provider(const struct SidereonIgsErp *erp,
+                                                          uint8_t restore_zonal_tides,
+                                                          struct SidereonIers2010EarthOrientationProvider **out);
 
 /**
  * Release a synthetic IMU simulator; null is accepted.
@@ -48135,6 +49756,39 @@ enum SidereonStatus sidereon_ionex_slant_delay_results_at_instants_owned(const s
                                                                          struct SidereonIonexInstantSlantResultList **out_results);
 
 /**
+ * Evaluate with an optional receiver ellipsoidal height for each request.
+ * receiver_heights is NULL or points to count entries, parallel to requests.
+ */
+enum SidereonStatus sidereon_ionex_slant_delay_results_at_instants_owned_v2(const struct SidereonIonex *ionex,
+                                                                            const struct SidereonIonexInstantSlantRequest *requests,
+                                                                            size_t count,
+                                                                            const struct SidereonIonexReceiverHeight *receiver_heights,
+                                                                            struct SidereonIonexSlantPolicy policy,
+                                                                            struct SidereonIonexInstantSlantResultList **out_results);
+
+/**
+ * Evaluate with an optional receiver ellipsoidal height for each request.
+ * receiver_heights is NULL or points to count entries, parallel to requests.
+ */
+enum SidereonStatus sidereon_ionex_slant_delay_results_at_instants_v2(const struct SidereonIonex *ionex,
+                                                                      const struct SidereonIonexInstantSlantRequest *requests,
+                                                                      size_t count,
+                                                                      const struct SidereonIonexReceiverHeight *receiver_heights,
+                                                                      struct SidereonIonexSlantPolicy policy,
+                                                                      struct SidereonIonexInstantSlantRowResult *out_rows);
+
+/**
+ * Evaluate with an optional receiver ellipsoidal height for each request.
+ * receiver_heights is NULL or points to count entries, parallel to requests.
+ */
+enum SidereonStatus sidereon_ionex_slant_delay_results_v2(const struct SidereonIonex *ionex,
+                                                          const struct SidereonIonexSlantRequest *requests,
+                                                          size_t count,
+                                                          const struct SidereonIonexReceiverHeight *receiver_heights,
+                                                          struct SidereonIonexSlantPolicy policy,
+                                                          struct SidereonIonexSlantResultList **out_results);
+
+/**
  * IONEX slant delay under an explicit coverage policy tag, with the engine
  * default strict missing-node policy and single-layer mapping.
  *
@@ -48226,6 +49880,16 @@ enum SidereonStatus sidereon_ionex_slant_delays(const struct SidereonIonex *ione
                                                 const struct SidereonIonexSlantRequest *requests,
                                                 size_t count,
                                                 double *out_delays_m);
+
+/**
+ * Evaluate with an optional receiver ellipsoidal height for each request.
+ * receiver_heights is NULL or points to count entries, parallel to requests.
+ */
+enum SidereonStatus sidereon_ionex_slant_delays_v2(const struct SidereonIonex *ionex,
+                                                   const struct SidereonIonexSlantRequest *requests,
+                                                   size_t count,
+                                                   const struct SidereonIonexReceiverHeight *receiver_heights,
+                                                   double *out_delays_m);
 
 /**
  * Construct the default composite IONEX slant-delay policy: Strict coverage,
@@ -48766,6 +50430,21 @@ enum SidereonStatus sidereon_lambda_ils_search(const double *float_cycles,
                                                struct SidereonIlsResult *out_result);
 
 /**
+ * Resolve ambiguities with a bounded LAMBDA search. Exhaustion records
+ * iteration_limit_exceeded and its limit in the ILS engine-error details.
+ */
+enum SidereonStatus sidereon_lambda_ils_search_with_options(const double *float_cycles,
+                                                            size_t n,
+                                                            const double *covariance,
+                                                            size_t covariance_len,
+                                                            double ratio_threshold,
+                                                            const struct SidereonLambdaSearchOptionsV1 *options,
+                                                            int64_t *out_fixed,
+                                                            struct SidereonIlsResult *out_result);
+
+struct SidereonLambdaSearchOptionsV1 sidereon_lambda_search_options_v1_default(void);
+
+/**
  * Battin Lambert boundary-value solve. dm: 0 short-way, 1 long-way. de: 0 low-
  * energy, 1 high-energy. nrev: number of complete revolutions. Writes the
  * departure and arrival transfer velocities (km/s). Delegates to
@@ -48865,6 +50544,8 @@ enum SidereonStatus sidereon_last_engine_error_payload(uint8_t *out,
                                                        size_t *out_written,
                                                        size_t *out_required);
 
+struct SidereonEopFileError sidereon_last_eop_file_error(void);
+
 /**
  * Copy the current thread's last error message into buf as a null-terminated
  * C string. Returns the number of bytes (excluding the terminator) the full
@@ -48929,6 +50610,13 @@ enum SidereonStatus sidereon_last_fde_unresolved_solution(struct SidereonSppSolu
  * Safety: out_error must point to a SidereonGeoidError.
  */
 enum SidereonStatus sidereon_last_geoid_error(struct SidereonGeoidError *out_error);
+
+/**
+ * Return the last engine horizon error on this thread. The main error
+ * message carries the coordinates and sample details. Terrain errors also
+ * populate sidereon_last_terrain_lookup_error.
+ */
+SidereonHorizonMaskErrorKind sidereon_last_horizon_mask_error_kind(void);
 
 /**
  * Copy the retained typed details of the latest artifact producer failure.
@@ -49065,6 +50753,29 @@ enum SidereonStatus sidereon_line_of_sight_from_az_el_deg(double azimuth_deg,
                                                           double elevation_deg,
                                                           struct SidereonGeodetic receiver,
                                                           struct SidereonLineOfSight *out_los);
+
+enum SidereonStatus sidereon_linear_least_squares_active_mask(const struct SidereonLinearLeastSquares *solution,
+                                                              int8_t *out,
+                                                              size_t len,
+                                                              size_t *out_written,
+                                                              size_t *out_required);
+
+void sidereon_linear_least_squares_free(struct SidereonLinearLeastSquares *solution);
+
+struct SidereonLinearLeastSquaresOptionsV1 sidereon_linear_least_squares_options_v1_default(void);
+
+enum SidereonStatus sidereon_linear_least_squares_summary(const struct SidereonLinearLeastSquares *solution,
+                                                          struct SidereonLinearLeastSquaresSummary *out);
+
+/**
+ * Copy parameters (field 0) or BVLS residuals (field 1).
+ */
+enum SidereonStatus sidereon_linear_least_squares_values(const struct SidereonLinearLeastSquares *solution,
+                                                         uint32_t field,
+                                                         double *out,
+                                                         size_t len,
+                                                         size_t *out_written,
+                                                         size_t *out_required);
 
 /**
  * Decode GPS LNAV subframes 1-3 back into engineering-unit parameters. Each of
@@ -49224,6 +50935,16 @@ enum SidereonStatus sidereon_look_angles_values(const struct SidereonLookAngles 
                                                 size_t len,
                                                 size_t *out_written,
                                                 size_t *out_required);
+
+/**
+ * Solve bounded-variable least squares. Bounds each contain columns values.
+ * Infinite bounds omit that side. Equal finite bounds fix a parameter.
+ */
+enum SidereonStatus sidereon_lsq_linear_bvls(const struct SidereonDenseLinearProblem *problem,
+                                             const double *lb,
+                                             const double *ub,
+                                             const struct SidereonLinearLeastSquaresOptionsV1 *options,
+                                             struct SidereonLinearLeastSquares **out);
 
 /**
  * Return the MAD Gaussian consistency factor, 1 / Phi^-1(3/4).
@@ -50037,6 +51758,19 @@ enum SidereonStatus sidereon_nmea_parse(const uint8_t *data,
                                         struct SidereonNmeaLog **out_log);
 
 /**
+ * Parse one NMEA message to a JSON record with body, talker, checksum state,
+ * and diagnostics. Includes GNS, HDT, THS, ROT and proprietary payloads.
+ * The output is UTF-8 bytes without a NUL.
+ */
+enum SidereonStatus sidereon_nmea_parse_message(const uint8_t *line,
+                                                size_t line_len,
+                                                const struct SidereonNmeaParseOptionsV1 *options,
+                                                uint8_t *out,
+                                                size_t len,
+                                                size_t *out_written,
+                                                size_t *out_required);
+
+/**
  * Write the number of owned NMEA records to `out_count`.
  *
  * # Safety
@@ -50071,11 +51805,48 @@ enum SidereonStatus sidereon_nmea_record_list_get_payload(const struct SidereonN
                                                           size_t *out_written,
                                                           size_t *out_required);
 
+/**
+ * Parse and serialize GNS, HDT, THS, ROT, VTG, GST, GGA, or a proprietary
+ * message. Proprietary payload fields and checksum presence are retained.
+ */
+enum SidereonStatus sidereon_nmea_rewrite_message(const uint8_t *line,
+                                                  size_t line_len,
+                                                  const struct SidereonNmeaParseOptionsV1 *options,
+                                                  uint8_t *out,
+                                                  size_t len,
+                                                  size_t *out_written,
+                                                  size_t *out_required);
+
 enum SidereonStatus sidereon_nmea_write_gga(const struct SidereonNmeaGgaOptions *options,
                                             uint8_t *out,
                                             size_t len,
                                             size_t *out_written,
                                             size_t *out_required);
+
+/**
+ * Write a checksummed GST sentence using the variable-length output contract.
+ */
+enum SidereonStatus sidereon_nmea_write_gst(const struct SidereonNmeaGstOptionsV1 *options,
+                                            uint8_t *out,
+                                            size_t len,
+                                            size_t *out_written,
+                                            size_t *out_required);
+
+/**
+ * Write a checksummed VTG sentence using the variable-length output contract.
+ */
+enum SidereonStatus sidereon_nmea_write_vtg(const struct SidereonNmeaVtgOptionsV1 *options,
+                                            uint8_t *out,
+                                            size_t len,
+                                            size_t *out_written,
+                                            size_t *out_required);
+
+/**
+ * Solve nonnegative least squares with an optional warm start.
+ */
+enum SidereonStatus sidereon_nnls(const struct SidereonDenseLinearProblem *problem,
+                                  const struct SidereonLinearLeastSquaresOptionsV1 *options,
+                                  struct SidereonLinearLeastSquares **out);
 
 /**
  * Evaluate nominal yaw and body axes at a single epoch.
@@ -55668,6 +57439,8 @@ enum SidereonStatus sidereon_reliability_report_summary(const struct SidereonRel
  */
 struct SidereonRelposOptions sidereon_relpos_options_default(void);
 
+struct SidereonRelposOptionsV2 sidereon_relpos_options_v2_default(void);
+
 /**
  * Jarque-Bera normality test on a residual set, written to *out. Uses the
  * biased skewness and excess kurtosis (scipy.stats.jarque_bera). Needs at least
@@ -56545,6 +58318,18 @@ void sidereon_rinex_lint_report_free(struct SidereonRinexLintReport *report);
 
 enum SidereonStatus sidereon_rinex_lint_summary(const struct SidereonRinexLintReport *report,
                                                 struct SidereonRinexLintSummary *out_summary);
+
+/**
+ * Read the transmission times of RINEX 4 system time offset and Earth
+ * orientation frames, in original file order. Record indices refer to body
+ * entries, including entries of other kinds. Stated sentinel values are kept.
+ */
+enum SidereonStatus sidereon_rinex_nav_frame_transmission_times(const uint8_t *data,
+                                                                size_t data_len,
+                                                                struct SidereonBroadcastTransmissionTime *out,
+                                                                size_t len,
+                                                                size_t *out_written,
+                                                                size_t *out_required);
 
 /**
  * Write the number of records in a raw NAV record list.
@@ -59763,6 +61548,12 @@ enum SidereonStatus sidereon_rtklib_relpos_new(const struct SidereonRelposOption
                                                struct SidereonRtklibRelpos **out_filter);
 
 /**
+ * Create a filter supporting the hydrostatic troposphere switch.
+ */
+enum SidereonStatus sidereon_rtklib_relpos_new_v2(const struct SidereonRelposOptionsV2 *options,
+                                                  struct SidereonRtklibRelpos **out_filter);
+
+/**
  * Copy the current solution, including the fixed state and covariance.
  *
  * Safety: supply a live filter and writable output.
@@ -61168,6 +62959,13 @@ enum SidereonStatus sidereon_sbas_iono_grid_iodi(const struct SidereonSbasIonoGr
                                                  uint8_t *out_iodi);
 
 /**
+ * Select the variance model used when this grid is supplied to SPP. Requires
+ * exclusive access for the duration of the call.
+ */
+enum SidereonStatus sidereon_sbas_iono_grid_set_variance_model(struct SidereonSbasIonoGrid *grid,
+                                                               uint32_t model);
+
+/**
  * Evaluate the SBAS slant ionospheric delay in metres from an owned
  * `SidereonSbasIonoGrid`.
  */
@@ -61178,6 +62976,20 @@ enum SidereonStatus sidereon_sbas_iono_grid_slant_delay_m(const struct SidereonS
                                                           double frequency_hz,
                                                           bool *out_present,
                                                           double *out_delay_m);
+
+/**
+ * Evaluate slant delay variance using a SidereonSbasIonoVarianceModel.
+ * has_value is 0 when the grid did not supply a variance.
+ */
+enum SidereonStatus sidereon_sbas_iono_grid_slant_variance_m2_with_model(const struct SidereonSbasIonoGrid *grid,
+                                                                         struct SidereonGeodetic receiver,
+                                                                         double elevation_rad,
+                                                                         double azimuth_rad,
+                                                                         double frequency_hz,
+                                                                         double t_j2000_s,
+                                                                         uint32_t model,
+                                                                         double *out,
+                                                                         uint8_t *has_value);
 
 /**
  * Initialize the en-route through non-precision-approach SBAS K multipliers.
@@ -61718,6 +63530,21 @@ enum SidereonStatus sidereon_screen_tca_candidates_from_tle_catalog(const char *
                                                                     size_t len,
                                                                     size_t *out_written,
                                                                     size_t *out_required);
+
+/**
+ * Screen every unordered pair in a catalog. Invalid TLE or SGP4 records
+ * appear in the report's satellite errors. Hit indices refer to input rows.
+ * NULL options use the default finder, grid memory budget and serial execution.
+ */
+enum SidereonStatus sidereon_screen_tca_catalog(const struct SidereonTcaCatalogEntry *catalog,
+                                                size_t count,
+                                                double window_start_jd_whole,
+                                                double window_start_jd_fraction,
+                                                double window_end_jd_whole,
+                                                double window_end_jd_fraction,
+                                                double miss_distance_threshold_km,
+                                                const struct SidereonTcaCatalogScreeningOptionsV1 *options,
+                                                struct SidereonTcaCatalogScreeningReport **out);
 
 /**
  * Serially screen a primary TLE against a secondary TLE catalog and compute Pc
@@ -63012,6 +64839,17 @@ enum SidereonStatus sidereon_solve_broadcast_with_doppler_velocity(const struct 
                                                                    size_t doppler_count,
                                                                    struct SidereonSppDopplerSolution **out_solution);
 
+/**
+ * Solve SPP and Doppler velocity with an explicit Earth rotation convention.
+ * NULL options select RTKLIB resdop.
+ */
+enum SidereonStatus sidereon_solve_broadcast_with_doppler_velocity_v2(const struct SidereonBroadcastEphemeris *broadcast,
+                                                                      const struct SidereonSppInputsV2 *inputs,
+                                                                      const struct SidereonSppDopplerObservation *doppler_observations,
+                                                                      size_t doppler_count,
+                                                                      const struct SidereonDopplerVelocityOptionsV1 *options,
+                                                                      struct SidereonSppDopplerSolution **out_solution);
+
 enum SidereonStatus sidereon_solve_broadcast_with_models(const struct SidereonBroadcastEphemeris *broadcast,
                                                          const struct SidereonSppInputsV2 *inputs,
                                                          const struct SidereonSppModelOptions *models,
@@ -63051,6 +64889,28 @@ enum SidereonStatus sidereon_solve_data_problem(const struct SidereonDataProblem
  */
 enum SidereonStatus sidereon_solve_data_problem_drop_one(const struct SidereonDataProblem *problem,
                                                          struct SidereonTrlsDropOne **out_report);
+
+/**
+ * Solve a data problem and each leave-one-out problem with the same solver
+ * options. Re-solves run in residual row order.
+ */
+enum SidereonStatus sidereon_solve_data_problem_drop_one_with_options(const struct SidereonDataProblem *problem,
+                                                                      const struct SidereonTrlsSolveOptionsV1 *options,
+                                                                      struct SidereonTrlsDropOne **out);
+
+/**
+ * Solve a data problem with configurable trust-region and finite difference options.
+ */
+enum SidereonStatus sidereon_solve_data_problem_with_options(const struct SidereonDataProblem *problem,
+                                                             const struct SidereonTrlsSolveOptionsV1 *options,
+                                                             struct SidereonTrlsSolution **out);
+
+/**
+ * Minimize 0.5 x^T H x + c^T x subject to supplied constraints and bounds.
+ */
+enum SidereonStatus sidereon_solve_dense_qp(const struct SidereonDenseQpProblem *problem,
+                                            const struct SidereonDenseQpOptionsV1 *options,
+                                            struct SidereonDenseQp **out);
 
 enum SidereonStatus sidereon_solve_kepler(double mean_anomaly_rad,
                                           double eccentricity,
@@ -63471,6 +65331,27 @@ enum SidereonStatus sidereon_solve_spp_with_doppler_velocity(const struct Sidere
                                                              const struct SidereonSppDopplerObservation *doppler_observations,
                                                              size_t doppler_count,
                                                              struct SidereonSppDopplerSolution **out_solution);
+
+/**
+ * Solve SPP and Doppler velocity with an explicit Earth rotation convention.
+ * NULL options select RTKLIB resdop.
+ */
+enum SidereonStatus sidereon_solve_spp_with_doppler_velocity_v2(const struct SidereonSp3 *sp3,
+                                                                const struct SidereonSppInputsV2 *inputs,
+                                                                const struct SidereonSppDopplerObservation *doppler_observations,
+                                                                size_t doppler_count,
+                                                                const struct SidereonDopplerVelocityOptionsV1 *options,
+                                                                struct SidereonSppDopplerSolution **out_solution);
+
+/**
+ * Solve SPP with raw code for satellite placement and the observations in
+ * inputs for fitting. The first supplied raw code per satellite is used.
+ * The reference placement solver uses its built-in solve policy.
+ */
+enum SidereonStatus sidereon_solve_spp_with_placement_pseudoranges(const struct SidereonEphemerisSourceRef *source,
+                                                                   const struct SidereonSppInputsV3 *inputs,
+                                                                   const struct SidereonSppPlacementOptionsV1 *placement,
+                                                                   struct SidereonSppSolution **out);
 
 /**
  * Solve a static multi-epoch pseudorange position from broadcast ephemeris.
@@ -67371,6 +69252,42 @@ enum SidereonStatus sidereon_tai_to_utc_jd(double part1, double part2, double *o
 enum SidereonStatus sidereon_tai_utc_offset_s(double jd_utc, double *out);
 
 /**
+ * Copy a JSON array of satellite failures ordered by original input index.
+ */
+enum SidereonStatus sidereon_tca_catalog_report_errors_json(const struct SidereonTcaCatalogScreeningReport *report,
+                                                            uint8_t *out,
+                                                            size_t len,
+                                                            size_t *out_written,
+                                                            size_t *out_required);
+
+void sidereon_tca_catalog_report_free(struct SidereonTcaCatalogScreeningReport *report);
+
+/**
+ * Copy one hit's primary (0) or secondary (1) name as UTF-8 bytes.
+ */
+enum SidereonStatus sidereon_tca_catalog_report_hit_name(const struct SidereonTcaCatalogScreeningReport *report,
+                                                         size_t hit_index,
+                                                         uint8_t secondary,
+                                                         uint8_t *out,
+                                                         size_t len,
+                                                         size_t *out_written,
+                                                         size_t *out_required);
+
+/**
+ * Copy hits in input pair and TCA order, using the variable-length output contract.
+ */
+enum SidereonStatus sidereon_tca_catalog_report_hits(const struct SidereonTcaCatalogScreeningReport *report,
+                                                     struct SidereonTcaCatalogHit *out,
+                                                     size_t len,
+                                                     size_t *out_written,
+                                                     size_t *out_required);
+
+enum SidereonStatus sidereon_tca_catalog_report_stage_counts(const struct SidereonTcaCatalogScreeningReport *report,
+                                                             struct SidereonTcaCatalogStageCounts *out);
+
+struct SidereonTcaCatalogScreeningOptionsV1 sidereon_tca_catalog_screening_options_v1_default(void);
+
+/**
  * Compute Pc for an already-refined TCA candidate. Delegates to
  * sidereon_core::astro::tca::tca_collision_probability.
  *
@@ -68559,6 +70476,23 @@ enum SidereonStatus sidereon_terrain_geoid_model_label(uint32_t model,
                                                        size_t *out_required);
 
 /**
+ * Compute a mask from a DTED terrain directory. NULL options use defaults.
+ * The terrain handle requires exclusive access during this call.
+ */
+enum SidereonStatus sidereon_terrain_horizon_from_dted(struct SidereonDtedTerrain *terrain,
+                                                       struct SidereonHorizonStation station,
+                                                       const struct SidereonHorizonMaskOptionsV1 *options,
+                                                       struct SidereonHorizonMask **out);
+
+/**
+ * Compute a mask from a memory-mapped terrain store. NULL options use defaults.
+ */
+enum SidereonStatus sidereon_terrain_horizon_from_mmap(const struct SidereonMmapTerrain *terrain,
+                                                       struct SidereonHorizonStation station,
+                                                       const struct SidereonHorizonMaskOptionsV1 *options,
+                                                       struct SidereonHorizonMask **out);
+
+/**
  * Return an FNV-1a checksum for terrain store bytes.
  *
  * Safety: bytes must point to len readable bytes; out_checksum64 must point to
@@ -68616,6 +70550,18 @@ enum SidereonStatus sidereon_timescale_offset_at_s(uint32_t from,
  * Safety: out_offset_s must point to a double.
  */
 enum SidereonStatus sidereon_timescale_offset_s(uint32_t from, uint32_t to, double *out_offset_s);
+
+/**
+ * Calculate split time scales using the supplied Earth orientation table and
+ * optional leap-second file. NULL leap file uses embedded leap seconds.
+ * The resulting SidereonTimeScales can be passed to the frame functions.
+ */
+enum SidereonStatus sidereon_timescales_from_scale_with_eop(uint32_t scale,
+                                                            struct SidereonClockCivilEpoch civil,
+                                                            const struct SidereonEopFile *file,
+                                                            const struct SidereonEopFile *leap_file,
+                                                            const struct SidereonEopConversionOptionsV1 *options,
+                                                            struct SidereonTimeScales *out);
 
 /**
  * Resolve the split-Julian-date time scales for a UTC calendar instant.
@@ -69602,6 +71548,8 @@ enum SidereonStatus sidereon_trls_solution_x(const struct SidereonTrlsSolution *
                                              size_t len,
                                              size_t *out_written,
                                              size_t *out_required);
+
+struct SidereonTrlsSolveOptionsV1 sidereon_trls_solve_options_v1_default(void);
 
 /**
  * Hydrostatic and wet troposphere mapping factors at an elevation. Delegates to

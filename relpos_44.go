@@ -3,7 +3,7 @@ package sidereon
 import "sidereon.dev/go/v4/internal/native"
 
 // RTKLIBMaxSat is the largest one-based satellite number.
-const RTKLIBMaxSat = 204
+const RTKLIBMaxSat = 221
 
 // RTKLIBSatelliteNumber maps a system and PRN to the RTKLIB index.
 // QZSS PRNs start at 193 and SBAS PRNs at 120.

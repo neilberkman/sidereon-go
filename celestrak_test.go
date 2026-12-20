@@ -25,7 +25,7 @@ func TestCelestrakCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantHosts := []string{"www.aiub.unibe.ch", "download.aiub.unibe.ch", "zhw-b.s3.cloud.switch.ch", "navigation-office.esa.int", "isdc-data.gfz.de", "igs.bkg.bund.de", "igs.gnsswhu.cn", "s3.amazonaws.com", "celestrak.org", "cddis.nasa.gov", "urs.earthdata.nasa.gov", "www.navcen.uscg.gov"}
+	wantHosts := []string{"www.aiub.unibe.ch", "download.aiub.unibe.ch", "zhw-b.s3.cloud.switch.ch", "navigation-office.esa.int", "isdc-data.gfz.de", "igs.bkg.bund.de", "igs.gnsswhu.cn", "s3.amazonaws.com", "celestrak.org", "cddis.nasa.gov", "urs.earthdata.nasa.gov", "www.navcen.uscg.gov", "datacenter.iers.org", "hpiers.obspm.fr", "maia.usno.navy.mil", "data.iana.org"}
 	if !reflect.DeepEqual(hosts, wantHosts) {
 		t.Fatalf("allowed hosts: %v", hosts)
 	}
