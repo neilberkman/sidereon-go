@@ -9,12 +9,15 @@ C release and native archive rebuild).
 
 ## C interface inventory
 
-The C header contains 3,456 unique function declarations. The
-`audit/ABI_IMPLEMENTATION_MAP.md` accounts for 3,413 direct
+The C header contains 3,524 unique function declarations (at `sidereon-c`
+`357de29d18a8d0a34bbde605448ff5bf13ca32b7`). The
+`audit/ABI_IMPLEMENTATION_MAP.md` accounts for 3,481 direct
 calls, 43 composed operations, and no intentional exclusions.
 
-The 125 declarations added for the engine at
-`f0fe72d92fd0541c867093e6a074befef2382126` are all direct calls:
+The 193 declarations added for the engine at
+`f0fe72d92fd0541c867093e6a074befef2382126` (125 for body-fixed frames and
+modern navigation, plus 68 versioned request-option declarations at
+`357de29d18a8d0a34bbde605448ff5bf13ca32b7`) are all direct calls:
 
 - Non-Earth body-fixed frames (`sidereon_body_fixed_frame_*`,
   `sidereon_body_fixed_*_km_new`, `sidereon_body_inertial_*_km_new`),
@@ -32,6 +35,32 @@ The 125 declarations added for the engine at
   (`sidereon_broadcast_ephemeris_*modern*`), and the checked legacy BeiDou
   delay (`sidereon_broadcast_group_delays_try_beidou_code_delay_m`) bind
   `modern_nav.go`.
+- Single-query IONEX receiver height (`sidereon_ionex_slant_delay*_v2`),
+  V2 emission-media options (`sidereon_emission_media_options_v2_init`,
+  `sidereon_*_emission_media_batch_v2`), ZWD/VMF1 troposphere zenith, slant,
+  and split-JD mapping (`sidereon_tropo_zwd_*`, `sidereon_tropo_zenith_*`,
+  `sidereon_tropo_mapping_factors*_with_options`), V3 SPP/DGNSS/Doppler/static
+  solves (`sidereon_solve_spp_batch_*_v3`, `sidereon_solve_spp_v3_at_exact_epoch`,
+  `sidereon_solve_*_with_doppler_v3`, `sidereon_dgnss_position_solve_v3`,
+  `sidereon_static_position_epoch_v3_init`, `sidereon_solve_static_position_*_v3`),
+  V3 RINEX/RTCM signal-policy and satellite-filter assembly and solves
+  (`sidereon_rinex_spp_options_v3_init`, `sidereon_*_from_rinex_obs*_v3`,
+  `sidereon_spp_inputs_from_rtcm_msm_v2`), V2 TCA independent default
+  covariances and RTN process noise (`sidereon_tca_pc_options_v2_init`,
+  `sidereon_tca_collision_probability_v2`, `sidereon_tca_find_conjunctions_v2`,
+  `sidereon_tca_screen_conjunctions_from_tle_catalog_v2`,
+  `sidereon_tca_propagated_covariance_pc_options_v2_init`,
+  `sidereon_tca_find_conjunctions_with_propagated_covariance_from_tles_v2`),
+  V3 orbit-fit geometry thresholds (`sidereon_orbit_fit_options_v3_*`,
+  `sidereon_fit_*_v3`), and space-weather table policies across sampling, drag,
+  decay, and orbit parameter fitting (`sidereon_space_weather_table_with_policy`,
+  `sidereon_space_weather_table_policy`,
+  `sidereon_sourced_drag_force_new_with_policy`,
+  `sidereon_estimate_decay_with_space_weather_table_and_policy`,
+  `sidereon_estimate_decay_with_source_policy_and_context`) bind
+  `ionex_height.go`, `observables.go`, `tropo_options.go`, `spp_v3_solves.go`,
+  `rinex_spp_v3.go`, `tca_v2.go`, `conjunction.go`, `orbit_fit.go`, and
+  `space_weather_policy.go`.
 
 The new SPK segment types need no new declaration: `LoadSPK`, `SPK.State`, and
 `SPK.StateInFrame` read them. The error families `body_frame`, `pck`,

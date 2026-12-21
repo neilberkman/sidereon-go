@@ -289,12 +289,65 @@ All notable changes to this module are documented here.
   `StatusInvalidArgument`.
 - Add `EmissionMediaOptions.IONEX`, `IONEXPolicyEnabled`, and `IONEXPolicy`,
   which apply an IONEX slant delay, with or without a slant policy, to
-  `(*SP3).EmissionMediaBatch` and `(*BroadcastEphemeris).EmissionMediaBatch`.
+  `(*SP3).EmissionMediaBatch` and `(*BroadcastEphemeris).EmissionMediaBatch`,
+  plus V2 model fields (`TropoMappingModel`, `TropoVMF1Ah`, `TropoVMF1Aw`,
+  `IonosphereKind`, `KlobucharAlpha`, `KlobucharBeta`, `GalileoNeQuickAI0`,
+  `GalileoNeQuickAI1`, `GalileoNeQuickAI2`) supporting VMF1 troposphere
+  mapping, broadcast Klobuchar, Galileo NeQuick-G, and IONEX policies.
+- Add single-query receiver-height IONEX slant delay methods
+  (`(*IONEX).SlantDelayAtHeight`, `(*IONEX).SlantDelayWithPolicyAtHeight`,
+  `(*IONEX).SlantDelayWithSlantPolicyAtHeight`,
+  `(*IONEX).SlantDelayAtInstantAtHeight`, and
+  `(*IONEX).SlantDelayAtInstantWithPolicyAtHeight`).
+- Add altitude-scaled zenith wet delay and split-Julian-date VMF1 troposphere
+  calls (`TropoZenithModel`, `TropoZenithSaastamoinen`,
+  `TropoZenithZWDAltitudeScaled`, `ZWDProfile`, `TropoZenithOptions`,
+  `ZWDSlantOptions`, `DefaultZWDProfile`, `DefaultTropoZenithOptions`,
+  `DefaultZWDSlantOptions`, `TropoZenithDelayWithOptions`,
+  `ZWDZenithWetDelay`, `TropoZWDDelayXYZ`, `TropoMappingFactorsWithOptions`,
+  and `TropoMappingFactorsCheckedWithOptions`).
+- Add V3 SPP, DGNSS, Doppler-velocity, and static-position solves carrying
+  complete `SPPInputsV3` options (`SolveSPPBatchSerialV3`,
+  `SolveSPPBatchParallelV3`, `SolveSPPV3AtExactEpoch`,
+  `SolveSPPWithDopplerVelocityV3`, `SolveBroadcastWithDopplerVelocityV3`,
+  `SolveDGNSSPositionV3`, `StaticPositionEpochV3`,
+  `StaticPositionEpochV3Init`, `SolveStaticPositionSP3V3`, and
+  `SolveStaticPositionBroadcastV3`).
+- Add V3 RINEX and V2 RTCM MSM SPP assembly and solve functions with
+  per-constellation signal-priority overrides and satellite allow-lists
+  (`SignalPolicyEntry`, `RINEXSPPOptionsV3`, `RINEXSPPOptionsV3Init`,
+  `SPPInputsFromRINEXObsV3`, `SolveSPPFromRINEXObsV3`,
+  `SPPInputsFromRINEXObsWithSourceV3`, `SolveSPPFromRINEXObsWithSourceV3`,
+  and `SPPInputsFromRTCMMSMV2`).
+- Add V2 TCA collision-probability options with independent per-side default
+  covariances and RTN acceleration process noise for covariance transport
+  (`TCAPCOptionsV2`, `DefaultTCAPCOptionsV2`, `TCACollisionProbabilityV2`,
+  `FindTCAConjunctionsV2`, `ScreenTCAConjunctionsFromTLECatalogV2`,
+  `DefaultTCAPropagatedCovariancePCOptionsV2`, and
+  `TCAPropagatedCovariancePCOptions.ProcessNoise`).
+- Add `OrbitFitOptionsV2.GeometryThresholds`, `OrbitFitOptionsV3Defaults`,
+  and `OrbitFitOptionsV3TrustRegion` routing all V2 precise-orbit fit calls
+  through the V3 geometry-threshold entry points when `GeometryThresholds` is
+  non-nil.
+- Add the remaining `FusionFilterConfig` fields (`IMUModel`, `IMUToBodyDCM`,
+  `Mechanization`, `LooseLeverArmBodyM`, `LooseFixStatusWeighting`,
+  `LoosePredictionAdaptation`, `LooseStationaryUpdates`, `LooseNonHolonomic`,
+  `TightLeverArmBodyM`, and `UKFTransform` with supporting types
+  `FusionConingCorrection`, `FusionConingCorrectionOff`, `FusionIMUModel`,
+  `FusionMechanizationConfig`, `FusionFixStatusWeighting`,
+  `FusionYangPredictionAdaptiveFactor`, `FusionStationaryDetectorConfig`,
+  `FusionStationaryUpdateConfig`, `FusionNonHolonomicConstraintConfig`, and
+  `FusionUKFTransform`) and `SP3MergeOptions.VerifyContinuity`.
+- Add policy-attached space-weather table handles and explicit policy routes
+  for drag, decay, and orbit parameter fitting (`(*SpaceWeatherTable).WithPolicy`,
+  `(*SpaceWeatherTable).Policy`, `NewSourcedDragForceWithPolicy`,
+  `EstimateDecayWithSpaceWeatherTableAndPolicy`, and
+  `EstimateDecayWithSourcePolicyAndContext`).
 
 ### Changed
 
 - The engine is `sidereon-core` `f0fe72d92fd0541c867093e6a074befef2382126`
-  and the C interface `sidereon-c` `a2a705b44b1d989ebe44d5ae0a1121d5884de211`.
+  and the C interface `sidereon-c` `357de29d18a8d0a34bbde605448ff5bf13ca32b7`.
   These engine changes reach calls that existed in 4.6.0:
   - `LoadSPK`, `(*SPK).State`, `(*SPK).StateInFrame`, and the calls that read
     an `SPK` (`ObserveBody`, `ObserveSPKBody`, `AlmanacSeasons`,
@@ -445,8 +498,22 @@ All notable changes to this module are documented here.
   finite phase changes; `ClosedFormInitialGuess`, `LocateSource`, and
   `LocateSourceWith` scale non-normal ToA/TDOA residual sums and opposite-sign
   extreme travel times to avoid overflow or SSE underflow.
+- `SPPInputsV2Init` and `SPPInputsV3Init` initialize `DayOfYear` to `1.0` and
+  surface meteorology to `1013.25` hPa, `288.15` K, and `0.5` relative
+  humidity, matching the engine defaults rather than zero.
+- `SolveSPPWithPlacementPseudoranges` refuses duplicate satellite entries with
+  `StatusInvalidArgument` instead of keeping the first row.
 
 ### Fixed
+
+- Modern RINEX 4 record accessors and writers (`IsUsable`, `ToRINEX`,
+  `EncodeRINEXNavV4Modern`, `DeltaAM`, `Issue`, `ValidityLimitS`,
+  `TransmissionTimeSOW`, `BeiDouCodeDelayS`, `BeiDouIonosphereFreeDelayS`,
+  `NavICL1CodeDelayS`, and `NavICL5CodeDelayS`) accept parsed records with
+  non-positive `SqrtA` or out-of-range eccentricity and report
+  `not_representable` for out-of-range D19.12 fields, while `Validate`,
+  `Evaluate`, `BroadcastEphemerisFromModernRecords`, and
+  `ExtendModernRecords` retain full orbital-element validation.
 
 - `SolveFDE`, `SolveFDEBroadcast`, `SolveRobustFDE`, and
   `SolveRobustFDEBroadcast` pass `SPPConfig.KlobucharAlpha`, `KlobucharBeta`,
