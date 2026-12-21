@@ -60,3 +60,7 @@ func (*DgnssSolution) DroppedSatellites() ([]string, error) {
 func (*DgnssSolution) Solution() (SPPSolution, error) {
 	return SPPSolution{}, unavailable()
 }
+
+func SolveDgnssPositionV2(*SP3, [3]float64, []DgnssCodeObservation, []DgnssCodeObservation, SppInputsV2) (*DgnssSolution, error) {
+	return nil, unavailable()
+}

@@ -18,6 +18,7 @@ def main():
     selection.add_argument("--precise-positioning", action="store_true")
     selection.add_argument("--body-frames", action="store_true")
     selection.add_argument("--modern-nav", action="store_true")
+    selection.add_argument("--dgnss", action="store_true")
     selection.add_argument("--spk-segments", action="store_true")
     options = parser.parse_args()
     manifest = Path(__file__).with_name("Cargo.toml")
@@ -31,7 +32,8 @@ def main():
     args = [flag for flag, chosen in (("--reference-models", options.reference_models),
                                       ("--precise-positioning", options.precise_positioning),
                                       ("--body-frames", options.body_frames),
-                                      ("--modern-nav", options.modern_nav)) if chosen]
+                                      ("--modern-nav", options.modern_nav),
+                                      ("--dgnss", options.dgnss)) if chosen]
     if options.spk_segments:
         spk = Path(__file__).resolve().parents[2] / "testdata" / "spk"
         with tempfile.TemporaryDirectory() as directory:

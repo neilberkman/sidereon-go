@@ -1,6 +1,7 @@
 mod attitude;
 mod body_frames;
 mod contracts;
+mod dgnss;
 mod modern_nav;
 mod precise_positioning;
 mod reference_models;
@@ -66,6 +67,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     match std::env::args().nth(1).as_deref() {
         Some("--body-frames") => {
             println!("{}", serde_json::to_string_pretty(&body_frames::section(&fixtures_root))?);
+            return Ok(());
+        }
+        Some("--dgnss") => {
+            println!("{}", serde_json::to_string_pretty(&dgnss::section())?);
             return Ok(());
         }
         Some("--modern-nav") => {
