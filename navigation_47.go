@@ -222,7 +222,7 @@ type SPPPlacementPseudorange struct {
 
 // SPPPlacementOptions supplies separate raw placement pseudoranges and BeiDou bias-correction state.
 type SPPPlacementOptions struct {
-	// Pseudoranges supplies raw placement pseudoranges; the first entry per satellite is used.
+	// Pseudoranges supplies raw placement pseudoranges; duplicate satellite entries are refused.
 	Pseudoranges []SPPPlacementPseudorange
 	// BeiDouIFBiasCorrected indicates that fitted BeiDou ionosphere-free codes already include broadcast group-delay corrections.
 	BeiDouIFBiasCorrected bool

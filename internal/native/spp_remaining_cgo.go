@@ -1298,13 +1298,11 @@ func RINEXSPPOptionsInit() (NativeRinexSPPOptions, error) {
 	return out, nil
 }
 func SPPInputsV2Init() (SppInputsV2, error) {
-	alloc := new(cRtkAlloc)
-	defer alloc.close()
-	c, err := makeDgnssBaseInputs(SPPConfig{}, alloc)
-	if err != nil {
+	var c C.SidereonSppInputsV2
+	if err := statusCall(func() C.enum_SidereonStatus { return C.sidereon_spp_inputs_v2_init(&c) }); err != nil {
 		return SppInputsV2{}, err
 	}
-	return sppInputsV2FromC(*c)
+	return sppInputsV2FromC(c)
 }
 
 func SolveSPPV2(sp3 *SP3, input SppInputsV2) (*SppSolutionHandle, error) {
