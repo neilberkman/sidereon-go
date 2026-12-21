@@ -93,12 +93,12 @@ func TestNavigationRemainingSmoke(t *testing.T) {
 
 	ray := NequickGRay{Month: 1, UTCHours: 12, StationLonDeg: 0, StationLatDeg: 45, StationHeightM: 100, SatelliteLonDeg: 10, SatelliteLatDeg: 20, SatelliteHeightM: 20200000}
 	stec, err := NequickGStecTecu(1, 0, 0, ray)
-	if err != nil || math.Abs(stec-1.801691477554427) > 1e-14 {
-		t.Fatalf("NeQuick TEC = %v, %v", stec, err)
+	if err != nil || math.Float64bits(stec) != 0x3ffcd3ba71594079 {
+		t.Fatalf("NeQuick TEC = %.17g (0x%016x), %v, want 0x3ffcd3ba71594079", stec, math.Float64bits(stec), err)
 	}
 	delay, err := NequickGDelayM(1, 0, 0, ray, 1575420000)
-	if err != nil || math.Abs(delay-0.29254505487201443) > 1e-14 {
-		t.Fatalf("NeQuick delay = %v, %v", delay, err)
+	if err != nil || math.Float64bits(delay) != 0x3fd2b90ee4d2099d {
+		t.Fatalf("NeQuick delay = %.17g (0x%016x), %v, want 0x3fd2b90ee4d2099d", delay, math.Float64bits(delay), err)
 	}
 	galileoDelay, err := GalileoNequickGNative(1, 0, 0, 45, 0, 30, 43200, 100, 1575420000)
 	if err != nil || math.Abs(galileoDelay-0.71417989604392706) > 1e-14 {
