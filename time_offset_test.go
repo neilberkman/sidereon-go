@@ -1049,3 +1049,134 @@ func TestTimeZoneOffsetsMatchUTC(t *testing.T) {
 		}
 	})
 }
+
+// TestNumericEpochFunctionsIgnoreLocalZone extends the table above to the body
+// frame, binary PCK, lunar frame, and modern navigation calls. Each takes its
+// time as TDB seconds past J2000 or GPST seconds past J2000 (a float64, never a
+// time.Time), so no zone can be read from it, and each returns the same bits
+// whatever the process's local zone is.
+func TestNumericEpochFunctionsIgnoreLocalZone(t *testing.T) {
+	float64Type := reflect.TypeOf(float64(0))
+	pck, err := ParseBinaryPCK(readBodyFrameKernel(t, "moon_pa_de440_excerpt.bpc"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pck.Close()
+	pool, err := NewBinaryPCKKernels()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if err := pool.Push(pck); err != nil {
+		t.Fatal(err)
+	}
+	store, err := ParseBroadcastEphemeris(readModernNav(t, "beidou.rnx"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err := store.SetNavMessagePreference(NavMessagePreferModern); err != nil {
+		t.Fatal(err)
+	}
+	orientationBits := func(o *BodyOrientation, err error) []uint64 {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer o.Close()
+		info, err := o.Info()
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := []uint64{math.Float64bits(info.ETTDBS)}
+		for _, v := range flat3(info.RotationICRFToFixed) {
+			out = append(out, math.Float64bits(v))
+		}
+		return out
+	}
+	transformBits := func(v PCKTransform, err error) []uint64 {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := []uint64{math.Float64bits(v.ETTDBS)}
+		for _, x := range flat3(v.RotationRate) {
+			out = append(out, math.Float64bits(x))
+		}
+		return out
+	}
+	recordBits := func(r ModernBroadcastRecord, present bool, err error) []uint64 {
+		t.Helper()
+		if err != nil || !present {
+			t.Fatalf("selection = %v, %v", present, err)
+		}
+		return []uint64{math.Float64bits(r.Toe.TOWSeconds), uint64(r.Message)}
+	}
+	cases := []struct {
+		name      string
+		fn        any
+		timeParam int
+		eval      func() []uint64
+	}{
+		{"IAUOrientation", IAUOrientation, 1, func() []uint64 { return orientationBits(IAUOrientation(IAUBodyMars, bodyFrameET)) }},
+		{"IAUOrientationByNAIFID", IAUOrientationByNAIFID, 1, func() []uint64 { return orientationBits(IAUOrientationByNAIFID(301, bodyFrameET)) }},
+		{"IAUOrientationAnglesAt", IAUOrientationAnglesAt, 1, func() []uint64 {
+			v, err := IAUOrientationAnglesAt(IAUBodyJupiter, bodyFrameET)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return []uint64{math.Float64bits(v.PrimeMeridianRad), math.Float64bits(v.PoleRARad)}
+		}},
+		{"BinaryPCK.RawTransform", (*BinaryPCK).RawTransform, 2, func() []uint64 { return transformBits(pck.RawTransform(31008, bodyFrameET)) }},
+		{"BinaryPCK.TransformFromInertialFrame", (*BinaryPCK).TransformFromInertialFrame, 3, func() []uint64 {
+			return transformBits(pck.TransformFromInertialFrame(31008, 17, bodyFrameET))
+		}},
+		{"BinaryPCK.Orientation", (*BinaryPCK).Orientation, 3, func() []uint64 { return orientationBits(pck.Orientation(31008, 301, bodyFrameET)) }},
+		{"BinaryPCKKernels.RawTransform", (*BinaryPCKKernels).RawTransform, 2, func() []uint64 { return transformBits(pool.RawTransform(31008, bodyFrameET)) }},
+		{"BinaryPCKKernels.TransformFromInertialFrame", (*BinaryPCKKernels).TransformFromInertialFrame, 3, func() []uint64 {
+			return transformBits(pool.TransformFromInertialFrame(31008, 1, bodyFrameET))
+		}},
+		{"BinaryPCKKernels.Orientation", (*BinaryPCKKernels).Orientation, 3, func() []uint64 { return orientationBits(pool.Orientation(31008, 301, bodyFrameET)) }},
+		{"MoonPAOrientationFromPCK", MoonPAOrientationFromPCK, 2, func() []uint64 {
+			return orientationBits(MoonPAOrientationFromPCK(pck, MoonFrameSeriesDE440, bodyFrameET))
+		}},
+		{"MoonMEOrientationFromPCK", MoonMEOrientationFromPCK, 2, func() []uint64 {
+			return orientationBits(MoonMEOrientationFromPCK(pck, MoonFrameSeriesDE440, bodyFrameET))
+		}},
+		{"MoonPAOrientationFromKernels", MoonPAOrientationFromKernels, 2, func() []uint64 {
+			return orientationBits(MoonPAOrientationFromKernels(pool, MoonFrameSeriesDE440, bodyFrameET))
+		}},
+		{"MoonMEOrientationFromKernels", MoonMEOrientationFromKernels, 2, func() []uint64 {
+			return orientationBits(MoonMEOrientationFromKernels(pool, MoonFrameSeriesDE440, bodyFrameET))
+		}},
+		{"BroadcastEphemeris.SelectModernRecordAt", (*BroadcastEphemeris).SelectModernRecordAt, 2, func() []uint64 {
+			return recordBits(store.SelectModernRecordAt("C19", stationTRxJ2000S+1800.0))
+		}},
+		{"BroadcastEphemeris.SelectModernByIssueAt", (*BroadcastEphemeris).SelectModernByIssueAt, 4, func() []uint64 {
+			records, err := store.ModernRecords()
+			if err != nil {
+				t.Fatal(err)
+			}
+			issue, _, err := records[0].Issue()
+			if err != nil {
+				t.Fatal(err)
+			}
+			return recordBits(store.SelectModernByIssueAt(records[0].SatelliteID, records[0].Message, issue, stationTRxJ2000S+1800.0))
+		}},
+	}
+	original := time.Local
+	defer func() { time.Local = original }()
+	for _, tc := range cases {
+		if got := reflect.TypeOf(tc.fn).In(tc.timeParam); got != float64Type {
+			t.Fatalf("%s time parameter is %v, want float64 seconds", tc.name, got)
+		}
+		time.Local = time.UTC
+		want := tc.eval()
+		for _, zone := range []*time.Location{time.FixedZone("UTC-8", -8*3600), time.FixedZone("UTC+5:30", 5*3600+1800)} {
+			time.Local = zone
+			if got := tc.eval(); !reflect.DeepEqual(got, want) {
+				t.Fatalf("%s under %s = %x, want %x", tc.name, zone, got, want)
+			}
+		}
+	}
+}
