@@ -49,7 +49,7 @@
   ],
   "cases": [
     {
-      "name": "klobuchar_met",
+      "name": "single_frequency",
       "position": [
         "41511b0b7d90280b",
         "4120cd63215f00a2",
@@ -74,7 +74,7 @@
       "baseline": "4011b4e90b122ffc"
     },
     {
-      "name": "klobuchar_met_robust",
+      "name": "single_frequency_robust",
       "position": [
         "41511b0ba5842ade",
         "4120cd64454a11cd",
@@ -97,6 +97,185 @@
         "bfeec2e438000000"
       ],
       "baseline": "401477b693102673"
+    },
+    {
+      "name": "ionosphere_free",
+      "position": [
+        "41511b0b55ec983c",
+        "4120cd62c170e67d",
+        "41511e6460b3381e"
+      ],
+      "clock": "3e4253bf468cb584",
+      "residuals": [
+        "3fff03e96b000000",
+        "bffdb4e77a000000",
+        "3ff286b5cc000000",
+        "4000d18db0800000",
+        "c00132e9cb000000",
+        "3f84556180000000",
+        "4008216d87000000",
+        "c00eace8f7000000"
+      ],
+      "baseline_vector": [
+        "400e3efd7ae00000",
+        "bfe46c2878800000",
+        "bfbabb348c000000"
+      ],
+      "baseline": "400eaf7157eb72d1"
+    }
+  ],
+  "spp": [
+    {
+      "name": "single_frequency",
+      "position": [
+        "41511b09955b6b49",
+        "4120cd607f2a5f02",
+        "41511e632287330c"
+      ],
+      "clock": "3f1a3a4dccd177f9",
+      "residuals": [
+        "bfe74f2d14000000",
+        "c01a543928400000",
+        "3feaef393c000000",
+        "400573cfa0000000",
+        "3ff6cff840000000",
+        "c00fa1a5ff000000",
+        "4012441224000000",
+        "3f9f758240000000"
+      ]
+    },
+    {
+      "name": "ionosphere_free",
+      "position": [
+        "41511b097eba15cc",
+        "4120cd6037670915",
+        "41511e62beaab2f1"
+      ],
+      "clock": "3f1a3a10a85b8f0a",
+      "residuals": [
+        "bfcf7a85d8000000",
+        "c016d21163400000",
+        "3fe421be9c000000",
+        "400327ddcf800000",
+        "3ff91535f9000000",
+        "c011565708c00000",
+        "4013f358a3c00000",
+        "bfc2c4aca0000000"
+      ]
+    }
+  ],
+  "fde": [
+    {
+      "name": "single_frequency",
+      "position": [
+        "41511b09955b6b51",
+        "4120cd607f2a5f1f",
+        "41511e6322873318"
+      ],
+      "clock": "3f1a3a4dccd18cda",
+      "residuals": [
+        "bfe74f2d20000000",
+        "c01a543929800000",
+        "3feaef3936000000",
+        "400573cf9e000000",
+        "3ff6cff83d000000",
+        "c00fa1a600800000",
+        "4012441223000000",
+        "3f9f758180000000"
+      ],
+      "excluded": []
+    },
+    {
+      "name": "ionosphere_free",
+      "position": [
+        "41511b097eba15e6",
+        "4120cd6037670935",
+        "41511e62beaab306"
+      ],
+      "clock": "3f1a3a10a85bb1a5",
+      "residuals": [
+        "bfcf7a8610000000",
+        "c016d21164400000",
+        "3fe421be9a000000",
+        "400327ddcd800000",
+        "3ff91535f7000000",
+        "c011565709000000",
+        "4013f358a3400000",
+        "bfc2c4acb8000000"
+      ],
+      "excluded": []
+    }
+  ],
+  "broadcast": [
+    {
+      "name": "single_frequency",
+      "position": [
+        "414b544bf22a6934",
+        "412040db9e50714a",
+        "4153f61cc7d31913"
+      ],
+      "clock": "3f3f849d3b0d3029",
+      "residuals": [
+        "3f9b479dc0000000",
+        "bf9db0ca00000000",
+        "bfde77e0c8000000",
+        "bfcbc5c568000000",
+        "bfab4bf380000000",
+        "bfca9daac8000000",
+        "bfe166b300000000",
+        "3ffbad8378000000",
+        "bfd2d7a27c000000",
+        "3fc06a2093ca6256",
+        "3fd3fc8865e5312b",
+        "3fe049575cf29896",
+        "3fd3f958f9e5312b",
+        "3fc2f2a1fbca6256",
+        "bffb6326a886b3b5",
+        "3fd579d9ede5312b",
+        "bfd9c04d67f85798",
+        "3fda8ad4d007a868",
+        "3fc1a75f600f50d0",
+        "3f7a936e01ea1a00",
+        "bfc8302407f0af30",
+        "bfc1674acff0af30",
+        "bfd394fa23f85798",
+        "3fd62f4ffc07a868"
+      ]
+    },
+    {
+      "name": "ionosphere_free",
+      "position": [
+        "414b544a80ddaf44",
+        "412040da8559f661",
+        "4153f61ee2479767"
+      ],
+      "clock": "3f3f84af93615ef3",
+      "residuals": [
+        "c0026787bf000000",
+        "3feeeab756000000",
+        "bffefe8955000000",
+        "bfde4f6efc000000",
+        "bff431b02a000000",
+        "400b60307d000000",
+        "4016fd7f29000000",
+        "c01c339d0e800000",
+        "400c59d698000000",
+        "3fcbf941e36a44e0",
+        "bff27fe40292b764",
+        "3faeb3b20da91380",
+        "c012066864a4add9",
+        "3fed8f24bada9138",
+        "40157fe261db5227",
+        "bfdc37b14a4add90",
+        "c0022e9d48bca5d4",
+        "3fb22e8d486b4570",
+        "40085603be435a2c",
+        "3fd3b775e61ad15c",
+        "c02182bfd64f2975",
+        "c01ea455255e52ea",
+        "400e94ca0ac35a2c",
+        "4025f8930f50d68b"
+      ]
     }
   ]
 }

@@ -1,12 +1,18 @@
-//! Engine results for DGNSS position solves whose inputs carry Klobuchar
-//! coefficients, surface meteorology, and a robust loss.
+//! Engine results for DGNSS position solves by pseudorange code and robust
+//! loss, for single-point and FDE solves of the same observations by
+//! pseudorange code with the ionosphere and troposphere corrections on, and for
+//! a broadcast solve of the first ESBC observation epoch by pseudorange code.
 
 use serde_json::{json, Value};
 use sidereon_core::dgnss::{solve_position, CodeObservation};
-use sidereon_core::ephemeris::Sp3;
+use sidereon_core::ephemeris::{BroadcastEphemeris, Sp3};
 use sidereon_core::positioning::{
-    Corrections, KlobucharCoeffs, Observation, RobustConfig, SolveInputs, SurfaceMet,
+    solve_broadcast, solve_with_policy, spp_inputs_from_rinex_obs, Corrections,
+    KlobucharCoeffs, Observation, PseudorangeCode, QzssClock, ReceiverSolution,
+    RinexSppOptions, RobustConfig, SolveInputs, SolvePolicy, SurfaceMet, TroposphereModel,
 };
+use sidereon_core::rinex::observations::RinexObs;
+use sidereon_core::quality::{fde_spp, FdeSppOptions};
 use sidereon_core::GnssSatelliteId;
 use std::str::FromStr;
 
@@ -25,9 +31,17 @@ fn b(value: f64) -> String {
     format!("{:016x}", value.to_bits())
 }
 
-fn inputs(rover: &[CodeObservation], robust: Option<RobustConfig>) -> SolveInputs {
+/// Solve inputs over `observations`. With `atmosphere`, the ionosphere and
+/// troposphere corrections are on with the Klobuchar coefficients above and a
+/// non-standard surface meteorology; without it they are the defaults.
+fn inputs(
+    observations: &[CodeObservation],
+    atmosphere: bool,
+    robust: Option<RobustConfig>,
+    code: PseudorangeCode,
+) -> SolveInputs {
     let mut inputs = SolveInputs::default();
-    inputs.observations = rover
+    inputs.observations = observations
         .iter()
         .map(|o| Observation { satellite_id: GnssSatelliteId::from_str(&o.satellite_id).unwrap(), pseudorange_m: o.pseudorange_m })
         .collect();
@@ -35,11 +49,31 @@ fn inputs(rover: &[CodeObservation], robust: Option<RobustConfig>) -> SolveInput
     inputs.t_rx_second_of_day_s = 43_200.0;
     inputs.day_of_year = 176.5;
     inputs.initial_guess = [4.5e6, 0.5e6, 4.5e6, 0.0];
-    inputs.corrections = Corrections { ionosphere: true, troposphere: true };
-    inputs.klobuchar = KlobucharCoeffs { alpha: KLOBUCHAR_ALPHA, beta: KLOBUCHAR_BETA };
-    inputs.met = SurfaceMet { pressure_hpa: 950.0, temperature_k: 280.0, relative_humidity: 0.3 };
+    if atmosphere {
+        inputs.corrections = Corrections { ionosphere: true, troposphere: true };
+        inputs.klobuchar = KlobucharCoeffs { alpha: KLOBUCHAR_ALPHA, beta: KLOBUCHAR_BETA };
+        inputs.met = SurfaceMet { pressure_hpa: 950.0, temperature_k: 280.0, relative_humidity: 0.3 };
+    }
     inputs.robust = robust;
+    inputs.pseudorange_code = code;
     inputs
+}
+
+fn solution_json(name: &str, solution: &ReceiverSolution) -> Value {
+    let p = solution.position;
+    json!({
+        "name": name,
+        "position": ([p.x_m, p.y_m, p.z_m]).map(b),
+        "clock": b(solution.rx_clock_s),
+        "residuals": solution.residuals_m.iter().map(|r| b(*r)).collect::<Vec<_>>(),
+    })
+}
+
+fn code_name(code: PseudorangeCode) -> &'static str {
+    match code {
+        PseudorangeCode::SingleFrequency => "single_frequency",
+        PseudorangeCode::IonosphereFree => "ionosphere_free",
+    }
 }
 
 pub fn section() -> Value {
@@ -59,19 +93,63 @@ pub fn section() -> Value {
     robust.scale_floor_m = 2.0;
     robust.max_outer = 50;
     robust.outer_tol_m = 1e-3;
+    let single = PseudorangeCode::SingleFrequency;
+    let free = PseudorangeCode::IonosphereFree;
+
+    // The DGNSS driver replaces the atmospheric corrections of its inputs, so
+    // each case is solved with and without them and must agree bit for bit.
     let mut cases = Vec::new();
-    for (name, robust) in [("klobuchar_met", None), ("klobuchar_met_robust", Some(robust))] {
-        let solution = solve_position(&sp3, BASE_POSITION_M, &base, &rover, inputs(&rover, robust), true).unwrap();
-        let p = solution.solution.position;
-        cases.push(json!({
-            "name": name,
-            "position": ([p.x_m, p.y_m, p.z_m]).map(b),
-            "clock": b(solution.solution.rx_clock_s),
-            "residuals": solution.solution.residuals_m.iter().map(|r| b(*r)).collect::<Vec<_>>(),
-            "baseline_vector": solution.baseline_vector_m.map(b),
-            "baseline": b(solution.baseline_m),
-        }));
+    for (name, robust, code) in [
+        ("single_frequency", None, single),
+        ("single_frequency_robust", Some(robust), single),
+        ("ionosphere_free", None, free),
+    ] {
+        let solve = |atmosphere| {
+            solve_position(&sp3, BASE_POSITION_M, &base, &rover, inputs(&rover, atmosphere, robust, code), true).unwrap()
+        };
+        let solution = solve(true);
+        let plain = solve(false);
+        assert_eq!(format!("{solution:?}"), format!("{plain:?}"), "{name}: atmospheric inputs changed the DGNSS solve");
+        let mut value = solution_json(name, &solution.solution);
+        value["baseline_vector"] = json!(solution.baseline_vector_m.map(b));
+        value["baseline"] = json!(b(solution.baseline_m));
+        cases.push(value);
     }
+
+    let mut spp = Vec::new();
+    let mut fde = Vec::new();
+    for code in [single, free] {
+        let solve_inputs = inputs(&rover, true, None, code);
+        let solution = solve_with_policy(&sp3, &solve_inputs, true, SolvePolicy::default()).unwrap();
+        spp.push(solution_json(code_name(code), &solution));
+        let result = fde_spp(&sp3, &solve_inputs, true, &FdeSppOptions::default()).unwrap();
+        let mut value = solution_json(code_name(code), &result.solution);
+        value["excluded"] = json!(result.excluded);
+        fde.push(value);
+    }
+
+    // The first ESBC epoch as RINEX assembly with its defaults gives it, solved
+    // with the fields the legacy broadcast entry point passes: no BeiDou
+    // Klobuchar, Galileo NeQuick-G, augmentation grid, or GLONASS channels, the
+    // GPS QZSS clock and the RTKLIB troposphere.
+    let nav = BroadcastEphemeris::from_nav(include_str!("../../../testdata/nav/ESBC00DNK_R_20201770000_01D_MN.rnx")).unwrap();
+    let obs = RinexObs::parse(include_str!("../../../testdata/obs/ESBC00DNK_R_20201770000_01D_30S_MO_trim.rnx")).unwrap();
+    let assembled = spp_inputs_from_rinex_obs(&obs, &nav, &RinexSppOptions::default_for(&obs).unwrap()).unwrap();
+    let mut broadcast = Vec::new();
+    for code in [single, free] {
+        let mut solve_inputs = assembled[0].inputs.clone();
+        solve_inputs.beidou_klobuchar = None;
+        solve_inputs.galileo_nequick = None;
+        solve_inputs.sbas_iono = None;
+        solve_inputs.glonass_channels.clear();
+        solve_inputs.qzss_clock = QzssClock::Gps;
+        solve_inputs.troposphere_model = TroposphereModel::Rtklib;
+        solve_inputs.robust = None;
+        solve_inputs.pseudorange_code = code;
+        let solution = solve_broadcast(&nav, &solve_inputs, false).unwrap();
+        broadcast.push(solution_json(code_name(code), &solution));
+    }
+
     json!({
         "satellites": SATELLITES,
         "base_bits": BASE_BITS.map(|v| format!("{v:016x}")),
@@ -80,5 +158,8 @@ pub fn section() -> Value {
         "klobuchar_alpha": KLOBUCHAR_ALPHA.map(b),
         "klobuchar_beta": KLOBUCHAR_BETA.map(b),
         "cases": cases,
+        "spp": spp,
+        "fde": fde,
+        "broadcast": broadcast,
     })
 }
