@@ -1,0 +1,224 @@
+package sidereon
+
+import "sidereon.dev/go/v4/internal/native"
+
+func nativeSppV3s(inputs []SPPInputsV3) ([]native.SppInputsV3, error) {
+	values := make([]native.SppInputsV3, len(inputs))
+	for i, x := range inputs {
+		value, err := nativeSppV3(x)
+		if err != nil {
+			return nil, publicError(err)
+		}
+		values[i] = value
+	}
+	return values, nil
+}
+
+func solveSPPBatchV3(sp3 *SP3, inputs []SPPInputsV3, withGeodetic, parallel bool, policy SPPSolvePolicy) (*SPPBatch, error) {
+	if sp3 == nil || sp3.handle == nil {
+		return nil, ErrClosed
+	}
+	values, err := nativeSppV3s(inputs)
+	if err != nil {
+		return nil, err
+	}
+	npolicy, err := nativeSolvePolicy(policy)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	v, err := native.SolveSPPBatchV3(sp3.handle, values, withGeodetic, parallel, npolicy)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return &SPPBatch{handle: v}, nil
+}
+
+// SolveSPPBatchSerialV3 solves independent epochs serially with the complete
+// SPPInputsV3 of each epoch: Galileo NeQuick-G, an SBAS ionospheric grid, and
+// the QZSS clock and troposphere models reach every epoch. policy is the
+// solve policy of the whole batch; a per-epoch Base.Policy other than the
+// default returns StatusInvalidArgument.
+func SolveSPPBatchSerialV3(sp3 *SP3, inputs []SPPInputsV3, withGeodetic bool, policy SPPSolvePolicy) (*SPPBatch, error) {
+	return solveSPPBatchV3(sp3, inputs, withGeodetic, false, policy)
+}
+
+// SolveSPPBatchParallelV3 is SolveSPPBatchSerialV3 solved in parallel.
+func SolveSPPBatchParallelV3(sp3 *SP3, inputs []SPPInputsV3, withGeodetic bool, policy SPPSolvePolicy) (*SPPBatch, error) {
+	return solveSPPBatchV3(sp3, inputs, withGeodetic, true, policy)
+}
+
+// SolveSPPV3AtExactEpoch solves one epoch at an exact receive epoch against
+// any ephemeris source with the complete SPPInputsV3.
+func SolveSPPV3AtExactEpoch(source EphemerisSourceRef, input SPPInputsV3, receiveEpoch *ExactEpoch) (*SPPSolutionHandle, error) {
+	if receiveEpoch == nil || receiveEpoch.handle == nil {
+		return nil, ErrClosed
+	}
+	src, err := nativeEphemerisSourceRef(source)
+	if err != nil {
+		return nil, err
+	}
+	ni, err := nativeSppV3(input)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	h, err := native.SolveSPPV3AtExactEpoch(src, ni, receiveEpoch.handle)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return &SPPSolutionHandle{handle: h}, nil
+}
+
+func nativeDopplerRows(rows []SPPDopplerObservation) []native.NativeSppDopplerObservation {
+	values := make([]native.NativeSppDopplerObservation, len(rows))
+	for i, x := range rows {
+		values[i] = native.NativeSppDopplerObservation{SatelliteID: x.SatelliteID, DopplerHz: x.DopplerHz, CarrierHz: x.CarrierHz, SatelliteClockDriftSS: x.SatelliteClockDriftSPerS}
+	}
+	return values
+}
+
+// SolveSPPWithDopplerVelocityV3 solves SPP and Doppler velocity against an
+// SP3 product with the complete SPPInputsV3. Passing nil options selects
+// RTKLIB resdop. A Base.Policy other than the default returns
+// StatusInvalidArgument.
+func SolveSPPWithDopplerVelocityV3(sp3 *SP3, input SPPInputsV3, rows []SPPDopplerObservation, options *DopplerVelocityOptions) (SPPDopplerSolution, error) {
+	if sp3 == nil || sp3.handle == nil {
+		return SPPDopplerSolution{}, ErrClosed
+	}
+	ninput, err := nativeSppV3(input)
+	if err != nil {
+		return SPPDopplerSolution{}, publicError(err)
+	}
+	v, err := native.SolveSPPWithDopplerV3(sp3.handle, ninput, nativeDopplerRows(rows), nativeDopplerVelocityOptions(options))
+	if err != nil {
+		return SPPDopplerSolution{}, publicError(err)
+	}
+	return publicSPPDopplerSolution(v), nil
+}
+
+// SolveBroadcastWithDopplerVelocityV3 solves SPP and Doppler velocity against
+// broadcast ephemerides with the complete SPPInputsV3. Passing nil options
+// selects RTKLIB resdop. A Base.Policy other than the default returns
+// StatusInvalidArgument.
+func SolveBroadcastWithDopplerVelocityV3(broadcast *BroadcastEphemeris, input SPPInputsV3, rows []SPPDopplerObservation, options *DopplerVelocityOptions) (SPPDopplerSolution, error) {
+	if broadcast == nil || broadcast.handle == nil {
+		return SPPDopplerSolution{}, ErrClosed
+	}
+	ninput, err := nativeSppV3(input)
+	if err != nil {
+		return SPPDopplerSolution{}, publicError(err)
+	}
+	v, err := native.SolveBroadcastWithDopplerV3(broadcast.handle, ninput, nativeDopplerRows(rows), nativeDopplerVelocityOptions(options))
+	if err != nil {
+		return SPPDopplerSolution{}, publicError(err)
+	}
+	return publicSPPDopplerSolution(v), nil
+}
+
+// SolveDGNSSPositionV3 is SolveDGNSSPosition with the complete SPPInputsV3:
+// the QZSS clock model, the robust loss, the pseudorange code, and the
+// GLONASS channels reach the DGNSS solve.
+//
+// The DGNSS solve applies no atmospheric correction, so these inputs return
+// StatusInvalidArgument instead of being ignored: Base.Base.Ionosphere,
+// Base.Base.Troposphere, BeidouKlobucharEnabled, GalileoNeQuickEnabled, a
+// non-nil SBASIono, and a troposphere model other than the default. A
+// Base.Policy other than the default is refused as well.
+func SolveDGNSSPositionV3(sp3 *SP3, basePosition [3]float64, base, rover []DGNSSObservation, input SPPInputsV3) (*DGNSSSolution, error) {
+	if sp3 == nil || sp3.handle == nil {
+		return nil, ErrClosed
+	}
+	nativeInput, err := nativeSppV3(input)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	handle, err := native.SolveDgnssPositionV3(sp3.handle, basePosition, nativeDGNSSObservations(base), nativeDGNSSObservations(rover), nativeInput)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return &DGNSSSolution{handle: handle}, nil
+}
+
+// StaticPositionEpochV3 is one static-position epoch with the complete
+// SPPInputsV3, so Galileo NeQuick-G and an SBAS ionospheric grid apply per
+// epoch. Robust reweighting and the QZSS clock and troposphere models are
+// settings of the whole solve in StaticPositionOptions; an epoch that enables
+// robust reweighting or whose models differ from the options returns
+// StatusInvalidArgument, as does a Base.Policy other than the default.
+type StaticPositionEpochV3 struct {
+	// Inputs holds this epoch's observations, time, and corrections.
+	Inputs SPPInputsV3
+	// Weights optionally scales each observation; empty means no scaling.
+	Weights []float64
+}
+
+// StaticPositionEpochV3Init returns the default V3 static-position epoch.
+func StaticPositionEpochV3Init() (StaticPositionEpochV3, error) {
+	v, err := native.StaticPositionEpochV3Init()
+	if err != nil {
+		return StaticPositionEpochV3{}, publicError(err)
+	}
+	base, err := publicSppV2(v.Base)
+	if err != nil {
+		return StaticPositionEpochV3{}, err
+	}
+	return StaticPositionEpochV3{Inputs: SPPInputsV3{
+		Base:                  base,
+		PseudorangeCode:       PseudorangeCode(v.PseudorangeCode),
+		GalileoNeQuickEnabled: v.GalileoNeQuickPresent,
+		GalileoNeQuick:        GalileoNeQuickCoeffs{AI0: v.GalileoNeQuickAI0, AI1: v.GalileoNeQuickAI1, AI2: v.GalileoNeQuickAI2},
+	}}, nil
+}
+
+func nativeStaticEpochsV3(values []StaticPositionEpochV3) ([]native.StaticPositionEpochV3Input, error) {
+	result := make([]native.StaticPositionEpochV3Input, len(values))
+	for i, value := range values {
+		inputs, err := nativeSppV3(value.Inputs)
+		if err != nil {
+			return nil, publicError(err)
+		}
+		result[i] = native.StaticPositionEpochV3Input{Inputs: inputs, Weights: append([]float64(nil), value.Weights...)}
+	}
+	return result, nil
+}
+
+// SolveStaticPositionSP3V3 solves a shared receiver position from an SP3
+// product with V3 epochs.
+func SolveStaticPositionSP3V3(source *SP3, epochs []StaticPositionEpochV3, options *StaticPositionOptions) (*StaticPositionSolution, StaticPositionErrorKind, error) {
+	if source == nil || source.handle == nil {
+		return nil, 0, ErrClosed
+	}
+	cOptions, err := nativeStaticOptions(options)
+	if err != nil {
+		return nil, 0, err
+	}
+	nativeEpochs, err := nativeStaticEpochsV3(epochs)
+	if err != nil {
+		return nil, 0, err
+	}
+	h, kind, err := native.SolveStaticPositionSP3V3(source.handle, nativeEpochs, cOptions)
+	if err != nil {
+		return nil, StaticPositionErrorKind(kind), publicError(err)
+	}
+	return &StaticPositionSolution{handle: h}, StaticPositionErrorKind(kind), nil
+}
+
+// SolveStaticPositionBroadcastV3 solves a shared receiver position from
+// broadcast ephemerides with V3 epochs.
+func SolveStaticPositionBroadcastV3(source *BroadcastEphemeris, epochs []StaticPositionEpochV3, options *StaticPositionOptions) (*StaticPositionSolution, StaticPositionErrorKind, error) {
+	if source == nil || source.handle == nil {
+		return nil, 0, ErrClosed
+	}
+	cOptions, err := nativeStaticOptions(options)
+	if err != nil {
+		return nil, 0, err
+	}
+	nativeEpochs, err := nativeStaticEpochsV3(epochs)
+	if err != nil {
+		return nil, 0, err
+	}
+	h, kind, err := native.SolveStaticPositionBroadcastV3(source.handle, nativeEpochs, cOptions)
+	if err != nil {
+		return nil, StaticPositionErrorKind(kind), publicError(err)
+	}
+	return &StaticPositionSolution{handle: h}, StaticPositionErrorKind(kind), nil
+}

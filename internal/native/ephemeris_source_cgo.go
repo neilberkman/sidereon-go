@@ -657,13 +657,22 @@ func makeSppV3(value SppInputsV3, sbasGridPtr *C.SidereonSbasIonoGrid, alloc *cR
 		return nil, err
 	}
 	dst := (*C.SidereonSppInputsV3)(memory)
+	if err := fillSppV3(dst, value, sbasGridPtr, alloc); err != nil {
+		return nil, err
+	}
+	return dst, nil
+}
+
+// fillSppV3 initializes dst and writes every field of value into it, with
+// the SBAS grid pointer resolved under the caller's lock.
+func fillSppV3(dst *C.SidereonSppInputsV3, value SppInputsV3, sbasGridPtr *C.SidereonSbasIonoGrid, alloc *cRtkAlloc) error {
 	if err := callStatus(func() uint32 {
 		return uint32(C.sidereon_spp_inputs_v3_init(dst))
 	}); err != nil {
-		return nil, err
+		return err
 	}
 	if err := fillSppV2(&dst.base, value.Base, alloc); err != nil {
-		return nil, err
+		return err
 	}
 	dst.base.base.pseudorange_code = C.uint32_t(value.PseudorangeCode)
 	modelsInput := value.Base.Models
@@ -672,7 +681,7 @@ func makeSppV3(value SppInputsV3, sbasGridPtr *C.SidereonSbasIonoGrid, alloc *cR
 	}
 	models, err := makeSppModels(modelsInput)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	dst.models = *models
 	dst.galileo_nequick = C.SidereonGalileoNequickCoeffs{
@@ -682,7 +691,7 @@ func makeSppV3(value SppInputsV3, sbasGridPtr *C.SidereonSbasIonoGrid, alloc *cR
 		ai2:     C.double(value.GalileoNeQuickAI2),
 	}
 	dst.sbas_iono = sbasGridPtr
-	return dst, nil
+	return nil
 }
 
 func withOptionalSBASIonoGrid(grid *SBASIonoGrid, fn func(*C.SidereonSbasIonoGrid) error) error {
