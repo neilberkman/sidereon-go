@@ -207,6 +207,11 @@
 #define SIDEREON_DTED_DATUM_TEXT_C_BYTES 65
 
 /**
+ * ABI version for `SidereonEmissionMediaOptionsV2`.
+ */
+#define SIDEREON_EMISSION_MEDIA_OPTIONS_V2_ABI 1
+
+/**
  * ABI version for `SidereonEphemerisSourceRef`.
  */
 #define SIDEREON_EPHEMERIS_SOURCE_REF_ABI_VERSION 1
@@ -369,6 +374,11 @@
 #define SIDEREON_NAIF_MOON_ID 301
 
 /**
+ * ABI version for `SidereonOrbitFitOptionsV3`.
+ */
+#define SIDEREON_ORBIT_FIT_OPTIONS_V3_ABI 1
+
+/**
  * Fixed-capacity C string buffer for DAF/PCK internal and segment names.
  */
 #define SIDEREON_PCK_NAME_C_BYTES 64
@@ -444,6 +454,11 @@
 #define SIDEREON_PSEUDORANGE_DROP_UNKNOWN_SYSTEM 3
 
 /**
+ * ABI version for `SidereonRinexSppOptionsV3`.
+ */
+#define SIDEREON_RINEX_SPP_OPTIONS_V3_ABI_VERSION 1
+
+/**
  * Largest one-based RTKLIB satellite number.
  */
 #define SIDEREON_RTKLIB_MAXSAT 221
@@ -493,6 +508,21 @@
  * ABI version for `SidereonSppInputsV3`.
  */
 #define SIDEREON_SPP_INPUTS_V3_ABI_VERSION 1
+
+/**
+ * ABI version for `SidereonStaticPositionEpochV3`.
+ */
+#define SIDEREON_STATIC_POSITION_EPOCH_V3_ABI_VERSION 1
+
+/**
+ * ABI version for `SidereonTcaPcOptionsV2`.
+ */
+#define SIDEREON_TCA_PC_OPTIONS_V2_ABI 1
+
+/**
+ * ABI version for `SidereonTcaPropagatedCovariancePcOptionsV2`.
+ */
+#define SIDEREON_TCA_PROPAGATED_COVARIANCE_PC_OPTIONS_V2_ABI 1
 
 /**
  * Accept and report a TDM departure.
@@ -605,9 +635,19 @@
 #define SIDEREON_TROPO_MAPPING_OPTIONS_V1_ABI 1
 
 /**
+ * ABI version for `SidereonTropoZenithOptionsV1`.
+ */
+#define SIDEREON_TROPO_ZENITH_OPTIONS_V1_ABI 1
+
+/**
  * Byte size of an `unknown_variant` field, terminator included.
  */
 #define SIDEREON_UNKNOWN_VARIANT_C_BYTES 65
+
+/**
+ * ABI version for `SidereonZwdSlantOptionsV1`.
+ */
+#define SIDEREON_ZWD_SLANT_OPTIONS_V1_ABI 1
 
 #define SP3_ARTIFACT_FILENAME_C_BYTES 160
 
@@ -9858,6 +9898,20 @@ typedef uint32_t SidereonModernNavParametersKind;
 #endif // __cplusplus
 
 /**
+ * Zenith troposphere delay model selector for versioned zenith options.
+ */
+typedef enum SidereonTropoZenithModel {
+    /**
+     * Saastamoinen (1972) hydrostatic and wet zenith delays.
+     */
+    SIDEREON_TROPO_ZENITH_MODEL_SAASTAMOINEN = 0,
+    /**
+     * Saastamoinen hydrostatic term plus an altitude-scaled exponential ZWD wet profile.
+     */
+    SIDEREON_TROPO_ZENITH_MODEL_ZWD_ALTITUDE_SCALED = 1,
+} SidereonTropoZenithModel;
+
+/**
  * Combined Allan-family estimator curves. Opaque to C. Create with
  * sidereon_clock_compute_allan_deviations and release with
  * sidereon_clock_allan_deviation_curves_free.
@@ -13437,6 +13491,96 @@ typedef struct SidereonEmissionMediaOptions {
      */
     struct SidereonIonexSlantPolicy ionex_policy;
 } SidereonEmissionMediaOptions;
+
+/**
+ * Complete versioned options for emission-epoch state and media batches,
+ * mirroring every field of `sidereon_core::observables::EmissionMediaBatchOptions`
+ * and `ObservableMediaOptions` (including `MappingModel::Vmf1`, broadcast
+ * Klobuchar, broadcast Galileo NeQuick-G, `Ionex`, and `IonexWithPolicy`).
+ * Initialize with `sidereon_emission_media_options_v2_init`.
+ *
+ * Fields belonging to an inactive troposphere or ionosphere mode are not read
+ * or validated.
+ */
+typedef struct SidereonEmissionMediaOptionsV2 {
+    /**
+     * ABI version; must be `SIDEREON_EMISSION_MEDIA_OPTIONS_V2_ABI` (1).
+     */
+    uint32_t abi_version;
+    /**
+     * Carrier frequency used for ionospheric group delay, hertz.
+     */
+    double carrier_hz;
+    /**
+     * Whether `min_elevation_rad` is applied.
+     */
+    bool min_elevation_enabled;
+    /**
+     * Optional minimum topocentric elevation, radians.
+     */
+    double min_elevation_rad;
+    /**
+     * Enable Saastamoinen slant troposphere correction.
+     */
+    bool troposphere_enabled;
+    /**
+     * Surface meteorology; read only when `troposphere_enabled` is true.
+     */
+    struct SidereonMet met;
+    /**
+     * `SidereonTropoMappingModel` code; read only when `troposphere_enabled` is true.
+     */
+    uint32_t tropo_mapping_model;
+    /**
+     * Site-wise VMF1 hydrostatic `a` coefficient; read only when
+     * `troposphere_enabled` is true and `tropo_mapping_model == Vmf1`.
+     */
+    double tropo_vmf1_ah;
+    /**
+     * Site-wise VMF1 wet `a` coefficient; read only when
+     * `troposphere_enabled` is true and `tropo_mapping_model == Vmf1`.
+     */
+    double tropo_vmf1_aw;
+    /**
+     * `SidereonObservableIonosphereKind` code.
+     */
+    uint32_t ionosphere_kind;
+    /**
+     * GPS Klobuchar alpha coefficients `a0..a3`; read only when
+     * `ionosphere_kind == BroadcastKlobuchar`.
+     */
+    double klobuchar_alpha[4];
+    /**
+     * GPS Klobuchar beta coefficients `b0..b3`; read only when
+     * `ionosphere_kind == BroadcastKlobuchar`.
+     */
+    double klobuchar_beta[4];
+    /**
+     * Galileo NeQuick-G `ai0` coefficient; read only when
+     * `ionosphere_kind == BroadcastGalileoNequickG`.
+     */
+    double galileo_nequick_ai0;
+    /**
+     * Galileo NeQuick-G `ai1` coefficient; read only when
+     * `ionosphere_kind == BroadcastGalileoNequickG`.
+     */
+    double galileo_nequick_ai1;
+    /**
+     * Galileo NeQuick-G `ai2` coefficient; read only when
+     * `ionosphere_kind == BroadcastGalileoNequickG`.
+     */
+    double galileo_nequick_ai2;
+    /**
+     * Live `SidereonIonex` handle; read only when `ionosphere_kind` is
+     * `Ionex` or `IonexWithPolicy`.
+     */
+    const struct SidereonIonex *ionex;
+    /**
+     * Coverage, missing-node, and mapping policy; read only when
+     * `ionosphere_kind == IonexWithPolicy`.
+     */
+    struct SidereonIonexSlantPolicy ionex_policy;
+} SidereonEmissionMediaOptionsV2;
 
 /**
  * Calendar date and time as written in a RINEX navigation record body.
@@ -17392,6 +17536,40 @@ typedef struct SidereonSppInputsV2 {
     size_t glonass_channel_count;
 } SidereonSppInputsV2;
 
+typedef struct SidereonSppModelOptions {
+    uint32_t qzss_clock;
+    uint32_t troposphere_model;
+} SidereonSppModelOptions;
+
+/**
+ * Complete SPP solve inputs exposing every field of `sidereon_core::spp::SolveInputs`:
+ * legacy inputs, BeiDou Klobuchar, Galileo NeQuick-G, optional SBAS ionospheric grid,
+ * GLONASS FDMA channels, robust Huber/IRLS controls, policy, and QZSS/troposphere
+ * model selectors. Initialize with `sidereon_spp_inputs_v3_init`.
+ */
+typedef struct SidereonSppInputsV3 {
+    /**
+     * Must equal `SIDEREON_SPP_INPUTS_V3_ABI_VERSION`.
+     */
+    uint32_t abi_version;
+    /**
+     * V2 SPP inputs (legacy inputs, BeiDou Klobuchar, robust config, solve policy, GLONASS channels).
+     */
+    struct SidereonSppInputsV2 base;
+    /**
+     * Optional Galileo NeQuick-G coefficients (applied when `present` is true).
+     */
+    struct SidereonGalileoNequickCoeffs galileo_nequick;
+    /**
+     * Optional SBAS ionospheric grid handle, or NULL.
+     */
+    const struct SidereonSbasIonoGrid *sbas_iono;
+    /**
+     * QZSS clock and troposphere model selectors.
+     */
+    struct SidereonSppModelOptions models;
+} SidereonSppInputsV3;
+
 /**
  * Dilution-of-precision scalars from the converged geometry: the SPP solution's
  * geometry-covariance summary. Mirrors the engine DOP result.
@@ -18507,6 +18685,18 @@ typedef struct SidereonPropagationContext {
     const struct SidereonIers2010EarthOrientationProvider *earth_orientation;
 } SidereonPropagationContext;
 
+typedef struct SidereonSpaceWeatherPolicy {
+    bool allow_interpolated;
+    /**
+     * Permit rows whose flux qualifier states that the day had no
+     * observation. Refused by default.
+     */
+    bool allow_not_observed;
+    bool allow_daily_predicted;
+    bool allow_monthly_predicted;
+    bool require_geomagnetic;
+} SidereonSpaceWeatherPolicy;
+
 /**
  * Bounded timing policy for exact-cache single-flight coordination.
  *
@@ -18771,40 +18961,6 @@ typedef struct SidereonRaimNormalizedResidual {
     double normalized_residual;
 } SidereonRaimNormalizedResidual;
 
-typedef struct SidereonSppModelOptions {
-    uint32_t qzss_clock;
-    uint32_t troposphere_model;
-} SidereonSppModelOptions;
-
-/**
- * Complete SPP solve inputs exposing every field of `sidereon_core::spp::SolveInputs`:
- * legacy inputs, BeiDou Klobuchar, Galileo NeQuick-G, optional SBAS ionospheric grid,
- * GLONASS FDMA channels, robust Huber/IRLS controls, policy, and QZSS/troposphere
- * model selectors. Initialize with `sidereon_spp_inputs_v3_init`.
- */
-typedef struct SidereonSppInputsV3 {
-    /**
-     * Must equal `SIDEREON_SPP_INPUTS_V3_ABI_VERSION`.
-     */
-    uint32_t abi_version;
-    /**
-     * V2 SPP inputs (legacy inputs, BeiDou Klobuchar, robust config, solve policy, GLONASS channels).
-     */
-    struct SidereonSppInputsV2 base;
-    /**
-     * Optional Galileo NeQuick-G coefficients (applied when `present` is true).
-     */
-    struct SidereonGalileoNequickCoeffs galileo_nequick;
-    /**
-     * Optional SBAS ionospheric grid handle, or NULL.
-     */
-    const struct SidereonSbasIonoGrid *sbas_iono;
-    /**
-     * QZSS clock and troposphere model selectors.
-     */
-    struct SidereonSppModelOptions models;
-} SidereonSppInputsV3;
-
 /**
  * Options for the Moon rise/set finder. Pass NULL for the engine defaults
  * (-0.833 deg threshold, 300 s scan step, 1 s refinement tolerance).
@@ -18955,6 +19111,49 @@ typedef struct SidereonTcaConjunction {
 } SidereonTcaConjunction;
 
 /**
+ * Collision-probability options for a TCA candidate with independent per-side
+ * default-covariance flags, mirroring `sidereon_core::astro::tca::TcaPcOptions`.
+ * Initialize with `sidereon_tca_pc_options_v2_init`.
+ *
+ * When `use_default_primary_covariance` is true, `primary_covariance_km2` is
+ * not read and the engine's `DEFAULT_TCA_POSITION_COVARIANCE_KM2` (`I_3` km^2)
+ * is used for the primary object. Likewise for `use_default_secondary_covariance`.
+ * Caller-supplied covariances must be expressed in **GCRS** (km^2).
+ */
+typedef struct SidereonTcaPcOptionsV2 {
+    /**
+     * ABI version; must be `SIDEREON_TCA_PC_OPTIONS_V2_ABI` (1).
+     */
+    uint32_t abi_version;
+    /**
+     * Hard-body radius, km.
+     */
+    double hard_body_radius_km;
+    /**
+     * One of `SidereonPcMethod` as `uint32_t`.
+     */
+    uint32_t method;
+    /**
+     * Use the engine default covariance (`I_3` km^2) for the primary object.
+     */
+    bool use_default_primary_covariance;
+    /**
+     * Primary 3x3 position covariance in **GCRS**, km^2, row-major (read only
+     * when `use_default_primary_covariance` is false).
+     */
+    double primary_covariance_km2[3][3];
+    /**
+     * Use the engine default covariance (`I_3` km^2) for the secondary object.
+     */
+    bool use_default_secondary_covariance;
+    /**
+     * Secondary 3x3 position covariance in **GCRS**, km^2, row-major (read only
+     * when `use_default_secondary_covariance` is false).
+     */
+    double secondary_covariance_km2[3][3];
+} SidereonTcaPcOptionsV2;
+
+/**
  * Propagated-covariance Pc options for a TCA candidate, mirroring
  * sidereon_core::astro::tca::TcaPropagatedCovariancePcOptions. The 6x6 initial
  * state covariances are row-major and validated by the engine.
@@ -19017,6 +19216,28 @@ typedef struct SidereonTcaPropagatedCovariancePcOptions {
      */
     double mu_km3_s2;
 } SidereonTcaPropagatedCovariancePcOptions;
+
+/**
+ * Propagated-covariance Pc options with additive RTN acceleration process
+ * noise, mirroring every field of
+ * `sidereon_core::astro::tca::TcaPropagatedCovariancePcOptions`. Initialize
+ * with `sidereon_tca_propagated_covariance_pc_options_v2_init`.
+ */
+typedef struct SidereonTcaPropagatedCovariancePcOptionsV2 {
+    /**
+     * ABI version; must be `SIDEREON_TCA_PROPAGATED_COVARIANCE_PC_OPTIONS_V2_ABI` (1).
+     */
+    uint32_t abi_version;
+    /**
+     * Base propagated-covariance options (hard-body radius, Pc method, initial
+     * 6x6 covariances, force model, integrator, and tolerances).
+     */
+    struct SidereonTcaPropagatedCovariancePcOptions base;
+    /**
+     * Additive RTN acceleration process noise applied during covariance transport.
+     */
+    struct SidereonProcessNoise process_noise;
+} SidereonTcaPropagatedCovariancePcOptionsV2;
 
 /**
  * Cannonball solar-radiation-pressure spacecraft parameters.
@@ -19272,6 +19493,43 @@ typedef struct SidereonStatePropagationEnvironment {
      */
     const struct SidereonSpaceWeatherTable *space_weather;
 } SidereonStatePropagationEnvironment;
+
+/**
+ * Configurable cutoffs for `sidereon_geometry_quality_classify`, mirroring
+ * `sidereon::geometry_quality::GeometryQualityThresholds`.
+ */
+typedef struct SidereonGeometryQualityThresholds {
+    /**
+     * Maximum accepted singular-value condition number for a full-rank solve
+     * with positive redundancy.
+     */
+    double cond_cutoff;
+    /**
+     * Maximum accepted GDOP for a full-rank solve with positive redundancy.
+     */
+    double gdop_cutoff;
+} SidereonGeometryQualityThresholds;
+
+/**
+ * Extended options controlling a precise-orbit fit, adding configurable
+ * geometry-quality classification thresholds (`OrbitFitOptions::geometry_thresholds`)
+ * on top of `SidereonOrbitFitOptionsV2`.
+ */
+typedef struct SidereonOrbitFitOptionsV3 {
+    /**
+     * ABI version; must be `SIDEREON_ORBIT_FIT_OPTIONS_V3_ABI` (1).
+     */
+    uint32_t abi_version;
+    /**
+     * V2 orbit-fit options (base options, estimator, linear solve, explicit method).
+     */
+    struct SidereonOrbitFitOptionsV2 base;
+    /**
+     * Geometry-quality classification thresholds (`cond_cutoff`, `gdop_cutoff`)
+     * applied to the final design matrix. Both cutoffs must be finite and positive.
+     */
+    struct SidereonGeometryQualityThresholds geometry_thresholds;
+} SidereonOrbitFitOptionsV3;
 
 /**
  * One fitted parameter set and its accuracy against the source
@@ -21872,22 +22130,6 @@ typedef struct SidereonProjVgridshiftError {
      */
     uint32_t coordinate;
 } SidereonProjVgridshiftError;
-
-/**
- * Configurable cutoffs for `sidereon_geometry_quality_classify`, mirroring
- * `sidereon::geometry_quality::GeometryQualityThresholds`.
- */
-typedef struct SidereonGeometryQualityThresholds {
-    /**
-     * Maximum accepted singular-value condition number for a full-rank solve
-     * with positive redundancy.
-     */
-    double cond_cutoff;
-    /**
-     * Maximum accepted GDOP for a full-rank solve with positive redundancy.
-     */
-    double gdop_cutoff;
-} SidereonGeometryQualityThresholds;
 
 typedef struct SidereonGnssAlmanacRecord {
     /**
@@ -30340,6 +30582,73 @@ typedef struct SidereonRinexSppOptionsV2 {
 } SidereonRinexSppOptionsV2;
 
 /**
+ * Per-constellation ordered observation-code priority list for
+ * `SidereonRinexSppOptionsV3`.
+ */
+typedef struct SidereonSignalPolicyEntry {
+    /**
+     * `SidereonGnssSystem` code.
+     */
+    uint32_t system;
+    /**
+     * Array of NUL-terminated RINEX observation code strings (e.g. `"C1W"`,
+     * `"C1C"`, `"C1"`, `"P1"`). May be NULL when `code_count == 0`.
+     */
+    const char *const *codes;
+    /**
+     * Number of entries in `codes`.
+     */
+    size_t code_count;
+} SidereonSignalPolicyEntry;
+
+/**
+ * Complete RINEX and RTCM SPP assembly options mirroring every field of
+ * `sidereon_core::positioning::RinexSppOptions`, including per-constellation
+ * `signal_policy` code priorities and optional `satellites` allow-list.
+ * Initialize with `sidereon_rinex_spp_options_v3_init`.
+ */
+typedef struct SidereonRinexSppOptionsV3 {
+    /**
+     * Must equal `SIDEREON_RINEX_SPP_OPTIONS_V3_ABI_VERSION` (1).
+     */
+    uint32_t abi_version;
+    /**
+     * V2 options (corrections, initial guess, met, robust, QZSS/tropo models, Galileo iono).
+     */
+    struct SidereonRinexSppOptionsV2 base;
+    /**
+     * When false, `signal_policy_entries` override systems on top of
+     * `SignalPolicy::default_for(version)`. When true, `signal_policy_entries`
+     * replace the entire per-system code table.
+     */
+    bool replace_default_signal_policy;
+    /**
+     * Optional array of per-constellation code priority lists. May be NULL
+     * when `signal_policy_entry_count == 0`.
+     */
+    const struct SidereonSignalPolicyEntry *signal_policy_entries;
+    /**
+     * Number of entries in `signal_policy_entries`.
+     */
+    size_t signal_policy_entry_count;
+    /**
+     * Whether `satellites` restricts assembly to an explicit satellite allow-list.
+     * When false, `satellites` and `satellite_count` are not read and all
+     * satellites participate.
+     */
+    bool satellites_enabled;
+    /**
+     * Array of NUL-terminated satellite tokens (e.g. `"G01"`, `"E05"`) when
+     * `satellites_enabled` is true. May be NULL when `satellite_count == 0`.
+     */
+    const char *const *satellites;
+    /**
+     * Number of entries in `satellites` when `satellites_enabled` is true.
+     */
+    size_t satellite_count;
+} SidereonRinexSppOptionsV3;
+
+/**
  * A decoded 1042 BeiDou broadcast ephemeris, mirroring
  * sidereon_core::rtcm::BeidouEphemeris. Every field is the raw transmitted
  * integer.
@@ -35236,6 +35545,37 @@ typedef struct SidereonStaticPositionOptionsV2 {
 } SidereonStaticPositionOptionsV2;
 
 /**
+ * One static-position epoch using the full `SidereonSppInputsV3` bundle
+ * (exposing Galileo NeQuick-G and SBAS ionospheric grid per epoch alongside
+ * BeiDou Klobuchar, GLONASS channels, meteorology, and pseudorange code).
+ * Initialize with `sidereon_static_position_epoch_v3_init`.
+ *
+ * Robust reweighting, QZSS clock model, and troposphere model are solve-wide
+ * settings on `SidereonStaticPositionOptionsV2`; setting `inputs.base.robust_enabled`
+ * or a per-epoch `inputs.models` value that disagrees with the solve options
+ * is refused with `SIDEREON_STATUS_INVALID_ARGUMENT`.
+ */
+typedef struct SidereonStaticPositionEpochV3 {
+    /**
+     * Must equal `SIDEREON_STATIC_POSITION_EPOCH_V3_ABI_VERSION` (1).
+     */
+    uint32_t abi_version;
+    /**
+     * Single-epoch V3 SPP fields for this receive epoch.
+     */
+    struct SidereonSppInputsV3 inputs;
+    /**
+     * Optional positive measurement-weight multipliers aligned with
+     * `inputs.base.base.observations`.
+     */
+    const double *weights;
+    /**
+     * Number of entries in `weights`. Zero means no caller multipliers.
+     */
+    size_t weight_count;
+} SidereonStaticPositionEpochV3;
+
+/**
  * Static reference-station RINEX solve config. Initialize with
  * sidereon_static_reference_station_rinex_config_init. The carrier field uses
  * the same options as sidereon_solve_static_rinex_rtk_baseline; its base_m is
@@ -36981,18 +37321,6 @@ typedef struct SidereonSp3RoundingReport {
      */
     double clock_rate_s_s;
 } SidereonSp3RoundingReport;
-
-typedef struct SidereonSpaceWeatherPolicy {
-    bool allow_interpolated;
-    /**
-     * Permit rows whose flux qualifier states that the day had no
-     * observation. Refused by default.
-     */
-    bool allow_not_observed;
-    bool allow_daily_predicted;
-    bool allow_monthly_predicted;
-    bool require_geomagnetic;
-} SidereonSpaceWeatherPolicy;
 
 typedef struct SidereonSpaceWeatherCoverage {
     double first_j2000_s;
@@ -39001,6 +39329,95 @@ typedef struct SidereonZenithDelay {
      */
     double wet_m;
 } SidereonZenithDelay;
+
+/**
+ * Closed altitude interval in meters applied before evaluating a ZWD profile,
+ * mirroring `sidereon_core::atmosphere::troposphere::AltitudeClamp`.
+ */
+typedef struct SidereonZwdAltitudeClamp {
+    /**
+     * Lower endpoint in meters (`min_m <= max_m`).
+     */
+    double min_m;
+    /**
+     * Upper endpoint in meters (`max_m >= min_m`).
+     */
+    double max_m;
+} SidereonZwdAltitudeClamp;
+
+/**
+ * Exponential zenith wet-delay profile, mirroring
+ * `sidereon_core::atmosphere::troposphere::ZwdProfile`.
+ */
+typedef struct SidereonZwdProfile {
+    /**
+     * Closed altitude interval applied before evaluating the wet profile.
+     */
+    struct SidereonZwdAltitudeClamp altitude_clamp;
+    /**
+     * Sea-level zenith wet delay in meters (finite, non-negative).
+     */
+    double sea_level_zenith_wet_delay_m;
+    /**
+     * Exponential wet-delay scale height in meters (finite, positive).
+     */
+    double wet_scale_height_m;
+} SidereonZwdProfile;
+
+/**
+ * Versioned troposphere zenith-delay options. Initialize with
+ * `sidereon_tropo_zenith_options_v1_init`. `zwd_profile` is read only when
+ * `model == SIDEREON_TROPO_ZENITH_MODEL_ZWD_ALTITUDE_SCALED`.
+ */
+typedef struct SidereonTropoZenithOptionsV1 {
+    /**
+     * ABI version; must be `SIDEREON_TROPO_ZENITH_OPTIONS_V1_ABI` (1).
+     */
+    uint32_t abi_version;
+    /**
+     * Zenith model selector (`SidereonTropoZenithModel`).
+     */
+    uint32_t model;
+    /**
+     * Exponential wet-delay profile (read only when `model == ZwdAltitudeScaled`).
+     */
+    struct SidereonZwdProfile zwd_profile;
+} SidereonTropoZenithOptionsV1;
+
+/**
+ * Epoch metadata for the XYZ ZWD slant-delay helper, mirroring
+ * `sidereon_core::atmosphere::troposphere::ZwdEpoch`.
+ */
+typedef struct SidereonZwdEpoch {
+    /**
+     * Unix timestamp in nanoseconds retained with the epoch.
+     */
+    int64_t unix_nanos;
+    /**
+     * Day of year in `1..=366` driving the Niell seasonal term.
+     */
+    uint16_t day_of_year;
+} SidereonZwdEpoch;
+
+/**
+ * Versioned options for `sidereon_tropo_zwd_delay_xyz`, mirroring
+ * `sidereon_core::atmosphere::troposphere::ZwdSlantOptions`. Initialize with
+ * `sidereon_zwd_slant_options_v1_init`.
+ */
+typedef struct SidereonZwdSlantOptionsV1 {
+    /**
+     * ABI version; must be `SIDEREON_ZWD_SLANT_OPTIONS_V1_ABI` (1).
+     */
+    uint32_t abi_version;
+    /**
+     * Epoch metadata (`day_of_year` must be in `1..=366`).
+     */
+    struct SidereonZwdEpoch epoch;
+    /**
+     * Altitude-scaled exponential wet-delay profile.
+     */
+    struct SidereonZwdProfile profile;
+} SidereonZwdSlantOptionsV1;
 
 /**
  * UT1 and delta-T table metadata.
@@ -41130,6 +41547,35 @@ enum SidereonStatus sidereon_broadcast_emission_media_batch_at_j2000_s(const str
                                                                        bool *out_has_troposphere_delays_m,
                                                                        enum SidereonEmissionMediaStatus *out_statuses,
                                                                        enum SidereonStatus *out_result_statuses);
+
+/**
+ * Evaluate emission-epoch states, clocks, and media delays from broadcast
+ * ephemeris in one call using `SidereonEmissionMediaOptionsV2` (exposing VMF1
+ * troposphere mapping, broadcast Klobuchar, broadcast Galileo NeQuick-G,
+ * IONEX, and IONEX with policy). Output arrays are index-aligned with
+ * `satellites`.
+ *
+ * Safety: `broadcast` must be a live handle; `satellites` and
+ * `emission_epochs_j2000_s` point to `count` entries; `receiver_ecef_m` points
+ * to three doubles; `options` may be NULL for engine defaults; output arrays
+ * point to `count` (`count * 3` for positions) writable entries.
+ */
+enum SidereonStatus sidereon_broadcast_emission_media_batch_at_j2000_s_v2(const struct SidereonBroadcastEphemeris *broadcast,
+                                                                          const char *const *satellites,
+                                                                          const double *emission_epochs_j2000_s,
+                                                                          size_t count,
+                                                                          const double *receiver_ecef_m,
+                                                                          const struct SidereonEmissionMediaOptionsV2 *options,
+                                                                          double *out_positions_ecef_m,
+                                                                          bool *out_has_positions,
+                                                                          double *out_clocks_s,
+                                                                          bool *out_has_clocks_s,
+                                                                          double *out_ionosphere_slant_delays_m,
+                                                                          bool *out_has_ionosphere_slant_delays_m,
+                                                                          double *out_troposphere_delays_m,
+                                                                          bool *out_has_troposphere_delays_m,
+                                                                          enum SidereonEmissionMediaStatus *out_statuses,
+                                                                          enum SidereonStatus *out_result_statuses);
 
 /**
  * Append validated BeiDou CNAV or NavIC L1 records to a broadcast ephemeris
@@ -44803,6 +45249,28 @@ enum SidereonStatus sidereon_dgnss_position_solve(const struct SidereonSp3 *sp3,
                                                   struct SidereonDgnssSolution **out_solution);
 
 /**
+ * Solve differential GNSS position using the complete `SidereonSppInputsV3`
+ * input struct (exposing Galileo NeQuick-G, SBAS iono grid, QZSS clock model,
+ * troposphere model, BeiDou Klobuchar, GLONASS channels, and robust
+ * reweighting). Non-default `inputs.base.policy` settings are refused with
+ * `SIDEREON_STATUS_INVALID_ARGUMENT`. Release the returned handle with
+ * `sidereon_dgnss_solution_free`.
+ *
+ * Safety: `sp3` is a live handle; `base_position_m` points to 3 doubles;
+ * `base_observations` points to `base_count` entries; `rover_observations`
+ * points to `rover_count` entries; `inputs` points to a `SidereonSppInputsV3`;
+ * `out_solution` points to storage for a `SidereonDgnssSolution*`.
+ */
+enum SidereonStatus sidereon_dgnss_position_solve_v3(const struct SidereonSp3 *sp3,
+                                                     const double *base_position_m,
+                                                     const struct SidereonCodeObservation *base_observations,
+                                                     size_t base_count,
+                                                     const struct SidereonCodeObservation *rover_observations,
+                                                     size_t rover_count,
+                                                     const struct SidereonSppInputsV3 *inputs,
+                                                     struct SidereonDgnssSolution **out_solution);
+
+/**
  * Compute per-satellite DGNSS pseudorange corrections at a base station from an
  * SP3 product. On success writes a newly owned corrections handle. Delegates to
  * sidereon_core::dgnss::pseudorange_corrections (SP3 as the
@@ -46267,6 +46735,15 @@ enum SidereonStatus sidereon_ellipsoidal_height_m(double orthometric_height_m_in
 enum SidereonStatus sidereon_emission_media_options_init(struct SidereonEmissionMediaOptions *out_options);
 
 /**
+ * Populate `*out_options` with engine defaults for V2 emission-epoch state
+ * and media batches (L1 carrier, elevation cutoff disabled, troposphere
+ * disabled with standard meteorology and Niell mapping, ionosphere disabled).
+ *
+ * Safety: `out_options` must point to writable storage.
+ */
+enum SidereonStatus sidereon_emission_media_options_v2_init(struct SidereonEmissionMediaOptionsV2 *out_options);
+
+/**
  * Copy all empirical harmonics in constant, cosine, sine order.
  *
  * Safety: out points to three writable harmonic codes.
@@ -46765,10 +47242,39 @@ enum SidereonStatus sidereon_estimate_decay_with_source_and_context(const struct
                                                                     const struct SidereonPropagationContext *context,
                                                                     struct SidereonDecayEstimate *out);
 
+/**
+ * Estimate the time to reentry with an explicit space-weather policy
+ * (`SpaceWeatherSource::TableWithPolicy`), Earth orientation, and body
+ * ephemeris. Passing NULL for `policy` selects `SpaceWeatherPolicy::default()`.
+ *
+ * Safety: `initial`, `config`, and `table` are live/readable; `policy` and
+ * `context` may be NULL or readable; `out` is disjoint writable storage.
+ */
+enum SidereonStatus sidereon_estimate_decay_with_source_policy_and_context(const struct SidereonCartesianState *initial,
+                                                                           const struct SidereonDecayConfig *config,
+                                                                           const struct SidereonSpaceWeatherTable *table,
+                                                                           const struct SidereonSpaceWeatherPolicy *policy,
+                                                                           const struct SidereonPropagationContext *context,
+                                                                           struct SidereonDecayEstimate *out);
+
 enum SidereonStatus sidereon_estimate_decay_with_space_weather_table(const struct SidereonCartesianState *initial,
                                                                      const struct SidereonDecayConfig *config,
                                                                      const struct SidereonSpaceWeatherTable *table,
                                                                      struct SidereonDecayEstimate *out_estimate);
+
+/**
+ * Estimate the time to reentry using a parsed space-weather table under an
+ * explicit `SidereonSpaceWeatherPolicy` (`SpaceWeatherSource::TableWithPolicy`).
+ * Passing NULL for `policy` selects `SpaceWeatherPolicy::default()`.
+ *
+ * Safety: `initial`, `config`, and `table` are live/readable; `policy` may be
+ * NULL or readable; `out_estimate` points to disjoint writable storage.
+ */
+enum SidereonStatus sidereon_estimate_decay_with_space_weather_table_and_policy(const struct SidereonCartesianState *initial,
+                                                                                const struct SidereonDecayConfig *config,
+                                                                                const struct SidereonSpaceWeatherTable *table,
+                                                                                const struct SidereonSpaceWeatherPolicy *policy,
+                                                                                struct SidereonDecayEstimate *out_estimate);
 
 /**
  * EWMA update with alpha in [0, 1].
@@ -47489,6 +47995,32 @@ enum SidereonStatus sidereon_find_tca_conjunctions_from_tles(const char *primary
                                                              size_t *out_required);
 
 /**
+ * Find TCA candidates between two TLE strings and compute Pc in GCRS using
+ * `SidereonTcaPcOptionsV2` (independent per-side default-covariance flags).
+ * Variable-length output contract. Delegates to
+ * `sidereon_core::astro::tca::find_tca_conjunctions_from_tles`.
+ *
+ * Safety: the four line pointers are null-terminated TLE lines; `tca_options`
+ * points to a `SidereonTcaFinderOptions`; `pc_options` points to a
+ * `SidereonTcaPcOptionsV2`; `out` points to `len` entries or NULL when 0;
+ * `out_written` and `out_required` point to `size_t`.
+ */
+enum SidereonStatus sidereon_find_tca_conjunctions_from_tles_v2(const char *primary_line1,
+                                                                const char *primary_line2,
+                                                                const char *secondary_line1,
+                                                                const char *secondary_line2,
+                                                                double window_start_jd_whole,
+                                                                double window_start_jd_fraction,
+                                                                double window_end_jd_whole,
+                                                                double window_end_jd_fraction,
+                                                                const struct SidereonTcaFinderOptions *tca_options,
+                                                                const struct SidereonTcaPcOptionsV2 *pc_options,
+                                                                struct SidereonTcaConjunction *out,
+                                                                size_t len,
+                                                                size_t *out_written,
+                                                                size_t *out_required);
+
+/**
  * Find TCA candidates between two TLE strings and compute Pc after propagating
  * each object's initial state covariance to the candidate TCA. Variable-length
  * output contract. Delegates to
@@ -47514,6 +48046,32 @@ enum SidereonStatus sidereon_find_tca_conjunctions_with_propagated_covariance_fr
                                                                                         size_t len,
                                                                                         size_t *out_written,
                                                                                         size_t *out_required);
+
+/**
+ * Find TCA conjunctions between two TLE strings and compute Pc after
+ * propagating each object's initial 6x6 state covariance to the candidate TCA
+ * using `SidereonTcaPropagatedCovariancePcOptionsV2` (supporting additive RTN
+ * acceleration process noise and optional built-in force options).
+ *
+ * Safety: TLE lines are NUL-terminated; `tca_options` and `pc_options` are
+ * readable; `force_options` is NULL or readable; outputs are writable and
+ * disjoint.
+ */
+enum SidereonStatus sidereon_find_tca_conjunctions_with_propagated_covariance_from_tles_v2(const char *primary_line1,
+                                                                                           const char *primary_line2,
+                                                                                           const char *secondary_line1,
+                                                                                           const char *secondary_line2,
+                                                                                           double window_start_jd_whole,
+                                                                                           double window_start_jd_fraction,
+                                                                                           double window_end_jd_whole,
+                                                                                           double window_end_jd_fraction,
+                                                                                           const struct SidereonTcaFinderOptions *tca_options,
+                                                                                           const struct SidereonTcaPropagatedCovariancePcOptionsV2 *pc_options,
+                                                                                           const struct SidereonTcaForceOptions *force_options,
+                                                                                           struct SidereonTcaConjunction *out,
+                                                                                           size_t len,
+                                                                                           size_t *out_written,
+                                                                                           size_t *out_required);
 
 /**
  * Find TCA conjunctions with a configurable built-in force set for covariance transport.
@@ -47560,6 +48118,18 @@ enum SidereonStatus sidereon_fit_all_sp3_ecef_precise_orbits_v2(const struct Sid
                                                                 struct SidereonOrbitFitReport **out_report);
 
 /**
+ * Fit every satellite from a parsed ECEF SP3 product using V3 orbit-fit
+ * options and an optional propagation environment.
+ *
+ * Safety: `sp3` must be live; `options` and `environment` may be NULL;
+ * `out_report` must point to disjoint writable handle storage.
+ */
+enum SidereonStatus sidereon_fit_all_sp3_ecef_precise_orbits_v3(const struct SidereonSp3 *sp3,
+                                                                const struct SidereonOrbitFitOptionsV3 *options,
+                                                                const struct SidereonStatePropagationEnvironment *environment,
+                                                                struct SidereonOrbitFitReport **out_report);
+
+/**
  * Fit with explicit propagation context and radiation options.
  *
  * Safety: inputs follow sidereon_fit_all_sp3_ecef_precise_orbits. environment may be NULL or point to a
@@ -47583,6 +48153,22 @@ enum SidereonStatus sidereon_fit_all_sp3_ecef_precise_orbits_with_validity(const
                                                                            bool *out_degraded);
 
 /**
+ * Fit every satellite from an ECEF SP3 product using V3 orbit-fit options
+ * under an explicit UT1 validity mode.
+ *
+ * Safety: `sp3` must be live; `orientation_provider`, `options`, `environment`,
+ * and `out_degraded` may be NULL; `out_report` must point to disjoint writable
+ * handle storage.
+ */
+enum SidereonStatus sidereon_fit_all_sp3_ecef_precise_orbits_with_validity_v3(const struct SidereonSp3 *sp3,
+                                                                              const struct SidereonIers2010EarthOrientationProvider *orientation_provider,
+                                                                              const struct SidereonOrbitFitOptionsV3 *options,
+                                                                              const struct SidereonStatePropagationEnvironment *environment,
+                                                                              bool permissive_ut1,
+                                                                              struct SidereonOrbitFitReport **out_report,
+                                                                              bool *out_degraded);
+
+/**
  * Fit every satellite declared in a parsed SP3 product
  * (`sidereon::orbit_determination::fit_all_sp3_precise_orbits`).
  */
@@ -47590,6 +48176,17 @@ enum SidereonStatus sidereon_fit_all_sp3_precise_orbits(const struct SidereonSp3
                                                         const struct SidereonOrbitFitOptionsV2 *options,
                                                         const struct SidereonStatePropagationEnvironment *environment,
                                                         struct SidereonOrbitFitReport **out_report);
+
+/**
+ * Fit every satellite declared in a parsed SP3 product using V3 orbit-fit options.
+ *
+ * Safety: `sp3` must be live; `options` and `environment` may be NULL;
+ * `out_report` must point to disjoint writable handle storage.
+ */
+enum SidereonStatus sidereon_fit_all_sp3_precise_orbits_v3(const struct SidereonSp3 *sp3,
+                                                           const struct SidereonOrbitFitOptionsV3 *options,
+                                                           const struct SidereonStatePropagationEnvironment *environment,
+                                                           struct SidereonOrbitFitReport **out_report);
 
 /**
  * Fit every satellite declared in a parsed SP3 product under an explicit UT1
@@ -47601,6 +48198,20 @@ enum SidereonStatus sidereon_fit_all_sp3_precise_orbits_with_validity(const stru
                                                                       bool permissive_ut1,
                                                                       struct SidereonOrbitFitReport **out_report,
                                                                       bool *out_degraded);
+
+/**
+ * Fit every satellite declared in a parsed SP3 product using V3 orbit-fit
+ * options under an explicit UT1 validity mode.
+ *
+ * Safety: `sp3` must be live; `options`, `environment`, and `out_degraded` may
+ * be NULL; `out_report` must point to disjoint writable handle storage.
+ */
+enum SidereonStatus sidereon_fit_all_sp3_precise_orbits_with_validity_v3(const struct SidereonSp3 *sp3,
+                                                                         const struct SidereonOrbitFitOptionsV3 *options,
+                                                                         const struct SidereonStatePropagationEnvironment *environment,
+                                                                         bool permissive_ut1,
+                                                                         struct SidereonOrbitFitReport **out_report,
+                                                                         bool *out_degraded);
 
 /**
  * Fit a GPS LNAV or CNAV broadcast ephemeris and clock parameter set to any
@@ -47742,6 +48353,21 @@ enum SidereonStatus sidereon_fit_precise_ephemeris_sample_orbit_v2(const struct 
                                                                    struct SidereonOrbitFitReport **out_report);
 
 /**
+ * Fit one satellite from canonical precise-ephemeris samples using V3
+ * orbit-fit options and an optional propagation environment.
+ *
+ * Safety: `samples` points to `count` sample structs; `sat_id` must be a
+ * NUL-terminated satellite token; `options` and `environment` may be NULL;
+ * `out_report` must point to disjoint writable handle storage.
+ */
+enum SidereonStatus sidereon_fit_precise_ephemeris_sample_orbit_v3(const struct SidereonPreciseEphemerisSample *samples,
+                                                                   size_t count,
+                                                                   const char *sat_id,
+                                                                   const struct SidereonOrbitFitOptionsV3 *options,
+                                                                   const struct SidereonStatePropagationEnvironment *environment,
+                                                                   struct SidereonOrbitFitReport **out_report);
+
+/**
  * Fit with explicit propagation context and radiation options.
  *
  * Safety: inputs follow sidereon_fit_precise_ephemeris_sample_orbit. environment may be NULL or point to a
@@ -47767,6 +48393,23 @@ enum SidereonStatus sidereon_fit_precise_ephemeris_sample_orbit_with_initial_sta
                                                                                    struct SidereonOrbitFitReport **out_report);
 
 /**
+ * Fit one satellite from precise-ephemeris samples with a caller-supplied
+ * initial state using V3 orbit-fit options.
+ *
+ * Safety: `samples` points to `count` sample structs; `sat_id` must be a
+ * NUL-terminated satellite token; `initial_state` must be readable; `options`
+ * and `environment` may be NULL; `out_report` must point to disjoint writable
+ * handle storage.
+ */
+enum SidereonStatus sidereon_fit_precise_ephemeris_sample_orbit_with_initial_state_v3(const struct SidereonPreciseEphemerisSample *samples,
+                                                                                      size_t count,
+                                                                                      const char *sat_id,
+                                                                                      const struct SidereonCartesianState *initial_state,
+                                                                                      const struct SidereonOrbitFitOptionsV3 *options,
+                                                                                      const struct SidereonStatePropagationEnvironment *environment,
+                                                                                      struct SidereonOrbitFitReport **out_report);
+
+/**
  * Fit one satellite from precise-ephemeris samples with an initial state and
  * explicit UT1 validity mode
  * (`sidereon::orbit_determination::fit_precise_ephemeris_sample_orbit_with_initial_state_with_validity`).
@@ -47782,6 +48425,25 @@ enum SidereonStatus sidereon_fit_precise_ephemeris_sample_orbit_with_initial_sta
                                                                                                  bool *out_degraded);
 
 /**
+ * Fit one satellite from precise-ephemeris samples with an initial state and
+ * explicit UT1 validity mode using V3 orbit-fit options.
+ *
+ * Safety: `samples` points to `count` sample structs; `sat_id` must be a
+ * NUL-terminated satellite token; `initial_state` must be readable; `options`,
+ * `environment`, and `out_degraded` may be NULL; `out_report` must point to
+ * disjoint writable handle storage.
+ */
+enum SidereonStatus sidereon_fit_precise_ephemeris_sample_orbit_with_initial_state_with_validity_v3(const struct SidereonPreciseEphemerisSample *samples,
+                                                                                                    size_t count,
+                                                                                                    const char *sat_id,
+                                                                                                    const struct SidereonCartesianState *initial_state,
+                                                                                                    const struct SidereonOrbitFitOptionsV3 *options,
+                                                                                                    const struct SidereonStatePropagationEnvironment *environment,
+                                                                                                    bool permissive_ut1,
+                                                                                                    struct SidereonOrbitFitReport **out_report,
+                                                                                                    bool *out_degraded);
+
+/**
  * Fit one satellite from precise-ephemeris samples under an explicit UT1
  * validity mode (`sidereon::orbit_determination::fit_precise_ephemeris_sample_orbit_with_validity`).
  */
@@ -47795,6 +48457,23 @@ enum SidereonStatus sidereon_fit_precise_ephemeris_sample_orbit_with_validity(co
                                                                               bool *out_degraded);
 
 /**
+ * Fit one satellite from precise-ephemeris samples using V3 orbit-fit options
+ * under an explicit UT1 validity mode.
+ *
+ * Safety: `samples` points to `count` sample structs; `sat_id` must be a
+ * NUL-terminated satellite token; `options`, `environment`, and `out_degraded`
+ * may be NULL; `out_report` must point to disjoint writable handle storage.
+ */
+enum SidereonStatus sidereon_fit_precise_ephemeris_sample_orbit_with_validity_v3(const struct SidereonPreciseEphemerisSample *samples,
+                                                                                 size_t count,
+                                                                                 const char *sat_id,
+                                                                                 const struct SidereonOrbitFitOptionsV3 *options,
+                                                                                 const struct SidereonStatePropagationEnvironment *environment,
+                                                                                 bool permissive_ut1,
+                                                                                 struct SidereonOrbitFitReport **out_report,
+                                                                                 bool *out_degraded);
+
+/**
  * Fit selected satellites from precise-ephemeris samples
  * (`sidereon::orbit_determination::fit_precise_ephemeris_sample_orbits`).
  */
@@ -47805,6 +48484,22 @@ enum SidereonStatus sidereon_fit_precise_ephemeris_sample_orbits(const struct Si
                                                                  const struct SidereonOrbitFitOptionsV2 *options,
                                                                  const struct SidereonStatePropagationEnvironment *environment,
                                                                  struct SidereonOrbitFitReport **out_report);
+
+/**
+ * Fit selected satellites from precise-ephemeris samples using V3 orbit-fit
+ * options.
+ *
+ * Safety: `samples` points to `count` sample structs; `satellites` points to
+ * `satellite_count` tokens; `options` and `environment` may be NULL;
+ * `out_report` must point to disjoint writable handle storage.
+ */
+enum SidereonStatus sidereon_fit_precise_ephemeris_sample_orbits_v3(const struct SidereonPreciseEphemerisSample *samples,
+                                                                    size_t count,
+                                                                    const struct SidereonSatelliteToken *satellites,
+                                                                    size_t satellite_count,
+                                                                    const struct SidereonOrbitFitOptionsV3 *options,
+                                                                    const struct SidereonStatePropagationEnvironment *environment,
+                                                                    struct SidereonOrbitFitReport **out_report);
 
 /**
  * Fit selected satellites from precise-ephemeris samples under an explicit UT1
@@ -47821,6 +48516,24 @@ enum SidereonStatus sidereon_fit_precise_ephemeris_sample_orbits_with_validity(c
                                                                                bool *out_degraded);
 
 /**
+ * Fit selected satellites from precise-ephemeris samples using V3 orbit-fit
+ * options under an explicit UT1 validity mode.
+ *
+ * Safety: `samples` points to `count` sample structs; `satellites` points to
+ * `satellite_count` tokens; `options`, `environment`, and `out_degraded` may
+ * be NULL; `out_report` must point to disjoint writable handle storage.
+ */
+enum SidereonStatus sidereon_fit_precise_ephemeris_sample_orbits_with_validity_v3(const struct SidereonPreciseEphemerisSample *samples,
+                                                                                  size_t count,
+                                                                                  const struct SidereonSatelliteToken *satellites,
+                                                                                  size_t satellite_count,
+                                                                                  const struct SidereonOrbitFitOptionsV3 *options,
+                                                                                  const struct SidereonStatePropagationEnvironment *environment,
+                                                                                  bool permissive_ut1,
+                                                                                  struct SidereonOrbitFitReport **out_report,
+                                                                                  bool *out_degraded);
+
+/**
  * Fit one satellite from oriented ECEF SP3 state samples
  * (`sidereon::orbit_determination::fit_precise_ephemeris_state_sample_orbit`).
  */
@@ -47830,6 +48543,21 @@ enum SidereonStatus sidereon_fit_precise_ephemeris_state_sample_orbit(const stru
                                                                       const struct SidereonOrbitFitOptionsV2 *options,
                                                                       const struct SidereonStatePropagationEnvironment *environment,
                                                                       struct SidereonOrbitFitReport **out_report);
+
+/**
+ * Fit one satellite from oriented ECEF SP3 state samples using V3 orbit-fit
+ * options.
+ *
+ * Safety: `samples` points to `count` sample structs; `sat_id` must be a
+ * NUL-terminated satellite token; `options` and `environment` may be NULL;
+ * `out_report` must point to disjoint writable handle storage.
+ */
+enum SidereonStatus sidereon_fit_precise_ephemeris_state_sample_orbit_v3(const struct SidereonOrientedPreciseEphemerisStateSample *samples,
+                                                                         size_t count,
+                                                                         const char *sat_id,
+                                                                         const struct SidereonOrbitFitOptionsV3 *options,
+                                                                         const struct SidereonStatePropagationEnvironment *environment,
+                                                                         struct SidereonOrbitFitReport **out_report);
 
 /**
  * Fit one satellite from oriented ECEF SP3 state samples under an explicit UT1
@@ -47845,6 +48573,23 @@ enum SidereonStatus sidereon_fit_precise_ephemeris_state_sample_orbit_with_valid
                                                                                     bool *out_degraded);
 
 /**
+ * Fit one satellite from oriented ECEF SP3 state samples using V3 orbit-fit
+ * options under an explicit UT1 validity mode.
+ *
+ * Safety: `samples` points to `count` sample structs; `sat_id` must be a
+ * NUL-terminated satellite token; `options`, `environment`, and `out_degraded`
+ * may be NULL; `out_report` must point to disjoint writable handle storage.
+ */
+enum SidereonStatus sidereon_fit_precise_ephemeris_state_sample_orbit_with_validity_v3(const struct SidereonOrientedPreciseEphemerisStateSample *samples,
+                                                                                       size_t count,
+                                                                                       const char *sat_id,
+                                                                                       const struct SidereonOrbitFitOptionsV3 *options,
+                                                                                       const struct SidereonStatePropagationEnvironment *environment,
+                                                                                       bool permissive_ut1,
+                                                                                       struct SidereonOrbitFitReport **out_report,
+                                                                                       bool *out_degraded);
+
+/**
  * Fit selected satellites from oriented ECEF SP3 state samples
  * (`sidereon::orbit_determination::fit_precise_ephemeris_state_sample_orbits`).
  */
@@ -47855,6 +48600,22 @@ enum SidereonStatus sidereon_fit_precise_ephemeris_state_sample_orbits(const str
                                                                        const struct SidereonOrbitFitOptionsV2 *options,
                                                                        const struct SidereonStatePropagationEnvironment *environment,
                                                                        struct SidereonOrbitFitReport **out_report);
+
+/**
+ * Fit selected satellites from oriented ECEF SP3 state samples using V3
+ * orbit-fit options.
+ *
+ * Safety: `samples` points to `count` sample structs; `satellites` points to
+ * `satellite_count` tokens; `options` and `environment` may be NULL;
+ * `out_report` must point to disjoint writable handle storage.
+ */
+enum SidereonStatus sidereon_fit_precise_ephemeris_state_sample_orbits_v3(const struct SidereonOrientedPreciseEphemerisStateSample *samples,
+                                                                          size_t count,
+                                                                          const struct SidereonSatelliteToken *satellites,
+                                                                          size_t satellite_count,
+                                                                          const struct SidereonOrbitFitOptionsV3 *options,
+                                                                          const struct SidereonStatePropagationEnvironment *environment,
+                                                                          struct SidereonOrbitFitReport **out_report);
 
 /**
  * Fit selected satellites from oriented ECEF SP3 state samples under an
@@ -47870,6 +48631,24 @@ enum SidereonStatus sidereon_fit_precise_ephemeris_state_sample_orbits_with_vali
                                                                                      bool permissive_ut1,
                                                                                      struct SidereonOrbitFitReport **out_report,
                                                                                      bool *out_degraded);
+
+/**
+ * Fit selected satellites from oriented ECEF SP3 state samples using V3
+ * orbit-fit options under an explicit UT1 validity mode.
+ *
+ * Safety: `samples` points to `count` sample structs; `satellites` points to
+ * `satellite_count` tokens; `options`, `environment`, and `out_degraded` may
+ * be NULL; `out_report` must point to disjoint writable handle storage.
+ */
+enum SidereonStatus sidereon_fit_precise_ephemeris_state_sample_orbits_with_validity_v3(const struct SidereonOrientedPreciseEphemerisStateSample *samples,
+                                                                                        size_t count,
+                                                                                        const struct SidereonSatelliteToken *satellites,
+                                                                                        size_t satellite_count,
+                                                                                        const struct SidereonOrbitFitOptionsV3 *options,
+                                                                                        const struct SidereonStatePropagationEnvironment *environment,
+                                                                                        bool permissive_ut1,
+                                                                                        struct SidereonOrbitFitReport **out_report,
+                                                                                        bool *out_degraded);
 
 /**
  * Fit the initial state and force parameters to SP3 positions rotated into GCRF.
@@ -47997,6 +48776,20 @@ enum SidereonStatus sidereon_fit_sp3_ecef_precise_orbit_v2(const struct Sidereon
                                                            struct SidereonOrbitFitReport **out_report);
 
 /**
+ * Fit one satellite from a parsed ECEF SP3 product using V3 orbit-fit options
+ * and an optional propagation environment.
+ *
+ * Safety: `sp3` must be live; `sat_id` must be a NUL-terminated satellite token;
+ * `options` and `environment` may be NULL; `out_report` must point to disjoint
+ * writable handle storage.
+ */
+enum SidereonStatus sidereon_fit_sp3_ecef_precise_orbit_v3(const struct SidereonSp3 *sp3,
+                                                           const char *sat_id,
+                                                           const struct SidereonOrbitFitOptionsV3 *options,
+                                                           const struct SidereonStatePropagationEnvironment *environment,
+                                                           struct SidereonOrbitFitReport **out_report);
+
+/**
  * Fit with explicit propagation context and radiation options.
  *
  * Safety: inputs follow sidereon_fit_sp3_ecef_precise_orbit. environment may be NULL or point to a
@@ -48023,6 +48816,24 @@ enum SidereonStatus sidereon_fit_sp3_ecef_precise_orbit_with_validity(const stru
                                                                       bool *out_degraded);
 
 /**
+ * Fit one satellite from an ECEF SP3 product using V3 orbit-fit options under
+ * an explicit UT1 validity mode. Pass NULL for `orientation_provider` to use
+ * the embedded TDB provider with `permissive_ut1`.
+ *
+ * Safety: `sp3` must be live; `sat_id` must be a NUL-terminated satellite token;
+ * `orientation_provider`, `options`, `environment`, and `out_degraded` may be
+ * NULL; `out_report` must point to disjoint writable handle storage.
+ */
+enum SidereonStatus sidereon_fit_sp3_ecef_precise_orbit_with_validity_v3(const struct SidereonSp3 *sp3,
+                                                                         const char *sat_id,
+                                                                         const struct SidereonIers2010EarthOrientationProvider *orientation_provider,
+                                                                         const struct SidereonOrbitFitOptionsV3 *options,
+                                                                         const struct SidereonStatePropagationEnvironment *environment,
+                                                                         bool permissive_ut1,
+                                                                         struct SidereonOrbitFitReport **out_report,
+                                                                         bool *out_degraded);
+
+/**
  * Fit selected satellites from a parsed ECEF SP3 product.
  *
  * Safety: sp3 must be live; satellites must point to satellite_count fixed
@@ -48046,6 +48857,21 @@ enum SidereonStatus sidereon_fit_sp3_ecef_precise_orbits_v2(const struct Sidereo
                                                             const struct SidereonSatelliteToken *satellites,
                                                             size_t satellite_count,
                                                             const struct SidereonOrbitFitOptionsV2 *options,
+                                                            const struct SidereonStatePropagationEnvironment *environment,
+                                                            struct SidereonOrbitFitReport **out_report);
+
+/**
+ * Fit selected satellites from a parsed ECEF SP3 product using V3 orbit-fit
+ * options and an optional propagation environment.
+ *
+ * Safety: `sp3` must be live; `satellites` points to `satellite_count` tokens;
+ * `options` and `environment` may be NULL; `out_report` must point to disjoint
+ * writable handle storage.
+ */
+enum SidereonStatus sidereon_fit_sp3_ecef_precise_orbits_v3(const struct SidereonSp3 *sp3,
+                                                            const struct SidereonSatelliteToken *satellites,
+                                                            size_t satellite_count,
+                                                            const struct SidereonOrbitFitOptionsV3 *options,
                                                             const struct SidereonStatePropagationEnvironment *environment,
                                                             struct SidereonOrbitFitReport **out_report);
 
@@ -48077,6 +48903,24 @@ enum SidereonStatus sidereon_fit_sp3_ecef_precise_orbits_with_validity(const str
                                                                        bool *out_degraded);
 
 /**
+ * Fit selected satellites from an ECEF SP3 product using V3 orbit-fit options
+ * under an explicit UT1 validity mode.
+ *
+ * Safety: `sp3` must be live; `satellites` points to `satellite_count` tokens;
+ * `orientation_provider`, `options`, `environment`, and `out_degraded` may be
+ * NULL; `out_report` must point to disjoint writable handle storage.
+ */
+enum SidereonStatus sidereon_fit_sp3_ecef_precise_orbits_with_validity_v3(const struct SidereonSp3 *sp3,
+                                                                          const struct SidereonSatelliteToken *satellites,
+                                                                          size_t satellite_count,
+                                                                          const struct SidereonIers2010EarthOrientationProvider *orientation_provider,
+                                                                          const struct SidereonOrbitFitOptionsV3 *options,
+                                                                          const struct SidereonStatePropagationEnvironment *environment,
+                                                                          bool permissive_ut1,
+                                                                          struct SidereonOrbitFitReport **out_report,
+                                                                          bool *out_degraded);
+
+/**
  * Fit one satellite from a parsed SP3 product. On success writes a report
  * handle to *out_report.
  *
@@ -48100,6 +48944,20 @@ enum SidereonStatus sidereon_fit_sp3_precise_orbit(const struct SidereonSp3 *sp3
 enum SidereonStatus sidereon_fit_sp3_precise_orbit_v2(const struct SidereonSp3 *sp3,
                                                       const char *sat_id,
                                                       const struct SidereonOrbitFitOptionsV2 *options,
+                                                      const struct SidereonStatePropagationEnvironment *environment,
+                                                      struct SidereonOrbitFitReport **out_report);
+
+/**
+ * Fit one satellite from a parsed SP3 product using V3 orbit-fit options
+ * (including `geometry_thresholds`) and an optional propagation environment.
+ *
+ * Safety: `sp3` must be live; `sat_id` must be a NUL-terminated satellite token;
+ * `options` and `environment` may be NULL for defaults; `out_report` must point
+ * to disjoint writable handle storage.
+ */
+enum SidereonStatus sidereon_fit_sp3_precise_orbit_v3(const struct SidereonSp3 *sp3,
+                                                      const char *sat_id,
+                                                      const struct SidereonOrbitFitOptionsV3 *options,
                                                       const struct SidereonStatePropagationEnvironment *environment,
                                                       struct SidereonOrbitFitReport **out_report);
 
@@ -48128,6 +48986,21 @@ enum SidereonStatus sidereon_fit_sp3_precise_orbit_with_initial_state(const stru
                                                                       struct SidereonOrbitFitReport **out_report);
 
 /**
+ * Fit one satellite from a parsed SP3 product with an explicit arc-start
+ * initial-state seed using V3 orbit-fit options.
+ *
+ * Safety: `sp3` must be live; `sat_id` must be a NUL-terminated satellite token;
+ * `initial_state` must be readable; `options` and `environment` may be NULL;
+ * `out_report` must point to disjoint writable handle storage.
+ */
+enum SidereonStatus sidereon_fit_sp3_precise_orbit_with_initial_state_v3(const struct SidereonSp3 *sp3,
+                                                                         const char *sat_id,
+                                                                         const struct SidereonCartesianState *initial_state,
+                                                                         const struct SidereonOrbitFitOptionsV3 *options,
+                                                                         const struct SidereonStatePropagationEnvironment *environment,
+                                                                         struct SidereonOrbitFitReport **out_report);
+
+/**
  * Fit one satellite from a parsed SP3 product with an explicit initial-state
  * seed and UT1 validity mode
  * (`sidereon::orbit_determination::fit_sp3_precise_orbit_with_initial_state_with_validity`).
@@ -48142,6 +49015,23 @@ enum SidereonStatus sidereon_fit_sp3_precise_orbit_with_initial_state_with_valid
                                                                                     bool *out_degraded);
 
 /**
+ * Fit one satellite from a parsed SP3 product with an explicit initial-state
+ * seed and UT1 validity mode using V3 orbit-fit options.
+ *
+ * Safety: `sp3` must be live; `sat_id` must be a NUL-terminated satellite token;
+ * `initial_state` must be readable; `options`, `environment`, and `out_degraded`
+ * may be NULL; `out_report` must point to disjoint writable handle storage.
+ */
+enum SidereonStatus sidereon_fit_sp3_precise_orbit_with_initial_state_with_validity_v3(const struct SidereonSp3 *sp3,
+                                                                                       const char *sat_id,
+                                                                                       const struct SidereonCartesianState *initial_state,
+                                                                                       const struct SidereonOrbitFitOptionsV3 *options,
+                                                                                       const struct SidereonStatePropagationEnvironment *environment,
+                                                                                       bool permissive_ut1,
+                                                                                       struct SidereonOrbitFitReport **out_report,
+                                                                                       bool *out_degraded);
+
+/**
  * Fit one satellite from a parsed SP3 product under an explicit UT1 validity
  * mode (`sidereon::orbit_determination::fit_sp3_precise_orbit_with_validity`).
  */
@@ -48152,6 +49042,22 @@ enum SidereonStatus sidereon_fit_sp3_precise_orbit_with_validity(const struct Si
                                                                  bool permissive_ut1,
                                                                  struct SidereonOrbitFitReport **out_report,
                                                                  bool *out_degraded);
+
+/**
+ * Fit one satellite from a parsed SP3 product using V3 orbit-fit options under
+ * an explicit UT1 validity mode.
+ *
+ * Safety: `sp3` must be live; `sat_id` must be a NUL-terminated satellite token;
+ * `options`, `environment`, and `out_degraded` may be NULL; `out_report` must
+ * point to disjoint writable handle storage.
+ */
+enum SidereonStatus sidereon_fit_sp3_precise_orbit_with_validity_v3(const struct SidereonSp3 *sp3,
+                                                                    const char *sat_id,
+                                                                    const struct SidereonOrbitFitOptionsV3 *options,
+                                                                    const struct SidereonStatePropagationEnvironment *environment,
+                                                                    bool permissive_ut1,
+                                                                    struct SidereonOrbitFitReport **out_report,
+                                                                    bool *out_degraded);
 
 /**
  * Fit selected satellites from a parsed SP3 product
@@ -48165,6 +49071,20 @@ enum SidereonStatus sidereon_fit_sp3_precise_orbits(const struct SidereonSp3 *sp
                                                     struct SidereonOrbitFitReport **out_report);
 
 /**
+ * Fit selected satellites from a parsed SP3 product using V3 orbit-fit options.
+ *
+ * Safety: `sp3` must be live; `satellites` points to `satellite_count` tokens;
+ * `options` and `environment` may be NULL; `out_report` must point to disjoint
+ * writable handle storage.
+ */
+enum SidereonStatus sidereon_fit_sp3_precise_orbits_v3(const struct SidereonSp3 *sp3,
+                                                       const struct SidereonSatelliteToken *satellites,
+                                                       size_t satellite_count,
+                                                       const struct SidereonOrbitFitOptionsV3 *options,
+                                                       const struct SidereonStatePropagationEnvironment *environment,
+                                                       struct SidereonOrbitFitReport **out_report);
+
+/**
  * Fit selected satellites from a parsed SP3 product under an explicit UT1
  * validity mode (`sidereon::orbit_determination::fit_sp3_precise_orbits_with_validity`).
  */
@@ -48176,6 +49096,23 @@ enum SidereonStatus sidereon_fit_sp3_precise_orbits_with_validity(const struct S
                                                                   bool permissive_ut1,
                                                                   struct SidereonOrbitFitReport **out_report,
                                                                   bool *out_degraded);
+
+/**
+ * Fit selected satellites from a parsed SP3 product using V3 orbit-fit options
+ * under an explicit UT1 validity mode.
+ *
+ * Safety: `sp3` must be live; `satellites` points to `satellite_count` tokens;
+ * `options`, `environment`, and `out_degraded` may be NULL; `out_report` must
+ * point to disjoint writable handle storage.
+ */
+enum SidereonStatus sidereon_fit_sp3_precise_orbits_with_validity_v3(const struct SidereonSp3 *sp3,
+                                                                     const struct SidereonSatelliteToken *satellites,
+                                                                     size_t satellite_count,
+                                                                     const struct SidereonOrbitFitOptionsV3 *options,
+                                                                     const struct SidereonStatePropagationEnvironment *environment,
+                                                                     bool permissive_ut1,
+                                                                     struct SidereonOrbitFitReport **out_report,
+                                                                     bool *out_degraded);
 
 /**
  * Fix Melbourne-Wubbena wide-lane ambiguities over a dual-frequency RTK arc. On
@@ -53286,6 +54223,25 @@ enum SidereonStatus sidereon_ionex_slant_delay_at_instant(const struct SidereonI
                                                           struct SidereonIonexEpochError *out_epoch_error);
 
 /**
+ * Evaluate a slant delay at an exact scale-tagged instant and explicit WGS84
+ * receiver ellipsoidal height (`height_m`) under the engine default policy.
+ *
+ * Safety: `ionex` must be a live handle; `epoch` must point to a readable
+ * `SidereonClockEpoch`; `out_delay_m` must point to writable storage;
+ * `out_epoch_error` may be NULL or point to disjoint writable storage.
+ */
+enum SidereonStatus sidereon_ionex_slant_delay_at_instant_v2(const struct SidereonIonex *ionex,
+                                                             double lat_deg,
+                                                             double lon_deg,
+                                                             double height_m,
+                                                             double azimuth_deg,
+                                                             double elevation_deg,
+                                                             const struct SidereonClockEpoch *epoch,
+                                                             double frequency_hz,
+                                                             double *out_delay_m,
+                                                             struct SidereonIonexEpochError *out_epoch_error);
+
+/**
  * Evaluate a slant delay at a lossless scale-tagged instant. This additive
  * route preserves fractional seconds and reports the seven core IONEX epoch
  * conversion causes through `out_epoch_error`.
@@ -53301,6 +54257,27 @@ enum SidereonStatus sidereon_ionex_slant_delay_at_instant_with_policy(const stru
                                                                       struct SidereonIonexSlantDelayEvaluation *out,
                                                                       struct SidereonIonexSlantError *out_error,
                                                                       struct SidereonIonexEpochError *out_epoch_error);
+
+/**
+ * Evaluate a slant delay at a lossless scale-tagged instant and explicit WGS84
+ * receiver ellipsoidal height (`height_m`) under an explicit composite policy.
+ *
+ * Safety: `ionex` must be a live handle; `epoch` must point to a readable
+ * `SidereonClockEpoch`; `out` must point to writable storage; `out_error` and
+ * `out_epoch_error` may be NULL or point to disjoint writable storage.
+ */
+enum SidereonStatus sidereon_ionex_slant_delay_at_instant_with_policy_v2(const struct SidereonIonex *ionex,
+                                                                         double lat_deg,
+                                                                         double lon_deg,
+                                                                         double height_m,
+                                                                         double azimuth_deg,
+                                                                         double elevation_deg,
+                                                                         const struct SidereonClockEpoch *epoch,
+                                                                         double frequency_hz,
+                                                                         struct SidereonIonexSlantPolicy policy,
+                                                                         struct SidereonIonexSlantDelayEvaluation *out,
+                                                                         struct SidereonIonexSlantError *out_error,
+                                                                         struct SidereonIonexEpochError *out_epoch_error);
 
 /**
  * Evaluate an IONEX slant delay in meters at a UTC `SidereonRtklibEpoch`
@@ -53419,6 +54396,25 @@ enum SidereonStatus sidereon_ionex_slant_delay_results_v2(const struct SidereonI
                                                           struct SidereonIonexSlantResultList **out_results);
 
 /**
+ * IONEX vertical-TEC-grid slant ionospheric group delay (meters) at an explicit
+ * WGS84 receiver ellipsoidal height (`height_m`) under the engine default policy.
+ * Angles are degrees; `height_m` is meters; the epoch is integer UTC seconds
+ * since J2000; the delay is positive meters.
+ *
+ * Safety: `ionex` must be a live handle; `out_delay_m` must point to one
+ * writable `double`.
+ */
+enum SidereonStatus sidereon_ionex_slant_delay_v2(const struct SidereonIonex *ionex,
+                                                  double lat_deg,
+                                                  double lon_deg,
+                                                  double height_m,
+                                                  double azimuth_deg,
+                                                  double elevation_deg,
+                                                  int64_t epoch_j2000_s,
+                                                  double frequency_hz,
+                                                  double *out_delay_m);
+
+/**
  * IONEX slant delay under an explicit coverage policy tag, with the engine
  * default strict missing-node policy and single-layer mapping.
  *
@@ -53442,6 +54438,25 @@ enum SidereonStatus sidereon_ionex_slant_delay_with_coverage_policy(const struct
                                                                     uint32_t coverage_policy,
                                                                     struct SidereonIonexSlantDelayEvaluation *out,
                                                                     struct SidereonIonexSlantError *out_error);
+
+/**
+ * IONEX slant delay at an explicit WGS84 receiver ellipsoidal height (`height_m`)
+ * under a coverage-policy tag (with default missing-node and mapping policies).
+ *
+ * Safety: `ionex` must be a live handle; `out` must point to writable storage;
+ * `out_error` may be NULL or point to disjoint writable storage.
+ */
+enum SidereonStatus sidereon_ionex_slant_delay_with_coverage_policy_v2(const struct SidereonIonex *ionex,
+                                                                       double lat_deg,
+                                                                       double lon_deg,
+                                                                       double height_m,
+                                                                       double azimuth_deg,
+                                                                       double elevation_deg,
+                                                                       int64_t epoch_j2000_s,
+                                                                       double frequency_hz,
+                                                                       uint32_t coverage_policy,
+                                                                       struct SidereonIonexSlantDelayEvaluation *out,
+                                                                       struct SidereonIonexSlantError *out_error);
 
 /**
  * IONEX slant delay under an explicit composite policy, reporting the held,
@@ -53496,6 +54511,26 @@ enum SidereonStatus sidereon_ionex_slant_delay_with_policy_at_rtklib_epoch(const
                                                                            struct SidereonIonexSlantDelayEvaluation *out,
                                                                            struct SidereonIonexSlantError *out_error,
                                                                            struct SidereonIonexEpochError *out_epoch_error);
+
+/**
+ * IONEX slant delay at an explicit WGS84 receiver ellipsoidal height (`height_m`)
+ * under an explicit composite policy, reporting held, degraded, and
+ * assumed-mapping conditions independently.
+ *
+ * Safety: `ionex` must be a live handle; `out` must point to writable storage;
+ * `out_error` may be NULL or point to disjoint writable storage.
+ */
+enum SidereonStatus sidereon_ionex_slant_delay_with_policy_v2(const struct SidereonIonex *ionex,
+                                                              double lat_deg,
+                                                              double lon_deg,
+                                                              double height_m,
+                                                              double azimuth_deg,
+                                                              double elevation_deg,
+                                                              int64_t epoch_j2000_s,
+                                                              double frequency_hz,
+                                                              struct SidereonIonexSlantPolicy policy,
+                                                              struct SidereonIonexSlantDelayEvaluation *out,
+                                                              struct SidereonIonexSlantError *out_error);
 
 /**
  * Batch IONEX slant delays into a caller-allocated array of `count` doubles
@@ -57214,6 +58249,24 @@ enum SidereonStatus sidereon_orbit_fit_options_v2_init(struct SidereonOrbitFitOp
  */
 enum SidereonStatus sidereon_orbit_fit_options_v2_trust_region(uint32_t linear_solve,
                                                                struct SidereonOrbitFitOptionsV2 *out_options);
+
+/**
+ * Initialize V3 orbit-fit options with core defaults (`Auto` estimator and
+ * default `GeometryQualityThresholds`).
+ *
+ * Safety: `out_options` must point to writable `SidereonOrbitFitOptionsV3` storage.
+ */
+enum SidereonStatus sidereon_orbit_fit_options_v3_init(struct SidereonOrbitFitOptionsV3 *out_options);
+
+/**
+ * Initialize V3 orbit-fit options for the damped finite-difference
+ * trust-region estimator, its default integration settings, and default
+ * `GeometryQualityThresholds`.
+ *
+ * Safety: `out_options` must point to writable `SidereonOrbitFitOptionsV3` storage.
+ */
+enum SidereonStatus sidereon_orbit_fit_options_v3_trust_region(uint32_t linear_solve,
+                                                               struct SidereonOrbitFitOptionsV3 *out_options);
 
 /**
  * Copy the residual ledger arc span.
@@ -63339,6 +64392,13 @@ enum SidereonStatus sidereon_rinex_spp_options_init(struct SidereonRinexSppOptio
 struct SidereonRinexSppOptionsV2 sidereon_rinex_spp_options_v2_default(void);
 
 /**
+ * Initialize a `SidereonRinexSppOptionsV3` struct with engine defaults.
+ *
+ * Safety: `out_options` must point to writable storage.
+ */
+enum SidereonStatus sidereon_rinex_spp_options_v3_init(struct SidereonRinexSppOptionsV3 *out_options);
+
+/**
  * Copy RINEX-SPP result `index` into a newly owned SidereonSppSolution handle.
  * Returns SIDEREON_STATUS_SOLVE when that epoch failed to solve.
  *
@@ -68020,6 +69080,35 @@ enum SidereonStatus sidereon_screen_tca_conjunctions_from_tle_catalog(const char
                                                                       size_t *out_required);
 
 /**
+ * Serially screen a primary TLE against a secondary TLE catalog and compute
+ * Pc in GCRS for each threshold breach using `SidereonTcaPcOptionsV2`
+ * (independent per-side default-covariance flags). Variable-length output
+ * contract. Delegates to
+ * `sidereon_core::astro::tca::screen_tca_conjunctions_from_tle_catalog_serial`.
+ *
+ * Safety: the two primary line pointers are null-terminated TLE lines;
+ * `secondaries` points to `secondary_count` entries; `tca_options` points to
+ * a `SidereonTcaFinderOptions`; `pc_options` points to a
+ * `SidereonTcaPcOptionsV2`; `out` points to `len` entries or NULL when 0;
+ * `out_written` and `out_required` point to `size_t`.
+ */
+enum SidereonStatus sidereon_screen_tca_conjunctions_from_tle_catalog_v2(const char *primary_line1,
+                                                                         const char *primary_line2,
+                                                                         const struct SidereonTcaTlePair *secondaries,
+                                                                         size_t secondary_count,
+                                                                         double window_start_jd_whole,
+                                                                         double window_start_jd_fraction,
+                                                                         double window_end_jd_whole,
+                                                                         double window_end_jd_fraction,
+                                                                         double miss_distance_threshold_km,
+                                                                         const struct SidereonTcaFinderOptions *tca_options,
+                                                                         const struct SidereonTcaPcOptionsV2 *pc_options,
+                                                                         struct SidereonTcaScreeningConjunctionHit *out,
+                                                                         size_t len,
+                                                                         size_t *out_written,
+                                                                         size_t *out_required);
+
+/**
  * Initialize `SidereonSeasonOptions` with engine defaults (`SeasonOptions::default()`).
  */
 enum SidereonStatus sidereon_season_options_default(struct SidereonSeasonOptions *out);
@@ -69298,6 +70387,20 @@ enum SidereonStatus sidereon_solve_broadcast_with_doppler_velocity_v2(const stru
                                                                       const struct SidereonDopplerVelocityOptionsV1 *options,
                                                                       struct SidereonSppDopplerSolution **out_solution);
 
+/**
+ * Solve SPP and Doppler velocity from broadcast ephemeris using
+ * `SidereonSppInputsV3` (exposing Galileo NeQuick-G, SBAS iono grid, QZSS
+ * clock model, and troposphere model) and explicit Doppler Earth-rotation
+ * options. NULL options select RTKLIB resdop. Non-default `inputs.base.policy`
+ * settings are refused with `SIDEREON_STATUS_INVALID_ARGUMENT`.
+ */
+enum SidereonStatus sidereon_solve_broadcast_with_doppler_velocity_v3(const struct SidereonBroadcastEphemeris *broadcast,
+                                                                      const struct SidereonSppInputsV3 *inputs,
+                                                                      const struct SidereonSppDopplerObservation *doppler_observations,
+                                                                      size_t doppler_count,
+                                                                      const struct SidereonDopplerVelocityOptionsV1 *options,
+                                                                      struct SidereonSppDopplerSolution **out_solution);
+
 enum SidereonStatus sidereon_solve_broadcast_with_models(const struct SidereonBroadcastEphemeris *broadcast,
                                                          const struct SidereonSppInputsV2 *inputs,
                                                          const struct SidereonSppModelOptions *models,
@@ -69624,6 +70727,27 @@ enum SidereonStatus sidereon_solve_spp_batch_parallel(const struct SidereonSp3 *
                                                       struct SidereonSppBatch **out_batch);
 
 /**
+ * Solve a batch of independent SPP epochs in parallel over a shared ephemeris
+ * using `SidereonSppInputsV3` (exposing Galileo NeQuick-G, SBAS iono grid,
+ * QZSS clock model, and troposphere model per epoch). Per-epoch non-default
+ * `inputs[i].base.policy` settings are refused with
+ * `SIDEREON_STATUS_INVALID_ARGUMENT`; configure the batch solve policy through
+ * the top-level `policy` argument instead. Element i is byte-for-byte
+ * identical to the serial element i. Release with `sidereon_spp_batch_free`.
+ *
+ * Safety: `sp3` is a live handle; `inputs` points to `input_count`
+ * `SidereonSppInputsV3` (or NULL when 0); `policy` points to a
+ * `SidereonSppSolvePolicy`; `out_batch` points to storage for a
+ * `SidereonSppBatch*`.
+ */
+enum SidereonStatus sidereon_solve_spp_batch_parallel_v3(const struct SidereonSp3 *sp3,
+                                                         const struct SidereonSppInputsV3 *inputs,
+                                                         size_t input_count,
+                                                         bool with_geodetic,
+                                                         const struct SidereonSppSolvePolicy *policy,
+                                                         struct SidereonSppBatch **out_batch);
+
+/**
  * Solve a batch of independent SPP epochs serially over a shared ephemeris. On
  * success writes a newly owned batch handle to *out_batch. Delegates to
  * sidereon_core::positioning::solve_spp_batch_serial.
@@ -69638,6 +70762,27 @@ enum SidereonStatus sidereon_solve_spp_batch_serial(const struct SidereonSp3 *sp
                                                     bool with_geodetic,
                                                     const struct SidereonSppSolvePolicy *policy,
                                                     struct SidereonSppBatch **out_batch);
+
+/**
+ * Solve a batch of independent SPP epochs serially over a shared ephemeris
+ * using `SidereonSppInputsV3` (exposing Galileo NeQuick-G, SBAS iono grid,
+ * QZSS clock model, and troposphere model per epoch). Per-epoch non-default
+ * `inputs[i].base.policy` settings are refused with
+ * `SIDEREON_STATUS_INVALID_ARGUMENT`; configure the batch solve policy through
+ * the top-level `policy` argument instead. On success writes a newly owned
+ * batch handle to `*out_batch`. Release with `sidereon_spp_batch_free`.
+ *
+ * Safety: `sp3` is a live handle; `inputs` points to `input_count`
+ * `SidereonSppInputsV3` (or NULL when 0); `policy` points to a
+ * `SidereonSppSolvePolicy`; `out_batch` points to storage for a
+ * `SidereonSppBatch*`.
+ */
+enum SidereonStatus sidereon_solve_spp_batch_serial_v3(const struct SidereonSp3 *sp3,
+                                                       const struct SidereonSppInputsV3 *inputs,
+                                                       size_t input_count,
+                                                       bool with_geodetic,
+                                                       const struct SidereonSppSolvePolicy *policy,
+                                                       struct SidereonSppBatch **out_batch);
 
 enum SidereonStatus sidereon_solve_spp_batch_v2_serial(const struct SidereonSp3 *sp3,
                                                        const struct SidereonSppBatchInputV2 *epochs,
@@ -69671,6 +70816,21 @@ enum SidereonStatus sidereon_solve_spp_from_rinex_obs(const struct SidereonBroad
 enum SidereonStatus sidereon_solve_spp_from_rinex_obs_v2(const struct SidereonBroadcastEphemeris *broadcast,
                                                          const struct SidereonRinexObs *obs,
                                                          const struct SidereonRinexSppOptionsV2 *options,
+                                                         bool with_geodetic,
+                                                         const struct SidereonSppSolvePolicy *policy,
+                                                         struct SidereonRinexSppSolutions **out_solutions);
+
+/**
+ * Solve RINEX epochs with full `SidereonRinexSppOptionsV3` (signal policy
+ * overrides and satellite allow-list). Release the result with
+ * `sidereon_rinex_spp_solutions_free`.
+ *
+ * Safety: handles must be live, `options` and `policy` readable or NULL, and
+ * `out_solutions` writable.
+ */
+enum SidereonStatus sidereon_solve_spp_from_rinex_obs_v3(const struct SidereonBroadcastEphemeris *broadcast,
+                                                         const struct SidereonRinexObs *obs,
+                                                         const struct SidereonRinexSppOptionsV3 *options,
                                                          bool with_geodetic,
                                                          const struct SidereonSppSolvePolicy *policy,
                                                          struct SidereonRinexSppSolutions **out_solutions);
@@ -69728,6 +70888,23 @@ enum SidereonStatus sidereon_solve_spp_from_rinex_obs_with_source_v2(const struc
                                                                      struct SidereonRinexSppSolutions **out_solutions);
 
 /**
+ * Solve every usable RINEX OBS epoch serially against any
+ * `SidereonEphemerisSourceRef` using `SidereonRinexSppOptionsV3` (exposing
+ * per-constellation `signal_policy` overrides and `satellites` allow-list).
+ * Release the result with `sidereon_rinex_spp_solutions_free`.
+ *
+ * Safety: handles must be live, `source`, `options`, and `policy` readable
+ * (`options` and `policy` may be NULL for defaults), and `out_solutions`
+ * writable.
+ */
+enum SidereonStatus sidereon_solve_spp_from_rinex_obs_with_source_v3(const struct SidereonEphemerisSourceRef *source,
+                                                                     const struct SidereonRinexObs *obs,
+                                                                     const struct SidereonRinexSppOptionsV3 *options,
+                                                                     bool with_geodetic,
+                                                                     const struct SidereonSppSolvePolicy *policy,
+                                                                     struct SidereonRinexSppSolutions **out_solutions);
+
+/**
  * Run single-point positioning with extended V2 controls. On success writes a
  * newly owned solution handle to *out_solution. Release it with
  * sidereon_spp_solution_free.
@@ -69767,6 +70944,18 @@ enum SidereonStatus sidereon_solve_spp_v3(const struct SidereonEphemerisSourceRe
                                           struct SidereonSppSolution **out_solution);
 
 /**
+ * Solve a single SPP epoch at an exact receive epoch against any ephemeris
+ * source described by `SidereonEphemerisSourceRef` using `SidereonSppInputsV3`.
+ *
+ * Safety: `source`, `inputs`, and `receive_epoch` must point to live/readable
+ * values; `out_solution` must point to writable storage.
+ */
+enum SidereonStatus sidereon_solve_spp_v3_at_exact_epoch(const struct SidereonEphemerisSourceRef *source,
+                                                         const struct SidereonSppInputsV3 *inputs,
+                                                         const struct SidereonExactEpoch *receive_epoch,
+                                                         struct SidereonSppSolution **out_solution);
+
+/**
  * Solve SPP position from an SP3 source and attach a Doppler velocity solution
  * when the Doppler rows are usable.
  *
@@ -69794,8 +70983,23 @@ enum SidereonStatus sidereon_solve_spp_with_doppler_velocity_v2(const struct Sid
                                                                 struct SidereonSppDopplerSolution **out_solution);
 
 /**
+ * Solve SPP and Doppler velocity from an SP3 source using `SidereonSppInputsV3`
+ * (exposing Galileo NeQuick-G, SBAS iono grid, QZSS clock model, and
+ * troposphere model) and explicit Doppler Earth-rotation options. NULL options
+ * select RTKLIB resdop. Non-default `inputs.base.policy` settings are refused
+ * with `SIDEREON_STATUS_INVALID_ARGUMENT`.
+ */
+enum SidereonStatus sidereon_solve_spp_with_doppler_velocity_v3(const struct SidereonSp3 *sp3,
+                                                                const struct SidereonSppInputsV3 *inputs,
+                                                                const struct SidereonSppDopplerObservation *doppler_observations,
+                                                                size_t doppler_count,
+                                                                const struct SidereonDopplerVelocityOptionsV1 *options,
+                                                                struct SidereonSppDopplerSolution **out_solution);
+
+/**
  * Solve SPP with raw code for satellite placement and the observations in
- * inputs for fitting. The first supplied raw code per satellite is used.
+ * inputs for fitting. Duplicate satellites in `placement->pseudoranges` are
+ * refused with `SIDEREON_STATUS_INVALID_ARGUMENT`.
  * The reference placement solver uses its built-in solve policy and refuses
  * non-default `inputs.base.policy` settings with `SIDEREON_STATUS_INVALID_ARGUMENT`.
  */
@@ -69826,6 +71030,25 @@ enum SidereonStatus sidereon_solve_static_position_broadcast_v2(const struct Sid
                                                                 struct SidereonStaticPositionSolution **out_solution);
 
 /**
+ * Solve a static multi-epoch pseudorange position from broadcast ephemeris
+ * using `SidereonStaticPositionEpochV3` (supporting per-epoch Galileo
+ * NeQuick-G and SBAS ionospheric grids) and optional
+ * `SidereonStaticPositionOptionsV2` (NULL selects engine defaults).
+ * Per-epoch non-default `epochs[i].inputs.base.policy` settings are refused
+ * with `SIDEREON_STATUS_INVALID_ARGUMENT`.
+ *
+ * Safety: `broadcast` must be a live handle; `epochs` points to `epoch_count`
+ * entries or is NULL when `epoch_count == 0`; `options` may be NULL;
+ * `out_error` and `out_solution` must point to writable storage.
+ */
+enum SidereonStatus sidereon_solve_static_position_broadcast_v3(const struct SidereonBroadcastEphemeris *broadcast,
+                                                                const struct SidereonStaticPositionEpochV3 *epochs,
+                                                                size_t epoch_count,
+                                                                const struct SidereonStaticPositionOptionsV2 *options,
+                                                                enum SidereonStaticPositionErrorKind *out_error,
+                                                                struct SidereonStaticPositionSolution **out_solution);
+
+/**
  * Solve a static multi-epoch pseudorange position from a loaded SP3 source.
  *
  * Safety: sp3 must be a live handle; epochs points to epoch_count epoch
@@ -69841,6 +71064,25 @@ enum SidereonStatus sidereon_solve_static_position_sp3(const struct SidereonSp3 
 
 enum SidereonStatus sidereon_solve_static_position_sp3_v2(const struct SidereonSp3 *sp3,
                                                           const struct SidereonStaticPositionEpoch *epochs,
+                                                          size_t epoch_count,
+                                                          const struct SidereonStaticPositionOptionsV2 *options,
+                                                          enum SidereonStaticPositionErrorKind *out_error,
+                                                          struct SidereonStaticPositionSolution **out_solution);
+
+/**
+ * Solve a static multi-epoch pseudorange position from a loaded SP3 source
+ * using `SidereonStaticPositionEpochV3` (supporting per-epoch Galileo
+ * NeQuick-G and SBAS ionospheric grids) and optional
+ * `SidereonStaticPositionOptionsV2` (NULL selects engine defaults).
+ * Per-epoch non-default `epochs[i].inputs.base.policy` settings are refused
+ * with `SIDEREON_STATUS_INVALID_ARGUMENT`.
+ *
+ * Safety: `sp3` must be a live handle; `epochs` points to `epoch_count`
+ * entries or is NULL when `epoch_count == 0`; `options` may be NULL;
+ * `out_error` and `out_solution` must point to writable storage.
+ */
+enum SidereonStatus sidereon_solve_static_position_sp3_v3(const struct SidereonSp3 *sp3,
+                                                          const struct SidereonStaticPositionEpochV3 *epochs,
                                                           size_t epoch_count,
                                                           const struct SidereonStaticPositionOptionsV2 *options,
                                                           enum SidereonStaticPositionErrorKind *out_error,
@@ -70095,6 +71337,20 @@ enum SidereonStatus sidereon_sourced_drag_force_new(double bc_factor_m2_kg,
                                                     double cutoff_altitude_km,
                                                     const struct SidereonSpaceWeatherTable *table,
                                                     struct SidereonForceModel **out);
+
+/**
+ * Create an atmospheric drag force with per-epoch space weather evaluated
+ * under an explicit `SidereonSpaceWeatherPolicy` (`SpaceWeatherSource::TableWithPolicy`).
+ * Passing NULL for `policy` selects `SpaceWeatherPolicy::default()`.
+ *
+ * Safety: `table` is live; `policy` may be NULL or readable; `out` points to
+ * disjoint writable handle storage.
+ */
+enum SidereonStatus sidereon_sourced_drag_force_new_with_policy(double bc_factor_m2_kg,
+                                                                double cutoff_altitude_km,
+                                                                const struct SidereonSpaceWeatherTable *table,
+                                                                const struct SidereonSpaceWeatherPolicy *policy,
+                                                                struct SidereonForceModel **out);
 
 /**
  * Read the broadcast-fallback reason for a broadcast-sourced fix. Writes the
@@ -70570,6 +71826,35 @@ enum SidereonStatus sidereon_sp3_emission_media_batch_at_j2000_s(const struct Si
                                                                  bool *out_has_troposphere_delays_m,
                                                                  enum SidereonEmissionMediaStatus *out_statuses,
                                                                  enum SidereonStatus *out_result_statuses);
+
+/**
+ * Evaluate emission-epoch states, clocks, and media delays from a loaded SP3
+ * product in one call using `SidereonEmissionMediaOptionsV2` (exposing VMF1
+ * troposphere mapping, broadcast Klobuchar, broadcast Galileo NeQuick-G,
+ * IONEX, and IONEX with policy). Output arrays are index-aligned with
+ * `satellites`.
+ *
+ * Safety: `sp3` must be a live handle; `satellites` and
+ * `emission_epochs_j2000_s` point to `count` entries; `receiver_ecef_m` points
+ * to three doubles; `options` may be NULL for engine defaults; output arrays
+ * point to `count` (`count * 3` for positions) writable entries.
+ */
+enum SidereonStatus sidereon_sp3_emission_media_batch_at_j2000_s_v2(const struct SidereonSp3 *sp3,
+                                                                    const char *const *satellites,
+                                                                    const double *emission_epochs_j2000_s,
+                                                                    size_t count,
+                                                                    const double *receiver_ecef_m,
+                                                                    const struct SidereonEmissionMediaOptionsV2 *options,
+                                                                    double *out_positions_ecef_m,
+                                                                    bool *out_has_positions,
+                                                                    double *out_clocks_s,
+                                                                    bool *out_has_clocks_s,
+                                                                    double *out_ionosphere_slant_delays_m,
+                                                                    bool *out_has_ionosphere_slant_delays_m,
+                                                                    double *out_troposphere_delays_m,
+                                                                    bool *out_has_troposphere_delays_m,
+                                                                    enum SidereonEmissionMediaStatus *out_statuses,
+                                                                    enum SidereonStatus *out_result_statuses);
 
 /**
  * Sample a loaded SP3 source over a regular satellite/epoch grid.
@@ -71980,6 +73265,16 @@ enum SidereonStatus sidereon_space_weather_table_parse_txt(const uint8_t *data,
                                                            size_t len,
                                                            struct SidereonSpaceWeatherTable **out_table);
 
+/**
+ * Read the effective `SidereonSpaceWeatherPolicy` attached to a space-weather
+ * table handle (`SpaceWeatherPolicy::default()` when none was attached).
+ *
+ * Safety: `table` must be a live handle; `out_policy` must point to disjoint
+ * writable `SidereonSpaceWeatherPolicy` storage.
+ */
+enum SidereonStatus sidereon_space_weather_table_policy(const struct SidereonSpaceWeatherTable *table,
+                                                        struct SidereonSpaceWeatherPolicy *out_policy);
+
 enum SidereonStatus sidereon_space_weather_table_sample_at(const struct SidereonSpaceWeatherTable *table,
                                                            double epoch_j2000_s,
                                                            struct SidereonSpaceWeatherSample *out_sample);
@@ -72007,6 +73302,26 @@ enum SidereonStatus sidereon_space_weather_table_to_txt(const struct SidereonSpa
                                                         size_t len,
                                                         size_t *out_written,
                                                         size_t *out_required);
+
+/**
+ * Create a new `SidereonSpaceWeatherTable` handle sharing the underlying parsed
+ * table data with an explicit `SidereonSpaceWeatherPolicy`. Passing NULL for
+ * `policy` selects `SpaceWeatherPolicy::default()`.
+ *
+ * When passed to drag forces, decay estimation, state/covariance propagation
+ * environments, orbit fitting, or orbit parameter fitting, the returned handle
+ * supplies `SpaceWeatherSource::TableWithPolicy`. Direct sampling calls
+ * (`sidereon_space_weather_table_sample_at`, `*_space_weather_at`,
+ * `*_ap_array_at`) also honor the attached policy. Release the returned handle
+ * independently with `sidereon_space_weather_table_free`.
+ *
+ * Safety: `table` must be a live handle; `policy` may be NULL or point to a
+ * readable `SidereonSpaceWeatherPolicy`; `out_table` must point to disjoint
+ * writable handle storage.
+ */
+enum SidereonStatus sidereon_space_weather_table_with_policy(const struct SidereonSpaceWeatherTable *table,
+                                                             const struct SidereonSpaceWeatherPolicy *policy,
+                                                             struct SidereonSpaceWeatherTable **out_table);
 
 /**
  * Retain this gravity model as a general force model.
@@ -72348,6 +73663,19 @@ enum SidereonStatus sidereon_spp_inputs_from_rinex_obs_v2(const struct SidereonR
                                                           const struct SidereonRinexSppOptionsV2 *options,
                                                           struct SidereonRinexSppInputs **out_inputs);
 
+/**
+ * Assemble RINEX epochs with full `SidereonRinexSppOptionsV3` (signal policy
+ * overrides and satellite allow-list). Release the result with
+ * `sidereon_rinex_spp_inputs_free`.
+ *
+ * Safety: handles must be live, `options` readable or NULL, and `out_inputs`
+ * writable.
+ */
+enum SidereonStatus sidereon_spp_inputs_from_rinex_obs_v3(const struct SidereonRinexObs *obs,
+                                                          const struct SidereonBroadcastEphemeris *broadcast,
+                                                          const struct SidereonRinexSppOptionsV3 *options,
+                                                          struct SidereonRinexSppInputs **out_inputs);
+
 enum SidereonStatus sidereon_spp_inputs_from_rinex_obs_with_models(const struct SidereonRinexObs *obs,
                                                                    const struct SidereonBroadcastEphemeris *broadcast,
                                                                    const struct SidereonRinexSppOptions *options,
@@ -72392,6 +73720,20 @@ enum SidereonStatus sidereon_spp_inputs_from_rinex_obs_with_source_v2(const stru
                                                                       struct SidereonRinexSppInputs **out_inputs);
 
 /**
+ * Assemble every usable RINEX OBS epoch into SPP inputs against any
+ * `SidereonEphemerisSourceRef` using `SidereonRinexSppOptionsV3` (exposing
+ * per-constellation `signal_policy` overrides and `satellites` allow-list).
+ * Release the result with `sidereon_rinex_spp_inputs_free`.
+ *
+ * Safety: handles must be live, `source` and `options` readable (`options`
+ * may be NULL for defaults), and `out_inputs` writable.
+ */
+enum SidereonStatus sidereon_spp_inputs_from_rinex_obs_with_source_v3(const struct SidereonRinexObs *obs,
+                                                                      const struct SidereonEphemerisSourceRef *source,
+                                                                      const struct SidereonRinexSppOptionsV3 *options,
+                                                                      struct SidereonRinexSppInputs **out_inputs);
+
+/**
  * Assemble MSM messages using RINEX 3.05 signal priorities. Mapped messages
  * are grouped by reference station, system, and epoch tag in stream order.
  * UTC mappings accept valid positive leap seconds and refuse skipped labels.
@@ -72406,6 +73748,21 @@ enum SidereonStatus sidereon_spp_inputs_from_rtcm_msm(const struct SidereonRtcmM
                                                       const struct SidereonRtcmSppEpochTime *times,
                                                       size_t time_count,
                                                       struct SidereonRinexSppInputs **out_inputs);
+
+/**
+ * Assemble MSM messages using `SidereonRinexSppOptionsV3` (supporting custom
+ * signal-policy overrides and satellite allow-lists). Release with
+ * `sidereon_rinex_spp_inputs_free`.
+ *
+ * Safety: supply live handles, `time_count` readable mappings, readable
+ * `options` or NULL for defaults, and writable output.
+ */
+enum SidereonStatus sidereon_spp_inputs_from_rtcm_msm_v2(const struct SidereonRtcmMessages *messages,
+                                                         const struct SidereonBroadcastEphemeris *broadcast,
+                                                         const struct SidereonRinexSppOptionsV3 *options,
+                                                         const struct SidereonRtcmSppEpochTime *times,
+                                                         size_t time_count,
+                                                         struct SidereonRinexSppInputs **out_inputs);
 
 /**
  * Initialize an SPP V2 input struct with engine defaults for optional controls.
@@ -73215,6 +74572,13 @@ enum SidereonStatus sidereon_state_transition_matrix_to_with_context(const struc
                                                                      double *out);
 
 /**
+ * Initialize a `SidereonStaticPositionEpochV3` with engine defaults.
+ *
+ * Safety: `out_epoch` must point to writable storage.
+ */
+enum SidereonStatus sidereon_static_position_epoch_v3_init(struct SidereonStaticPositionEpochV3 *out_epoch);
+
+/**
  * Populate *out_options with static-position engine defaults.
  *
  * Safety: out_options must point to a SidereonStaticPositionOptions.
@@ -73805,11 +75169,40 @@ enum SidereonStatus sidereon_tca_collision_probability(const struct SidereonTcaC
                                                        struct SidereonTcaConjunction *out);
 
 /**
+ * Evaluate collision probability in GCRS for a TCA candidate using
+ * `SidereonTcaPcOptionsV2` (independent per-side default-covariance flags).
+ * Delegates to `sidereon_core::astro::tca::tca_collision_probability`.
+ *
+ * Safety: `candidate` points to a `SidereonTcaCandidate`; `options` points to
+ * a `SidereonTcaPcOptionsV2`; `out` points to writable storage.
+ */
+enum SidereonStatus sidereon_tca_collision_probability_v2(const struct SidereonTcaCandidate *candidate,
+                                                          const struct SidereonTcaPcOptionsV2 *options,
+                                                          struct SidereonTcaConjunction *out);
+
+/**
  * Fill *out_options with the engine default TCA finder options.
  *
  * Safety: out_options must point to writable storage.
  */
 enum SidereonStatus sidereon_tca_finder_options_init(struct SidereonTcaFinderOptions *out_options);
+
+/**
+ * Fill `*out_options` with the engine defaults for `SidereonTcaPcOptionsV2`
+ * (`FosterEqualArea`, both default covariance flags enabled).
+ *
+ * Safety: `out_options` must point to writable storage.
+ */
+enum SidereonStatus sidereon_tca_pc_options_v2_init(struct SidereonTcaPcOptionsV2 *out_options);
+
+/**
+ * Fill `*out_options` with the engine defaults for
+ * `SidereonTcaPropagatedCovariancePcOptionsV2` (`TwoBodyJ2`, `Automatic`
+ * Dormand-Prince integrator, default tolerances, `ProcessNoise::None`).
+ *
+ * Safety: `out_options` must point to writable storage.
+ */
+enum SidereonStatus sidereon_tca_propagated_covariance_pc_options_v2_init(struct SidereonTcaPropagatedCovariancePcOptionsV2 *out_options);
 
 /**
  * Rotate a 3x3 Cartesian TEME position covariance matrix (km^2, row-major)
@@ -76401,6 +77794,40 @@ enum SidereonStatus sidereon_tropo_mapping_factors_checked_at_rtklib_epoch(doubl
                                                                            struct SidereonTropoMappingError *out_error);
 
 /**
+ * Hydrostatic and wet troposphere mapping factors at a split-JD `Instant`
+ * with typed low-elevation error detail, selecting either Niell or VMF1
+ * mapping (`options` may be NULL for Niell). Delegates to
+ * `sidereon_core::atmosphere::troposphere::tropo_mapping`.
+ *
+ * Safety: `options` must be NULL or point to a `SidereonTropoMappingOptionsV1`;
+ * `out` and `out_error` must point to disjoint writable storage.
+ */
+enum SidereonStatus sidereon_tropo_mapping_factors_checked_with_options(double elevation_rad,
+                                                                        struct SidereonGeodetic receiver,
+                                                                        uint32_t scale,
+                                                                        double jd_whole,
+                                                                        double jd_fraction,
+                                                                        const struct SidereonTropoMappingOptionsV1 *options,
+                                                                        struct SidereonMappingFactors *out,
+                                                                        struct SidereonTropoMappingError *out_error);
+
+/**
+ * Hydrostatic and wet troposphere mapping factors at a split-JD `Instant`
+ * selecting either Niell or VMF1 mapping (`options` may be NULL for Niell).
+ * Delegates to `sidereon_core::atmosphere::troposphere::tropo_mapping`.
+ *
+ * Safety: `options` must be NULL or point to a `SidereonTropoMappingOptionsV1`;
+ * `out` must point to writable storage.
+ */
+enum SidereonStatus sidereon_tropo_mapping_factors_with_options(double elevation_rad,
+                                                                struct SidereonGeodetic receiver,
+                                                                uint32_t scale,
+                                                                double jd_whole,
+                                                                double jd_fraction,
+                                                                const struct SidereonTropoMappingOptionsV1 *options,
+                                                                struct SidereonMappingFactors *out);
+
+/**
  * Initialize versioned troposphere mapping options with the engine default
  * (Niell mapping).
  *
@@ -76448,6 +77875,60 @@ enum SidereonStatus sidereon_tropo_slant_delay_at_rtklib_epoch(double elevation_
 enum SidereonStatus sidereon_tropo_zenith_delay(struct SidereonGeodetic receiver,
                                                 const struct SidereonMet *met,
                                                 struct SidereonZenithDelay *out);
+
+/**
+ * Zenith hydrostatic and wet troposphere delay selecting either Saastamoinen
+ * or `TropoModel::ZwdAltitudeScaled(ZwdProfile)`. `options` may be NULL for
+ * `TropoModel::Saastamoinen`. Delegates to
+ * `sidereon_core::atmosphere::troposphere::tropo_zenith`.
+ *
+ * Safety: `met` must point to a `SidereonMet`; `options` must be NULL or
+ * point to a `SidereonTropoZenithOptionsV1`; `out` must point to writable
+ * storage.
+ */
+enum SidereonStatus sidereon_tropo_zenith_delay_with_options(struct SidereonGeodetic receiver,
+                                                             const struct SidereonMet *met,
+                                                             const struct SidereonTropoZenithOptionsV1 *options,
+                                                             struct SidereonZenithDelay *out);
+
+/**
+ * Initialize versioned troposphere zenith options with engine defaults
+ * (`TropoModel::Saastamoinen` and `ZwdProfile::default()`).
+ *
+ * Safety: `out_options` must point to writable storage.
+ */
+enum SidereonStatus sidereon_tropo_zenith_options_v1_init(struct SidereonTropoZenithOptionsV1 *out_options);
+
+/**
+ * Evaluate the total altitude-scaled ZWD slant delay in meters from satellite
+ * and receiver ECEF positions (`tropo_zwd_delay_xyz`).
+ *
+ * When `receiver_lon_lat_alt_deg_m` is non-NULL it supplies `[lon_deg, lat_deg,
+ * ellipsoidal_height_m]` directly to the core helper; when NULL, `receiver_xyz_m`
+ * is converted using the engine's WGS84 `itrf_to_geodetic`.
+ *
+ * Safety: `options` must point to a `SidereonZwdSlantOptionsV1`; `sat_xyz_m`
+ * and `receiver_xyz_m` must each point to 3 readable doubles;
+ * `receiver_lon_lat_alt_deg_m` must be NULL or point to 3 readable doubles;
+ * `out_delay_m` must point to a writable `double`.
+ */
+enum SidereonStatus sidereon_tropo_zwd_delay_xyz(const struct SidereonZwdSlantOptionsV1 *options,
+                                                 const double *sat_xyz_m,
+                                                 const double *receiver_xyz_m,
+                                                 const double *receiver_lon_lat_alt_deg_m,
+                                                 double *out_delay_m);
+
+/**
+ * Evaluate the altitude-scaled exponential zenith wet delay in meters at
+ * `height_m`. `profile` may be NULL for `ZwdProfile::default()`. Delegates to
+ * `sidereon_core::atmosphere::troposphere::zwd_zenith_wet_delay`.
+ *
+ * Safety: `profile` must be NULL or point to a `SidereonZwdProfile`;
+ * `out_delay_m` must point to a writable `double`.
+ */
+enum SidereonStatus sidereon_tropo_zwd_zenith_wet_delay(const struct SidereonZwdProfile *profile,
+                                                        double height_m,
+                                                        double *out_delay_m);
 
 enum SidereonStatus sidereon_true_to_eccentric_anomaly(double true_anomaly_rad,
                                                        double eccentricity,
@@ -76854,6 +78335,22 @@ struct SidereonZonalHarmonics sidereon_zonal_harmonics_default(void);
  * Earth zonal gravity coefficients.
  */
 struct SidereonZonalHarmonics sidereon_zonal_harmonics_earth(void);
+
+/**
+ * Initialize a `SidereonZwdProfile` with engine defaults
+ * (`ZwdProfile::default()`).
+ *
+ * Safety: `out_profile` must point to writable storage.
+ */
+enum SidereonStatus sidereon_zwd_profile_init(struct SidereonZwdProfile *out_profile);
+
+/**
+ * Initialize versioned XYZ ZWD slant-delay options with engine defaults
+ * (`unix_nanos = 0`, `day_of_year = 1`, `ZwdProfile::default()`).
+ *
+ * Safety: `out_options` must point to writable storage.
+ */
+enum SidereonStatus sidereon_zwd_slant_options_v1_init(struct SidereonZwdSlantOptionsV1 *out_options);
 
 #ifdef __cplusplus
 }  // extern "C"
