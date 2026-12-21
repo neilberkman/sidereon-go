@@ -439,6 +439,11 @@ All notable changes to this module are documented here.
 
 ### Fixed
 
+- `SolveFDE`, `SolveFDEBroadcast`, `SolveRobustFDE`, and
+  `SolveRobustFDEBroadcast` pass `SPPConfig.KlobucharAlpha`, `KlobucharBeta`,
+  `PressureHPA`, `TemperatureK`, and `RelativeHumidity` to the solve. They
+  solved with zero Klobuchar coefficients and zero meteorology, so their
+  results change wherever `Ionosphere` is set.
 - Nominal GNSS yaw, GNSS attitude turn timing, and eclipse-season geometry
   return defined finite values even when intermediate vector norms or products
   overflow or underflow.

@@ -241,3 +241,26 @@ func TestDGNSSRefusesInputsItDoesNotApply(t *testing.T) {
 	requireInvalidArgumentNaming(t, "v1 models", solve(withModels), "model options")
 	requireInvalidArgumentNaming(t, "v2 models", solveV2(SPPInputsV2{Base: plain, Models: SPPModelOptions{QZSSClock: QZSSClockSeparate}}), "model options")
 }
+
+// TestFDEPassesKlobucharCoefficients pins that the Klobuchar coefficients of
+// SPPConfig reach SolveFDE: with the ionosphere and troposphere corrections on,
+// the FDE solve matches sidereon-core's quality::fde_spp by bits. (The
+// meteorology is passed as well; the RTKLIB troposphere of this entry point
+// does not read it.)
+func TestFDEPassesKlobucharCoefficients(t *testing.T) {
+	f := loadDGNSSFixture(t)
+	options, err := DefaultFDEOptions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := SolveFDE(f.sp3, f.config, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := result.Solution()
+	_ = result.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireSPPSolutionBits(t, "SolveFDE", s, jsonAt(t, f.golden, "fde", 0))
+}
