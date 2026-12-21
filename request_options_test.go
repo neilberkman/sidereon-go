@@ -449,7 +449,7 @@ func TestSPPV3SolvesAndDefaultsBitExact(t *testing.T) {
 	nav := orbitalResource[*BroadcastEphemeris](t)(ParseBroadcastEphemeris(readPositioningFixture(t, "nav/ESBC00DNK_R_20201770000_01D_MN.rnx")))
 	obs := orbitalResource[*RINEXObservation](t)(ParseRINEXObservation(readPositioningFixture(t, "obs/ESBC00DNK_R_20201770000_01D_30S_MO_trim.rnx")))
 
-	// Verify C 357de29d SPPInputsV2Init / SPPInputsV3Init defaults match sidereon-core SolveInputs::default().
+	// SPPInputsV2Init / SPPInputsV3Init defaults match sidereon-core SolveInputs::default().
 	v2Def, err := SPPInputsV2Init()
 	if err != nil {
 		t.Fatal(err)
@@ -737,7 +737,7 @@ func TestSPPV3SolvesAndDefaultsBitExact(t *testing.T) {
 	requireStatusCode(t, "static V3 per-epoch policy", err, StatusInvalidArgument)
 	_ = kind
 
-	// C 357de29d: placement pseudorange duplicate satellite refusal.
+	// Placement pseudorange duplicate satellite refusal.
 	dupPlacement := SPPPlacementOptions{
 		Pseudoranges: []SPPPlacementPseudorange{
 			{Satellite: "G08", PseudorangeM: obs1[0].PseudorangeM},
