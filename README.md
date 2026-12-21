@@ -476,12 +476,13 @@ for _, epoch := range epochs {
 }
 ```
 
-`RunARAIM` uses MAAST 0.4 MHSS up to `ARAIMAllocation.MaxFaultOrder`.
-`ARAIMWithAlgorithm` also accepts `ARAIMAlgorithmAddFirstPass` and
-`ARAIMAlgorithmMAASTAutomatic`. The automatic variant derives the maximum
-fault order from event probabilities and the unmonitored-risk threshold.
-`ARAIMDetailed` returns each mode's status in the same order as the report's
-fault modes. Close both the detailed result and any report obtained from it.
+`RunARAIM` uses the two-pass WG-C Reference ADD v3.1 MHSS algorithm up to
+`ARAIMAllocation.MaxFaultOrder`. `ARAIMWithAlgorithm` also accepts
+`ARAIMAlgorithmAddFirstPass` and `ARAIMAlgorithmMAASTAutomatic`. The automatic
+variant derives the maximum fault order from event probabilities and the
+unmonitored-risk threshold (Milestone 3 Report Annex A). `ARAIMDetailed`
+returns each mode's status in the same order as the report's fault modes. Close
+both the detailed result and any report obtained from it.
 
 `ChiSquareInverse` and `ChiSquareInverseSurvival` use Cephes with a
 compensated fallback when the Cephes arithmetic becomes non-finite. Use `Chi2InvAccurate` and
