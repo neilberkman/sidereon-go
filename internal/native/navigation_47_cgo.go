@@ -45,8 +45,8 @@ func (b *BroadcastEphemeris) SetOptions(options BroadcastOptions) error {
 	return err
 }
 
-func BroadcastBeiDouGroupDelays(delays NativeBroadcastGroupDelays, first, second uint32) (BeiDouGroupDelay, error) {
-	cDelays := C.SidereonBroadcastGroupDelays{
+func cBroadcastGroupDelays(delays NativeBroadcastGroupDelays) C.SidereonBroadcastGroupDelays {
+	return C.SidereonBroadcastGroupDelays{
 		has_gps_tgd_s:            C.bool(delays.HasGPSTGD),
 		gps_tgd_s:                C.double(delays.GPSTGD),
 		has_galileo_bgd_e5a_e1_s: C.bool(delays.HasGalileoBGDE5AE1),
@@ -70,6 +70,10 @@ func BroadcastBeiDouGroupDelays(delays NativeBroadcastGroupDelays, first, second
 		has_cnav_isc_l1cp_s:      C.bool(delays.HasCNAVISCL1CP),
 		cnav_isc_l1cp_s:          C.double(delays.CNAVISCL1CP),
 	}
+}
+
+func BroadcastBeiDouGroupDelays(delays NativeBroadcastGroupDelays, first, second uint32) (BeiDouGroupDelay, error) {
+	cDelays := cBroadcastGroupDelays(delays)
 	var out C.SidereonBeidouGroupDelay
 	err := callStatus(func() uint32 {
 		return uint32(C.sidereon_broadcast_beidou_group_delays(&cDelays, C.uint32_t(first), C.uint32_t(second), &out))
