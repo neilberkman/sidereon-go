@@ -356,8 +356,8 @@ func TestExactPassesAndInstantLookAnglesBitExact(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertBitsEqual(t, "mfVMF1.Dry", mfVMF1.Dry, 0x4002d3333a616d19)
-	assertBitsEqual(t, "mfVMF1.Wet", mfVMF1.Wet, 0x4002e1ddcd67afa8)
+	assertBitsEqual(t, "mfVMF1.Dry", mfVMF1.Dry, 0x4002d3333a61858d)
+	assertBitsEqual(t, "mfVMF1.Wet", mfVMF1.Wet, 0x4002e1ddcd67a2f1)
 
 	mfChecked, detail, err := TropoMappingFactorsCheckedAtRTKLIBEpoch(elRad, rxGeo, rtkCulm, &vmfOpts)
 	if err != nil || detail.Kind != TropoMappingErrorNone || mfChecked != mfVMF1 {

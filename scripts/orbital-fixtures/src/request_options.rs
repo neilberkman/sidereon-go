@@ -9,6 +9,9 @@
 //! inputs, and V3 epoch inputs assembled from RINEX observations.
 
 use serde_json::{json, Value};
+use sidereon_core::astro::atmosphere::{
+    gtd7d, local_solar_time, Flags, NrlmsiseInput, DEFAULT_AP, DEFAULT_F107, DEFAULT_F107A,
+};
 use sidereon_core::astro::constants::MU_EARTH;
 use sidereon_core::astro::conjunction::PcMethod;
 use sidereon_core::astro::covariance::Covariance6;
@@ -35,14 +38,16 @@ use sidereon_core::astro::tca::{
 use sidereon_core::astro::time::civil::j2000_seconds;
 use sidereon_core::astro::time::exact::ExactEpoch;
 use sidereon_core::astro::time::model::{Instant, JulianDateSplit, TimeScale};
+use sidereon_core::astro::time::RtklibEpoch;
 use sidereon_core::atmosphere::ionosphere::{
-    ionex_slant_delay, ionex_slant_delay_with_policy, GalileoNequickCoeffs, Ionex,
-    IonexCoveragePolicy, IonexMappingPolicy, IonexMissingNodePolicy, IonexSlantPolicy,
-    KlobucharParams,
+    ionex_slant_delay, ionex_slant_delay_with_policy, nequick_g_delay_m, nequick_g_stec_tecu,
+    GalileoNequickCoeffs, Ionex, IonexCoveragePolicy, IonexMappingPolicy, IonexMissingNodePolicy,
+    IonexSlantPolicy, KlobucharParams, NequickGRayEval,
 };
 use sidereon_core::atmosphere::troposphere::{
-    tropo_mapping, tropo_zenith, tropo_zwd_delay_xyz, zwd_zenith_wet_delay, AltitudeClamp,
-    MappingModel, Met, TropoModel, ZwdEpoch, ZwdProfile, ZwdSlantOptions,
+    tropo_mapping, tropo_mapping_at_rtklib_epoch, tropo_zenith, tropo_zwd_delay_xyz,
+    zwd_zenith_wet_delay, AltitudeClamp, MappingModel, Met, TropoModel, ZwdEpoch, ZwdProfile,
+    ZwdSlantOptions,
 };
 use sidereon_core::atmosphere::IonoModel;
 use sidereon_core::constants::{C_M_S, F_L1_HZ};
@@ -61,9 +66,9 @@ use sidereon_core::fusion::{
 };
 use sidereon_core::geometry_quality::GeometryQualityThresholds;
 use sidereon_core::observables::{
-    emission_media_batch_at_j2000_s, predict as observables_predict, EmissionMediaBatchOptions,
-    ObservableIonosphereCorrection, ObservableMediaOptions, ObservableTroposphereCorrection,
-    PredictOptions,
+    emission_media_batch_at_j2000_s, predict as observables_predict, predict_batch_with_media,
+    EmissionMediaBatchOptions, MediaPredictOptions, ObservableIonosphereCorrection,
+    ObservableMediaOptions, ObservableTroposphereCorrection, PredictOptions,
 };
 use sidereon_core::orbit_determination::{
     fit_inertial_orbit_parameters, fit_sp3_precise_orbit, InertialPositionSample, OrbitFitOptions,
@@ -1638,6 +1643,161 @@ fn rinex_epoch_inputs_v3_section(fixtures: &Path) -> Value {
     })
 }
 
+fn atmosphere_ap_history_section() -> Value {
+    let sec = 43_200.0;
+    let lon_deg = 12.0;
+    let derived_lst = local_solar_time(sec, lon_deg);
+    let base = NrlmsiseInput {
+        year: 2020,
+        doy: 175,
+        sec,
+        alt: 400.0,
+        g_lat: 55.0,
+        g_long: lon_deg,
+        lst: derived_lst,
+        f107a: DEFAULT_F107A,
+        f107: DEFAULT_F107,
+        ap: DEFAULT_AP,
+        ap_array: None,
+    };
+    let quiet = gtd7d(&base, &Flags::metric()).unwrap();
+
+    let mut ap_switches = [1; 24];
+    ap_switches[9] = -1;
+    let ap_flags = Flags::new(ap_switches);
+
+    let storm_array = [100.0, 80.0, 90.0, 110.0, 70.0, 60.0, 50.0];
+    let mut storm_in = base;
+    storm_in.ap_array = Some(storm_array);
+    let storm = gtd7d(&storm_in, &ap_flags).unwrap();
+    assert_ne!(storm.density().to_bits(), quiet.density().to_bits());
+    assert_ne!(
+        storm.temperature_alt().to_bits(),
+        quiet.temperature_alt().to_bits()
+    );
+
+    let mut mod_array = storm_array;
+    mod_array[6] = 200.0;
+    let mut mod_in = storm_in;
+    mod_in.ap_array = Some(mod_array);
+    let storm_modified = gtd7d(&mod_in, &ap_flags).unwrap();
+    assert_ne!(
+        storm_modified.density().to_bits(),
+        storm.density().to_bits()
+    );
+
+    let mut lst_in = storm_in;
+    lst_in.lst = 14.25;
+    let storm_explicit_lst = gtd7d(&lst_in, &ap_flags).unwrap();
+    assert_ne!(
+        storm_explicit_lst.density().to_bits(),
+        storm.density().to_bits()
+    );
+
+    let out_json = |o: sidereon_core::astro::atmosphere::NrlmsiseOutput| {
+        json!({
+            "density_kg_m3": b(o.density()),
+            "temperature_k": b(o.temperature_alt()),
+        })
+    };
+    json!({
+        "quiet": out_json(quiet),
+        "storm": out_json(storm),
+        "storm_modified": out_json(storm_modified),
+        "storm_explicit_lst": out_json(storm_explicit_lst),
+    })
+}
+
+fn reworked_pins_section(fixtures: &Path) -> Value {
+    let deg_to_rad = std::f64::consts::PI / 180.0;
+    let rx_geo =
+        Wgs84Geodetic::new(37.7749 * deg_to_rad, -122.4194 * deg_to_rad, 50.0).unwrap();
+    let rtk_culm = RtklibEpoch::new(583_972_558, f64::from_bits(0x3fd1642890640000)).unwrap();
+    let mf_vmf1 = tropo_mapping_at_rtklib_epoch(
+        MappingModel::Vmf1 {
+            ah: 0.00123,
+            aw: 0.00055,
+        },
+        25.0 * deg_to_rad,
+        rx_geo,
+        rtk_culm,
+    )
+    .unwrap();
+
+    let sp3 = Sp3::parse(&std::fs::read(fixtures.join("trimmed.sp3")).unwrap()).unwrap();
+    let rx_sp3 = [4_484_137.5, 550_578.0, 4_487_569.6];
+    let t_sp3 = 646_272_000.0;
+    let reqs = [
+        (GnssSatelliteId::from_str("G08").unwrap(), rx_sp3, t_sp3),
+        (GnssSatelliteId::from_str("G10").unwrap(), rx_sp3, t_sp3),
+    ];
+    let mut media = ObservableMediaOptions::default();
+    media.troposphere = Some(ObservableTroposphereCorrection {
+        met: Met {
+            pressure_hpa: 1013.25,
+            temperature_k: 291.15,
+            relative_humidity: 0.5,
+        },
+        mapping: MappingModel::Vmf1 {
+            ah: 0.00123,
+            aw: 0.00055,
+        },
+    });
+    media.ionosphere = Some(ObservableIonosphereCorrection::Broadcast(
+        IonoModel::GalileoNequickG(GalileoNequickCoeffs {
+            ai0: 65.0,
+            ai1: 0.25,
+            ai2: 0.005,
+        }),
+    ));
+    let mut pred_opts = MediaPredictOptions::default();
+    pred_opts.prediction = PredictOptions::default();
+    pred_opts.media = media;
+    let vn = predict_batch_with_media(&sp3, &reqs, pred_opts);
+    let vn_json: Vec<Value> = vn
+        .into_iter()
+        .map(|row| {
+            let r = row.unwrap();
+            json!({
+                "range_m": b(r.range_m),
+                "troposphere_m": b(r.media.troposphere_m),
+                "ionosphere_m": b(r.media.ionosphere_m),
+                "total_m": b(r.media.total_m),
+            })
+        })
+        .collect();
+
+    let neq_ray = NequickGRayEval {
+        month: 1,
+        utc_hours: 12.0,
+        station_lon_deg: 0.0,
+        station_lat_deg: 45.0,
+        station_height_m: 100.0,
+        satellite_lon_deg: 10.0,
+        satellite_lat_deg: 20.0,
+        satellite_height_m: 20_200_000.0,
+    };
+    let neq_coeffs = GalileoNequickCoeffs {
+        ai0: 1.0,
+        ai1: 0.0,
+        ai2: 0.0,
+    };
+    let neq_stec = nequick_g_stec_tecu(&neq_coeffs, &neq_ray).unwrap();
+    let neq_delay = nequick_g_delay_m(&neq_coeffs, &neq_ray, 1_575_420_000.0).unwrap();
+
+    json!({
+        "vmf1_rtklib_epoch": {
+            "dry": b(mf_vmf1.dry),
+            "wet": b(mf_vmf1.wet),
+        },
+        "observables_batch_vmf1": vn_json,
+        "nequick_smoke": {
+            "stec_tecu": b(neq_stec),
+            "delay_m": b(neq_delay),
+        },
+    })
+}
+
 pub fn section(fixtures: &Path) -> Value {
     json!({
         "sp3_orbit_events_v2": sp3_orbit_events_v2_section(fixtures),
@@ -1653,5 +1813,7 @@ pub fn section(fixtures: &Path) -> Value {
         "fusion": fusion_section(fixtures),
         "sp3_merge_continuity": sp3_merge_continuity_section(fixtures),
         "space_weather_policy": space_weather_policy_section(),
+        "atmosphere_ap_history": atmosphere_ap_history_section(),
+        "reworked_pins": reworked_pins_section(fixtures),
     })
 }

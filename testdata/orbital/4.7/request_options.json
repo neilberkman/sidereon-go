@@ -356,7 +356,7 @@
         "41498ed60a24e24b",
         "414c396e03d55727"
       ],
-      "clock": "be5863742cc49869",
+      "clock": "be5863742cc49839",
       "residuals": [
         "4010797cd0c00000",
         "401e1260bec00000",
@@ -367,16 +367,16 @@
         "4001d3f707000000",
         "c013028f8f000000",
         "4009d4b398800000",
-        "c0252696e3b64e00",
-        "3fe55f46989b2000",
-        "403fe4ee7044d900",
-        "c008dcd058d93800",
-        "c0213c6b96f64e00",
-        "c01360e4a8ec9c00",
-        "c0234f10c0164e00",
-        "40491d9331d86f7a",
-        "c0469e1117b79086",
-        "c01274240c3c8430"
+        "c0252696e3b64e03",
+        "3fe55f46989b1fd0",
+        "403fe4ee7044d8fe",
+        "c008dcd058d9380c",
+        "c0213c6b96f64e03",
+        "c01360e4a8ec9c06",
+        "c0234f10c0164e03",
+        "40491d9331d86f7b",
+        "c0469e1117b79085",
+        "c01274240c3c8426"
       ]
     },
     "e0_geodetic": [
@@ -478,7 +478,7 @@
         "41498ed5c6c7b3dc",
         "414c396df0e65ad5"
       ],
-      "clock": "be5897cf08d654e4",
+      "clock": "be5897cf08d654c1",
       "residuals": [
         "400bf361f7800000",
         "401cdb1c28400000",
@@ -490,11 +490,11 @@
         "c014615894000000",
         "400abd2010800000",
         "c0257cbcd8c31b10",
-        "3ff47524bfe7277c",
+        "3ff47524bfe72780",
         "403fdbb4365e7278",
-        "c0094357ae8c6c42",
+        "c0094357ae8c6c40",
         "c02156ba04431b10",
-        "c011f0eadf863621",
+        "c011f0eadf863620",
         "c023afd4fae31b10",
         "40497ece6e600000",
         "c046349d28600000",
@@ -507,7 +507,7 @@
         "41498ed60d92a02f",
         "414c396e08aa3cb9"
       ],
-      "clock": "be57f9300b897ad9",
+      "clock": "be57f9300b897ae4",
       "residuals": [
         "40107d90d5000000",
         "401e17d9d7000000",
@@ -519,15 +519,15 @@
         "c012fec22ec00000",
         "4009b06b9d000000",
         "c02527900c02833e",
-        "3fe53b50e3d7cc28",
+        "3fe53b50e3d7cc20",
         "403fe4d27c7ebe61",
-        "c008d455b18a0cf6",
+        "c008d455b18a0cf8",
         "c0213cbb7942833e",
-        "c01357ba1b45067b",
+        "c01357ba1b45067c",
         "c02351265142833e",
-        "40491d7cfcb8ebac",
-        "c0469df746771454",
-        "c0127456f538a29e"
+        "40491d7cfcb8ebad",
+        "c0469df746771453",
+        "c0127456f538a29b"
       ]
     },
     "e1_no_sbas": {
@@ -536,7 +536,7 @@
         "41498ed5d92f8c38",
         "414c396e071e0393"
       ],
-      "clock": "be57b529a154fa70",
+      "clock": "be57b529a154fa52",
       "residuals": [
         "400ae435e3000000",
         "401cf6abc0000000",
@@ -547,13 +547,13 @@
         "4001ce636c000000",
         "c0146c85d6400000",
         "400afe3e0f800000",
-        "c0254429a53f68f2",
-        "3ff442683504b86c",
-        "403f805b9ee04b87",
-        "c0096df8397da3ca",
-        "c02110c1c83f68f2",
-        "c0115b27367ed1e5",
-        "c02389c7efdf68f2",
+        "c0254429a53f68ef",
+        "3ff442683504b888",
+        "403f805b9ee04b88",
+        "c0096df8397da3bc",
+        "c02110c1c83f68ef",
+        "c0115b27367ed1de",
+        "c02389c7efdf68ef",
         "4049834074300000",
         "c04626571cf00000",
         "c00ef4bbe3000000"
@@ -816,7 +816,7 @@
         ],
         "clock": "bf04431847372da7",
         "ionosphere": "4020cee9bab1e0da",
-        "troposphere": "401e4cd175d0bd49",
+        "troposphere": "401e4cd175d1c3b5",
         "status": "Valid"
       },
       {
@@ -827,7 +827,7 @@
         ],
         "clock": "bf38f0d93ce1fdef",
         "ionosphere": "401851c9de54948d",
-        "troposphere": "40069eccb91c354f",
+        "troposphere": "40069eccb91c3c80",
         "status": "Valid"
       },
       {
@@ -838,7 +838,7 @@
         ],
         "clock": "bf26db87b4d42d68",
         "ionosphere": "401076ec4161f5b4",
-        "troposphere": "3fff783ebe4c43eb",
+        "troposphere": "3fff783ebe4c45ca",
         "status": "Valid"
       }
     ],
@@ -851,7 +851,7 @@
         ],
         "clock": "bf04431847372da7",
         "ionosphere": "4016830f6bc3ad01",
-        "troposphere": "401e4cd175d0bd49",
+        "troposphere": "401e4cd175d1c3b5",
         "status": "Valid"
       },
       {
@@ -862,7 +862,7 @@
         ],
         "clock": "bf38f0d93ce1fdef",
         "ionosphere": "400afffedbb79f87",
-        "troposphere": "40069eccb91c354f",
+        "troposphere": "40069eccb91c3c80",
         "status": "Valid"
       },
       {
@@ -873,7 +873,7 @@
         ],
         "clock": "bf26db87b4d42d68",
         "ionosphere": "400428e6356e3de1",
-        "troposphere": "3fff783ebe4c43eb",
+        "troposphere": "3fff783ebe4c45ca",
         "status": "Valid"
       }
     ],
@@ -886,7 +886,7 @@
         ],
         "clock": "bf04431847372da7",
         "ionosphere": "40205cc598b17547",
-        "troposphere": "401e4cd175d0bd49",
+        "troposphere": "401e4cd175d1c3b5",
         "status": "Valid"
       },
       {
@@ -897,7 +897,7 @@
         ],
         "clock": "bf38f0d93ce1fdef",
         "ionosphere": "4013f593230f1a05",
-        "troposphere": "40069eccb91c354f",
+        "troposphere": "40069eccb91c3c80",
         "status": "Valid"
       },
       {
@@ -908,7 +908,7 @@
         ],
         "clock": "bf26db87b4d42d68",
         "ionosphere": "400d7b58c6cacd63",
-        "troposphere": "3fff783ebe4c43eb",
+        "troposphere": "3fff783ebe4c45ca",
         "status": "Valid"
       }
     ],
@@ -921,7 +921,7 @@
         ],
         "clock": "bf3f477466b5e6fb",
         "ionosphere": "400fb36928d46080",
-        "troposphere": "40226c98c99fb38e",
+        "troposphere": "40226c98c9a0e509",
         "status": "Valid"
       },
       {
@@ -932,7 +932,7 @@
         ],
         "clock": "bef0138668314655",
         "ionosphere": "3ff97c2ed2313774",
-        "troposphere": "3fffbc18489a445d",
+        "troposphere": "3fffbc18489a4663",
         "status": "Valid"
       },
       {
@@ -943,7 +943,7 @@
         ],
         "clock": "bf4cfd76f4a27c8d",
         "ionosphere": "4012bad369b0658a",
-        "troposphere": "4037d51d9baed08d",
+        "troposphere": "4037d51d9bc656d3",
         "status": "Valid"
       }
     ],
@@ -956,7 +956,7 @@
         ],
         "clock": "bf3f477466b5e6fb",
         "ionosphere": "4001d58b2208159a",
-        "troposphere": "40226c98c99fb38e",
+        "troposphere": "40226c98c9a0e509",
         "status": "Valid"
       },
       {
@@ -967,7 +967,7 @@
         ],
         "clock": "bef0138668314655",
         "ionosphere": "3feea2916257204b",
-        "troposphere": "3fffbc18489a445d",
+        "troposphere": "3fffbc18489a4663",
         "status": "Valid"
       },
       {
@@ -978,7 +978,7 @@
         ],
         "clock": "bf4cfd76f4a27c8d",
         "ionosphere": "4003b49c2088ce2a",
-        "troposphere": "4037d51d9baed08d",
+        "troposphere": "4037d51d9bc656d3",
         "status": "Valid"
       }
     ]
@@ -1010,8 +1010,8 @@
       "4013002e723618f2"
     ],
     "mf_vmf1": [
-      "4012c14b6b5b35f7",
-      "40130296455c25b1"
+      "4012c14b6b5c2ef5",
+      "40130296455b2695"
     ]
   },
   "spp_v3": {
@@ -1693,11 +1693,11 @@
       "bcebeae7ae545f4e"
     ],
     "decay_time_s": "40c4ec2c00000000",
-    "decay_alt_km": "405900827a2cab8c",
+    "decay_alt_km": "405900827c23dc74",
     "decay_pos_km": [
-      "40b8391b10a87e03",
-      "409d48d30e49b2c8",
-      "bf602f5e47a7d246"
+      "40b8391b10af7180",
+      "409d48d30e5a6842",
+      "bf602f5e44ad6cce"
     ],
     "fit_obs": [
       {
@@ -1830,14 +1830,56 @@
       }
     ],
     "fit_pos_km": [
-      "40ba1623126d3ca9",
-      "3e99dcd3de2353f8",
-      "3cdb333333333333"
+      "40ba1623126d3db2",
+      "3e99dde22e610625",
+      "3cdb28f5c28f5c29"
     ],
     "fit_vel_km_s": [
-      "bdf603edbdae147b",
-      "401ee7381d7e7497",
-      "3c33f7ced916872b"
+      "bdf60abbdaf5c28f",
+      "401ee7381d7e7432",
+      "3c34395810624dd3"
     ]
+  },
+  "atmosphere_ap_history": {
+    "quiet": {
+      "density_kg_m3": "3d94b7db689ce060",
+      "temperature_k": "40925745482250f1"
+    },
+    "storm": {
+      "density_kg_m3": "3d9d19e061037055",
+      "temperature_k": "40942f757165762d"
+    },
+    "storm_modified": {
+      "density_kg_m3": "3d9d5454b228ba56",
+      "temperature_k": "40943197c6879959"
+    },
+    "storm_explicit_lst": {
+      "density_kg_m3": "3d9c5d3869ecf07e",
+      "temperature_k": "40942dabe9c662ff"
+    }
+  },
+  "reworked_pins": {
+    "vmf1_rtklib_epoch": {
+      "dry": "4002d3333a61858d",
+      "wet": "4002e1ddcd67a2f1"
+    },
+    "observables_batch_vmf1": [
+      {
+        "range_m": "4176aea0343efce9",
+        "troposphere_m": "401ea53c97e9aac8",
+        "ionosphere_m": "4018bbc8edd9074c",
+        "total_m": "402bb082c2e1590a"
+      },
+      {
+        "range_m": "4175872225241ecd",
+        "troposphere_m": "40111310f86cb0d3",
+        "ionosphere_m": "4011e9d9610a6998",
+        "total_m": "40217e752cbb8d36"
+      }
+    ],
+    "nequick_smoke": {
+      "stec_tecu": "3ffcd3ba71594079",
+      "delay_m": "3fd2b90ee4d2099d"
+    }
   }
 }
