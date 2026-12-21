@@ -52,6 +52,80 @@ type EmissionMediaOptions struct {
 	IONEXPolicyEnabled bool
 	// IONEXPolicy is the coverage, missing-node, and mapping policy used when IONEXPolicyEnabled is true.
 	IONEXPolicy IONEXSlantPolicy
+	// TropoMappingModel selects Niell (the zero value) or VMF1 mapping of the
+	// tropospheric delay. A model other than Niell requires TroposphereEnabled.
+	TropoMappingModel TropoMappingModel
+	// TropoVMF1Ah and TropoVMF1Aw are the site-wise VMF1 hydrostatic and wet
+	// coefficients; they are refused unless TropoMappingModel is VMF1 and the
+	// troposphere is enabled.
+	TropoVMF1Ah, TropoVMF1Aw float64
+	// IonosphereKind selects the ionospheric model. The zero value,
+	// ObservableIonosphereNone, applies IONEX when IONEX is non-nil and nothing
+	// otherwise. The broadcast Klobuchar and Galileo NeQuick-G kinds refuse an
+	// IONEX product; the IONEX kinds require one, and ObservableIonosphereIONEX
+	// refuses IONEXPolicyEnabled.
+	IonosphereKind ObservableIonosphereKind
+	// KlobucharAlpha and KlobucharBeta are the GPS Klobuchar coefficients of
+	// ObservableIonosphereBroadcastKlobuchar; they are refused for other kinds.
+	KlobucharAlpha, KlobucharBeta [4]float64
+	// GalileoNeQuickAI0, GalileoNeQuickAI1, and GalileoNeQuickAI2 are the
+	// coefficients of ObservableIonosphereBroadcastGalileoNeQuickG; they are
+	// refused for other kinds.
+	GalileoNeQuickAI0, GalileoNeQuickAI1, GalileoNeQuickAI2 float64
+}
+
+func emissionMediaRefusal(field, reason string) error {
+	return refusedArgument("EmissionMediaOptions." + field + " " + reason)
+}
+
+// emissionMediaModels checks the fields of inactive modes, which the engine
+// does not read, and fills the versioned fields of out.
+func emissionMediaModels(options *EmissionMediaOptions, out *native.NativeEmissionMediaOptions) error {
+	if !options.TroposphereEnabled && options.TropoMappingModel != TropoMappingModelNiell {
+		return emissionMediaRefusal("TropoMappingModel", "applies only when TroposphereEnabled is true")
+	}
+	if (options.TropoVMF1Ah != 0 || options.TropoVMF1Aw != 0) && (!options.TroposphereEnabled || options.TropoMappingModel != TropoMappingModelVMF1) {
+		return emissionMediaRefusal("TropoVMF1Ah and TropoVMF1Aw", "apply only to VMF1 mapping of an enabled troposphere")
+	}
+	kind := options.IonosphereKind
+	knownKind := kind == ObservableIonosphereNone ||
+		kind == ObservableIonosphereBroadcastKlobuchar ||
+		kind == ObservableIonosphereBroadcastGalileoNeQuickG ||
+		kind == ObservableIonosphereIONEX ||
+		kind == ObservableIonosphereIONEXWithPolicy
+	if knownKind && kind != ObservableIonosphereBroadcastKlobuchar && (options.KlobucharAlpha != [4]float64{} || options.KlobucharBeta != [4]float64{}) {
+		return emissionMediaRefusal("KlobucharAlpha and KlobucharBeta", "apply only to ObservableIonosphereBroadcastKlobuchar")
+	}
+	if knownKind && kind != ObservableIonosphereBroadcastGalileoNeQuickG && (options.GalileoNeQuickAI0 != 0 || options.GalileoNeQuickAI1 != 0 || options.GalileoNeQuickAI2 != 0) {
+		return emissionMediaRefusal("GalileoNeQuickAI0, AI1 and AI2", "apply only to ObservableIonosphereBroadcastGalileoNeQuickG")
+	}
+	switch kind {
+	case ObservableIonosphereNone:
+		if options.IONEX != nil {
+			kind = ObservableIonosphereIONEX
+			if options.IONEXPolicyEnabled {
+				kind = ObservableIonosphereIONEXWithPolicy
+			}
+		}
+	case ObservableIonosphereBroadcastKlobuchar, ObservableIonosphereBroadcastGalileoNeQuickG:
+		if options.IONEX != nil || options.IONEXPolicyEnabled {
+			return emissionMediaRefusal("IONEX", "does not apply to a broadcast ionosphere model")
+		}
+	case ObservableIonosphereIONEX:
+		if options.IONEXPolicyEnabled {
+			return emissionMediaRefusal("IONEXPolicyEnabled", "conflicts with ObservableIonosphereIONEX; select ObservableIonosphereIONEXWithPolicy")
+		}
+	case ObservableIonosphereIONEXWithPolicy:
+		out.IONEXPolicyEnabled = true
+		out.IONEXPolicy = nativeIONEXPolicy(options.IONEXPolicy)
+	}
+	out.V2 = options.TropoMappingModel != TropoMappingModelNiell || options.IonosphereKind != ObservableIonosphereNone
+	out.TropoMappingModel = uint32(options.TropoMappingModel)
+	out.TropoVMF1Ah, out.TropoVMF1Aw = options.TropoVMF1Ah, options.TropoVMF1Aw
+	out.IonosphereKind = uint32(kind)
+	out.KlobucharAlpha, out.KlobucharBeta = options.KlobucharAlpha, options.KlobucharBeta
+	out.GalileoNeQuickAI0, out.GalileoNeQuickAI1, out.GalileoNeQuickAI2 = options.GalileoNeQuickAI0, options.GalileoNeQuickAI1, options.GalileoNeQuickAI2
+	return nil
 }
 
 func nativeEmissionMediaOptions(options *EmissionMediaOptions) (*native.NativeEmissionMediaOptions, error) {
@@ -68,13 +142,24 @@ func nativeEmissionMediaOptions(options *EmissionMediaOptions) (*native.NativeEm
 	if options.IONEXPolicyEnabled {
 		out.IONEXPolicy = nativeIONEXPolicy(options.IONEXPolicy)
 	}
+	if err := emissionMediaModels(options, out); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
-// NewEmissionMediaOptions returns the native default media options.
+// NewEmissionMediaOptions returns the native default media options: Niell
+// mapping, no ionosphere, and the IONEX policy defaults.
 func NewEmissionMediaOptions() (EmissionMediaOptions, error) {
 	v, e := native.EmissionMediaOptionsInit()
-	return EmissionMediaOptions{CarrierHz: v.CarrierHz, MinElevationEnabled: v.MinElevationEnabled, MinElevationRad: v.MinElevationRad, TroposphereEnabled: v.TroposphereEnabled, PressureHPA: v.PressureHPA, TemperatureK: v.TemperatureK, RelativeHumidity: v.RelativeHumidity}, publicError(e)
+	if e != nil {
+		return EmissionMediaOptions{}, publicError(e)
+	}
+	models, e := native.EmissionMediaOptionsV2Init()
+	if e != nil {
+		return EmissionMediaOptions{}, publicError(e)
+	}
+	return EmissionMediaOptions{CarrierHz: v.CarrierHz, MinElevationEnabled: v.MinElevationEnabled, MinElevationRad: v.MinElevationRad, TroposphereEnabled: v.TroposphereEnabled, PressureHPA: v.PressureHPA, TemperatureK: v.TemperatureK, RelativeHumidity: v.RelativeHumidity, IONEXPolicy: publicIONEXPolicy(models.IONEXPolicy), TropoMappingModel: TropoMappingModel(models.TropoMappingModel), TropoVMF1Ah: models.TropoVMF1Ah, TropoVMF1Aw: models.TropoVMF1Aw, IonosphereKind: ObservableIonosphereKind(models.IonosphereKind), KlobucharAlpha: models.KlobucharAlpha, KlobucharBeta: models.KlobucharBeta, GalileoNeQuickAI0: models.GalileoNeQuickAI0, GalileoNeQuickAI1: models.GalileoNeQuickAI1, GalileoNeQuickAI2: models.GalileoNeQuickAI2}, nil
 }
 
 // EmissionMediaStatus identifies the native emission-media result state.

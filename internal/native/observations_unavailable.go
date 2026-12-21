@@ -947,6 +947,13 @@ type NativeEmissionMediaOptions struct {
 	IONEX                                       *Ionex
 	IONEXPolicyEnabled                          bool
 	IONEXPolicy                                 IonexSlantPolicy
+	V2                                          bool
+	TropoMappingModel                           uint32
+	TropoVMF1Ah, TropoVMF1Aw                    float64
+	IonosphereKind                              uint32
+	KlobucharAlpha, KlobucharBeta               [4]float64
+	GalileoNeQuickAI0, GalileoNeQuickAI1        float64
+	GalileoNeQuickAI2                           float64
 }
 type NativeEmissionMediaRow struct {
 	Position                [3]float64
@@ -965,6 +972,9 @@ func ObservablesOptionsInit() (NativeObservablesOptions, error) {
 	return NativeObservablesOptions{}, protocolUnavailable()
 }
 func EmissionMediaOptionsInit() (NativeEmissionMediaOptions, error) {
+	return NativeEmissionMediaOptions{}, protocolUnavailable()
+}
+func EmissionMediaOptionsV2Init() (NativeEmissionMediaOptions, error) {
 	return NativeEmissionMediaOptions{}, protocolUnavailable()
 }
 func MissingObservablePosition() ([3]float64, error) { return [3]float64{}, protocolUnavailable() }
