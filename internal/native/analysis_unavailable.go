@@ -121,6 +121,7 @@ type TCAPropagatedCovariancePCOptions struct {
 	MuKm3PerS2Enabled    bool
 	MuKm3PerS2           float64
 	ForceOptions         *TCAForceOptions
+	ProcessNoise         *NativeProcessNoise
 }
 type TCATLEPair struct {
 	Line1 string

@@ -18,17 +18,26 @@ type validatedOrbitFit struct {
 	degraded bool
 }
 
-func prepareOrbitFitV2Options(options *OrbitFitOptionsV2) (C.SidereonOrbitFitOptionsV2, *C.SidereonOrbitFitOptionsV2, error) {
-	var cOpts C.SidereonOrbitFitOptionsV2
+func prepareOrbitFitOptions(options *OrbitFitOptionsV2) (C.SidereonOrbitFitOptionsV2, *C.SidereonOrbitFitOptionsV2, C.SidereonOrbitFitOptionsV3, *C.SidereonOrbitFitOptionsV3, error) {
+	var cV2 C.SidereonOrbitFitOptionsV2
+	var cV3 C.SidereonOrbitFitOptionsV3
 	if options == nil {
-		return cOpts, nil, nil
+		return cV2, nil, cV3, nil, nil
+	}
+	if options.GeometryThresholds != nil {
+		var err error
+		cV3, err = cOrbitFitOptionsV3(*options)
+		if err != nil {
+			return cV2, nil, cV3, nil, err
+		}
+		return cV2, nil, cV3, &cV3, nil
 	}
 	var err error
-	cOpts, err = cOrbitFitOptionsV2(*options)
+	cV2, err = cOrbitFitOptionsV2(*options)
 	if err != nil {
-		return C.SidereonOrbitFitOptionsV2{}, nil, err
+		return cV2, nil, cV3, nil, err
 	}
-	return cOpts, &cOpts, nil
+	return cV2, &cV2, cV3, nil, nil
 }
 
 func prepareOrbitFitSatelliteTokens(satellites []string) ([]C.SidereonSatelliteToken, *C.SidereonSatelliteToken, error) {
@@ -141,7 +150,7 @@ func FitSP3PreciseOrbitWithValidity(sp3 *SP3, satID string, options *OrbitFitOpt
 	if err := validateOrbitFitSatID(satID); err != nil {
 		return nil, false, err
 	}
-	cOpts, optsPtr, err := prepareOrbitFitV2Options(options)
+	cV2, v2Ptr, cV3, v3Ptr, err := prepareOrbitFitOptions(options)
 	if err != nil {
 		return nil, false, err
 	}
@@ -149,12 +158,16 @@ func FitSP3PreciseOrbitWithValidity(sp3 *SP3, satID string, options *OrbitFitOpt
 		var out *C.SidereonOrbitFitReport
 		var degraded C.bool
 		callErr := withString(satID, func(value *C.char) uint32 {
-			return uint32(C.sidereon_fit_sp3_precise_orbit_with_validity((*C.SidereonSp3)(pointers[0]), value, optsPtr, raw, C.bool(permissiveUT1), &out, &degraded))
+			if v3Ptr != nil {
+				return uint32(C.sidereon_fit_sp3_precise_orbit_with_validity_v3((*C.SidereonSp3)(pointers[0]), value, v3Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
+			}
+			return uint32(C.sidereon_fit_sp3_precise_orbit_with_validity((*C.SidereonSp3)(pointers[0]), value, v2Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
 		})
 		report, adoptErr := adoptOrbitFitReport(out, callErr)
 		return validatedOrbitFit{report: report, degraded: bool(degraded)}, adoptErr
 	})
-	runtime.KeepAlive(cOpts)
+	runtime.KeepAlive(cV2)
+	runtime.KeepAlive(cV3)
 	return res.report, res.degraded, err
 }
 
@@ -165,7 +178,7 @@ func FitSP3PreciseOrbitWithInitialState(sp3 *SP3, satID string, initialState Car
 	if err := validateOrbitFitSatID(satID); err != nil {
 		return nil, err
 	}
-	cOpts, optsPtr, err := prepareOrbitFitV2Options(options)
+	cV2, v2Ptr, cV3, v3Ptr, err := prepareOrbitFitOptions(options)
 	if err != nil {
 		return nil, err
 	}
@@ -173,11 +186,15 @@ func FitSP3PreciseOrbitWithInitialState(sp3 *SP3, satID string, initialState Car
 	report, err := withPropagationEnvironment([]*positioningHandle{sp3.handle}, environment, func(pointers []unsafe.Pointer, raw *C.SidereonStatePropagationEnvironment) (*OrbitFitReport, error) {
 		var out *C.SidereonOrbitFitReport
 		callErr := withString(satID, func(value *C.char) uint32 {
-			return uint32(C.sidereon_fit_sp3_precise_orbit_with_initial_state((*C.SidereonSp3)(pointers[0]), value, &cSeed, optsPtr, raw, &out))
+			if v3Ptr != nil {
+				return uint32(C.sidereon_fit_sp3_precise_orbit_with_initial_state_v3((*C.SidereonSp3)(pointers[0]), value, &cSeed, v3Ptr, raw, &out))
+			}
+			return uint32(C.sidereon_fit_sp3_precise_orbit_with_initial_state((*C.SidereonSp3)(pointers[0]), value, &cSeed, v2Ptr, raw, &out))
 		})
 		return adoptOrbitFitReport(out, callErr)
 	})
-	runtime.KeepAlive(cOpts)
+	runtime.KeepAlive(cV2)
+	runtime.KeepAlive(cV3)
 	return report, err
 }
 
@@ -188,7 +205,7 @@ func FitSP3PreciseOrbitWithInitialStateWithValidity(sp3 *SP3, satID string, init
 	if err := validateOrbitFitSatID(satID); err != nil {
 		return nil, false, err
 	}
-	cOpts, optsPtr, err := prepareOrbitFitV2Options(options)
+	cV2, v2Ptr, cV3, v3Ptr, err := prepareOrbitFitOptions(options)
 	if err != nil {
 		return nil, false, err
 	}
@@ -197,12 +214,16 @@ func FitSP3PreciseOrbitWithInitialStateWithValidity(sp3 *SP3, satID string, init
 		var out *C.SidereonOrbitFitReport
 		var degraded C.bool
 		callErr := withString(satID, func(value *C.char) uint32 {
-			return uint32(C.sidereon_fit_sp3_precise_orbit_with_initial_state_with_validity((*C.SidereonSp3)(pointers[0]), value, &cSeed, optsPtr, raw, C.bool(permissiveUT1), &out, &degraded))
+			if v3Ptr != nil {
+				return uint32(C.sidereon_fit_sp3_precise_orbit_with_initial_state_with_validity_v3((*C.SidereonSp3)(pointers[0]), value, &cSeed, v3Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
+			}
+			return uint32(C.sidereon_fit_sp3_precise_orbit_with_initial_state_with_validity((*C.SidereonSp3)(pointers[0]), value, &cSeed, v2Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
 		})
 		report, adoptErr := adoptOrbitFitReport(out, callErr)
 		return validatedOrbitFit{report: report, degraded: bool(degraded)}, adoptErr
 	})
-	runtime.KeepAlive(cOpts)
+	runtime.KeepAlive(cV2)
+	runtime.KeepAlive(cV3)
 	return res.report, res.degraded, err
 }
 
@@ -214,19 +235,23 @@ func FitSP3PreciseOrbits(sp3 *SP3, satellites []string, options *OrbitFitOptions
 	if err != nil {
 		return nil, err
 	}
-	cOpts, optsPtr, err := prepareOrbitFitV2Options(options)
+	cV2, v2Ptr, cV3, v3Ptr, err := prepareOrbitFitOptions(options)
 	if err != nil {
 		return nil, err
 	}
 	report, err := withPropagationEnvironment([]*positioningHandle{sp3.handle}, environment, func(pointers []unsafe.Pointer, raw *C.SidereonStatePropagationEnvironment) (*OrbitFitReport, error) {
 		var out *C.SidereonOrbitFitReport
 		callErr := callStatus(func() uint32 {
-			return uint32(C.sidereon_fit_sp3_precise_orbits((*C.SidereonSp3)(pointers[0]), tokenPtr, C.size_t(len(tokens)), optsPtr, raw, &out))
+			if v3Ptr != nil {
+				return uint32(C.sidereon_fit_sp3_precise_orbits_v3((*C.SidereonSp3)(pointers[0]), tokenPtr, C.size_t(len(tokens)), v3Ptr, raw, &out))
+			}
+			return uint32(C.sidereon_fit_sp3_precise_orbits((*C.SidereonSp3)(pointers[0]), tokenPtr, C.size_t(len(tokens)), v2Ptr, raw, &out))
 		})
 		return adoptOrbitFitReport(out, callErr)
 	})
 	runtime.KeepAlive(tokens)
-	runtime.KeepAlive(cOpts)
+	runtime.KeepAlive(cV2)
+	runtime.KeepAlive(cV3)
 	return report, err
 }
 
@@ -238,7 +263,7 @@ func FitSP3PreciseOrbitsWithValidity(sp3 *SP3, satellites []string, options *Orb
 	if err != nil {
 		return nil, false, err
 	}
-	cOpts, optsPtr, err := prepareOrbitFitV2Options(options)
+	cV2, v2Ptr, cV3, v3Ptr, err := prepareOrbitFitOptions(options)
 	if err != nil {
 		return nil, false, err
 	}
@@ -246,13 +271,17 @@ func FitSP3PreciseOrbitsWithValidity(sp3 *SP3, satellites []string, options *Orb
 		var out *C.SidereonOrbitFitReport
 		var degraded C.bool
 		callErr := callStatus(func() uint32 {
-			return uint32(C.sidereon_fit_sp3_precise_orbits_with_validity((*C.SidereonSp3)(pointers[0]), tokenPtr, C.size_t(len(tokens)), optsPtr, raw, C.bool(permissiveUT1), &out, &degraded))
+			if v3Ptr != nil {
+				return uint32(C.sidereon_fit_sp3_precise_orbits_with_validity_v3((*C.SidereonSp3)(pointers[0]), tokenPtr, C.size_t(len(tokens)), v3Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
+			}
+			return uint32(C.sidereon_fit_sp3_precise_orbits_with_validity((*C.SidereonSp3)(pointers[0]), tokenPtr, C.size_t(len(tokens)), v2Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
 		})
 		report, adoptErr := adoptOrbitFitReport(out, callErr)
 		return validatedOrbitFit{report: report, degraded: bool(degraded)}, adoptErr
 	})
 	runtime.KeepAlive(tokens)
-	runtime.KeepAlive(cOpts)
+	runtime.KeepAlive(cV2)
+	runtime.KeepAlive(cV3)
 	return res.report, res.degraded, err
 }
 
@@ -260,18 +289,22 @@ func FitAllSP3PreciseOrbits(sp3 *SP3, options *OrbitFitOptionsV2, environment Pr
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
 	}
-	cOpts, optsPtr, err := prepareOrbitFitV2Options(options)
+	cV2, v2Ptr, cV3, v3Ptr, err := prepareOrbitFitOptions(options)
 	if err != nil {
 		return nil, err
 	}
 	report, err := withPropagationEnvironment([]*positioningHandle{sp3.handle}, environment, func(pointers []unsafe.Pointer, raw *C.SidereonStatePropagationEnvironment) (*OrbitFitReport, error) {
 		var out *C.SidereonOrbitFitReport
 		callErr := callStatus(func() uint32 {
-			return uint32(C.sidereon_fit_all_sp3_precise_orbits((*C.SidereonSp3)(pointers[0]), optsPtr, raw, &out))
+			if v3Ptr != nil {
+				return uint32(C.sidereon_fit_all_sp3_precise_orbits_v3((*C.SidereonSp3)(pointers[0]), v3Ptr, raw, &out))
+			}
+			return uint32(C.sidereon_fit_all_sp3_precise_orbits((*C.SidereonSp3)(pointers[0]), v2Ptr, raw, &out))
 		})
 		return adoptOrbitFitReport(out, callErr)
 	})
-	runtime.KeepAlive(cOpts)
+	runtime.KeepAlive(cV2)
+	runtime.KeepAlive(cV3)
 	return report, err
 }
 
@@ -279,7 +312,7 @@ func FitAllSP3PreciseOrbitsWithValidity(sp3 *SP3, options *OrbitFitOptionsV2, en
 	if sp3 == nil || sp3.handle == nil {
 		return nil, false, ErrClosed
 	}
-	cOpts, optsPtr, err := prepareOrbitFitV2Options(options)
+	cV2, v2Ptr, cV3, v3Ptr, err := prepareOrbitFitOptions(options)
 	if err != nil {
 		return nil, false, err
 	}
@@ -287,12 +320,16 @@ func FitAllSP3PreciseOrbitsWithValidity(sp3 *SP3, options *OrbitFitOptionsV2, en
 		var out *C.SidereonOrbitFitReport
 		var degraded C.bool
 		callErr := callStatus(func() uint32 {
-			return uint32(C.sidereon_fit_all_sp3_precise_orbits_with_validity((*C.SidereonSp3)(pointers[0]), optsPtr, raw, C.bool(permissiveUT1), &out, &degraded))
+			if v3Ptr != nil {
+				return uint32(C.sidereon_fit_all_sp3_precise_orbits_with_validity_v3((*C.SidereonSp3)(pointers[0]), v3Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
+			}
+			return uint32(C.sidereon_fit_all_sp3_precise_orbits_with_validity((*C.SidereonSp3)(pointers[0]), v2Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
 		})
 		report, adoptErr := adoptOrbitFitReport(out, callErr)
 		return validatedOrbitFit{report: report, degraded: bool(degraded)}, adoptErr
 	})
-	runtime.KeepAlive(cOpts)
+	runtime.KeepAlive(cV2)
+	runtime.KeepAlive(cV3)
 	return res.report, res.degraded, err
 }
 
@@ -320,7 +357,7 @@ func FitSP3ECEFPreciseOrbitWithValidity(sp3 *SP3, satID string, orientation *IER
 	if err := validateOrbitFitSatID(satID); err != nil {
 		return nil, false, err
 	}
-	cOpts, optsPtr, err := prepareOrbitFitV2Options(options)
+	cV2, v2Ptr, cV3, v3Ptr, err := prepareOrbitFitOptions(options)
 	if err != nil {
 		return nil, false, err
 	}
@@ -332,13 +369,17 @@ func FitSP3ECEFPreciseOrbitWithValidity(sp3 *SP3, satID string, orientation *IER
 		var out *C.SidereonOrbitFitReport
 		var degraded C.bool
 		callErr := withString(satID, func(value *C.char) uint32 {
-			return uint32(C.sidereon_fit_sp3_ecef_precise_orbit_with_validity((*C.SidereonSp3)(pointers[0]), value, oriPtr, optsPtr, raw, C.bool(permissiveUT1), &out, &degraded))
+			if v3Ptr != nil {
+				return uint32(C.sidereon_fit_sp3_ecef_precise_orbit_with_validity_v3((*C.SidereonSp3)(pointers[0]), value, oriPtr, v3Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
+			}
+			return uint32(C.sidereon_fit_sp3_ecef_precise_orbit_with_validity((*C.SidereonSp3)(pointers[0]), value, oriPtr, v2Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
 		})
 		report, adoptErr := adoptOrbitFitReport(out, callErr)
 		return validatedOrbitFit{report: report, degraded: bool(degraded)}, adoptErr
 	})
 	runtime.KeepAlive(orientation)
-	runtime.KeepAlive(cOpts)
+	runtime.KeepAlive(cV2)
+	runtime.KeepAlive(cV3)
 	return res.report, res.degraded, err
 }
 
@@ -351,7 +392,7 @@ func FitSP3ECEFPreciseOrbitsWithValidity(sp3 *SP3, satellites []string, orientat
 	if err != nil {
 		return nil, false, err
 	}
-	cOpts, optsPtr, err := prepareOrbitFitV2Options(options)
+	cV2, v2Ptr, cV3, v3Ptr, err := prepareOrbitFitOptions(options)
 	if err != nil {
 		return nil, false, err
 	}
@@ -363,14 +404,18 @@ func FitSP3ECEFPreciseOrbitsWithValidity(sp3 *SP3, satellites []string, orientat
 		var out *C.SidereonOrbitFitReport
 		var degraded C.bool
 		callErr := callStatus(func() uint32 {
-			return uint32(C.sidereon_fit_sp3_ecef_precise_orbits_with_validity((*C.SidereonSp3)(pointers[0]), tokenPtr, C.size_t(len(tokens)), oriPtr, optsPtr, raw, C.bool(permissiveUT1), &out, &degraded))
+			if v3Ptr != nil {
+				return uint32(C.sidereon_fit_sp3_ecef_precise_orbits_with_validity_v3((*C.SidereonSp3)(pointers[0]), tokenPtr, C.size_t(len(tokens)), oriPtr, v3Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
+			}
+			return uint32(C.sidereon_fit_sp3_ecef_precise_orbits_with_validity((*C.SidereonSp3)(pointers[0]), tokenPtr, C.size_t(len(tokens)), oriPtr, v2Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
 		})
 		report, adoptErr := adoptOrbitFitReport(out, callErr)
 		return validatedOrbitFit{report: report, degraded: bool(degraded)}, adoptErr
 	})
 	runtime.KeepAlive(orientation)
 	runtime.KeepAlive(tokens)
-	runtime.KeepAlive(cOpts)
+	runtime.KeepAlive(cV2)
+	runtime.KeepAlive(cV3)
 	return res.report, res.degraded, err
 }
 
@@ -379,7 +424,7 @@ func FitAllSP3ECEFPreciseOrbitsWithValidity(sp3 *SP3, orientation *IERS2010Earth
 	if err != nil {
 		return nil, false, err
 	}
-	cOpts, optsPtr, err := prepareOrbitFitV2Options(options)
+	cV2, v2Ptr, cV3, v3Ptr, err := prepareOrbitFitOptions(options)
 	if err != nil {
 		return nil, false, err
 	}
@@ -391,13 +436,17 @@ func FitAllSP3ECEFPreciseOrbitsWithValidity(sp3 *SP3, orientation *IERS2010Earth
 		var out *C.SidereonOrbitFitReport
 		var degraded C.bool
 		callErr := callStatus(func() uint32 {
-			return uint32(C.sidereon_fit_all_sp3_ecef_precise_orbits_with_validity((*C.SidereonSp3)(pointers[0]), oriPtr, optsPtr, raw, C.bool(permissiveUT1), &out, &degraded))
+			if v3Ptr != nil {
+				return uint32(C.sidereon_fit_all_sp3_ecef_precise_orbits_with_validity_v3((*C.SidereonSp3)(pointers[0]), oriPtr, v3Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
+			}
+			return uint32(C.sidereon_fit_all_sp3_ecef_precise_orbits_with_validity((*C.SidereonSp3)(pointers[0]), oriPtr, v2Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
 		})
 		report, adoptErr := adoptOrbitFitReport(out, callErr)
 		return validatedOrbitFit{report: report, degraded: bool(degraded)}, adoptErr
 	})
 	runtime.KeepAlive(orientation)
-	runtime.KeepAlive(cOpts)
+	runtime.KeepAlive(cV2)
+	runtime.KeepAlive(cV3)
 	return res.report, res.degraded, err
 }
 
@@ -409,7 +458,7 @@ func FitPreciseEphemerisSampleOrbitWithValidity(samples []PreciseEphemerisSample
 	if err != nil {
 		return nil, false, err
 	}
-	cOpts, optsPtr, err := prepareOrbitFitV2Options(options)
+	cV2, v2Ptr, cV3, v3Ptr, err := prepareOrbitFitOptions(options)
 	if err != nil {
 		return nil, false, err
 	}
@@ -417,13 +466,17 @@ func FitPreciseEphemerisSampleOrbitWithValidity(samples []PreciseEphemerisSample
 		var out *C.SidereonOrbitFitReport
 		var degraded C.bool
 		callErr := withString(satID, func(value *C.char) uint32 {
-			return uint32(C.sidereon_fit_precise_ephemeris_sample_orbit_with_validity(unsafe.SliceData(values), C.size_t(len(values)), value, optsPtr, raw, C.bool(permissiveUT1), &out, &degraded))
+			if v3Ptr != nil {
+				return uint32(C.sidereon_fit_precise_ephemeris_sample_orbit_with_validity_v3(unsafe.SliceData(values), C.size_t(len(values)), value, v3Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
+			}
+			return uint32(C.sidereon_fit_precise_ephemeris_sample_orbit_with_validity(unsafe.SliceData(values), C.size_t(len(values)), value, v2Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
 		})
 		report, adoptErr := adoptOrbitFitReport(out, callErr)
 		return validatedOrbitFit{report: report, degraded: bool(degraded)}, adoptErr
 	})
 	runtime.KeepAlive(values)
-	runtime.KeepAlive(cOpts)
+	runtime.KeepAlive(cV2)
+	runtime.KeepAlive(cV3)
 	return res.report, res.degraded, err
 }
 
@@ -435,7 +488,7 @@ func FitPreciseEphemerisSampleOrbitWithInitialState(samples []PreciseEphemerisSa
 	if err != nil {
 		return nil, err
 	}
-	cOpts, optsPtr, err := prepareOrbitFitV2Options(options)
+	cV2, v2Ptr, cV3, v3Ptr, err := prepareOrbitFitOptions(options)
 	if err != nil {
 		return nil, err
 	}
@@ -443,12 +496,16 @@ func FitPreciseEphemerisSampleOrbitWithInitialState(samples []PreciseEphemerisSa
 	report, err := withPropagationEnvironment(nil, environment, func(_ []unsafe.Pointer, raw *C.SidereonStatePropagationEnvironment) (*OrbitFitReport, error) {
 		var out *C.SidereonOrbitFitReport
 		callErr := withString(satID, func(value *C.char) uint32 {
-			return uint32(C.sidereon_fit_precise_ephemeris_sample_orbit_with_initial_state(unsafe.SliceData(values), C.size_t(len(values)), value, &cSeed, optsPtr, raw, &out))
+			if v3Ptr != nil {
+				return uint32(C.sidereon_fit_precise_ephemeris_sample_orbit_with_initial_state_v3(unsafe.SliceData(values), C.size_t(len(values)), value, &cSeed, v3Ptr, raw, &out))
+			}
+			return uint32(C.sidereon_fit_precise_ephemeris_sample_orbit_with_initial_state(unsafe.SliceData(values), C.size_t(len(values)), value, &cSeed, v2Ptr, raw, &out))
 		})
 		return adoptOrbitFitReport(out, callErr)
 	})
 	runtime.KeepAlive(values)
-	runtime.KeepAlive(cOpts)
+	runtime.KeepAlive(cV2)
+	runtime.KeepAlive(cV3)
 	return report, err
 }
 
@@ -460,7 +517,7 @@ func FitPreciseEphemerisSampleOrbitWithInitialStateWithValidity(samples []Precis
 	if err != nil {
 		return nil, false, err
 	}
-	cOpts, optsPtr, err := prepareOrbitFitV2Options(options)
+	cV2, v2Ptr, cV3, v3Ptr, err := prepareOrbitFitOptions(options)
 	if err != nil {
 		return nil, false, err
 	}
@@ -469,13 +526,17 @@ func FitPreciseEphemerisSampleOrbitWithInitialStateWithValidity(samples []Precis
 		var out *C.SidereonOrbitFitReport
 		var degraded C.bool
 		callErr := withString(satID, func(value *C.char) uint32 {
-			return uint32(C.sidereon_fit_precise_ephemeris_sample_orbit_with_initial_state_with_validity(unsafe.SliceData(values), C.size_t(len(values)), value, &cSeed, optsPtr, raw, C.bool(permissiveUT1), &out, &degraded))
+			if v3Ptr != nil {
+				return uint32(C.sidereon_fit_precise_ephemeris_sample_orbit_with_initial_state_with_validity_v3(unsafe.SliceData(values), C.size_t(len(values)), value, &cSeed, v3Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
+			}
+			return uint32(C.sidereon_fit_precise_ephemeris_sample_orbit_with_initial_state_with_validity(unsafe.SliceData(values), C.size_t(len(values)), value, &cSeed, v2Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
 		})
 		report, adoptErr := adoptOrbitFitReport(out, callErr)
 		return validatedOrbitFit{report: report, degraded: bool(degraded)}, adoptErr
 	})
 	runtime.KeepAlive(values)
-	runtime.KeepAlive(cOpts)
+	runtime.KeepAlive(cV2)
+	runtime.KeepAlive(cV3)
 	return res.report, res.degraded, err
 }
 
@@ -488,20 +549,24 @@ func FitPreciseEphemerisSampleOrbits(samples []PreciseEphemerisSample, satellite
 	if err != nil {
 		return nil, err
 	}
-	cOpts, optsPtr, err := prepareOrbitFitV2Options(options)
+	cV2, v2Ptr, cV3, v3Ptr, err := prepareOrbitFitOptions(options)
 	if err != nil {
 		return nil, err
 	}
 	report, err := withPropagationEnvironment(nil, environment, func(_ []unsafe.Pointer, raw *C.SidereonStatePropagationEnvironment) (*OrbitFitReport, error) {
 		var out *C.SidereonOrbitFitReport
 		callErr := callStatus(func() uint32 {
-			return uint32(C.sidereon_fit_precise_ephemeris_sample_orbits(unsafe.SliceData(values), C.size_t(len(values)), tokenPtr, C.size_t(len(tokens)), optsPtr, raw, &out))
+			if v3Ptr != nil {
+				return uint32(C.sidereon_fit_precise_ephemeris_sample_orbits_v3(unsafe.SliceData(values), C.size_t(len(values)), tokenPtr, C.size_t(len(tokens)), v3Ptr, raw, &out))
+			}
+			return uint32(C.sidereon_fit_precise_ephemeris_sample_orbits(unsafe.SliceData(values), C.size_t(len(values)), tokenPtr, C.size_t(len(tokens)), v2Ptr, raw, &out))
 		})
 		return adoptOrbitFitReport(out, callErr)
 	})
 	runtime.KeepAlive(values)
 	runtime.KeepAlive(tokens)
-	runtime.KeepAlive(cOpts)
+	runtime.KeepAlive(cV2)
+	runtime.KeepAlive(cV3)
 	return report, err
 }
 
@@ -514,7 +579,7 @@ func FitPreciseEphemerisSampleOrbitsWithValidity(samples []PreciseEphemerisSampl
 	if err != nil {
 		return nil, false, err
 	}
-	cOpts, optsPtr, err := prepareOrbitFitV2Options(options)
+	cV2, v2Ptr, cV3, v3Ptr, err := prepareOrbitFitOptions(options)
 	if err != nil {
 		return nil, false, err
 	}
@@ -522,14 +587,18 @@ func FitPreciseEphemerisSampleOrbitsWithValidity(samples []PreciseEphemerisSampl
 		var out *C.SidereonOrbitFitReport
 		var degraded C.bool
 		callErr := callStatus(func() uint32 {
-			return uint32(C.sidereon_fit_precise_ephemeris_sample_orbits_with_validity(unsafe.SliceData(values), C.size_t(len(values)), tokenPtr, C.size_t(len(tokens)), optsPtr, raw, C.bool(permissiveUT1), &out, &degraded))
+			if v3Ptr != nil {
+				return uint32(C.sidereon_fit_precise_ephemeris_sample_orbits_with_validity_v3(unsafe.SliceData(values), C.size_t(len(values)), tokenPtr, C.size_t(len(tokens)), v3Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
+			}
+			return uint32(C.sidereon_fit_precise_ephemeris_sample_orbits_with_validity(unsafe.SliceData(values), C.size_t(len(values)), tokenPtr, C.size_t(len(tokens)), v2Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
 		})
 		report, adoptErr := adoptOrbitFitReport(out, callErr)
 		return validatedOrbitFit{report: report, degraded: bool(degraded)}, adoptErr
 	})
 	runtime.KeepAlive(values)
 	runtime.KeepAlive(tokens)
-	runtime.KeepAlive(cOpts)
+	runtime.KeepAlive(cV2)
+	runtime.KeepAlive(cV3)
 	return res.report, res.degraded, err
 }
 
@@ -541,19 +610,23 @@ func FitPreciseEphemerisStateSampleOrbit(samples []OrientedPreciseEphemerisState
 	if err != nil {
 		return nil, err
 	}
-	cOpts, optsPtr, err := prepareOrbitFitV2Options(options)
+	cV2, v2Ptr, cV3, v3Ptr, err := prepareOrbitFitOptions(options)
 	if err != nil {
 		return nil, err
 	}
 	report, err := withPropagationEnvironment(nil, environment, func(_ []unsafe.Pointer, raw *C.SidereonStatePropagationEnvironment) (*OrbitFitReport, error) {
 		var out *C.SidereonOrbitFitReport
 		callErr := withString(satID, func(value *C.char) uint32 {
-			return uint32(C.sidereon_fit_precise_ephemeris_state_sample_orbit(unsafe.SliceData(values), C.size_t(len(values)), value, optsPtr, raw, &out))
+			if v3Ptr != nil {
+				return uint32(C.sidereon_fit_precise_ephemeris_state_sample_orbit_v3(unsafe.SliceData(values), C.size_t(len(values)), value, v3Ptr, raw, &out))
+			}
+			return uint32(C.sidereon_fit_precise_ephemeris_state_sample_orbit(unsafe.SliceData(values), C.size_t(len(values)), value, v2Ptr, raw, &out))
 		})
 		return adoptOrbitFitReport(out, callErr)
 	})
 	runtime.KeepAlive(values)
-	runtime.KeepAlive(cOpts)
+	runtime.KeepAlive(cV2)
+	runtime.KeepAlive(cV3)
 	return report, err
 }
 
@@ -565,7 +638,7 @@ func FitPreciseEphemerisStateSampleOrbitWithValidity(samples []OrientedPreciseEp
 	if err != nil {
 		return nil, false, err
 	}
-	cOpts, optsPtr, err := prepareOrbitFitV2Options(options)
+	cV2, v2Ptr, cV3, v3Ptr, err := prepareOrbitFitOptions(options)
 	if err != nil {
 		return nil, false, err
 	}
@@ -573,13 +646,17 @@ func FitPreciseEphemerisStateSampleOrbitWithValidity(samples []OrientedPreciseEp
 		var out *C.SidereonOrbitFitReport
 		var degraded C.bool
 		callErr := withString(satID, func(value *C.char) uint32 {
-			return uint32(C.sidereon_fit_precise_ephemeris_state_sample_orbit_with_validity(unsafe.SliceData(values), C.size_t(len(values)), value, optsPtr, raw, C.bool(permissiveUT1), &out, &degraded))
+			if v3Ptr != nil {
+				return uint32(C.sidereon_fit_precise_ephemeris_state_sample_orbit_with_validity_v3(unsafe.SliceData(values), C.size_t(len(values)), value, v3Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
+			}
+			return uint32(C.sidereon_fit_precise_ephemeris_state_sample_orbit_with_validity(unsafe.SliceData(values), C.size_t(len(values)), value, v2Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
 		})
 		report, adoptErr := adoptOrbitFitReport(out, callErr)
 		return validatedOrbitFit{report: report, degraded: bool(degraded)}, adoptErr
 	})
 	runtime.KeepAlive(values)
-	runtime.KeepAlive(cOpts)
+	runtime.KeepAlive(cV2)
+	runtime.KeepAlive(cV3)
 	return res.report, res.degraded, err
 }
 
@@ -592,20 +669,24 @@ func FitPreciseEphemerisStateSampleOrbits(samples []OrientedPreciseEphemerisStat
 	if err != nil {
 		return nil, err
 	}
-	cOpts, optsPtr, err := prepareOrbitFitV2Options(options)
+	cV2, v2Ptr, cV3, v3Ptr, err := prepareOrbitFitOptions(options)
 	if err != nil {
 		return nil, err
 	}
 	report, err := withPropagationEnvironment(nil, environment, func(_ []unsafe.Pointer, raw *C.SidereonStatePropagationEnvironment) (*OrbitFitReport, error) {
 		var out *C.SidereonOrbitFitReport
 		callErr := callStatus(func() uint32 {
-			return uint32(C.sidereon_fit_precise_ephemeris_state_sample_orbits(unsafe.SliceData(values), C.size_t(len(values)), tokenPtr, C.size_t(len(tokens)), optsPtr, raw, &out))
+			if v3Ptr != nil {
+				return uint32(C.sidereon_fit_precise_ephemeris_state_sample_orbits_v3(unsafe.SliceData(values), C.size_t(len(values)), tokenPtr, C.size_t(len(tokens)), v3Ptr, raw, &out))
+			}
+			return uint32(C.sidereon_fit_precise_ephemeris_state_sample_orbits(unsafe.SliceData(values), C.size_t(len(values)), tokenPtr, C.size_t(len(tokens)), v2Ptr, raw, &out))
 		})
 		return adoptOrbitFitReport(out, callErr)
 	})
 	runtime.KeepAlive(values)
 	runtime.KeepAlive(tokens)
-	runtime.KeepAlive(cOpts)
+	runtime.KeepAlive(cV2)
+	runtime.KeepAlive(cV3)
 	return report, err
 }
 
@@ -618,7 +699,7 @@ func FitPreciseEphemerisStateSampleOrbitsWithValidity(samples []OrientedPreciseE
 	if err != nil {
 		return nil, false, err
 	}
-	cOpts, optsPtr, err := prepareOrbitFitV2Options(options)
+	cV2, v2Ptr, cV3, v3Ptr, err := prepareOrbitFitOptions(options)
 	if err != nil {
 		return nil, false, err
 	}
@@ -626,13 +707,17 @@ func FitPreciseEphemerisStateSampleOrbitsWithValidity(samples []OrientedPreciseE
 		var out *C.SidereonOrbitFitReport
 		var degraded C.bool
 		callErr := callStatus(func() uint32 {
-			return uint32(C.sidereon_fit_precise_ephemeris_state_sample_orbits_with_validity(unsafe.SliceData(values), C.size_t(len(values)), tokenPtr, C.size_t(len(tokens)), optsPtr, raw, C.bool(permissiveUT1), &out, &degraded))
+			if v3Ptr != nil {
+				return uint32(C.sidereon_fit_precise_ephemeris_state_sample_orbits_with_validity_v3(unsafe.SliceData(values), C.size_t(len(values)), tokenPtr, C.size_t(len(tokens)), v3Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
+			}
+			return uint32(C.sidereon_fit_precise_ephemeris_state_sample_orbits_with_validity(unsafe.SliceData(values), C.size_t(len(values)), tokenPtr, C.size_t(len(tokens)), v2Ptr, raw, C.bool(permissiveUT1), &out, &degraded))
 		})
 		report, adoptErr := adoptOrbitFitReport(out, callErr)
 		return validatedOrbitFit{report: report, degraded: bool(degraded)}, adoptErr
 	})
 	runtime.KeepAlive(values)
 	runtime.KeepAlive(tokens)
-	runtime.KeepAlive(cOpts)
+	runtime.KeepAlive(cV2)
+	runtime.KeepAlive(cV3)
 	return res.report, res.degraded, err
 }

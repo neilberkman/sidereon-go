@@ -28,6 +28,27 @@ type NativeFusionTightModel struct {
 	LightTime, Sagnac                                bool
 	BiasVariance, DriftVariance, BiasWalk, DriftWalk float64
 }
+type NativeFusionIMUModel struct {
+	BiasAccel, BiasGyro                           [3]float64
+	AccelScaleMisalignment, GyroScaleMisalignment [9]float64
+}
+type NativeFusionMechanizationConfig struct{ ConingCorrection uint32 }
+type NativeFusionFixStatusWeighting struct{ Single, Float, Fixed float64 }
+type NativeFusionYangPredictionAdaptiveFactor struct{ Threshold, OutlierGateProbability float64 }
+type NativeFusionStationaryUpdateConfig struct {
+	WindowLen                       uint64
+	MaxSpecificForceNormErrorMPerS2 float64
+	MaxBodyRateWrtECEFNormRadPerS   float64
+	ZeroVelocitySigmaMPerS          float64
+	ZeroAngularRateSigmaRadPerS     float64
+}
+type NativeFusionNonHolonomicConstraintConfig struct {
+	LateralVelocitySigmaMPerS     float64
+	VerticalVelocitySigmaMPerS    float64
+	MinSpeedMPerS                 float64
+	MaxBodyRateWrtECEFNormRadPerS float64
+}
+type NativeFusionUKFTransform struct{ Alpha, Beta, Kappa float64 }
 type NativeFusionConfig struct {
 	LooseGate, TightGate, UKFGate                                                 *NativeFusionInnovationGate
 	Reweighting                                                                   *NativeFusionReweighting
@@ -37,6 +58,16 @@ type NativeFusionConfig struct {
 	FilterKind, Layout                                                            uint32
 	IMUSpec                                                                       NativeFusionIMUSpec
 	TimeSyncIMUCapacity, TimeSyncCheckpointCapacity                               uint64
+	IMUModel                                                                      *NativeFusionIMUModel
+	IMUToBodyDCM                                                                  *[9]float64
+	Mechanization                                                                 *NativeFusionMechanizationConfig
+	LooseLeverArmBodyM                                                            [3]float64
+	LooseFixStatusWeighting                                                       *NativeFusionFixStatusWeighting
+	LoosePredictionAdaptation                                                     *NativeFusionYangPredictionAdaptiveFactor
+	LooseStationaryUpdates                                                        *NativeFusionStationaryUpdateConfig
+	LooseNonHolonomic                                                             *NativeFusionNonHolonomicConstraintConfig
+	TightLeverArmBodyM                                                            [3]float64
+	UKFTransform                                                                  *NativeFusionUKFTransform
 }
 type NativeFusionNavState struct {
 	Epoch                                      float64
@@ -254,6 +285,72 @@ func NewFusionFilter(initial NativeFusionNavState, diagonal []float64, config Na
 		c.tight_light_time, c.tight_sagnac = C.bool(v.LightTime), C.bool(v.Sagnac)
 		c.tight_initial_clock_bias_variance_m2, c.tight_initial_clock_drift_variance_m2_s2 = C.double(v.BiasVariance), C.double(v.DriftVariance)
 		c.tight_clock_bias_random_walk_m2_s, c.tight_clock_drift_random_walk_m2_s3 = C.double(v.BiasWalk), C.double(v.DriftWalk)
+	}
+	if v := config.IMUModel; v != nil {
+		for i := 0; i < 3; i++ {
+			c.imu_bias_accel_mps2[i] = C.double(v.BiasAccel[i])
+			c.imu_bias_gyro_rps[i] = C.double(v.BiasGyro[i])
+		}
+		for i := 0; i < 9; i++ {
+			c.imu_accel_scale_misalignment[i] = C.double(v.AccelScaleMisalignment[i])
+			c.imu_gyro_scale_misalignment[i] = C.double(v.GyroScaleMisalignment[i])
+		}
+	}
+	if v := config.IMUToBodyDCM; v != nil {
+		for i := 0; i < 9; i++ {
+			c.imu_to_body_dcm[i] = C.double(v[i])
+		}
+	}
+	if v := config.Mechanization; v != nil {
+		c.mechanization.coning_correction = C.uint32_t(v.ConingCorrection)
+	}
+	for i := 0; i < 3; i++ {
+		c.loose_lever_arm_body_m[i] = C.double(config.LooseLeverArmBodyM[i])
+		c.tight_lever_arm_body_m[i] = C.double(config.TightLeverArmBodyM[i])
+	}
+	if v := config.LooseFixStatusWeighting; v != nil {
+		c.loose_fix_status_weighting = C.SidereonFusionFixStatusWeighting{
+			single_sigma_multiplier: C.double(v.Single),
+			float_sigma_multiplier:  C.double(v.Float),
+			fixed_sigma_multiplier:  C.double(v.Fixed),
+		}
+	}
+	if v := config.LoosePredictionAdaptation; v != nil {
+		c.has_loose_prediction_adaptation = true
+		c.loose_prediction_adaptation = C.SidereonFusionYangPredictionAdaptiveFactor{
+			threshold:                C.double(v.Threshold),
+			outlier_gate_probability: C.double(v.OutlierGateProbability),
+		}
+	}
+	if v := config.LooseStationaryUpdates; v != nil {
+		winLen, err := cSize64(v.WindowLen, "fusion stationary detector window")
+		if err != nil {
+			return nil, err
+		}
+		c.has_loose_stationary_updates = true
+		c.loose_stationary_updates = C.SidereonFusionStationaryUpdateConfig{
+			detector: C.SidereonFusionStationaryDetectorConfig{
+				window_len:                         winLen,
+				max_specific_force_norm_error_mps2: C.double(v.MaxSpecificForceNormErrorMPerS2),
+				max_body_rate_wrt_ecef_norm_rps:    C.double(v.MaxBodyRateWrtECEFNormRadPerS),
+			},
+			zero_velocity_sigma_mps:     C.double(v.ZeroVelocitySigmaMPerS),
+			zero_angular_rate_sigma_rps: C.double(v.ZeroAngularRateSigmaRadPerS),
+		}
+	}
+	if v := config.LooseNonHolonomic; v != nil {
+		c.has_loose_non_holonomic = true
+		c.loose_non_holonomic = C.SidereonFusionNonHolonomicConstraintConfig{
+			lateral_velocity_sigma_mps:      C.double(v.LateralVelocitySigmaMPerS),
+			vertical_velocity_sigma_mps:     C.double(v.VerticalVelocitySigmaMPerS),
+			min_speed_mps:                   C.double(v.MinSpeedMPerS),
+			max_body_rate_wrt_ecef_norm_rps: C.double(v.MaxBodyRateWrtECEFNormRadPerS),
+		}
+	}
+	if v := config.UKFTransform; v != nil {
+		c.ukf_alpha = C.double(v.Alpha)
+		c.ukf_beta = C.double(v.Beta)
+		c.ukf_kappa = C.double(v.Kappa)
 	}
 	c.has_loose_joint_innovation_gate_probability = C.bool(config.HasLooseJointGate)
 	c.loose_joint_innovation_gate_probability = C.double(config.LooseJointGateProbability)

@@ -17,11 +17,12 @@ type OrbitFitOptions struct {
 }
 
 type OrbitFitOptionsV2 struct {
-	Base              OrbitFitOptions
-	Estimator         uint32
-	LinearSolve       uint32
-	HasExplicitMethod bool
-	ExplicitMethod    uint32
+	Base               OrbitFitOptions
+	Estimator          uint32
+	LinearSolve        uint32
+	HasExplicitMethod  bool
+	ExplicitMethod     uint32
+	GeometryThresholds *GeometryQualityThresholds
 }
 
 type OrbitFitCovariance struct {
@@ -82,6 +83,12 @@ func OrbitFitOptionsV2Defaults() (OrbitFitOptionsV2, error) {
 	return OrbitFitOptionsV2{}, unavailable()
 }
 func OrbitFitOptionsV2TrustRegion(uint32) (OrbitFitOptionsV2, error) {
+	return OrbitFitOptionsV2{}, unavailable()
+}
+func OrbitFitOptionsV3Defaults() (OrbitFitOptionsV2, error) {
+	return OrbitFitOptionsV2{}, unavailable()
+}
+func OrbitFitOptionsV3TrustRegion(uint32) (OrbitFitOptionsV2, error) {
 	return OrbitFitOptionsV2{}, unavailable()
 }
 func FitSP3PreciseOrbitV2(*SP3, string, *OrbitFitOptionsV2, bool, PropagationEnvironment) (*OrbitFitReport, error) {

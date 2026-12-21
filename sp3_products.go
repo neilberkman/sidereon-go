@@ -500,6 +500,9 @@ type SP3MergeOptions struct {
 	HelmertFrameReconciliation bool
 	// ProvenanceMode selects whether the report retains no, summary, or full provenance.
 	ProvenanceMode SP3ProvenanceMode
+	// VerifyContinuity optionally runs post-condition continuity verification
+	// on the combined product using the supplied policy; nil disables the check.
+	VerifyContinuity *SP3ContinuityPolicy
 }
 
 // NewSP3MergeOptions returns native merge defaults.
@@ -512,7 +515,12 @@ func NewSP3MergeOptions() (SP3MergeOptions, error) {
 }
 
 func publicSP3MergeOptions(v native.NativeSp3MergeOptions) SP3MergeOptions {
-	return SP3MergeOptions{PositionToleranceM: v.PositionToleranceM, ClockToleranceS: v.ClockToleranceS, MinAgree: v.MinAgree, ClockMinCommon: v.ClockMinCommon, Combine: SP3MergeCombine(v.Combine), PrecedenceScope: SP3MergePrecedenceScope(v.PrecedenceScope), OutlierRejectEnabled: v.OutlierRejectEnabled, OutlierRejectPositionTolerance: v.OutlierRejectPositionTolerance, OutlierRejectClockTolerance: v.OutlierRejectClockTolerance, TargetEpochIntervalEnabled: v.TargetEpochIntervalEnabled, TargetEpochIntervalS: v.TargetEpochIntervalS, HelmertFrameReconciliation: v.HelmertFrameReconciliation, ProvenanceMode: SP3ProvenanceMode(v.ProvenanceMode)}
+	var verify *SP3ContinuityPolicy
+	if v.VerifyContinuity != nil {
+		p := publicSP3ContinuityPolicy(*v.VerifyContinuity)
+		verify = &p
+	}
+	return SP3MergeOptions{PositionToleranceM: v.PositionToleranceM, ClockToleranceS: v.ClockToleranceS, MinAgree: v.MinAgree, ClockMinCommon: v.ClockMinCommon, Combine: SP3MergeCombine(v.Combine), PrecedenceScope: SP3MergePrecedenceScope(v.PrecedenceScope), OutlierRejectEnabled: v.OutlierRejectEnabled, OutlierRejectPositionTolerance: v.OutlierRejectPositionTolerance, OutlierRejectClockTolerance: v.OutlierRejectClockTolerance, TargetEpochIntervalEnabled: v.TargetEpochIntervalEnabled, TargetEpochIntervalS: v.TargetEpochIntervalS, HelmertFrameReconciliation: v.HelmertFrameReconciliation, ProvenanceMode: SP3ProvenanceMode(v.ProvenanceMode), VerifyContinuity: verify}
 }
 
 func nativeSP3MergeOptions(v *SP3MergeOptions) *native.NativeSp3MergeOptions {
@@ -523,7 +531,12 @@ func nativeSP3MergeOptions(v *SP3MergeOptions) *native.NativeSp3MergeOptions {
 	for i := range v.Systems {
 		systems[i] = uint32(v.Systems[i])
 	}
-	return &native.NativeSp3MergeOptions{PositionToleranceM: v.PositionToleranceM, ClockToleranceS: v.ClockToleranceS, MinAgree: v.MinAgree, ClockMinCommon: v.ClockMinCommon, Combine: uint32(v.Combine), PrecedenceScope: uint32(v.PrecedenceScope), OutlierRejectEnabled: v.OutlierRejectEnabled, OutlierRejectPositionTolerance: v.OutlierRejectPositionTolerance, OutlierRejectClockTolerance: v.OutlierRejectClockTolerance, TargetEpochIntervalEnabled: v.TargetEpochIntervalEnabled, TargetEpochIntervalS: v.TargetEpochIntervalS, Systems: systems, AssertedFrameLabelSets: append([][]string(nil), v.AssertedFrameLabelSets...), HelmertFrameReconciliation: v.HelmertFrameReconciliation, ProvenanceMode: uint32(v.ProvenanceMode)}
+	var verify *native.Sp3ContinuityOptions
+	if v.VerifyContinuity != nil {
+		p := nativeSP3ContinuityPolicy(*v.VerifyContinuity)
+		verify = &p
+	}
+	return &native.NativeSp3MergeOptions{PositionToleranceM: v.PositionToleranceM, ClockToleranceS: v.ClockToleranceS, MinAgree: v.MinAgree, ClockMinCommon: v.ClockMinCommon, Combine: uint32(v.Combine), PrecedenceScope: uint32(v.PrecedenceScope), OutlierRejectEnabled: v.OutlierRejectEnabled, OutlierRejectPositionTolerance: v.OutlierRejectPositionTolerance, OutlierRejectClockTolerance: v.OutlierRejectClockTolerance, TargetEpochIntervalEnabled: v.TargetEpochIntervalEnabled, TargetEpochIntervalS: v.TargetEpochIntervalS, Systems: systems, AssertedFrameLabelSets: append([][]string(nil), v.AssertedFrameLabelSets...), HelmertFrameReconciliation: v.HelmertFrameReconciliation, ProvenanceMode: uint32(v.ProvenanceMode), VerifyContinuity: verify}
 }
 
 // SP3ArtifactIdentity describes one verified SP3 merge contributor.

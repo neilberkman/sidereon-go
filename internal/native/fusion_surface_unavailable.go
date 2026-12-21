@@ -16,6 +16,42 @@ type NativeFusionTightModel struct {
 	BiasVariance, DriftVariance, BiasWalk, DriftWalk float64
 }
 
+type NativeFusionIMUModel struct {
+	BiasAccel, BiasGyro                           [3]float64
+	AccelScaleMisalignment, GyroScaleMisalignment [9]float64
+}
+
+type NativeFusionMechanizationConfig struct {
+	ConingCorrection uint32
+}
+
+type NativeFusionFixStatusWeighting struct {
+	Single, Float, Fixed float64
+}
+
+type NativeFusionYangPredictionAdaptiveFactor struct {
+	Threshold, OutlierGateProbability float64
+}
+
+type NativeFusionStationaryUpdateConfig struct {
+	WindowLen                       uint64
+	MaxSpecificForceNormErrorMPerS2 float64
+	MaxBodyRateWrtECEFNormRadPerS   float64
+	ZeroVelocitySigmaMPerS          float64
+	ZeroAngularRateSigmaRadPerS     float64
+}
+
+type NativeFusionNonHolonomicConstraintConfig struct {
+	LateralVelocitySigmaMPerS     float64
+	VerticalVelocitySigmaMPerS    float64
+	MinSpeedMPerS                 float64
+	MaxBodyRateWrtECEFNormRadPerS float64
+}
+
+type NativeFusionUKFTransform struct {
+	Alpha, Beta, Kappa float64
+}
+
 type NativeFusionConfig struct {
 	LooseGate, TightGate, UKFGate                                                 *NativeFusionInnovationGate
 	Reweighting                                                                   *NativeFusionReweighting
@@ -25,6 +61,16 @@ type NativeFusionConfig struct {
 	FilterKind, Layout                                                            uint32
 	IMUSpec                                                                       NativeFusionIMUSpec
 	TimeSyncIMUCapacity, TimeSyncCheckpointCapacity                               uint64
+	IMUModel                                                                      *NativeFusionIMUModel
+	IMUToBodyDCM                                                                  *[9]float64
+	Mechanization                                                                 *NativeFusionMechanizationConfig
+	LooseLeverArmBodyM                                                            [3]float64
+	LooseFixStatusWeighting                                                       *NativeFusionFixStatusWeighting
+	LoosePredictionAdaptation                                                     *NativeFusionYangPredictionAdaptiveFactor
+	LooseStationaryUpdates                                                        *NativeFusionStationaryUpdateConfig
+	LooseNonHolonomic                                                             *NativeFusionNonHolonomicConstraintConfig
+	TightLeverArmBodyM                                                            [3]float64
+	UKFTransform                                                                  *NativeFusionUKFTransform
 }
 
 type NativeFusionNavState struct {

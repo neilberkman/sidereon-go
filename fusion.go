@@ -82,6 +82,92 @@ type FusionIggIIIReweighting struct {
 	K0Sigma, K1Sigma float64
 }
 
+// FusionConingCorrection selects the strapdown coning correction mode.
+type FusionConingCorrection uint32
+
+const (
+	// FusionConingCorrectionOff disables strapdown coning correction.
+	FusionConingCorrectionOff FusionConingCorrection = 0
+)
+
+// FusionIMUModel contains deterministic IMU biases and scale/misalignment calibration matrices.
+type FusionIMUModel struct {
+	// BiasAccelMPerS2 is the accelerometer bias subtracted from raw IMU samples in m/s^2.
+	BiasAccelMPerS2 [3]float64
+	// BiasGyroRadPerS is the gyroscope bias subtracted from raw IMU samples in rad/s.
+	BiasGyroRadPerS [3]float64
+	// AccelScaleMisalignment is the row-major 3x3 accelerometer scale and misalignment error matrix.
+	AccelScaleMisalignment [9]float64
+	// GyroScaleMisalignment is the row-major 3x3 gyroscope scale and misalignment error matrix.
+	GyroScaleMisalignment [9]float64
+}
+
+// FusionMechanizationConfig configures strapdown mechanization options.
+type FusionMechanizationConfig struct {
+	// ConingCorrection selects the coning-correction algorithm.
+	ConingCorrection FusionConingCorrection
+}
+
+// FusionFixStatusWeighting holds per-fix-status one-sigma multipliers for loose GNSS covariance.
+type FusionFixStatusWeighting struct {
+	// SingleSigmaMultiplier scales loose GNSS standard deviations for single-point fixes.
+	SingleSigmaMultiplier float64
+	// FloatSigmaMultiplier scales loose GNSS standard deviations for float ambiguity fixes.
+	FloatSigmaMultiplier float64
+	// FixedSigmaMultiplier scales loose GNSS standard deviations for integer-fixed ambiguity fixes.
+	FixedSigmaMultiplier float64
+}
+
+// FusionYangPredictionAdaptiveFactor configures Yang predicted-covariance adaptation for loose EKF updates.
+type FusionYangPredictionAdaptiveFactor struct {
+	// Threshold is the two-segment predicted-residual statistic threshold.
+	Threshold float64
+	// OutlierGateProbability is the chi-square tail probability for the Mahalanobis outlier gate.
+	OutlierGateProbability float64
+}
+
+// FusionStationaryDetectorConfig sets stationary-detection thresholds over recent IMU samples.
+type FusionStationaryDetectorConfig struct {
+	// WindowLen is the number of most-recent IMU samples inspected.
+	WindowLen int
+	// MaxSpecificForceNormErrorMPerS2 is the maximum specific-force norm error from local gravity in m/s^2.
+	MaxSpecificForceNormErrorMPerS2 float64
+	// MaxBodyRateWrtECEFNormRadPerS is the maximum body angular-rate norm relative to ECEF in rad/s.
+	MaxBodyRateWrtECEFNormRadPerS float64
+}
+
+// FusionStationaryUpdateConfig configures zero-velocity and zero-angular-rate stationary updates.
+type FusionStationaryUpdateConfig struct {
+	// Detector holds the stationary-detection window and thresholds.
+	Detector FusionStationaryDetectorConfig
+	// ZeroVelocitySigmaMPerS is the one-sigma zero-velocity update uncertainty in m/s.
+	ZeroVelocitySigmaMPerS float64
+	// ZeroAngularRateSigmaRadPerS is the one-sigma zero-angular-rate update uncertainty in rad/s.
+	ZeroAngularRateSigmaRadPerS float64
+}
+
+// FusionNonHolonomicConstraintConfig configures wheeled-vehicle non-holonomic constraints.
+type FusionNonHolonomicConstraintConfig struct {
+	// LateralVelocitySigmaMPerS is the one-sigma lateral body-frame velocity uncertainty in m/s.
+	LateralVelocitySigmaMPerS float64
+	// VerticalVelocitySigmaMPerS is the one-sigma vertical body-frame velocity uncertainty in m/s.
+	VerticalVelocitySigmaMPerS float64
+	// MinSpeedMPerS is the minimum vehicle speed required before applying the constraint in m/s.
+	MinSpeedMPerS float64
+	// MaxBodyRateWrtECEFNormRadPerS is the maximum body angular-rate norm relative to ECEF in rad/s.
+	MaxBodyRateWrtECEFNormRadPerS float64
+}
+
+// FusionUKFTransform configures unscented-transform sigma-point scaling parameters.
+type FusionUKFTransform struct {
+	// Alpha controls sigma-point spread around the mean.
+	Alpha float64
+	// Beta incorporates prior-distribution knowledge (2 is optimal for Gaussian priors).
+	Beta float64
+	// Kappa is the secondary sigma-point scaling parameter.
+	Kappa float64
+}
+
 // FusionTightModelOptions configures tight measurement placement and receiver clock uncertainty.
 type FusionTightModelOptions struct {
 	// LightTime and Sagnac enable the corresponding range corrections.
@@ -122,6 +208,26 @@ type FusionFilterConfig struct {
 	Layout                                          FusionErrorStateLayout
 	IMUSpec                                         FusionIMUSpec
 	TimeSyncIMUCapacity, TimeSyncCheckpointCapacity int
+	// IMUModel supplies deterministic IMU biases and scale/misalignment calibration; nil uses zero biases and calibration.
+	IMUModel *FusionIMUModel
+	// IMUToBodyDCM is the row-major 3x3 IMU-frame to body-frame direction cosine matrix; nil uses the identity matrix.
+	IMUToBodyDCM *[9]float64
+	// Mechanization configures strapdown mechanization options; nil uses engine defaults.
+	Mechanization *FusionMechanizationConfig
+	// LooseLeverArmBodyM is the body-frame lever arm from the IMU origin to the GNSS antenna in metres for loose coupling.
+	LooseLeverArmBodyM [3]float64
+	// LooseFixStatusWeighting sets per-fix-status one-sigma multipliers for loose GNSS covariance; nil uses engine defaults.
+	LooseFixStatusWeighting *FusionFixStatusWeighting
+	// LoosePredictionAdaptation enables Yang predicted-covariance adaptation on loose EKF updates; nil disables adaptation.
+	LoosePredictionAdaptation *FusionYangPredictionAdaptiveFactor
+	// LooseStationaryUpdates enables ZUPT/ZARU stationary updates; nil disables stationary updates.
+	LooseStationaryUpdates *FusionStationaryUpdateConfig
+	// LooseNonHolonomic enables wheeled-vehicle non-holonomic constraints; nil disables non-holonomic constraints.
+	LooseNonHolonomic *FusionNonHolonomicConstraintConfig
+	// TightLeverArmBodyM is the body-frame lever arm from the IMU origin to the GNSS antenna in metres for tight coupling.
+	TightLeverArmBodyM [3]float64
+	// UKFTransform sets unscented-transform sigma-point scaling for UKF filters; nil uses engine defaults.
+	UKFTransform *FusionUKFTransform
 }
 
 // FusionNavState is an ECEF navigation state with metres and seconds units.
@@ -302,8 +408,8 @@ func DefaultFusionFilterConfig() (FusionFilterConfig, error) {
 	}
 	return FusionFilterConfig{FilterKind: FusionFilterKind(v.FilterKind), Layout: FusionErrorStateLayout(v.Layout), IMUSpec: FusionIMUSpec{v.IMUSpec.AccelVRW, v.IMUSpec.GyroARW, v.IMUSpec.AccelBiasInstability, v.IMUSpec.GyroBiasInstability, v.IMUSpec.AccelBiasTau, v.IMUSpec.GyroBiasTau, v.IMUSpec.HasAccelScale, v.IMUSpec.HasGyroScale, v.IMUSpec.AccelScalePPM, v.IMUSpec.GyroScalePPM}, TimeSyncIMUCapacity: imuCapacity, TimeSyncCheckpointCapacity: checkpointCapacity, HasLooseJointInnovationGateProbability: v.HasLooseJointGate, LooseJointInnovationGateProbability: v.LooseJointGateProbability, HasTightJointInnovationGateProbability: v.HasTightJointGate, TightJointInnovationGateProbability: v.TightJointGateProbability, HasUKFJointInnovationGateProbability: v.HasUKFJointGate, UKFJointInnovationGateProbability: v.UKFJointGateProbability}, publicError(e)
 }
-func nativeFusionConfig(v FusionFilterConfig) native.NativeFusionConfig {
-	out := native.NativeFusionConfig{HasLooseJointGate: v.HasLooseJointInnovationGateProbability, LooseJointGateProbability: v.LooseJointInnovationGateProbability, HasTightJointGate: v.HasTightJointInnovationGateProbability, TightJointGateProbability: v.TightJointInnovationGateProbability, HasUKFJointGate: v.HasUKFJointInnovationGateProbability, UKFJointGateProbability: v.UKFJointInnovationGateProbability, FilterKind: uint32(v.FilterKind), Layout: uint32(v.Layout), IMUSpec: native.NativeFusionIMUSpec{AccelVRW: v.IMUSpec.AccelVRWMPerSqrtS, GyroARW: v.IMUSpec.GyroARRadPerSqrtS, AccelBiasInstability: v.IMUSpec.AccelBiasInstabilityMPerS2, GyroBiasInstability: v.IMUSpec.GyroBiasInstabilityRadPerS, AccelBiasTau: v.IMUSpec.AccelBiasTauS, GyroBiasTau: v.IMUSpec.GyroBiasTauS, HasAccelScale: v.IMUSpec.HasAccelScaleInstability, HasGyroScale: v.IMUSpec.HasGyroScaleInstability, AccelScalePPM: v.IMUSpec.AccelScaleInstabilityPPM, GyroScalePPM: v.IMUSpec.GyroScaleInstabilityPPM}, TimeSyncIMUCapacity: uint64(v.TimeSyncIMUCapacity), TimeSyncCheckpointCapacity: uint64(v.TimeSyncCheckpointCapacity)}
+func nativeFusionConfig(v FusionFilterConfig) (native.NativeFusionConfig, error) {
+	out := native.NativeFusionConfig{HasLooseJointGate: v.HasLooseJointInnovationGateProbability, LooseJointGateProbability: v.LooseJointInnovationGateProbability, HasTightJointGate: v.HasTightJointInnovationGateProbability, TightJointGateProbability: v.TightJointInnovationGateProbability, HasUKFJointGate: v.HasUKFJointInnovationGateProbability, UKFJointGateProbability: v.UKFJointInnovationGateProbability, FilterKind: uint32(v.FilterKind), Layout: uint32(v.Layout), IMUSpec: native.NativeFusionIMUSpec{AccelVRW: v.IMUSpec.AccelVRWMPerSqrtS, GyroARW: v.IMUSpec.GyroARRadPerSqrtS, AccelBiasInstability: v.IMUSpec.AccelBiasInstabilityMPerS2, GyroBiasInstability: v.IMUSpec.GyroBiasInstabilityRadPerS, AccelBiasTau: v.IMUSpec.AccelBiasTauS, GyroBiasTau: v.IMUSpec.GyroBiasTauS, HasAccelScale: v.IMUSpec.HasAccelScaleInstability, HasGyroScale: v.IMUSpec.HasGyroScaleInstability, AccelScalePPM: v.IMUSpec.AccelScaleInstabilityPPM, GyroScalePPM: v.IMUSpec.GyroScaleInstabilityPPM}, TimeSyncIMUCapacity: uint64(v.TimeSyncIMUCapacity), TimeSyncCheckpointCapacity: uint64(v.TimeSyncCheckpointCapacity), LooseLeverArmBodyM: v.LooseLeverArmBodyM, TightLeverArmBodyM: v.TightLeverArmBodyM}
 	gate := func(v *FusionInnovationGate) *native.NativeFusionInnovationGate {
 		if v == nil {
 			return nil
@@ -318,7 +424,52 @@ func nativeFusionConfig(v FusionFilterConfig) native.NativeFusionConfig {
 		x := v.TightModel
 		out.TightModel = &native.NativeFusionTightModel{LightTime: x.LightTime, Sagnac: x.Sagnac, BiasVariance: x.InitialClockBiasVarianceM2, DriftVariance: x.InitialClockDriftVarianceM2PerS2, BiasWalk: x.ClockBiasRandomWalkM2PerS, DriftWalk: x.ClockDriftRandomWalkM2PerS3}
 	}
-	return out
+	if v.IMUModel != nil {
+		m := *v.IMUModel
+		out.IMUModel = &native.NativeFusionIMUModel{BiasAccel: m.BiasAccelMPerS2, BiasGyro: m.BiasGyroRadPerS, AccelScaleMisalignment: m.AccelScaleMisalignment, GyroScaleMisalignment: m.GyroScaleMisalignment}
+	}
+	if v.IMUToBodyDCM != nil {
+		dcm := *v.IMUToBodyDCM
+		out.IMUToBodyDCM = &dcm
+	}
+	if v.Mechanization != nil {
+		out.Mechanization = &native.NativeFusionMechanizationConfig{ConingCorrection: uint32(v.Mechanization.ConingCorrection)}
+	}
+	if v.LooseFixStatusWeighting != nil {
+		w := *v.LooseFixStatusWeighting
+		out.LooseFixStatusWeighting = &native.NativeFusionFixStatusWeighting{Single: w.SingleSigmaMultiplier, Float: w.FloatSigmaMultiplier, Fixed: w.FixedSigmaMultiplier}
+	}
+	if v.LoosePredictionAdaptation != nil {
+		a := *v.LoosePredictionAdaptation
+		out.LoosePredictionAdaptation = &native.NativeFusionYangPredictionAdaptiveFactor{Threshold: a.Threshold, OutlierGateProbability: a.OutlierGateProbability}
+	}
+	if v.LooseStationaryUpdates != nil {
+		s := *v.LooseStationaryUpdates
+		if s.Detector.WindowLen < 0 {
+			return native.NativeFusionConfig{}, refusedArgument("FusionStationaryDetectorConfig.WindowLen must not be negative")
+		}
+		out.LooseStationaryUpdates = &native.NativeFusionStationaryUpdateConfig{
+			WindowLen:                       uint64(s.Detector.WindowLen),
+			MaxSpecificForceNormErrorMPerS2: s.Detector.MaxSpecificForceNormErrorMPerS2,
+			MaxBodyRateWrtECEFNormRadPerS:   s.Detector.MaxBodyRateWrtECEFNormRadPerS,
+			ZeroVelocitySigmaMPerS:          s.ZeroVelocitySigmaMPerS,
+			ZeroAngularRateSigmaRadPerS:     s.ZeroAngularRateSigmaRadPerS,
+		}
+	}
+	if v.LooseNonHolonomic != nil {
+		nh := *v.LooseNonHolonomic
+		out.LooseNonHolonomic = &native.NativeFusionNonHolonomicConstraintConfig{
+			LateralVelocitySigmaMPerS:     nh.LateralVelocitySigmaMPerS,
+			VerticalVelocitySigmaMPerS:    nh.VerticalVelocitySigmaMPerS,
+			MinSpeedMPerS:                 nh.MinSpeedMPerS,
+			MaxBodyRateWrtECEFNormRadPerS: nh.MaxBodyRateWrtECEFNormRadPerS,
+		}
+	}
+	if v.UKFTransform != nil {
+		t := *v.UKFTransform
+		out.UKFTransform = &native.NativeFusionUKFTransform{Alpha: t.Alpha, Beta: t.Beta, Kappa: t.Kappa}
+	}
+	return out, nil
 }
 func nativeFusionNav(v FusionNavState) native.NativeFusionNavState {
 	return native.NativeFusionNavState{Epoch: v.EpochJ2000S, Position: v.PositionECEFM, Velocity: v.VelocityECEFMPerS, Attitude: v.AttitudeBodyToECEF, AccelBias: v.AccelBiasMPerS2, GyroBias: v.GyroBiasRadPerS, AccelScale: v.AccelScaleFactor, GyroScale: v.GyroScaleFactor}
@@ -332,7 +483,11 @@ func NewFusionFilter(initial FusionNavState, covarianceDiagonal []float64, confi
 	if expected, ok := fusionCovarianceDimension(config.Layout); ok && len(covarianceDiagonal) != expected {
 		return nil, errors.New("sidereon: fusion covariance diagonal shape does not match error-state layout")
 	}
-	h, e := native.NewFusionFilter(nativeFusionNav(initial), append([]float64(nil), covarianceDiagonal...), nativeFusionConfig(config))
+	nativeConfig, err := nativeFusionConfig(config)
+	if err != nil {
+		return nil, err
+	}
+	h, e := native.NewFusionFilter(nativeFusionNav(initial), append([]float64(nil), covarianceDiagonal...), nativeConfig)
 	if e != nil {
 		return nil, publicError(e)
 	}

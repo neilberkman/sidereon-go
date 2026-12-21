@@ -22,6 +22,7 @@ type NativeSp3MergeOptions struct {
 	AssertedFrameLabelSets         [][]string
 	HelmertFrameReconciliation     bool
 	ProvenanceMode                 uint32
+	VerifyContinuity               *Sp3ContinuityOptions
 }
 
 type NativeSp3ArtifactIdentity struct {

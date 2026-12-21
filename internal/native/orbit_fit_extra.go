@@ -29,11 +29,12 @@ type OrbitFitOptions struct {
 }
 
 type OrbitFitOptionsV2 struct {
-	Base              OrbitFitOptions
-	Estimator         uint32
-	LinearSolve       uint32
-	HasExplicitMethod bool
-	ExplicitMethod    uint32
+	Base               OrbitFitOptions
+	Estimator          uint32
+	LinearSolve        uint32
+	HasExplicitMethod  bool
+	ExplicitMethod     uint32
+	GeometryThresholds *GeometryQualityThresholds
 }
 
 type PreciseEphemerisSample struct {
@@ -617,6 +618,57 @@ func OrbitFitOptionsV2TrustRegion(linearSolve uint32) (OrbitFitOptionsV2, error)
 	return orbitFitOptionsV2FromC(out)
 }
 
+func cOrbitFitOptionsV3(value OrbitFitOptionsV2) (C.SidereonOrbitFitOptionsV3, error) {
+	base, err := cOrbitFitOptionsV2(value)
+	if err != nil {
+		return C.SidereonOrbitFitOptionsV3{}, err
+	}
+	var thresholds C.SidereonGeometryQualityThresholds
+	if value.GeometryThresholds != nil {
+		thresholds = C.SidereonGeometryQualityThresholds{
+			cond_cutoff: C.double(value.GeometryThresholds.CondCutoff),
+			gdop_cutoff: C.double(value.GeometryThresholds.GDOPCutoff),
+		}
+	}
+	return C.SidereonOrbitFitOptionsV3{
+		abi_version:         C.SIDEREON_ORBIT_FIT_OPTIONS_V3_ABI,
+		base:                base,
+		geometry_thresholds: thresholds,
+	}, nil
+}
+
+func orbitFitOptionsV3FromC(value C.SidereonOrbitFitOptionsV3) (OrbitFitOptionsV2, error) {
+	out, err := orbitFitOptionsV2FromC(value.base)
+	if err != nil {
+		return OrbitFitOptionsV2{}, err
+	}
+	out.GeometryThresholds = &GeometryQualityThresholds{
+		CondCutoff: float64(value.geometry_thresholds.cond_cutoff),
+		GDOPCutoff: float64(value.geometry_thresholds.gdop_cutoff),
+	}
+	return out, nil
+}
+
+func OrbitFitOptionsV3Defaults() (OrbitFitOptionsV2, error) {
+	var out C.SidereonOrbitFitOptionsV3
+	err := callStatus(func() uint32 { return uint32(C.sidereon_orbit_fit_options_v3_init(&out)) })
+	if err != nil {
+		return OrbitFitOptionsV2{}, err
+	}
+	return orbitFitOptionsV3FromC(out)
+}
+
+func OrbitFitOptionsV3TrustRegion(linearSolve uint32) (OrbitFitOptionsV2, error) {
+	var out C.SidereonOrbitFitOptionsV3
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_orbit_fit_options_v3_trust_region(C.uint32_t(linearSolve), &out))
+	})
+	if err != nil {
+		return OrbitFitOptionsV2{}, err
+	}
+	return orbitFitOptionsV3FromC(out)
+}
+
 func FitSP3PreciseOrbitV2(sp3 *SP3, satID string, options *OrbitFitOptionsV2, ecef bool, environment PropagationEnvironment) (*OrbitFitReport, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
@@ -627,26 +679,29 @@ func FitSP3PreciseOrbitV2(sp3 *SP3, satID string, options *OrbitFitOptionsV2, ec
 	if len(satID) == 0 {
 		return nil, invalidArgument("orbit-fit satellite ID must not be empty")
 	}
-	var cOptions C.SidereonOrbitFitOptionsV2
-	var optionsPtr *C.SidereonOrbitFitOptionsV2
-	if options != nil {
-		var err error
-		cOptions, err = cOrbitFitOptionsV2(*options)
-		if err != nil {
-			return nil, err
-		}
-		optionsPtr = &cOptions
+	cV2, v2Ptr, cV3, v3Ptr, err := prepareOrbitFitOptions(options)
+	if err != nil {
+		return nil, err
 	}
 	var out *C.SidereonOrbitFitReport
-	return withPropagationEnvironment([]*positioningHandle{sp3.handle}, environment, func(pointers []unsafe.Pointer, raw *C.SidereonStatePropagationEnvironment) (*OrbitFitReport, error) {
+	report, err := withPropagationEnvironment([]*positioningHandle{sp3.handle}, environment, func(pointers []unsafe.Pointer, raw *C.SidereonStatePropagationEnvironment) (*OrbitFitReport, error) {
 		err := withString(satID, func(value *C.char) uint32 {
-			if ecef {
-				return uint32(C.sidereon_fit_sp3_ecef_precise_orbit_v2((*C.SidereonSp3)(pointers[0]), value, optionsPtr, raw, &out))
+			if v3Ptr != nil {
+				if ecef {
+					return uint32(C.sidereon_fit_sp3_ecef_precise_orbit_v3((*C.SidereonSp3)(pointers[0]), value, v3Ptr, raw, &out))
+				}
+				return uint32(C.sidereon_fit_sp3_precise_orbit_v3((*C.SidereonSp3)(pointers[0]), value, v3Ptr, raw, &out))
 			}
-			return uint32(C.sidereon_fit_sp3_precise_orbit_v2((*C.SidereonSp3)(pointers[0]), value, optionsPtr, raw, &out))
+			if ecef {
+				return uint32(C.sidereon_fit_sp3_ecef_precise_orbit_v2((*C.SidereonSp3)(pointers[0]), value, v2Ptr, raw, &out))
+			}
+			return uint32(C.sidereon_fit_sp3_precise_orbit_v2((*C.SidereonSp3)(pointers[0]), value, v2Ptr, raw, &out))
 		})
 		return adoptOrbitFitReport(out, err)
 	})
+	runtime.KeepAlive(cV2)
+	runtime.KeepAlive(cV3)
+	return report, err
 }
 
 func FitSP3ECEFPreciseOrbitsV2(sp3 *SP3, satellites []string, options *OrbitFitOptionsV2, all bool, environment PropagationEnvironment) (*OrbitFitReport, error) {
@@ -677,30 +732,34 @@ func FitSP3ECEFPreciseOrbitsV2(sp3 *SP3, satellites []string, options *OrbitFitO
 			return nil, err
 		}
 	}
-	var cOptions C.SidereonOrbitFitOptionsV2
-	var optionsPtr *C.SidereonOrbitFitOptionsV2
-	if options != nil {
-		var err error
-		cOptions, err = cOrbitFitOptionsV2(*options)
-		if err != nil {
-			return nil, err
-		}
-		optionsPtr = &cOptions
+	cV2, v2Ptr, cV3, v3Ptr, err := prepareOrbitFitOptions(options)
+	if err != nil {
+		return nil, err
 	}
 	var tokenPtr *C.SidereonSatelliteToken
 	if len(tokens) > 0 {
 		tokenPtr = &tokens[0]
 	}
 	var out *C.SidereonOrbitFitReport
-	return withPropagationEnvironment([]*positioningHandle{sp3.handle}, environment, func(pointers []unsafe.Pointer, raw *C.SidereonStatePropagationEnvironment) (*OrbitFitReport, error) {
+	report, err := withPropagationEnvironment([]*positioningHandle{sp3.handle}, environment, func(pointers []unsafe.Pointer, raw *C.SidereonStatePropagationEnvironment) (*OrbitFitReport, error) {
 		err := callStatus(func() uint32 {
-			if all {
-				return uint32(C.sidereon_fit_all_sp3_ecef_precise_orbits_v2((*C.SidereonSp3)(pointers[0]), optionsPtr, raw, &out))
+			if v3Ptr != nil {
+				if all {
+					return uint32(C.sidereon_fit_all_sp3_ecef_precise_orbits_v3((*C.SidereonSp3)(pointers[0]), v3Ptr, raw, &out))
+				}
+				return uint32(C.sidereon_fit_sp3_ecef_precise_orbits_v3((*C.SidereonSp3)(pointers[0]), tokenPtr, C.size_t(len(tokens)), v3Ptr, raw, &out))
 			}
-			return uint32(C.sidereon_fit_sp3_ecef_precise_orbits_v2((*C.SidereonSp3)(pointers[0]), tokenPtr, C.size_t(len(tokens)), optionsPtr, raw, &out))
+			if all {
+				return uint32(C.sidereon_fit_all_sp3_ecef_precise_orbits_v2((*C.SidereonSp3)(pointers[0]), v2Ptr, raw, &out))
+			}
+			return uint32(C.sidereon_fit_sp3_ecef_precise_orbits_v2((*C.SidereonSp3)(pointers[0]), tokenPtr, C.size_t(len(tokens)), v2Ptr, raw, &out))
 		})
 		return adoptOrbitFitReport(out, err)
 	})
+	runtime.KeepAlive(tokens)
+	runtime.KeepAlive(cV2)
+	runtime.KeepAlive(cV3)
+	return report, err
 }
 
 func FitPreciseEphemerisSamplesV2(samples []PreciseEphemerisSample, satID string, options *OrbitFitOptionsV2, environment PropagationEnvironment) (*OrbitFitReport, error) {
@@ -724,24 +783,23 @@ func FitPreciseEphemerisSamplesV2(samples []PreciseEphemerisSample, satID string
 			return nil, err
 		}
 	}
-	var cOptions C.SidereonOrbitFitOptionsV2
-	var optionsPtr *C.SidereonOrbitFitOptionsV2
-	if options != nil {
-		var err error
-		cOptions, err = cOrbitFitOptionsV2(*options)
-		if err != nil {
-			return nil, err
-		}
-		optionsPtr = &cOptions
+	cV2, v2Ptr, cV3, v3Ptr, err := prepareOrbitFitOptions(options)
+	if err != nil {
+		return nil, err
 	}
 	var out *C.SidereonOrbitFitReport
 	report, err := withPropagationEnvironment(nil, environment, func(_ []unsafe.Pointer, raw *C.SidereonStatePropagationEnvironment) (*OrbitFitReport, error) {
 		err := withString(satID, func(value *C.char) uint32 {
-			return uint32(C.sidereon_fit_precise_ephemeris_sample_orbit_v2(unsafe.SliceData(values), C.size_t(len(values)), value, optionsPtr, raw, &out))
+			if v3Ptr != nil {
+				return uint32(C.sidereon_fit_precise_ephemeris_sample_orbit_v3(unsafe.SliceData(values), C.size_t(len(values)), value, v3Ptr, raw, &out))
+			}
+			return uint32(C.sidereon_fit_precise_ephemeris_sample_orbit_v2(unsafe.SliceData(values), C.size_t(len(values)), value, v2Ptr, raw, &out))
 		})
 		return adoptOrbitFitReport(out, err)
 	})
 	runtime.KeepAlive(values)
+	runtime.KeepAlive(cV2)
+	runtime.KeepAlive(cV3)
 	return report, err
 }
 

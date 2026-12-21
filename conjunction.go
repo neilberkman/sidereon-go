@@ -250,6 +250,9 @@ type TCAPropagatedCovariancePCOptions struct {
 	MuKm3PerS2 float64
 	// ForceOptions configures additional forces used for covariance propagation.
 	ForceOptions *TCAForceOptions
+	// ProcessNoise configures additive RTN acceleration process noise applied
+	// during covariance transport; nil disables process noise.
+	ProcessNoise *ProcessNoise
 }
 
 // TCATLEPair is one caller-owned TLE pair in a serial screening catalog. C
@@ -319,15 +322,25 @@ func FindTCAConjunctions(primaryLine1, primaryLine2, secondaryLine1, secondaryLi
 // FindTCAConjunctionsWithPropagatedCovarianceFromTLEs combines C TCA
 // refinement with covariance propagation to each candidate TCA.
 func FindTCAConjunctionsWithPropagatedCovarianceFromTLEs(primaryLine1, primaryLine2, secondaryLine1, secondaryLine2 string, start, end JulianDate, tcaOptions *TCAFinderOptions, pcOptions TCAPropagatedCovariancePCOptions) ([]TCAConjunction, error) {
+	if pcOptions.ProcessNoise != nil && pcOptions.ProcessNoise.Kind == ProcessNoiseNone &&
+		(pcOptions.ProcessNoise.RadialKm2S3 != 0 || pcOptions.ProcessNoise.TransverseKm2S3 != 0 || pcOptions.ProcessNoise.NormalKm2S3 != 0) {
+		return nil, refusedArgument("ProcessNoise PSD values apply only to ProcessNoiseRTNAccelerationPSD")
+	}
 	var nativeOptions *native.TCAFinderOptions
 	if tcaOptions != nil {
 		nativeOptions = &native.TCAFinderOptions{CoarseStepSeconds: tcaOptions.CoarseStepSeconds, TimeToleranceSeconds: tcaOptions.TimeToleranceSeconds}
+	}
+	var nativeNoise *native.NativeProcessNoise
+	if pcOptions.ProcessNoise != nil {
+		n := nativeProcessNoise(*pcOptions.ProcessNoise)
+		nativeNoise = &n
 	}
 	values, err := native.FindTCAConjunctionsWithPropagatedCovarianceFromTLEs(
 		[4]string{primaryLine1, primaryLine2, secondaryLine1, secondaryLine2},
 		start.Whole, start.Fraction, end.Whole, end.Fraction, nativeOptions,
 		native.TCAPropagatedCovariancePCOptions{
 			ForceOptions:         orbitOptional(pcOptions.ForceOptions, nativeTCAForceOptions),
+			ProcessNoise:         nativeNoise,
 			HardBodyRadiusKm:     pcOptions.HardBodyRadiusKm,
 			Method:               uint32(pcOptions.Method),
 			PrimaryCovariance0:   pcOptions.PrimaryCovariance0,

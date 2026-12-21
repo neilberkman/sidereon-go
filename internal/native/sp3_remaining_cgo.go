@@ -232,6 +232,7 @@ type NativeSp3MergeOptions struct {
 	AssertedFrameLabelSets         [][]string
 	HelmertFrameReconciliation     bool
 	ProvenanceMode                 uint32
+	VerifyContinuity               *Sp3ContinuityOptions
 }
 
 func cSp3MergeOptions(a *sp3Arena, value NativeSp3MergeOptions) (*C.SidereonSp3MergeOptions, error) {
@@ -283,6 +284,10 @@ func cSp3MergeOptions(a *sp3Arena, value NativeSp3MergeOptions) (*C.SidereonSp3M
 	out.target_epoch_interval_s = C.double(value.TargetEpochIntervalS)
 	out.helmert_frame_reconciliation = cBool(value.HelmertFrameReconciliation)
 	out.provenance_mode = C.uint32_t(value.ProvenanceMode)
+	if value.VerifyContinuity != nil {
+		out.verify_continuity_enabled = 1
+		out.verify_continuity = sp3ContinuityOptionsToC(*value.VerifyContinuity)
+	}
 	if len(value.Systems) != 0 {
 		systemsPointer, err := a.malloc(len(value.Systems), unsafe.Sizeof(C.uint32_t(0)))
 		if err != nil {
@@ -343,11 +348,16 @@ func Sp3MergeOptionsInit() (NativeSp3MergeOptions, error) {
 	if err := validateSp3MergePrecedenceScope(uint32(value.precedence_scope)); err != nil {
 		return NativeSp3MergeOptions{}, err
 	}
-	if value.outlier_reject_enabled > 1 || value.target_epoch_interval_s_enabled > 1 || value.helmert_frame_reconciliation > 1 {
+	if value.outlier_reject_enabled > 1 || value.target_epoch_interval_s_enabled > 1 || value.helmert_frame_reconciliation > 1 || value.verify_continuity_enabled > 1 {
 		return NativeSp3MergeOptions{}, invalidArgument("invalid SP3 merge option boolean returned by native code")
 	}
+	var verify *Sp3ContinuityOptions
+	if value.verify_continuity_enabled != 0 {
+		p := sp3ContinuityOptionsFromC(value.verify_continuity)
+		verify = &p
+	}
 	return NativeSp3MergeOptions{
-		PositionToleranceM: float64(value.position_tolerance_m), ClockToleranceS: float64(value.clock_tolerance_s), MinAgree: minAgree, ClockMinCommon: clockMinCommon, Combine: uint32(value.combine), PrecedenceScope: uint32(value.precedence_scope), OutlierRejectEnabled: value.outlier_reject_enabled != 0, OutlierRejectPositionTolerance: float64(value.outlier_reject_position_tolerance_m), OutlierRejectClockTolerance: float64(value.outlier_reject_clock_tolerance_s), TargetEpochIntervalEnabled: value.target_epoch_interval_s_enabled != 0, TargetEpochIntervalS: float64(value.target_epoch_interval_s), HelmertFrameReconciliation: value.helmert_frame_reconciliation != 0, ProvenanceMode: uint32(value.provenance_mode),
+		PositionToleranceM: float64(value.position_tolerance_m), ClockToleranceS: float64(value.clock_tolerance_s), MinAgree: minAgree, ClockMinCommon: clockMinCommon, Combine: uint32(value.combine), PrecedenceScope: uint32(value.precedence_scope), OutlierRejectEnabled: value.outlier_reject_enabled != 0, OutlierRejectPositionTolerance: float64(value.outlier_reject_position_tolerance_m), OutlierRejectClockTolerance: float64(value.outlier_reject_clock_tolerance_s), TargetEpochIntervalEnabled: value.target_epoch_interval_s_enabled != 0, TargetEpochIntervalS: float64(value.target_epoch_interval_s), HelmertFrameReconciliation: value.helmert_frame_reconciliation != 0, ProvenanceMode: uint32(value.provenance_mode), VerifyContinuity: verify,
 	}, nil
 }
 
