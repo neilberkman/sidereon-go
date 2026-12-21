@@ -317,6 +317,13 @@ func fdeInputs(value SPPConfig) (C.SidereonSppInputs, unsafe.Pointer, []*C.char,
 	inputs.ionosphere = C.bool(value.Ionosphere)
 	inputs.troposphere = C.bool(value.Troposphere)
 	inputs.with_geodetic = C.bool(value.WithGeodetic)
+	for i := 0; i < 4; i++ {
+		inputs.klobuchar_alpha[i] = C.double(value.KlobucharAlpha[i])
+		inputs.klobuchar_beta[i] = C.double(value.KlobucharBeta[i])
+	}
+	inputs.pressure_hpa = C.double(value.PressureHPA)
+	inputs.temperature_k = C.double(value.TemperatureK)
+	inputs.relative_humidity = C.double(value.RelativeHumidity)
 	return inputs, memory, ids, nil
 }
 func solveFDE(source unsafe.Pointer, sp3 bool, config SPPConfig, options NativeFDEOptions) (*FDESolution, error) {
