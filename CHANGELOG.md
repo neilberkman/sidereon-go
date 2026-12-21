@@ -328,8 +328,21 @@ All notable changes to this module are documented here.
 - Add `OrbitFitOptionsV2.GeometryThresholds`, `OrbitFitOptionsV3Defaults`,
   and `OrbitFitOptionsV3TrustRegion` routing all V2 precise-orbit fit calls
   through the V3 geometry-threshold entry points when `GeometryThresholds` is
-  non-nil; `SP3OrbitEvents` refuses a non-nil `GapFitOptions.Fit.GeometryThresholds`
-  with `StatusInvalidArgument` when `GapFitOptions.UseCustomFit` is true.
+  non-nil. `SP3OrbitEvents` applies a non-nil
+  `GapFitOptions.Fit.GeometryThresholds` to the custom gap fit when
+  `EnableGapFit` and `GapFit.UseCustomFit` are true, and refuses thresholds
+  that are not finite and positive with `StatusInvalidArgument`, as
+  `FitSP3PreciseOrbitV2` does. The thresholds set the geometry-quality tier
+  of each gap fit; the arc-fit test reads only the fit's RMS residual, so the
+  event report is the same as with the default thresholds.
+- Add `SolveSPPBatchV3Serial`, a serial SPP batch in which each epoch's
+  `SPPInputsV3` (Galileo NeQuick-G coefficients, SBAS ionospheric grid,
+  QZSS clock and troposphere models, `Base.Base.WithGeodetic`, and
+  `Base.Policy`) applies to that epoch alone.
+- Add `(*RINEXSPPInputs).EpochInputsV3`, returning an assembled RINEX epoch
+  as `SPPInputsV3` with its Galileo NeQuick-G coefficients and the QZSS clock
+  and troposphere model of the assembly options, which `EpochInputs` leaves
+  out.
 - Add the remaining `FusionFilterConfig` fields (`IMUModel`, `IMUToBodyDCM`,
   `Mechanization`, `LooseLeverArmBodyM`, `LooseFixStatusWeighting`,
   `LoosePredictionAdaptation`, `LooseStationaryUpdates`, `LooseNonHolonomic`,
@@ -348,7 +361,7 @@ All notable changes to this module are documented here.
 ### Changed
 
 - The engine is `sidereon-core` `f0fe72d92fd0541c867093e6a074befef2382126`
-  and the C interface `sidereon-c` `357de29d18a8d0a34bbde605448ff5bf13ca32b7`.
+  and the C interface `sidereon-c` `6f3d58a2a86a6dc6012681046496155378661361`.
   These engine changes reach calls that existed in 4.6.0:
   - `LoadSPK`, `(*SPK).State`, `(*SPK).StateInFrame`, and the calls that read
     an `SPK` (`ObserveBody`, `ObserveSPKBody`, `AlmanacSeasons`,

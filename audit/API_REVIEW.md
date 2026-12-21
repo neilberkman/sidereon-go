@@ -9,15 +9,15 @@ C release and native archive rebuild).
 
 ## C interface inventory
 
-The C header contains 3,524 unique function declarations (at `sidereon-c`
-`357de29d18a8d0a34bbde605448ff5bf13ca32b7`). The
-`audit/ABI_IMPLEMENTATION_MAP.md` accounts for 3,481 direct
+The C header contains 3,530 unique function declarations (at `sidereon-c`
+`6f3d58a2a86a6dc6012681046496155378661361`). The
+`audit/ABI_IMPLEMENTATION_MAP.md` accounts for 3,487 direct
 calls, 43 composed operations, and no intentional exclusions.
 
-The 193 declarations added for the engine at
+The 199 declarations added for the engine at
 `f0fe72d92fd0541c867093e6a074befef2382126` (125 for body-fixed frames and
-modern navigation, plus 68 versioned request-option declarations at
-`357de29d18a8d0a34bbde605448ff5bf13ca32b7`) are all direct calls:
+modern navigation, plus 74 versioned request-option declarations at
+`6f3d58a2a86a6dc6012681046496155378661361`) are all direct calls:
 
 - Non-Earth body-fixed frames (`sidereon_body_fixed_frame_*`,
   `sidereon_body_fixed_*_km_new`, `sidereon_body_inertial_*_km_new`),
@@ -52,15 +52,22 @@ modern navigation, plus 68 versioned request-option declarations at
   `sidereon_tca_propagated_covariance_pc_options_v2_init`,
   `sidereon_tca_find_conjunctions_with_propagated_covariance_from_tles_v2`),
   V3 orbit-fit geometry thresholds (`sidereon_orbit_fit_options_v3_*`,
-  `sidereon_fit_*_v3`), and space-weather table policies across sampling, drag,
+  `sidereon_fit_*_v3`), SP3 orbit events whose gap fit takes them
+  (`sidereon_gap_fit_options_v2_default`,
+  `sidereon_sp3_orbit_event_options_v2_default`, `sidereon_sp3_orbit_events_v2`),
+  the serial SPP batch with per-epoch V3 inputs
+  (`sidereon_spp_batch_input_v3_init`, `sidereon_solve_spp_batch_v3_serial`),
+  RINEX epoch inputs as V3 inputs
+  (`sidereon_rinex_spp_inputs_epoch_inputs_v3`), and space-weather table
+  policies across sampling, drag,
   decay, and orbit parameter fitting (`sidereon_space_weather_table_with_policy`,
   `sidereon_space_weather_table_policy`,
   `sidereon_sourced_drag_force_new_with_policy`,
   `sidereon_estimate_decay_with_space_weather_table_and_policy`,
   `sidereon_estimate_decay_with_source_policy_and_context`) bind
   `ionex_height.go`, `observables.go`, `tropo_options.go`, `spp_v3_solves.go`,
-  `rinex_spp_v3.go`, `tca_v2.go`, `conjunction.go`, `orbit_fit.go`, and
-  `space_weather_policy.go`.
+  `rinex_spp_v3.go`, `spp_remaining.go`, `tca_v2.go`, `conjunction.go`,
+  `orbit_fit.go`, `satellite_events.go`, and `space_weather_policy.go`.
 
 The new SPK segment types need no new declaration: `LoadSPK`, `SPK.State`, and
 `SPK.StateInFrame` read them. The error families `body_frame`, `pck`,

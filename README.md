@@ -906,14 +906,18 @@ with an explicit yaw rate.
   `TropoZenithDelayWithOptions`, `ZWDZenithWetDelay`, `TropoZWDDelayXYZ`,
   `TropoMappingFactorsWithOptions`, `TropoMappingFactorsCheckedWithOptions`),
   V3 SPP/DGNSS/Doppler/static solves (`SolveSPPBatchSerialV3`,
-  `SolveSPPBatchParallelV3`, `SolveSPPV3AtExactEpoch`,
+  `SolveSPPBatchParallelV3`, `SolveSPPBatchV3Serial` with per-epoch geodetic
+  output and solve policy, `SolveSPPV3AtExactEpoch`,
   `SolveSPPWithDopplerVelocityV3`, `SolveBroadcastWithDopplerVelocityV3`,
   `SolveDGNSSPositionV3`, `StaticPositionEpochV3`, `StaticPositionEpochV3Init`,
   `SolveStaticPositionSP3V3`, `SolveStaticPositionBroadcastV3`), and V3
   RINEX/RTCM signal-policy and satellite-filter assembly (`SignalPolicyEntry`,
   `RINEXSPPOptionsV3`, `RINEXSPPOptionsV3Init`, `SPPInputsFromRINEXObsV3`,
   `SolveSPPFromRINEXObsV3`, `SPPInputsFromRINEXObsWithSourceV3`,
-  `SolveSPPFromRINEXObsWithSourceV3`, `SPPInputsFromRTCMMSMV2`).
+  `SolveSPPFromRINEXObsWithSourceV3`, `SPPInputsFromRTCMMSMV2`), and
+  assembled epochs as `SPPInputsV3` with their Galileo NeQuick-G
+  coefficients, QZSS clock, and troposphere model
+  (`(*RINEXSPPInputs).EpochInputsV3`).
 - **Conjunctions, orbit fitting, fusion, SP3 continuity, and space-weather policies**:
   per-side default covariances and RTN process noise (`TCAPCOptionsV2`,
   `DefaultTCAPCOptionsV2`, `TCACollisionProbabilityV2`,
@@ -921,7 +925,8 @@ with an explicit yaw rate.
   `DefaultTCAPropagatedCovariancePCOptionsV2`,
   `TCAPropagatedCovariancePCOptions.ProcessNoise`), V3 orbit-fit geometry
   thresholds (`OrbitFitOptionsV2.GeometryThresholds`,
-  `OrbitFitOptionsV3Defaults`, `OrbitFitOptionsV3TrustRegion`), full INS/GNSS
+  `OrbitFitOptionsV3Defaults`, `OrbitFitOptionsV3TrustRegion`, and the custom
+  gap fit of `SP3OrbitEvents` through `GapFitOptions.Fit`), full INS/GNSS
   `FusionFilterConfig` options (`FusionConingCorrection`, `FusionIMUModel`,
   `FusionMechanizationConfig`, `FusionFixStatusWeighting`,
   `FusionYangPredictionAdaptiveFactor`, `FusionStationaryDetectorConfig`,
