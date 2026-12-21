@@ -124,6 +124,10 @@ const (
 	EngineErrorFamilyEOPFile             EngineErrorFamily = 104
 	EngineErrorFamilyISO8601             EngineErrorFamily = 105
 	EngineErrorFamilyCCSDSTime           EngineErrorFamily = 106
+	EngineErrorFamilyBodyFrame           EngineErrorFamily = 107
+	EngineErrorFamilyPCK                 EngineErrorFamily = 108
+	EngineErrorFamilyBodyObserve         EngineErrorFamily = 109
+	EngineErrorFamilyRINEXNav            EngineErrorFamily = 110
 )
 
 func (f EngineErrorFamily) Name() string {
@@ -340,6 +344,14 @@ func (f EngineErrorFamily) Name() string {
 		return "iso8601"
 	case EngineErrorFamilyCCSDSTime:
 		return "ccsds_time"
+	case EngineErrorFamilyBodyFrame:
+		return "body_frame"
+	case EngineErrorFamilyPCK:
+		return "pck"
+	case EngineErrorFamilyBodyObserve:
+		return "body_observe"
+	case EngineErrorFamilyRINEXNav:
+		return "rinex_nav"
 	case EngineErrorFamilyPppKinematic:
 		return "ppp_kinematic"
 	case EngineErrorFamilyUnknown:
@@ -567,6 +579,14 @@ func EngineErrorFamilyFromName(name string) EngineErrorFamily {
 		return EngineErrorFamilyISO8601
 	case "ccsds_time":
 		return EngineErrorFamilyCCSDSTime
+	case "body_frame":
+		return EngineErrorFamilyBodyFrame
+	case "pck":
+		return EngineErrorFamilyPCK
+	case "body_observe":
+		return EngineErrorFamilyBodyObserve
+	case "rinex_nav":
+		return EngineErrorFamilyRINEXNav
 	case "ppp_kinematic":
 		return EngineErrorFamilyPppKinematic
 	default:

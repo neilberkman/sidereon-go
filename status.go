@@ -637,6 +637,14 @@ const (
 	EngineErrorFamilyISO8601 EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyISO8601)
 	// EngineErrorFamilyCCSDSTime identifies CCSDS 301.0-B-4 CDS and CUC binary time code errors.
 	EngineErrorFamilyCCSDSTime EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyCCSDSTime)
+	// EngineErrorFamilyBodyFrame identifies non-Earth body-fixed frame model, geometry, and frame-mismatch errors.
+	EngineErrorFamilyBodyFrame EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyBodyFrame)
+	// EngineErrorFamilyPCK identifies NAIF binary PCK kernel parsing and evaluation errors.
+	EngineErrorFamilyPCK EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyPCK)
+	// EngineErrorFamilyBodyObserve identifies body-surface target observation errors, including the observer speed limit.
+	EngineErrorFamilyBodyObserve EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyBodyObserve)
+	// EngineErrorFamilyRINEXNav identifies RINEX navigation modern record parsing, writing, and group-delay errors.
+	EngineErrorFamilyRINEXNav EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyRINEXNav)
 	// EngineErrorFamilyUnknown identifies typed engine errors from an unrecognized engine subsystem.
 	EngineErrorFamilyUnknown EngineErrorFamily = 999
 )
