@@ -106,6 +106,8 @@ func emissionMediaModels(options *EmissionMediaOptions, out *native.NativeEmissi
 			if options.IONEXPolicyEnabled {
 				kind = ObservableIonosphereIONEXWithPolicy
 			}
+		} else if options.IONEXPolicyEnabled {
+			return emissionMediaRefusal("IONEXPolicyEnabled", "requires an IONEX product")
 		}
 	case ObservableIonosphereBroadcastKlobuchar, ObservableIonosphereBroadcastGalileoNeQuickG:
 		if options.IONEX != nil || options.IONEXPolicyEnabled {
