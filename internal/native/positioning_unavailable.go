@@ -61,6 +61,8 @@ type SPPConfig struct {
 	RelativeHumidity float64
 	Models           NativeSPPModelOptions
 	Validation       *NativeSolutionValidationOptions
+	// PseudorangeCode is a SidereonPseudorangeCode value; C refuses unknown values.
+	PseudorangeCode uint32
 }
 
 type NativeSPPModelOptions struct {

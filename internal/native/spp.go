@@ -36,6 +36,8 @@ type SPPConfig struct {
 	RelativeHumidity float64
 	Models           NativeSPPModelOptions
 	Validation       *NativeSolutionValidationOptions
+	// PseudorangeCode is a SidereonPseudorangeCode value; C refuses unknown values.
+	PseudorangeCode uint32
 }
 
 type NativeSPPModelOptions struct {
@@ -155,6 +157,7 @@ func (s *SP3) Solve(config SPPConfig) (SPPSolution, error) {
 			inputs.temperature_k = C.double(config.TemperatureK)
 			inputs.relative_humidity = C.double(config.RelativeHumidity)
 			inputs.with_geodetic = C.bool(config.WithGeodetic)
+			inputs.pseudorange_code = C.uint32_t(config.PseudorangeCode)
 
 			var solution *C.SidereonSppSolution
 			status := C.sidereon_solve_spp(

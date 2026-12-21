@@ -395,7 +395,10 @@ func (g *SBASIonoGrid) SlantDelayM(receiver Geodetic, elevationRad, azimuthRad, 
 type SPPInputsV3 struct {
 	// Base carries V2 SPP observations, atmospheric inputs, BeiDou Klobuchar, robust controls, policy, and GLONASS channels.
 	Base SPPInputsV2
-	// PseudorangeCode selects single-frequency or ionosphere-free pseudorange handling.
+	// PseudorangeCode selects single-frequency or ionosphere-free pseudorange
+	// handling. When it is PseudorangeCodeSingleFrequency (the zero value),
+	// Base.Base.PseudorangeCode applies; two different non-zero codes return
+	// StatusInvalidArgument.
 	PseudorangeCode PseudorangeCode
 	// GalileoNeQuickEnabled enables Galileo NeQuick-G using GalileoNeQuick.
 	GalileoNeQuickEnabled bool
@@ -426,6 +429,13 @@ func SPPInputsV3Init() (SPPInputsV3, error) {
 }
 
 func nativeSppV3(v SPPInputsV3) (native.SppInputsV3, error) {
+	code := v.PseudorangeCode
+	if inner := v.Base.Base.PseudorangeCode; inner != PseudorangeCodeSingleFrequency {
+		if code != PseudorangeCodeSingleFrequency && code != inner {
+			return native.SppInputsV3{}, &StatusError{Code: StatusInvalidArgument, Text: "invalid argument", Detail: "conflicting pseudorange codes in SPPInputsV3.PseudorangeCode and Base.Base.PseudorangeCode"}
+		}
+		code = inner
+	}
 	base, err := nativeSppV2(v.Base)
 	if err != nil {
 		return native.SppInputsV3{}, err
@@ -447,7 +457,7 @@ func nativeSppV3(v SPPInputsV3) (native.SppInputsV3, error) {
 	}
 	return native.SppInputsV3{
 		Base:                  base,
-		PseudorangeCode:       uint32(v.PseudorangeCode),
+		PseudorangeCode:       uint32(code),
 		GalileoNeQuickPresent: v.GalileoNeQuickEnabled,
 		GalileoNeQuickAI0:     v.GalileoNeQuick.AI0,
 		GalileoNeQuickAI1:     v.GalileoNeQuick.AI1,

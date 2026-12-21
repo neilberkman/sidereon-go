@@ -85,6 +85,12 @@ type SPPConfig struct {
 	// Validation optionally applies C's receiver plausibility gates before the
 	// detached solution is returned.
 	Validation *SolutionValidationOptions
+	// PseudorangeCode states which code the pseudoranges are. The zero value,
+	// PseudorangeCodeSingleFrequency, takes the broadcast single-frequency group
+	// delay and the uncorrected-ionosphere variance; PseudorangeCodeIonosphereFree
+	// takes neither, and takes the combined group delay for a BeiDou broadcast
+	// clock. Any other value returns StatusInvalidArgument.
+	PseudorangeCode PseudorangeCode
 }
 
 // SPPGeometryQuality contains C's geometry diagnostics.
@@ -234,6 +240,7 @@ func SolveSPP(sp3 *SP3, config SPPConfig) (SPPSolution, error) {
 		TemperatureK:     config.TemperatureK,
 		RelativeHumidity: config.RelativeHumidity,
 		Models:           native.NativeSPPModelOptions{QZSSClock: uint32(config.Models.QZSSClock), TroposphereModel: uint32(config.Models.TroposphereModel)},
+		PseudorangeCode:  uint32(config.PseudorangeCode),
 	}
 	if config.Validation != nil {
 		value := native.NativeSolutionValidationOptions{HasMaxGDOP: config.Validation.HasMaxGDOP, MaxGDOP: config.Validation.MaxGDOP, HasMaxPDOP: config.Validation.HasMaxPDOP, MaxPDOP: config.Validation.MaxPDOP, MinPlausibleRadiusM: config.Validation.MinPlausibleRadiusM, MaxPlausibleRadiusM: config.Validation.MaxPlausibleRadiusM, MaxConvergedResidualRMSM: config.Validation.MaxConvergedResidualRMSM}
@@ -268,6 +275,7 @@ func nativeSPPConfig(config SPPConfig) native.SPPConfig {
 		TemperatureK:     config.TemperatureK,
 		RelativeHumidity: config.RelativeHumidity,
 		Models:           native.NativeSPPModelOptions{QZSSClock: uint32(config.Models.QZSSClock), TroposphereModel: uint32(config.Models.TroposphereModel)},
+		PseudorangeCode:  uint32(config.PseudorangeCode),
 	}
 	if config.Validation != nil {
 		value := native.NativeSolutionValidationOptions{HasMaxGDOP: config.Validation.HasMaxGDOP, MaxGDOP: config.Validation.MaxGDOP, HasMaxPDOP: config.Validation.HasMaxPDOP, MaxPDOP: config.Validation.MaxPDOP, MinPlausibleRadiusM: config.Validation.MinPlausibleRadiusM, MaxPlausibleRadiusM: config.Validation.MaxPlausibleRadiusM, MaxConvergedResidualRMSM: config.Validation.MaxConvergedResidualRMSM}

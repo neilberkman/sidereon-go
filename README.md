@@ -890,6 +890,11 @@ with an explicit yaw rate.
   `(BroadcastGroupDelays).TryBeiDouCodeDelayM`, the B1C, B2a, and B2b BeiDou
   codes (`BeiDouSPPSignalB1CData` through `BeiDouSPPSignalB2BI`), and
   `NavMessagePreferLegacy`/`NavMessagePreferModern`.
+- **Positioning inputs**: `SolveDGNSSPositionV2` (DGNSS from `SPPInputsV2`
+  with the robust loss and GLONASS channels), `SPPConfig.PseudorangeCode`
+  (single-frequency or ionosphere-free code on every solve that takes an
+  `SPPConfig`), and the IONEX fields of `EmissionMediaOptions` (`IONEX`,
+  `IONEXPolicyEnabled`, `IONEXPolicy`).
 
 ## Ownership, concurrency, and I/O
 

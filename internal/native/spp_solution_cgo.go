@@ -92,6 +92,7 @@ func withSPPInputs(config SPPConfig, fn func(*C.SidereonSppInputs) error) error 
 		inputs.pressure_hpa = C.double(config.PressureHPA)
 		inputs.temperature_k = C.double(config.TemperatureK)
 		inputs.relative_humidity = C.double(config.RelativeHumidity)
+		inputs.pseudorange_code = C.uint32_t(config.PseudorangeCode)
 		operationErr = fn(inputs)
 	})
 	runtime.KeepAlive(config.Observations)
