@@ -71,7 +71,7 @@ func TestNavigation47Fixture(t *testing.T) {
 				t.Fatalf("BroadcastBeiDouGroupDelays(TGD1=%v, %d, %d): expected error", bad, pair[0], pair[1])
 			} else {
 				var statusErr *StatusError
-				if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument || !strings.Contains(statusErr.Detail, "BeiDou group delay") {
+				if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument || !beiDouDelayRefusal(statusErr) {
 					t.Fatalf("BroadcastBeiDouGroupDelays(TGD1=%v, %d, %d) err = %v, want StatusInvalidArgument naming BeiDou group delay", bad, pair[0], pair[1], err)
 				}
 			}
@@ -87,7 +87,7 @@ func TestNavigation47Fixture(t *testing.T) {
 				t.Fatalf("BroadcastBeiDouGroupDelays(TGD2=%v, %d, %d): expected error", bad, pair[0], pair[1])
 			} else {
 				var statusErr *StatusError
-				if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument || !strings.Contains(statusErr.Detail, "BeiDou group delay") {
+				if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument || !beiDouDelayRefusal(statusErr) {
 					t.Fatalf("BroadcastBeiDouGroupDelays(TGD2=%v, %d, %d) err = %v, want StatusInvalidArgument naming BeiDou group delay", bad, pair[0], pair[1], err)
 				}
 			}
@@ -835,4 +835,14 @@ func TestNavigation47Fixture(t *testing.T) {
 	if _, _, err := grid.SlantVarianceM2WithModel(rx, degToRad(60.0), 0.0, 1575.42e6, 2000.0, SBASIonoVarianceDO229); !errors.Is(err, ErrClosed) {
 		t.Fatalf("closed SlantVarianceM2WithModel err = %v, want ErrClosed", err)
 	}
+}
+
+// beiDouDelayRefusal accepts the two refusals of an unusable BeiDou group
+// delay: the engine's typed missing-delay error for an absent or NaN delay, and
+// the native refusal of a delay that is not finite in metres.
+func beiDouDelayRefusal(err *StatusError) bool {
+	if err.Engine != nil && err.Engine.Family == EngineErrorFamilyRINEXNav && err.Engine.Kind == "missing_broadcast_group_delay" {
+		return true
+	}
+	return strings.Contains(err.Detail, "BeiDou group delay")
 }

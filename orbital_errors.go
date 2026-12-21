@@ -105,6 +105,18 @@ type ISO8601Error struct{ orbitalError }
 // CCSDSTimeError reports a CCSDS 301.0-B-4 CDS or CUC binary time code failure.
 type CCSDSTimeError struct{ orbitalError }
 
+// BodyFrameError reports a non-Earth body-fixed frame model, geometry, or frame-mismatch failure.
+type BodyFrameError struct{ orbitalError }
+
+// PCKError reports a NAIF binary PCK kernel parsing or evaluation failure.
+type PCKError struct{ orbitalError }
+
+// BodyObserveError reports a body-surface target observation failure, including the observer speed limit.
+type BodyObserveError struct{ orbitalError }
+
+// RINEXNavError reports a RINEX navigation modern record parsing, writing, or missing group-delay failure.
+type RINEXNavError struct{ orbitalError }
+
 // Equal compares the RTKLIB SPP failure kinds.
 func (err *RTKLIBSPPError) Equal(other *RTKLIBSPPError) bool {
 	if err == nil || other == nil {
@@ -179,6 +191,14 @@ func orbitEngineError(engine *EngineError, detail string) error {
 		return &ISO8601Error{value}
 	case EngineErrorFamilyCCSDSTime:
 		return &CCSDSTimeError{value}
+	case EngineErrorFamilyBodyFrame:
+		return &BodyFrameError{value}
+	case EngineErrorFamilyPCK:
+		return &PCKError{value}
+	case EngineErrorFamilyBodyObserve:
+		return &BodyObserveError{value}
+	case EngineErrorFamilyRINEXNav:
+		return &RINEXNavError{value}
 	default:
 		return nil
 	}
