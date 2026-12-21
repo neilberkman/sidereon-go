@@ -6,6 +6,7 @@ mod emission_media;
 mod modern_nav;
 mod precise_positioning;
 mod reference_models;
+mod request_options;
 mod spk_segments;
 
 use serde_json::json;
@@ -80,6 +81,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         Some("--modern-nav") => {
             println!("{}", serde_json::to_string_pretty(&modern_nav::section(&fixtures_root))?);
+            return Ok(());
+        }
+        Some("--request-options") => {
+            println!("{}", serde_json::to_string_pretty(&request_options::section(&fixtures_root))?);
             return Ok(());
         }
         Some("--spk-segments") => {
