@@ -129,6 +129,9 @@ type GapFitOptions struct {
 	// UseCustomFit selects Fit and Environment when true; when false, engine default orbit-fit options apply.
 	UseCustomFit bool
 	// Fit holds custom orbit-fit options used when UseCustomFit is true.
+	// GeometryThresholds must be nil because SP3OrbitEvents does not apply
+	// custom geometry-quality thresholds; a non-nil GeometryThresholds is
+	// refused with StatusInvalidArgument when UseCustomFit is true.
 	Fit OrbitFitOptionsV2
 	// Environment holds optional propagation environment settings used when UseCustomFit is true.
 	Environment PropagationEnvironment

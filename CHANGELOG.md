@@ -328,7 +328,8 @@ All notable changes to this module are documented here.
 - Add `OrbitFitOptionsV2.GeometryThresholds`, `OrbitFitOptionsV3Defaults`,
   and `OrbitFitOptionsV3TrustRegion` routing all V2 precise-orbit fit calls
   through the V3 geometry-threshold entry points when `GeometryThresholds` is
-  non-nil.
+  non-nil; `SP3OrbitEvents` refuses a non-nil `GapFitOptions.Fit.GeometryThresholds`
+  with `StatusInvalidArgument` when `GapFitOptions.UseCustomFit` is true.
 - Add the remaining `FusionFilterConfig` fields (`IMUModel`, `IMUToBodyDCM`,
   `Mechanization`, `LooseLeverArmBodyM`, `LooseFixStatusWeighting`,
   `LoosePredictionAdaptation`, `LooseStationaryUpdates`, `LooseNonHolonomic`,
