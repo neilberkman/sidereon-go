@@ -360,8 +360,8 @@ All notable changes to this module are documented here.
 
 ### Changed
 
-- The engine is `sidereon-core` `f0fe72d92fd0541c867093e6a074befef2382126`
-  and the C interface `sidereon-c` `6f3d58a2a86a6dc6012681046496155378661361`.
+- The engine is `sidereon-core` `fbb7ffc5ea30b92f75053e7d779f8ed791d51e69`
+  and the C interface `sidereon-c` `8a9fad69782399c87c292df3b3b1d1dd27a48aa2`.
   These engine changes reach calls that existed in 4.6.0:
   - `LoadSPK`, `(*SPK).State`, `(*SPK).StateInFrame`, and the calls that read
     an `SPK` (`ObserveBody`, `ObserveSPKBody`, `AlmanacSeasons`,
@@ -517,6 +517,93 @@ All notable changes to this module are documented here.
   humidity, matching the engine defaults rather than zero.
 - `SolveSPPWithPlacementPseudoranges` refuses duplicate satellite entries with
   `StatusInvalidArgument` instead of keeping the first row.
+- **Protection levels could be too small.** With several constellations, or
+  with very uneven fault probabilities, `RunARAIM`, `ARAIMWithAlgorithm`, and
+  `ARAIMDetailed` (`ARAIMAlgorithmConservative` and
+  `ARAIMAlgorithmMAASTAutomatic`) left out fault modes that EU-US Working Group
+  C Reference ADD v3.1 keeps, leaving integrity risk up to 3 % above the
+  allocation and vertical levels up to 2 m (horizontal up to 0.3 m) too small;
+  those modes are now kept, and other measured cases tighten by up to 0.05 m.
+  `EMTM` changes by up to 0.2 m, `PUnmonitored` counts modes excluded in the
+  second pass, equal-prior ties no longer depend on satellite row order
+  (shifting `ARAIMAlgorithmAddFirstPass` levels by less than 0.0001 m), and
+  zero `PFAVertical` or `PFAHorizontal` on an active axis is accepted when no
+  fault modes are monitored. `RunARAIM`, `ARAIMWithAlgorithm`, and
+  `ARAIMDetailed` refuse out-of-range sigmas (`[1e-30, 1e30]` m and geometry
+  sigma ratios `<= 1e15`), nominal biases (`[0, 1e30]` m), tiny nonzero
+  probabilities (`< 1e-100`), or allocations with both `PHMIVertical` and
+  `PHMIHorizontal` zero with `StatusInvalidArgument` and
+  `EngineErrorFamilyAraim` (`invalid_ism` or `invalid_allocation`);
+  `ReliabilityFromARAIM` enforces only the `[1e-30, 1e30]` m resolved effective
+  range-sigma bounds (`EffectiveAccuracyM <= EffectiveIntegrityM`) and positive
+  finite row elevations (`invalid_ism`).
+- `CWStateTransitionMatrix` and `CWPropagate` evaluate the closed-form Hill /
+  Clohessy-Wiltshire equations without small-angle, near-root, or large-phase
+  cancellation, shifting realistic matrix norms by up to `7e-13` relative
+  (`5e-8` relative on non-root entries), propagated positions by up to `2e-11`
+  relative, and velocities by up to `4e-12` relative. At zero elapsed time
+  `CWPropagate` returns the exact input state, and extreme-scale states whose
+  propagated coordinates overflow binary64 return `StatusInvalidArgument` with
+  `EngineErrorFamilyRtnFrame` (`invalid_input`).
+- Site-wise VMF1 mapping (`TropoMappingFactorsWithOptions`,
+  `TropoMappingFactorsCheckedWithOptions`,
+  `TropoMappingFactorsAtRTKLIBEpoch`,
+  `TropoMappingFactorsCheckedAtRTKLIBEpoch`, `(*SP3).EmissionMediaBatch`,
+  `(*BroadcastEphemeris).EmissionMediaBatch`,
+  `(*SP3).PredictObservablesBatchWithMedia`,
+  `(*BroadcastEphemeris).PredictObservablesBatchWithMedia`,
+  `(EphemerisSourceRef).PredictObservablesBatchWithMedia`, and PPP troposphere
+  paths selecting `PPPTropoMappingVMF1`) evaluates the published VMF1
+  continued-fraction and seasonal equations directly in binary64, changing
+  realistic hydrostatic mapping factors by up to `6e-10` relative and wet
+  mapping factors by up to `2e-9` relative, while extreme coefficients no
+  longer overflow the denominator to `0.0`.
+- `ResidualShapiroWilk` evaluates the published Shapiro-Wilk (1965) and Royston
+  (1992) equations directly in binary64 with power-of-two scaling and a
+  cancellation-free `1 - W` form, shifting realistic `W` values by up to
+  `8e-10` and `PValue` by up to `9e-7` while keeping heavily tied,
+  extreme-scale, and three-sample boundary inputs accurate.
+- `(*SSRCorrectionStore).EvaluateVTEC` computes RTCM 1264 and IGS SSR 4076
+  subtype 201 ionospheric delays by exact ray-sphere intersection on the
+  6370 km spherical Earth model and forward-column associated Legendre
+  recursion, changing realistic pierce latitudes by up to `6e-12` rad, pierce
+  longitudes by up to `2e-8` rad, and VTEC, STEC, and delays by up to `3e-12`
+  relative, without grazing, near-pole, or high-frequency cancellation or
+  spurious range errors.
+- `NequickGStecTecu`, `NequickGDelayM`, and positioning, FDE, Doppler, static,
+  and RINEX calls enabling `GalileoNeQuickG` or setting
+  `SPPInputsV3.GalileoNeQuickEnabled` (`SolveSPPV3`,
+  `SolveSPPV3AtExactEpoch`, `SolveSPPBatchSerialV3`, `SolveSPPBatchParallelV3`,
+  `SolveSPPBatchV3Serial`, `SolveSPPWithPlacementPseudoranges`,
+  `SolveSPPWithDopplerVelocityV3`, `SolveBroadcastWithDopplerVelocityV3`,
+  `SolveStaticPositionSP3V3`, `SolveStaticPositionBroadcastV3`, `SolveFDEV2`,
+  `SolveFDEBroadcastV2`, `SolveFDEWithSource`, `SolveRobustFDEV2`,
+  `SolveRobustFDEBroadcastV2`, `SolveRobustFDEWithSource`,
+  `SolveSPPFromRINEXObsV2`, `SolveSPPFromRINEXObsWithSourceV2`,
+  `SolveSPPFromRINEXObsV3`, `SolveSPPFromRINEXObsWithSourceV3`, and
+  `(*RINEXSPPInputs).Solve`, plus loosely coupled fusion of those fixes) follow
+  European Commission Issue 1.2 directly with an orthonormal half-angle ray
+  frame, fixing wrong delays of up to `500` TECU (`80` m on E1) for a receiver
+  at a pole and shifting realistic non-polar rays by up to `6e-12` TECU
+  (`9e-13` m on E1). Large longitudes wrap without precision loss, unobstructed
+  limb rays are accepted, and sub-surface chords return an error.
+- `NRLMSISE00` and NRLMSISE-00 drag and decay calls (`DragForceAcceleration`,
+  `NewDragForce`, `NewSourcedDragForce`, `NewSourcedDragForceWithPolicy`,
+  `EstimateDecay`, `EstimateDecayWithContext`,
+  `EstimateDecayWithSpaceWeatherTable`, `EstimateDecayWithSourceAndContext`,
+  `EstimateDecayWithSpaceWeatherTableAndPolicy`,
+  `EstimateDecayWithSourcePolicyAndContext`, and drag-enabled propagations and
+  orbit fits) evaluate the NRL Fortran formulation with continuity-derived
+  cubic splines, compensated local solar time, and repeated-squaring
+  `Ap`-history powers, shifting realistic total mass densities by up to `1e-6`
+  relative at 200 km (`2e-14` relative elsewhere) and decay estimates by up to
+  `8e-11` relative; the engine also fixes switch 9 (`switches[9] == 2`), which
+  previously counted the daily magnetic term twice instead of disabling it (up
+  to `2e4` relative in density). `NRLMSISE00` refuses `DayOfYear` outside
+  `1..=366`, `LatitudeDeg` outside `[-90, 90]`, negative or non-finite entries
+  in `ApArray` when `HasApArray` is true, and evaluations yielding negative
+  density or non-positive temperature with `StatusInvalidArgument` and
+  `EngineErrorFamilyAtmosphere` (`out_of_domain`).
 
 ### Fixed
 
@@ -585,6 +672,10 @@ All notable changes to this module are documented here.
   `ExactSP3RequestFromIdentity`, and `BuildSP3MergeInputIdentity` now convert
   `ProductIdentity.Date` to UTC before extracting year, month, and day so
   timestamps with non-UTC offsets resolve to the same calendar date as UTC.
+- `NRLMSISE00` now evaluates NRLMSISE-00 in 3-hour `Ap`-history mode
+  (`gtd7d` with `switches[9] = -1`) when `AtmosphereInput.HasApArray` is true;
+  previously `ApArray` was accepted and not used, and daily scalar `Ap` was
+  evaluated instead.
 
 ## [4.6.0] - 2026-12-19
 
