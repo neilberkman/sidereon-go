@@ -153,14 +153,13 @@ func TestPredictObservablesBatchAndMediaBitExact(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertBitsEqual(t, "sp3VN[0].RangeM", sp3VN[0].Observables.RangeM, 0x4176aea0343efce9)
-	assertBitsEqual(t, "sp3VN[0].TroposphereM", sp3VN[0].Observables.Media.TroposphereM, 0x401ea53c97e9aac8)
-	assertBitsEqual(t, "sp3VN[0].IonosphereM", sp3VN[0].Observables.Media.IonosphereM, 0x4018bbc8edd9074c)
-	assertBitsEqual(t, "sp3VN[0].TotalM", sp3VN[0].Observables.Media.TotalM, 0x402bb082c2e1590a)
-	assertBitsEqual(t, "sp3VN[1].RangeM", sp3VN[1].Observables.RangeM, 0x4175872225241ecd)
-	assertBitsEqual(t, "sp3VN[1].TroposphereM", sp3VN[1].Observables.Media.TroposphereM, 0x40111310f86cb0d3)
-	assertBitsEqual(t, "sp3VN[1].IonosphereM", sp3VN[1].Observables.Media.IonosphereM, 0x4011e9d9610a6998)
-	assertBitsEqual(t, "sp3VN[1].TotalM", sp3VN[1].Observables.Media.TotalM, 0x40217e752cbb8d36)
+	pins := jsonAt(t, loadEngineFixture(t, "request_options.json"), "reworked_pins", "observables_batch_vmf1")
+	for i, want := range pins.([]any) {
+		requireBit(t, "sp3VN RangeM", sp3VN[i].Observables.RangeM, jsonAt(t, want, "range_m"))
+		requireBit(t, "sp3VN TroposphereM", sp3VN[i].Observables.Media.TroposphereM, jsonAt(t, want, "troposphere_m"))
+		requireBit(t, "sp3VN IonosphereM", sp3VN[i].Observables.Media.IonosphereM, jsonAt(t, want, "ionosphere_m"))
+		requireBit(t, "sp3VN TotalM", sp3VN[i].Observables.Media.TotalM, jsonAt(t, want, "total_m"))
+	}
 
 	interpVN, err := EphemerisSourceFromPreciseInterpolant(interp).PredictObservablesBatchWithMedia(reqsSP3, &optVN)
 	if err != nil {
