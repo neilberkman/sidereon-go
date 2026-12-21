@@ -256,13 +256,13 @@ func TestModernNavRecordsBitExact(t *testing.T) {
 		if err != nil || string(encoded) != jsonAt(t, golden, file, "encoded") {
 			t.Fatalf("%s EncodeRINEXNavV4Modern = %v\n%s", file, err, encoded)
 		}
-		roundTrip, err := ParseRINEXNavModernRecords(encoded)
-		if err != nil || len(roundTrip) != len(records) {
-			t.Fatalf("%s round trip = %d, %v", file, len(roundTrip), err)
+		reparsed, err := ParseRINEXNavModernRecords(encoded)
+		if err != nil || len(reparsed) != len(records) {
+			t.Fatalf("%s reparsed encoding = %d, %v", file, len(reparsed), err)
 		}
 		for i := range records {
-			if roundTrip[i] != records[i] {
-				t.Fatalf("%s round trip record %d differs", file, i)
+			if reparsed[i] != records[i] {
+				t.Fatalf("%s reparsed record %d differs", file, i)
 			}
 		}
 	}
