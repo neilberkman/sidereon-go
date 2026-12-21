@@ -9,9 +9,34 @@ C release and native archive rebuild).
 
 ## C interface inventory
 
-The C header contains 3,331 unique function declarations. The
-`audit/ABI_IMPLEMENTATION_MAP.md` accounts for 3,288 direct
+The C header contains 3,456 unique function declarations. The
+`audit/ABI_IMPLEMENTATION_MAP.md` accounts for 3,413 direct
 calls, 43 composed operations, and no intentional exclusions.
+
+The 125 declarations added for the engine at
+`f0fe72d92fd0541c867093e6a074befef2382126` are all direct calls:
+
+- Non-Earth body-fixed frames (`sidereon_body_fixed_frame_*`,
+  `sidereon_body_fixed_*_km_new`, `sidereon_body_inertial_*_km_new`),
+  IAU WGCCRE 2015 orientations (`sidereon_iau_*`), body orientations
+  (`sidereon_body_orientation_*`), binary PCK kernels and kernel pools
+  (`sidereon_binary_pck_*`), lunar Principal-Axis and Mean-Earth frames
+  (`sidereon_moon_*`), ellipsoids (`sidereon_body_ellipsoid_*`),
+  planetocentric and planetographic coordinates, sub-observer points,
+  illumination angles, surface observers, and surface observations
+  (`sidereon_observe_from_body_surface_*`) bind `body_frames.go`.
+- RINEX 4 BeiDou CNAV-1/2/3 and NavIC L1 records
+  (`sidereon_modern_*`, `sidereon_beidou_*`, `sidereon_navic_l1_fields_default`,
+  `sidereon_parse_rinex_nav_modern_records`, `sidereon_rinex_nav_modern_records_*`,
+  `sidereon_encode_rinex_nav_v4_modern`), the modern records of broadcast stores
+  (`sidereon_broadcast_ephemeris_*modern*`), and the checked legacy BeiDou
+  delay (`sidereon_broadcast_group_delays_try_beidou_code_delay_m`) bind
+  `modern_nav.go`.
+
+The new SPK segment types need no new declaration: `LoadSPK`, `SPK.State`, and
+`SPK.StateInFrame` read them. The error families `body_frame`, `pck`,
+`body_observe`, and `rinex_nav` map to `BodyFrameError`, `PCKError`,
+`BodyObserveError`, and `RINEXNavError`.
 
 Once the 4.7.0 C release is published and `native-archives.yml` rebuilds the
 prebuilt archives, `internal/native/lib/sidereon-c.ref` and

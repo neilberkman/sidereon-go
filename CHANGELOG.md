@@ -191,8 +191,124 @@ All notable changes to this module are documented here.
   `(EphemerisSourceRef).PredictObservablesBatchWithMedia`) and direct DTED
   memory-mappable terrain-store builders (`MMapTerrainFromDTEDTileList`,
   `MMapTerrainFromDTEDTree`).
+- Add non-Earth body-fixed frames from the engine's `astro::body_frames`:
+  frame-tagged positions and states (`BodyFixedFrameKind`, `BodyFixedFrame`,
+  `IAUBodyFixedFrame`, `MoonPABodyFixedFrame`, `MoonMEBodyFixedFrame`,
+  `PCKBodyFixedFrame`, `(BodyFixedFrame).CenterBodyID`, `BodyFixedPositionKm`,
+  `NewBodyFixedPositionKm`, `BodyFixedStateKm`, `NewBodyFixedStateKm`,
+  `BodyInertialPositionKm`, `NewBodyInertialPositionKm`,
+  `BodyInertialStateKm`, `NewBodyInertialStateKm`); IAU WGCCRE 2015
+  orientation models for 61 bodies (`IAUBody` and its 61 constants,
+  `IAUBodyCount`, `IAUBodies`, `IAUBodyFromNAIFID`, `(IAUBody).Info`,
+  `IAUBodyInfo`, `IAUOrientationAngles`, `IAUOrientationAnglesAt`,
+  `IAUOrientation`, `IAUOrientationByNAIFID`); orientations with their rate
+  (`BodyOrientation`, `BodyOrientationInfo`, `(*BodyOrientation).Info`,
+  `StateTransform6x6`, `AngularVelocityICRFRadS`, `AngularVelocityFixedRadS`,
+  `BodyFixedToICRFPosition`, `BodyFixedToICRFState`, `ICRFToBodyFixedPosition`,
+  `ICRFToBodyFixedState`, `Close`); NAIF binary PCK kernels of segment types 2,
+  3, and 20 (`ParseBinaryPCK`, `LoadBinaryPCK`, `BinaryPCK`,
+  `(*BinaryPCK).FileRecord`, `Segments`, `RawTransform`,
+  `TransformFromInertialFrame`, `Orientation`, `Close`, `DAFByteOrder`,
+  `DAFFileRecord`, `PCKSegmentDescriptor`, `PCKTransform`,
+  `NewBinaryPCKKernels`, `BinaryPCKKernels`, `(*BinaryPCKKernels).Push`,
+  `PushBytes`, `Load`, `Len`, `RawTransform`, `TransformFromInertialFrame`,
+  `Orientation`, `Close`); lunar Principal-Axis and Mean-Earth frames for DE421
+  and DE440 (`NAIFMoonID`, `MoonMeanRadiusKm`, `MoonPADE421FrameID`,
+  `MoonMEDE421FrameID`, `MoonPADE440FrameID`, `MoonMEDE440ME421FrameID`,
+  `MoonFrameSeries`, `MoonFrameSeriesInfo`, `(MoonFrameSeries).Info`,
+  `MoonPAToMEMatrix`, `MoonMEToPAMatrix`, `MoonPAToMEPosition`,
+  `MoonMEToPAPosition`, `MoonPAToMEState`, `MoonMEToPAState`,
+  `MoonPAToMEOrientation`, `MoonMEToPAOrientation`, `MoonPAOrientationFromPCK`,
+  `MoonMEOrientationFromPCK`, `MoonPAOrientationFromKernels`,
+  `MoonMEOrientationFromKernels`); ellipsoids (`BodyEllipsoid`,
+  `BodyEllipsoidSphere`, `BodyEllipsoidOblate`, `BodyEllipsoidTriaxial`,
+  `BodyEllipsoidFromFlattening`, `BodyEllipsoidFromIAUBody`,
+  `(BodyEllipsoid).Flattening`, `IsBiaxial`, `NearestPoint`,
+  `SurfaceIntercept`, `SurfaceNormal`, `SurfacePointAtDirection`);
+  planetocentric and planetographic coordinates with the longitude sense
+  (`PlanetocentricPosition`, `PlanetocentricFromRadians`,
+  `PlanetocentricFromDegrees`, `(PlanetocentricPosition).Degrees`,
+  `PlanetocentricToBodyFixed`, `BodyFixedToPlanetocentric`,
+  `PlanetocentricSurfaceToBodyFixed`, `PositiveLongitudeSense`,
+  `PositiveLongitudeSenseForIAUBody`, `(PositiveLongitudeSense).Sign`,
+  `PlanetographicPosition`, `PlanetographicFromRadians`,
+  `PlanetographicFromDegrees`, `(PlanetographicPosition).Degrees`,
+  `PlanetographicToBodyFixed`, `BodyFixedToPlanetographic`); sub-observer
+  points and illumination angles (`SubPointMethod`, `SubPointResult`,
+  `SubObserverPointOnBody`, `IlluminationAngles`, `SurfaceIlluminationAngles`);
+  and surface observers with light time, solar deflection, stellar aberration,
+  and the observer speed limit (`BodySurfaceObserver`,
+  `BodySurfaceObserverFromBodyFixed`, `BodySurfaceObserverFromPlanetocentric`,
+  `BodySurfaceObserverFromPlanetographic`, `(BodySurfaceObserver).Position`,
+  `SurfaceNormal`, `LocalENUBasis`, `LookAngleFromBodyFixed`, `LocalENUBasis`
+  type, `BodySurfaceLookAngle`, `BodyObserveOptions`, `DefaultBodyObserveOptions`,
+  `GeometricBodyObserveOptions`, `AstrometricBodyObserveOptions`,
+  `BodySurfaceObservation`, `BodySurfaceDirectStates`,
+  `ObserveFromBodySurfaceSPK`, `ObserveFromBodySurfaceSPKKernels`,
+  `ObserveFromBodySurfaceBarycentricState`, `ObserveFromBodySurfaceDirect`).
+  Errors arrive in the families `EngineErrorFamilyBodyFrame`,
+  `EngineErrorFamilyPCK`, and `EngineErrorFamilyBodyObserve` as
+  `BodyFrameError`, `PCKError`, and `BodyObserveError`;
+  `(*BodyObserveError).SpeedLimit` returns the composed observer speed and the
+  limit.
+- Add RINEX 4 BeiDou CNAV-1/2/3 and NavIC L1 ephemerides
+  (`ModernNavMessage`, `ModernNavMessageFromRINEX`,
+  `(ModernNavMessage).RINEXToken`, `BeiDouSatelliteType`,
+  `BeiDouSatelliteTypeFromCode`, `(BeiDouSatelliteType).ReferenceAxisM`,
+  `ModernNavParametersKind`, `NavEpoch`, `BeiDouCNAVFields`,
+  `DefaultBeiDouCNAVFields`, `NavICL1Fields`, `DefaultNavICL1Fields`,
+  `ModernBroadcastRecord`, `ModernBroadcastEvaluation`,
+  `ModernBroadcastRecordFromRINEX`, `ParseRINEXNavModernRecords`,
+  `EncodeRINEXNavV4Modern`, `(ModernBroadcastRecord).Validate`, `ToRINEX`,
+  `BeiDouCodeDelayS`, `BeiDouIonosphereFreeDelayS`, `NavICL1CodeDelayS`,
+  `NavICL5CodeDelayS`, `Issue`, `ValidityLimitS`, `IsUsable`, `DeltaAM`,
+  `TransmissionTimeSOW`, `Evaluate`), their broadcast stores
+  (`BroadcastEphemerisFromModernRecords`,
+  `(*BroadcastEphemeris).ExtendModernRecords`, `ModernRecordCount`,
+  `ModernRecords`, `SelectModernRecordAt`, `SelectModernByIssueAt`), the
+  checked legacy BeiDou delay (`(BroadcastGroupDelays).TryBeiDouCodeDelayM`),
+  the B1C, B2a, and B2b BeiDou codes (`BeiDouSPPSignalB1CData`,
+  `BeiDouSPPSignalB1CPilot`, `BeiDouSPPSignalB2AData`,
+  `BeiDouSPPSignalB2APilot`, `BeiDouSPPSignalB2BI`), the navigation-message
+  preference values (`NavMessagePreferLegacy`, `NavMessagePreferModern`), and
+  the error family `EngineErrorFamilyRINEXNav` with `RINEXNavError`.
+- Add `SolveDGNSSPositionV2`, a DGNSS solve from `SPPInputsV2` whose robust
+  loss, BeiDou Klobuchar coefficients, solve policy, and GLONASS channels reach
+  the engine.
+- Add `EmissionMediaOptions.IONEX`, `IONEXPolicyEnabled`, and `IONEXPolicy`,
+  which apply an IONEX slant delay, with or without a slant policy, to
+  `(*SP3).EmissionMediaBatch` and `(*BroadcastEphemeris).EmissionMediaBatch`.
 
 ### Changed
+
+- The engine is `sidereon-core` `f0fe72d92fd0541c867093e6a074befef2382126`
+  and the C interface `sidereon-c` `a2a705b44b1d989ebe44d5ae0a1121d5884de211`.
+  These engine changes reach calls that existed in 4.6.0:
+  - `LoadSPK`, `(*SPK).State`, `(*SPK).StateInFrame`, and the calls that read
+    an `SPK` (`ObserveBody`, `ObserveSPKBody`, `AlmanacSeasons`,
+    `AlmanacMoonPhases`, `AlmanacPlanetaryEvents`, `AlmanacEclipses`,
+    `AlmanacMeridianTransits`, `AlmanacSeasonsJD`, `AlmanacMoonPhasesJD`,
+    `AlmanacLunarSolarEclipsesJD`, `AlmanacMoonPhaseDegJD`) read big-endian (`BIG-IEEE`) DAF/SPK files and evaluate SPK segment types 1, 5,
+    8, 9, 12, 13, 14, 15, 17, 18 (subtypes 0 and 1), and 19 (subtypes 0, 1,
+    and 2), where they returned the `unsupported_binary_format` or
+    `unsupported_state_segment_type` SPK error.
+  - SPK Type 21 segments recover exact finite states in rational arithmetic
+    when binary64 intermediates overflow, where they returned an error; every
+    state returned before keeps its bits.
+  - `ParseBroadcastEphemeris` and `LoadBroadcastEphemeris` decode and keep
+    RINEX 4 BeiDou CNAV-1/2/3 and NavIC L1 records. Legacy D1/D2 and NavIC
+    LNAV records stay the default under `NavMessagePreferLegacy` with legacy
+    BeiDou codes. `SetNavMessagePreference(NavMessagePreferModern)` or a modern
+    BeiDou code in `SetOptions` now evaluates the modern records in broadcast
+    state queries, observables, `BeiDouIonosphereFreeCodeAt`,
+    `SolveBroadcast`, the RTKLIB solves, static broadcast positioning, and SBAS,
+    SSR, and tight-fusion broadcast sources.
+  - A missing code group delay is a typed error instead of a NaN or an
+    omitted delay: `RINEXNavError` of kind `missing_broadcast_group_delay`
+    (including from `BroadcastBeiDouGroupDelays` and broadcast and SSR sources,
+    with `StatusInvalidArgument`), an SPP error of kind `invalid_input` with
+    kind `missing`, or an RTKLIB SPP error of kind `missing_group_delay`
+    (`StatusInvalidArgument`).
 
 - TLE assumed-decimal decoding for `B*` and the second mean-motion derivative
   scales by `libm::pow(10.0, exp)` instead of integer powers, shifting
@@ -315,6 +431,12 @@ All notable changes to this module are documented here.
 
 ### Fixed
 
+- `SolveDGNSSPosition` passes `SPPConfig.KlobucharAlpha`, `KlobucharBeta`,
+  `PressureHPA`, `TemperatureK`, and `RelativeHumidity` to the solve; it
+  accepted them and solved with the initializer's coefficients and
+  meteorology. Non-zero `SPPConfig.Models` return `StatusInvalidArgument`,
+  because the DGNSS solve always uses the GPS QZSS clock and the RTKLIB
+  troposphere; they were ignored.
 - Nominal GNSS yaw, GNSS attitude turn timing, and eclipse-season geometry
   return defined finite values even when intermediate vector norms or products
   overflow or underflow.
