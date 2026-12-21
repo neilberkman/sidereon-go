@@ -1,0 +1,2735 @@
+{
+  "math_library": "linux-aarch64:glibc-libm@sha256:9f289abe6574516159267b261ee619a1952320c3b6a8fd152c3edc874c4c929a",
+  "beidou": {
+    "records": [
+      {
+        "satellite": "C19",
+        "message": 0,
+        "clock_epoch": [
+          "409fa80000000000",
+          "3ff0000000000000",
+          "4010000000000000",
+          "0000000000000000",
+          "0000000000000000",
+          "0000000000000000"
+        ],
+        "toc": {
+          "system": "Bdt",
+          "week": 1044,
+          "tow": "0000000000000000"
+        },
+        "toe": {
+          "system": "Bdt",
+          "week": 1044,
+          "tow": "0000000000000000"
+        },
+        "elements": [
+          "40b4a2a4935ae62b",
+          "3f4c4e826000003a",
+          "400708b0b7fc9763",
+          "3e2ab092423097ea",
+          "bfe3979487efa6aa",
+          "3fef96ec428ada37",
+          "bfea966fc1c1b5c2",
+          "be3c94c4f03405ba",
+          "bdfdaf833ba80986",
+          "bee4af8000000114",
+          "3ed848fffffffe04",
+          "406ffb0000000000",
+          "c068d6e000000000",
+          "be41ffffffffff47",
+          "be10000000000068",
+          "0000000000000000"
+        ],
+        "clock": [
+          "bf4f71997ffffe8f",
+          "bd8eba00000003f1",
+          "0000000000000000",
+          "0000000000000000"
+        ],
+        "adot_m_s": "bf89dac00000051a",
+        "delta_n_dot_rad_s2": "3d40741721327dbf",
+        "health": 0,
+        "stated_transmission_time_sow": "0000000000000000",
+        "parameters": {
+          "kind": 0,
+          "satellite_type": 3,
+          "top_sow": "0000000000000000",
+          "sisai": [
+            0,
+            -5,
+            0,
+            -1
+          ],
+          "sismai": 2,
+          "integrity": 0,
+          "isc_b1cd_s": "be0dffffffffff95",
+          "isc_b2ad_s": null,
+          "tgd_b1cp_s": "3e445fffffffff8f",
+          "tgd_b2ap_s": "3e1500000000037c",
+          "tgd_b2bi_s": null,
+          "iode": 0,
+          "iodc": 0
+        },
+        "issue": 0,
+        "validity_limit_s": "40ac200000000000",
+        "is_usable": true,
+        "delta_a_m": "406af750046a0000",
+        "transmission_time_sow": "0000000000000000",
+        "beidou_delays": [
+          {
+            "signal": "B1I",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C19 CNV1 lacks a clock correction for B1i\")"
+            }
+          },
+          {
+            "signal": "B2I",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C19 CNV1 lacks a clock correction for B2i\")"
+            }
+          },
+          {
+            "signal": "B3I",
+            "delay": {
+              "ok": "0000000000000000"
+            }
+          },
+          {
+            "signal": "B1C",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C19 CNV1 lacks a clock correction for B1c\")"
+            }
+          },
+          {
+            "signal": "B1C_DATA",
+            "delay": {
+              "ok": "3e427fffffffff96"
+            }
+          },
+          {
+            "signal": "B1C_PILOT",
+            "delay": {
+              "ok": "3e445fffffffff8f"
+            }
+          },
+          {
+            "signal": "B2A_DATA",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C19 CNV1 lacks a clock correction for B2aData\")"
+            }
+          },
+          {
+            "signal": "B2A_PILOT",
+            "delay": {
+              "ok": "3e1500000000037c"
+            }
+          },
+          {
+            "signal": "B2B_I",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C19 CNV1 lacks a clock correction for B2bI\")"
+            }
+          }
+        ],
+        "beidou_if_b1cp_b2ap": {
+          "ok": "3e556017d0f40403"
+        },
+        "beidou_if_b1i_b3i": {
+          "err": "MissingBroadcastGroupDelay(\"C19 CNV1 lacks a clock correction for B1i\")"
+        },
+        "navic_l1_pilot": null,
+        "navic_l1_data": null,
+        "navic_l5": null,
+        "evaluations": [
+          {
+            "toe_offset": "c082c00000000000",
+            "toc_offset": "c082c00000000000",
+            "state": {
+              "orbit": [
+                "417a9d1134d96635",
+                "3f21c04785cdffd7",
+                "3f21c061e940159c",
+                "c082c00000000000",
+                "400662452211de98",
+                "400662dd96764ff0",
+                "3fd58b1451263017",
+                "bfee21f01e5fc595",
+                "40066375fafe8dd5",
+                "3fff7bb4151c40c9",
+                "bfe6d122efb883b1",
+                "bfe66fb0f33f1f96",
+                "3ec7619e02fb8e34",
+                "c042d87be8dc2be0",
+                "3e3c17cb6f9e130e",
+                "3fff7bb701500128",
+                "417aa2999b63d567",
+                "3fef96ecd1348acd",
+                "c16497b4df31289e",
+                "417890872858ea71",
+                "bfe231201dc4c4f9",
+                "c1363aa41cbb0f24",
+                "4170f34c7d57ae44",
+                "41747f9954b1ac29"
+              ],
+              "kepler_iterations": 2,
+              "clock": [
+                "bf4f7194ffc0fe8f",
+                "be077303ac3ce55e",
+                "0000000000000000",
+                "bf4f719676f13953"
+              ]
+            },
+            "velocity": [
+              "c0a02fb1b3ea9272",
+              "4094604fc2a84efa",
+              "c093050662c663f5"
+            ]
+          },
+          {
+            "toe_offset": "0000000000000000",
+            "toc_offset": "0000000000000000",
+            "state": {
+              "orbit": [
+                "417a9d10bba80235",
+                "3f21c04785cdffd7",
+                "3f21c06236604208",
+                "0000000000000000",
+                "400708b0b7fc9763",
+                "40070926150f4c19",
+                "3fd095a6d9596b0d",
+                "bfeee82c2b8dad9e",
+                "4007099b659c0d17",
+                "400063ff752b9fa6",
+                "bfea2442e47c94d3",
+                "bfe274ab6a0eaa79",
+                "3eb015c4633bf400",
+                "402d8f2794397fc0",
+                "3e3807c933e011a3",
+                "400063fff5d9c2c0",
+                "417aa2c0df44f975",
+                "3fef96ec458bd35d",
+                "c16881b205bc8f7d",
+                "4177a662b42c384a",
+                "bfe3979487efa6aa",
+                "c1444d3c3f9f3cf8",
+                "4171b50b63a2731b",
+                "4173bc367e3c5a8d"
+              ],
+              "kepler_iterations": 2,
+              "clock": [
+                "bf4f71997ffffe8f",
+                "be020d46b43553f7",
+                "0000000000000000",
+                "bf4f719aa0d469d2"
+              ]
+            },
+            "velocity": [
+              "c09e501b28ac9180",
+              "4094e8fb4056b858",
+              "c096a3cb985c13ba"
+            ]
+          },
+          {
+            "toe_offset": "4082c00000000000",
+            "toc_offset": "407c240000000000",
+            "state": {
+              "orbit": [
+                "417a9d1042769e35",
+                "3f21c04785cdffd7",
+                "3f21c06283806e73",
+                "4082c00000000000",
+                "4007af1c538d6b6e",
+                "4007af6dd383217c",
+                "3fc7088c48d98aa6",
+                "bfef7a46362baf2f",
+                "4007afbf4a9d75c4",
+                "40010a235a2d0854",
+                "bfecc7929e160f75",
+                "bfdbfb2a734560cf",
+                "beae0729c16cf180",
+                "4050b710eb84c57c",
+                "3e33563a3499c7d8",
+                "40010a22e210614e",
+                "417aa2de864a682a",
+                "3fef96ebb9ceea56",
+                "c16c4263a8f7f5ad",
+                "41769463383fcffe",
+                "bfe4fe08f21a885b",
+                "c14cdbdc0d54099e",
+                "41727a7846bb97b2",
+                "4172d79188e9df72"
+              ],
+              "kepler_iterations": 2,
+              "clock": [
+                "bf4f719ce0aa268f",
+                "bdf9123b1980f2ae",
+                "0000000000000000",
+                "bf4f719da93bff5b"
+              ]
+            },
+            "velocity": [
+              "c09c13ce9657de46",
+              "409528882999cdaf",
+              "c09a1c607f73a9e2"
+            ]
+          }
+        ],
+        "rinex": "> EPH C19 CNV1\nC19 2026 01 04 00 00 00-9.595870506018e-04-3.493205724681e-12 0.000000000000e+00\n    -1.262426376343e-02-1.987148437500e+02 3.107093708639e-09 2.879243314167e+00\n    -9.863637387753e-06 8.638512226753e-04 5.790032446384e-06 5.282642873460e+03\n     0.000000000000e+00-8.381903171539e-09-6.122534422877e-01-9.313225746155e-10\n     9.871732043892e-01 2.558437500000e+02-8.308638366995e-01-6.654562903541e-09\n    -4.319822795102e-10 1.169089922176e-13 3.000000000000e+00 0.000000000000e+00\n     0.000000000000e+00-5.000000000000e+00 0.000000000000e+00-1.000000000000e+00\n    -8.731149137020e-10                    9.487848728895e-09 1.222360879183e-09\n     2.000000000000e+00 0.000000000000e+00 0.000000000000e+00 0.000000000000e+00\n     0.000000000000e+00                                       0.000000000000e+00\n"
+      },
+      {
+        "satellite": "C19",
+        "message": 1,
+        "clock_epoch": [
+          "409fa80000000000",
+          "3ff0000000000000",
+          "4010000000000000",
+          "0000000000000000",
+          "0000000000000000",
+          "0000000000000000"
+        ],
+        "toc": {
+          "system": "Bdt",
+          "week": 1044,
+          "tow": "0000000000000000"
+        },
+        "toe": {
+          "system": "Bdt",
+          "week": 1044,
+          "tow": "0000000000000000"
+        },
+        "elements": [
+          "40b4a2a4935ae62b",
+          "3f4c4e826000003a",
+          "400708b0b7fc9763",
+          "3e2ab092423097ea",
+          "bfe3979487efa6aa",
+          "3fef96ec428ada37",
+          "bfea966fc1c1b5c2",
+          "be3c94c4f03405ba",
+          "bdfdaf833ba80986",
+          "bee4af8000000114",
+          "3ed848fffffffe04",
+          "406ffb0000000000",
+          "c068d6e000000000",
+          "be41ffffffffff47",
+          "be10000000000068",
+          "0000000000000000"
+        ],
+        "clock": [
+          "bf4f71997ffffe8f",
+          "bd8eba00000003f1",
+          "0000000000000000",
+          "0000000000000000"
+        ],
+        "adot_m_s": "bf89dac00000051a",
+        "delta_n_dot_rad_s2": "3d40741721327dbf",
+        "health": 0,
+        "stated_transmission_time_sow": "0000000000000000",
+        "parameters": {
+          "kind": 0,
+          "satellite_type": 3,
+          "top_sow": "0000000000000000",
+          "sisai": [
+            0,
+            -5,
+            0,
+            -1
+          ],
+          "sismai": 2,
+          "integrity": 0,
+          "isc_b1cd_s": null,
+          "isc_b2ad_s": "be2780000000004d",
+          "tgd_b1cp_s": "3e445fffffffff8f",
+          "tgd_b2ap_s": "3e1500000000037c",
+          "tgd_b2bi_s": null,
+          "iode": 0,
+          "iodc": 0
+        },
+        "issue": 0,
+        "validity_limit_s": "40ac200000000000",
+        "is_usable": true,
+        "delta_a_m": "406af750046a0000",
+        "transmission_time_sow": "0000000000000000",
+        "beidou_delays": [
+          {
+            "signal": "B1I",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C19 CNV2 lacks a clock correction for B1i\")"
+            }
+          },
+          {
+            "signal": "B2I",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C19 CNV2 lacks a clock correction for B2i\")"
+            }
+          },
+          {
+            "signal": "B3I",
+            "delay": {
+              "ok": "0000000000000000"
+            }
+          },
+          {
+            "signal": "B1C",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C19 CNV2 lacks a clock correction for B1c\")"
+            }
+          },
+          {
+            "signal": "B1C_DATA",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C19 CNV2 lacks a clock correction for B1cData\")"
+            }
+          },
+          {
+            "signal": "B1C_PILOT",
+            "delay": {
+              "ok": "3e445fffffffff8f"
+            }
+          },
+          {
+            "signal": "B2A_DATA",
+            "delay": {
+              "ok": "be19fffffffffd1e"
+            }
+          },
+          {
+            "signal": "B2A_PILOT",
+            "delay": {
+              "ok": "3e1500000000037c"
+            }
+          },
+          {
+            "signal": "B2B_I",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C19 CNV2 lacks a clock correction for B2bI\")"
+            }
+          }
+        ],
+        "beidou_if_b1cp_b2ap": {
+          "ok": "3e556017d0f40403"
+        },
+        "beidou_if_b1i_b3i": {
+          "err": "MissingBroadcastGroupDelay(\"C19 CNV2 lacks a clock correction for B1i\")"
+        },
+        "navic_l1_pilot": null,
+        "navic_l1_data": null,
+        "navic_l5": null,
+        "evaluations": [
+          {
+            "toe_offset": "c082c00000000000",
+            "toc_offset": "c082c00000000000",
+            "state": {
+              "orbit": [
+                "417a9d1134d96635",
+                "3f21c04785cdffd7",
+                "3f21c061e940159c",
+                "c082c00000000000",
+                "400662452211de98",
+                "400662dd96764ff0",
+                "3fd58b1451263017",
+                "bfee21f01e5fc595",
+                "40066375fafe8dd5",
+                "3fff7bb4151c40c9",
+                "bfe6d122efb883b1",
+                "bfe66fb0f33f1f96",
+                "3ec7619e02fb8e34",
+                "c042d87be8dc2be0",
+                "3e3c17cb6f9e130e",
+                "3fff7bb701500128",
+                "417aa2999b63d567",
+                "3fef96ecd1348acd",
+                "c16497b4df31289e",
+                "417890872858ea71",
+                "bfe231201dc4c4f9",
+                "c1363aa41cbb0f24",
+                "4170f34c7d57ae44",
+                "41747f9954b1ac29"
+              ],
+              "kepler_iterations": 2,
+              "clock": [
+                "bf4f7194ffc0fe8f",
+                "be077303ac3ce55e",
+                "0000000000000000",
+                "bf4f719676f13953"
+              ]
+            },
+            "velocity": [
+              "c0a02fb1b3ea9272",
+              "4094604fc2a84efa",
+              "c093050662c663f5"
+            ]
+          },
+          {
+            "toe_offset": "0000000000000000",
+            "toc_offset": "0000000000000000",
+            "state": {
+              "orbit": [
+                "417a9d10bba80235",
+                "3f21c04785cdffd7",
+                "3f21c06236604208",
+                "0000000000000000",
+                "400708b0b7fc9763",
+                "40070926150f4c19",
+                "3fd095a6d9596b0d",
+                "bfeee82c2b8dad9e",
+                "4007099b659c0d17",
+                "400063ff752b9fa6",
+                "bfea2442e47c94d3",
+                "bfe274ab6a0eaa79",
+                "3eb015c4633bf400",
+                "402d8f2794397fc0",
+                "3e3807c933e011a3",
+                "400063fff5d9c2c0",
+                "417aa2c0df44f975",
+                "3fef96ec458bd35d",
+                "c16881b205bc8f7d",
+                "4177a662b42c384a",
+                "bfe3979487efa6aa",
+                "c1444d3c3f9f3cf8",
+                "4171b50b63a2731b",
+                "4173bc367e3c5a8d"
+              ],
+              "kepler_iterations": 2,
+              "clock": [
+                "bf4f71997ffffe8f",
+                "be020d46b43553f7",
+                "0000000000000000",
+                "bf4f719aa0d469d2"
+              ]
+            },
+            "velocity": [
+              "c09e501b28ac9180",
+              "4094e8fb4056b858",
+              "c096a3cb985c13ba"
+            ]
+          },
+          {
+            "toe_offset": "4082c00000000000",
+            "toc_offset": "407c240000000000",
+            "state": {
+              "orbit": [
+                "417a9d1042769e35",
+                "3f21c04785cdffd7",
+                "3f21c06283806e73",
+                "4082c00000000000",
+                "4007af1c538d6b6e",
+                "4007af6dd383217c",
+                "3fc7088c48d98aa6",
+                "bfef7a46362baf2f",
+                "4007afbf4a9d75c4",
+                "40010a235a2d0854",
+                "bfecc7929e160f75",
+                "bfdbfb2a734560cf",
+                "beae0729c16cf180",
+                "4050b710eb84c57c",
+                "3e33563a3499c7d8",
+                "40010a22e210614e",
+                "417aa2de864a682a",
+                "3fef96ebb9ceea56",
+                "c16c4263a8f7f5ad",
+                "41769463383fcffe",
+                "bfe4fe08f21a885b",
+                "c14cdbdc0d54099e",
+                "41727a7846bb97b2",
+                "4172d79188e9df72"
+              ],
+              "kepler_iterations": 2,
+              "clock": [
+                "bf4f719ce0aa268f",
+                "bdf9123b1980f2ae",
+                "0000000000000000",
+                "bf4f719da93bff5b"
+              ]
+            },
+            "velocity": [
+              "c09c13ce9657de46",
+              "409528882999cdaf",
+              "c09a1c607f73a9e2"
+            ]
+          }
+        ],
+        "rinex": "> EPH C19 CNV2\nC19 2026 01 04 00 00 00-9.595870506018e-04-3.493205724681e-12 0.000000000000e+00\n    -1.262426376343e-02-1.987148437500e+02 3.107093708639e-09 2.879243314167e+00\n    -9.863637387753e-06 8.638512226753e-04 5.790032446384e-06 5.282642873460e+03\n     0.000000000000e+00-8.381903171539e-09-6.122534422877e-01-9.313225746155e-10\n     9.871732043892e-01 2.558437500000e+02-8.308638366995e-01-6.654562903541e-09\n    -4.319822795102e-10 1.169089922176e-13 3.000000000000e+00 0.000000000000e+00\n     0.000000000000e+00-5.000000000000e+00 0.000000000000e+00-1.000000000000e+00\n                       -2.735760062933e-09 9.487848728895e-09 1.222360879183e-09\n     2.000000000000e+00 0.000000000000e+00 0.000000000000e+00 0.000000000000e+00\n     0.000000000000e+00                                       0.000000000000e+00\n"
+      },
+      {
+        "satellite": "C19",
+        "message": 2,
+        "clock_epoch": [
+          "409fa80000000000",
+          "3ff0000000000000",
+          "4010000000000000",
+          "0000000000000000",
+          "0000000000000000",
+          "0000000000000000"
+        ],
+        "toc": {
+          "system": "Bdt",
+          "week": 1044,
+          "tow": "0000000000000000"
+        },
+        "toe": {
+          "system": "Bdt",
+          "week": 1044,
+          "tow": "0000000000000000"
+        },
+        "elements": [
+          "40b4a2a4935ae62b",
+          "3f4c4e826000003a",
+          "400708b0b7fc9763",
+          "3e2ab092423097ea",
+          "bfe3979487efa6aa",
+          "3fef96ec428ada37",
+          "bfea966fc1c1b5c2",
+          "be3c94c4f03405ba",
+          "bdfdaf833ba80986",
+          "bee4af8000000114",
+          "3ed848fffffffe04",
+          "406ffb0000000000",
+          "c068d6e000000000",
+          "be41ffffffffff47",
+          "be10000000000068",
+          "0000000000000000"
+        ],
+        "clock": [
+          "bf4f71997ffffe8f",
+          "bd8eba00000003f1",
+          "0000000000000000",
+          "0000000000000000"
+        ],
+        "adot_m_s": "bf89dac00000051a",
+        "delta_n_dot_rad_s2": "3d40741721327dbf",
+        "health": 0,
+        "stated_transmission_time_sow": "0000000000000000",
+        "parameters": {
+          "kind": 0,
+          "satellite_type": 3,
+          "top_sow": "0000000000000000",
+          "sisai": [
+            0,
+            -5,
+            0,
+            -1
+          ],
+          "sismai": 2,
+          "integrity": 0,
+          "isc_b1cd_s": null,
+          "isc_b2ad_s": null,
+          "tgd_b1cp_s": null,
+          "tgd_b2ap_s": null,
+          "tgd_b2bi_s": "3e207ffffffffbfe",
+          "iode": null,
+          "iodc": null
+        },
+        "issue": null,
+        "validity_limit_s": "40ac200000000000",
+        "is_usable": true,
+        "delta_a_m": "406af750046a0000",
+        "transmission_time_sow": "0000000000000000",
+        "beidou_delays": [
+          {
+            "signal": "B1I",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C19 CNV3 lacks a clock correction for B1i\")"
+            }
+          },
+          {
+            "signal": "B2I",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C19 CNV3 lacks a clock correction for B2i\")"
+            }
+          },
+          {
+            "signal": "B3I",
+            "delay": {
+              "ok": "0000000000000000"
+            }
+          },
+          {
+            "signal": "B1C",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C19 CNV3 lacks a clock correction for B1c\")"
+            }
+          },
+          {
+            "signal": "B1C_DATA",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C19 CNV3 lacks a clock correction for B1cData\")"
+            }
+          },
+          {
+            "signal": "B1C_PILOT",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C19 CNV3 lacks a clock correction for B1cPilot\")"
+            }
+          },
+          {
+            "signal": "B2A_DATA",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C19 CNV3 lacks a clock correction for B2aData\")"
+            }
+          },
+          {
+            "signal": "B2A_PILOT",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C19 CNV3 lacks a clock correction for B2aPilot\")"
+            }
+          },
+          {
+            "signal": "B2B_I",
+            "delay": {
+              "ok": "3e207ffffffffbfe"
+            }
+          }
+        ],
+        "beidou_if_b1cp_b2ap": {
+          "err": "MissingBroadcastGroupDelay(\"C19 CNV3 lacks a clock correction for B1cPilot\")"
+        },
+        "beidou_if_b1i_b3i": {
+          "err": "MissingBroadcastGroupDelay(\"C19 CNV3 lacks a clock correction for B1i\")"
+        },
+        "navic_l1_pilot": null,
+        "navic_l1_data": null,
+        "navic_l5": null,
+        "evaluations": [
+          {
+            "toe_offset": "c082c00000000000",
+            "toc_offset": "c082c00000000000",
+            "state": {
+              "orbit": [
+                "417a9d1134d96635",
+                "3f21c04785cdffd7",
+                "3f21c061e940159c",
+                "c082c00000000000",
+                "400662452211de98",
+                "400662dd96764ff0",
+                "3fd58b1451263017",
+                "bfee21f01e5fc595",
+                "40066375fafe8dd5",
+                "3fff7bb4151c40c9",
+                "bfe6d122efb883b1",
+                "bfe66fb0f33f1f96",
+                "3ec7619e02fb8e34",
+                "c042d87be8dc2be0",
+                "3e3c17cb6f9e130e",
+                "3fff7bb701500128",
+                "417aa2999b63d567",
+                "3fef96ecd1348acd",
+                "c16497b4df31289e",
+                "417890872858ea71",
+                "bfe231201dc4c4f9",
+                "c1363aa41cbb0f24",
+                "4170f34c7d57ae44",
+                "41747f9954b1ac29"
+              ],
+              "kepler_iterations": 2,
+              "clock": [
+                "bf4f7194ffc0fe8f",
+                "be077303ac3ce55e",
+                "0000000000000000",
+                "bf4f719676f13953"
+              ]
+            },
+            "velocity": [
+              "c0a02fb1b3ea9272",
+              "4094604fc2a84efa",
+              "c093050662c663f5"
+            ]
+          },
+          {
+            "toe_offset": "0000000000000000",
+            "toc_offset": "0000000000000000",
+            "state": {
+              "orbit": [
+                "417a9d10bba80235",
+                "3f21c04785cdffd7",
+                "3f21c06236604208",
+                "0000000000000000",
+                "400708b0b7fc9763",
+                "40070926150f4c19",
+                "3fd095a6d9596b0d",
+                "bfeee82c2b8dad9e",
+                "4007099b659c0d17",
+                "400063ff752b9fa6",
+                "bfea2442e47c94d3",
+                "bfe274ab6a0eaa79",
+                "3eb015c4633bf400",
+                "402d8f2794397fc0",
+                "3e3807c933e011a3",
+                "400063fff5d9c2c0",
+                "417aa2c0df44f975",
+                "3fef96ec458bd35d",
+                "c16881b205bc8f7d",
+                "4177a662b42c384a",
+                "bfe3979487efa6aa",
+                "c1444d3c3f9f3cf8",
+                "4171b50b63a2731b",
+                "4173bc367e3c5a8d"
+              ],
+              "kepler_iterations": 2,
+              "clock": [
+                "bf4f71997ffffe8f",
+                "be020d46b43553f7",
+                "0000000000000000",
+                "bf4f719aa0d469d2"
+              ]
+            },
+            "velocity": [
+              "c09e501b28ac9180",
+              "4094e8fb4056b858",
+              "c096a3cb985c13ba"
+            ]
+          },
+          {
+            "toe_offset": "4082c00000000000",
+            "toc_offset": "407c240000000000",
+            "state": {
+              "orbit": [
+                "417a9d1042769e35",
+                "3f21c04785cdffd7",
+                "3f21c06283806e73",
+                "4082c00000000000",
+                "4007af1c538d6b6e",
+                "4007af6dd383217c",
+                "3fc7088c48d98aa6",
+                "bfef7a46362baf2f",
+                "4007afbf4a9d75c4",
+                "40010a235a2d0854",
+                "bfecc7929e160f75",
+                "bfdbfb2a734560cf",
+                "beae0729c16cf180",
+                "4050b710eb84c57c",
+                "3e33563a3499c7d8",
+                "40010a22e210614e",
+                "417aa2de864a682a",
+                "3fef96ebb9ceea56",
+                "c16c4263a8f7f5ad",
+                "41769463383fcffe",
+                "bfe4fe08f21a885b",
+                "c14cdbdc0d54099e",
+                "41727a7846bb97b2",
+                "4172d79188e9df72"
+              ],
+              "kepler_iterations": 2,
+              "clock": [
+                "bf4f719ce0aa268f",
+                "bdf9123b1980f2ae",
+                "0000000000000000",
+                "bf4f719da93bff5b"
+              ]
+            },
+            "velocity": [
+              "c09c13ce9657de46",
+              "409528882999cdaf",
+              "c09a1c607f73a9e2"
+            ]
+          }
+        ],
+        "rinex": "> EPH C19 CNV3\nC19 2026 01 04 00 00 00-9.595870506018e-04-3.493205724681e-12 0.000000000000e+00\n    -1.262426376343e-02-1.987148437500e+02 3.107093708639e-09 2.879243314167e+00\n    -9.863637387753e-06 8.638512226753e-04 5.790032446384e-06 5.282642873460e+03\n     0.000000000000e+00-8.381903171539e-09-6.122534422877e-01-9.313225746155e-10\n     9.871732043892e-01 2.558437500000e+02-8.308638366995e-01-6.654562903541e-09\n    -4.319822795102e-10 1.169089922176e-13 3.000000000000e+00 0.000000000000e+00\n     0.000000000000e+00-5.000000000000e+00 0.000000000000e+00-1.000000000000e+00\n     2.000000000000e+00 0.000000000000e+00 0.000000000000e+00 1.920852810144e-09\n     0.000000000000e+00                                                         \n"
+      },
+      {
+        "satellite": "C38",
+        "message": 0,
+        "clock_epoch": [
+          "409fa80000000000",
+          "3ff0000000000000",
+          "4010000000000000",
+          "0000000000000000",
+          "0000000000000000",
+          "0000000000000000"
+        ],
+        "toc": {
+          "system": "Bdt",
+          "week": 1044,
+          "tow": "0000000000000000"
+        },
+        "toe": {
+          "system": "Bdt",
+          "week": 1044,
+          "tow": "0000000000000000"
+        },
+        "elements": [
+          "40b95d113ac85b82",
+          "3f65106af00000f0",
+          "bfeb8b0ff800ad75",
+          "3e179491fe1fbf8d",
+          "bff1ef7396397446",
+          "3ff052286dcaa21a",
+          "c001df4d122e8d25",
+          "be274de26b42b308",
+          "be01cb4f3169441c",
+          "bef0b37ffffffb7d",
+          "beeca38000000778",
+          "4084bc1000000000",
+          "c07e4ff000000000",
+          "be64000000000082",
+          "be8f2000000006c4",
+          "0000000000000000"
+        ],
+        "clock": [
+          "3f317ca8fffffe21",
+          "3d81a7fffffffd43",
+          "0000000000000000",
+          "0000000000000000"
+        ],
+        "adot_m_s": "3f9f7c20000004d6",
+        "delta_n_dot_rad_s2": "bd3926b1b363fa4d",
+        "health": 0,
+        "stated_transmission_time_sow": "0000000000000000",
+        "parameters": {
+          "kind": 0,
+          "satellite_type": 2,
+          "top_sow": "0000000000000000",
+          "sisai": [
+            0,
+            -5,
+            -1,
+            -1
+          ],
+          "sismai": 2,
+          "integrity": 0,
+          "isc_b1cd_s": "be10000000000068",
+          "isc_b2ad_s": null,
+          "tgd_b1cp_s": "3e373ffffffffdc9",
+          "tgd_b2ap_s": "be3800000000009c",
+          "tgd_b2bi_s": null,
+          "iode": 0,
+          "iodc": 0
+        },
+        "issue": 0,
+        "validity_limit_s": "40ac200000000000",
+        "is_usable": true,
+        "delta_a_m": "c0a1c9fdff640000",
+        "transmission_time_sow": "0000000000000000",
+        "beidou_delays": [
+          {
+            "signal": "B1I",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C38 CNV1 lacks a clock correction for B1i\")"
+            }
+          },
+          {
+            "signal": "B2I",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C38 CNV1 lacks a clock correction for B2i\")"
+            }
+          },
+          {
+            "signal": "B3I",
+            "delay": {
+              "ok": "0000000000000000"
+            }
+          },
+          {
+            "signal": "B1C",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C38 CNV1 lacks a clock correction for B1c\")"
+            }
+          },
+          {
+            "signal": "B1C_DATA",
+            "delay": {
+              "ok": "3e333ffffffffdaf"
+            }
+          },
+          {
+            "signal": "B1C_PILOT",
+            "delay": {
+              "ok": "3e373ffffffffdc9"
+            }
+          },
+          {
+            "signal": "B2A_DATA",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C38 CNV1 lacks a clock correction for B2aData\")"
+            }
+          },
+          {
+            "signal": "B2A_PILOT",
+            "delay": {
+              "ok": "be3800000000009c"
+            }
+          },
+          {
+            "signal": "B2B_I",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C38 CNV1 lacks a clock correction for B2bI\")"
+            }
+          }
+        ],
+        "beidou_if_b1cp_b2ap": {
+          "ok": "3e54b41146ca3093"
+        },
+        "beidou_if_b1i_b3i": {
+          "err": "MissingBroadcastGroupDelay(\"C38 CNV1 lacks a clock correction for B1i\")"
+        },
+        "navic_l1_pilot": null,
+        "navic_l1_data": null,
+        "navic_l5": null,
+        "evaluations": [
+          {
+            "toe_offset": "c082c00000000000",
+            "toc_offset": "c082c00000000000",
+            "state": {
+              "orbit": [
+                "41841a7904722c70",
+                "3f131e65405f1881",
+                "3f131e7d4ad6779a",
+                "c082c00000000000",
+                "bfecf18ba53be2b8",
+                "bfed0221673fccc4",
+                "bfe9320751a12b03",
+                "3fe3ba58968d76fa",
+                "bfed12ba88dd5c11",
+                "c00923fbb465e429",
+                "bf60030062ada980",
+                "3feffffbfe7f6a70",
+                "bef0ac53b0f11b5a",
+                "4084c3a2cf72caff",
+                "be63c1b1d18fb753",
+                "c00924040a8fbca2",
+                "41841265481d8b17",
+                "3ff05228b752cc69",
+                "c1841264a2078976",
+                "40e469d425432f30",
+                "bff13c3bdbfa8742",
+                "c1730058ac37556a",
+                "4181ae536104eec7",
+                "40e165215254c6e9"
+              ],
+              "kepler_iterations": 2,
+              "clock": [
+                "3f317ca3d3c7fe21",
+                "3e391570a32fce8e",
+                "0000000000000000",
+                "3f317cbce938a151"
+              ]
+            },
+            "velocity": [
+              "409418e57d26f377",
+              "4085744aef250870",
+              "c0a480afebb79131"
+            ]
+          },
+          {
+            "toe_offset": "0000000000000000",
+            "toc_offset": "0000000000000000",
+            "state": {
+              "orbit": [
+                "41841a7998080270",
+                "3f131e65405f1881",
+                "3f131e7cd4f116a1",
+                "0000000000000000",
+                "bfeb8b0ff800ad75",
+                "bfeb9b0ffb3ab63f",
+                "bfe84e8a40acdb3e",
+                "3fe4d01ea36862c5",
+                "bfebab136d689d6e",
+                "c008ca11ed88b480",
+                "3fb5f37100f1a55d",
+                "3fefe1d44645ecc6",
+                "bef1de13914066a8",
+                "40835bd262d7eb83",
+                "be6e9a0920e13bbb",
+                "c008ca1adc927d20",
+                "418411f195131078",
+                "3ff052285e7d9d8a",
+                "c1840d36ec9c44ef",
+                "c13b8c9e98d91c1a",
+                "bff1ef7396397446",
+                "c1723fc169297f3e",
+                "4181dc672a55aa21",
+                "c13779cecf82d439"
+              ],
+              "kepler_iterations": 2,
+              "clock": [
+                "3f317ca8fffffe21",
+                "3e3832f60b28a6d7",
+                "0000000000000000",
+                "3f317cc132f6094a"
+              ]
+            },
+            "velocity": [
+              "4094f662d832ef4f",
+              "4081d6eef2a92417",
+              "c0a47bde5f135336"
+            ]
+          },
+          {
+            "toe_offset": "4082c00000000000",
+            "toc_offset": "407c240000000000",
+            "state": {
+              "orbit": [
+                "41841a7a2b9dd870",
+                "3f131e65405f1881",
+                "3f131e7c5f0bb5a8",
+                "4082c00000000000",
+                "bfea24945c0a91e7",
+                "bfea33f6bec0c315",
+                "bfe75f13eaabdd58",
+                "3fe5dbae4b6bd4ae",
+                "bfea435c9906aa97",
+                "c0087024387037cb",
+                "3fc61e52d701e1d9",
+                "3fef84c44103be9d",
+                "bef2eca04acb12eb",
+                "4081cdc09ed23206",
+                "be749b3c9de1987e",
+                "c008702daec05d31",
+                "41841181f4e6450c",
+                "3ff0522805c66244",
+                "c183fe287cf36158",
+                "c14bd77d8465d35e",
+                "bff2a2ab5078614a",
+                "c17177cdf8ead436",
+                "418201d729ab530b",
+                "c147b99b5d0df4ce"
+              ],
+              "kepler_iterations": 2,
+              "clock": [
+                "3f317cace1b73e21",
+                "3e37448fbd53cc48",
+                "0000000000000000",
+                "3f317cc42646fb75"
+              ]
+            },
+            "velocity": [
+              "4095aa9803ce8a75",
+              "407c2c365c6d7996",
+              "c0a46cf4e3927231"
+            ]
+          }
+        ],
+        "rinex": "> EPH C38 CNV1\nC38 2026 01 04 00 00 00 2.668297383934e-04 2.007283228522e-12 0.000000000000e+00\n     3.074693679810e-02-4.849960937500e+02 1.372557172516e-09-8.607253879358e-01\n    -1.592747867107e-05 2.571305143647e-03-1.365598291159e-05 6.493067303202e+03\n     0.000000000000e+00-3.725290298462e-08-1.120959841551e+00-2.318993210793e-07\n     1.020058087228e+00 6.635078125000e+02-2.234033720060e+00-2.712970148953e-09\n    -5.178787145843e-10-8.935483108336e-14 2.000000000000e+00 0.000000000000e+00\n     0.000000000000e+00-5.000000000000e+00-1.000000000000e+00-1.000000000000e+00\n    -9.313225746155e-10                    5.413312464952e-09-5.587935447693e-09\n     2.000000000000e+00 0.000000000000e+00 0.000000000000e+00 0.000000000000e+00\n     0.000000000000e+00                                       0.000000000000e+00\n"
+      },
+      {
+        "satellite": "C38",
+        "message": 1,
+        "clock_epoch": [
+          "409fa80000000000",
+          "3ff0000000000000",
+          "4010000000000000",
+          "0000000000000000",
+          "0000000000000000",
+          "0000000000000000"
+        ],
+        "toc": {
+          "system": "Bdt",
+          "week": 1044,
+          "tow": "0000000000000000"
+        },
+        "toe": {
+          "system": "Bdt",
+          "week": 1044,
+          "tow": "0000000000000000"
+        },
+        "elements": [
+          "40b95d113ac85b82",
+          "3f65106af00000f0",
+          "bfeb8b0ff800ad75",
+          "3e179491fe1fbf8d",
+          "bff1ef7396397446",
+          "3ff052286dcaa21a",
+          "c001df4d122e8d25",
+          "be274de26b42b308",
+          "be01cb4f3169441c",
+          "bef0b37ffffffb7d",
+          "beeca38000000778",
+          "4084bc1000000000",
+          "c07e4ff000000000",
+          "be64000000000082",
+          "be8f2000000006c4",
+          "0000000000000000"
+        ],
+        "clock": [
+          "3f317ca8fffffe21",
+          "3d81a7fffffffd43",
+          "0000000000000000",
+          "0000000000000000"
+        ],
+        "adot_m_s": "3f9f7c20000004d6",
+        "delta_n_dot_rad_s2": "bd3926b1b363fa4d",
+        "health": 0,
+        "stated_transmission_time_sow": "0000000000000000",
+        "parameters": {
+          "kind": 0,
+          "satellite_type": 2,
+          "top_sow": "0000000000000000",
+          "sisai": [
+            0,
+            -5,
+            -1,
+            -1
+          ],
+          "sismai": 2,
+          "integrity": 0,
+          "isc_b1cd_s": null,
+          "isc_b2ad_s": "be270000000004b7",
+          "tgd_b1cp_s": "3e373ffffffffdc9",
+          "tgd_b2ap_s": "be3800000000009c",
+          "tgd_b2bi_s": null,
+          "iode": 0,
+          "iodc": 0
+        },
+        "issue": 0,
+        "validity_limit_s": "40ac200000000000",
+        "is_usable": true,
+        "delta_a_m": "c0a1c9fdff640000",
+        "transmission_time_sow": "0000000000000000",
+        "beidou_delays": [
+          {
+            "signal": "B1I",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C38 CNV2 lacks a clock correction for B1i\")"
+            }
+          },
+          {
+            "signal": "B2I",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C38 CNV2 lacks a clock correction for B2i\")"
+            }
+          },
+          {
+            "signal": "B3I",
+            "delay": {
+              "ok": "0000000000000000"
+            }
+          },
+          {
+            "signal": "B1C",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C38 CNV2 lacks a clock correction for B1c\")"
+            }
+          },
+          {
+            "signal": "B1C_DATA",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C38 CNV2 lacks a clock correction for B1cData\")"
+            }
+          },
+          {
+            "signal": "B1C_PILOT",
+            "delay": {
+              "ok": "3e373ffffffffdc9"
+            }
+          },
+          {
+            "signal": "B2A_DATA",
+            "delay": {
+              "ok": "be41c0000000017c"
+            }
+          },
+          {
+            "signal": "B2A_PILOT",
+            "delay": {
+              "ok": "be3800000000009c"
+            }
+          },
+          {
+            "signal": "B2B_I",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C38 CNV2 lacks a clock correction for B2bI\")"
+            }
+          }
+        ],
+        "beidou_if_b1cp_b2ap": {
+          "ok": "3e54b41146ca3093"
+        },
+        "beidou_if_b1i_b3i": {
+          "err": "MissingBroadcastGroupDelay(\"C38 CNV2 lacks a clock correction for B1i\")"
+        },
+        "navic_l1_pilot": null,
+        "navic_l1_data": null,
+        "navic_l5": null,
+        "evaluations": [
+          {
+            "toe_offset": "c082c00000000000",
+            "toc_offset": "c082c00000000000",
+            "state": {
+              "orbit": [
+                "41841a7904722c70",
+                "3f131e65405f1881",
+                "3f131e7d4ad6779a",
+                "c082c00000000000",
+                "bfecf18ba53be2b8",
+                "bfed0221673fccc4",
+                "bfe9320751a12b03",
+                "3fe3ba58968d76fa",
+                "bfed12ba88dd5c11",
+                "c00923fbb465e429",
+                "bf60030062ada980",
+                "3feffffbfe7f6a70",
+                "bef0ac53b0f11b5a",
+                "4084c3a2cf72caff",
+                "be63c1b1d18fb753",
+                "c00924040a8fbca2",
+                "41841265481d8b17",
+                "3ff05228b752cc69",
+                "c1841264a2078976",
+                "40e469d425432f30",
+                "bff13c3bdbfa8742",
+                "c1730058ac37556a",
+                "4181ae536104eec7",
+                "40e165215254c6e9"
+              ],
+              "kepler_iterations": 2,
+              "clock": [
+                "3f317ca3d3c7fe21",
+                "3e391570a32fce8e",
+                "0000000000000000",
+                "3f317cbce938a151"
+              ]
+            },
+            "velocity": [
+              "409418e57d26f377",
+              "4085744aef250870",
+              "c0a480afebb79131"
+            ]
+          },
+          {
+            "toe_offset": "0000000000000000",
+            "toc_offset": "0000000000000000",
+            "state": {
+              "orbit": [
+                "41841a7998080270",
+                "3f131e65405f1881",
+                "3f131e7cd4f116a1",
+                "0000000000000000",
+                "bfeb8b0ff800ad75",
+                "bfeb9b0ffb3ab63f",
+                "bfe84e8a40acdb3e",
+                "3fe4d01ea36862c5",
+                "bfebab136d689d6e",
+                "c008ca11ed88b480",
+                "3fb5f37100f1a55d",
+                "3fefe1d44645ecc6",
+                "bef1de13914066a8",
+                "40835bd262d7eb83",
+                "be6e9a0920e13bbb",
+                "c008ca1adc927d20",
+                "418411f195131078",
+                "3ff052285e7d9d8a",
+                "c1840d36ec9c44ef",
+                "c13b8c9e98d91c1a",
+                "bff1ef7396397446",
+                "c1723fc169297f3e",
+                "4181dc672a55aa21",
+                "c13779cecf82d439"
+              ],
+              "kepler_iterations": 2,
+              "clock": [
+                "3f317ca8fffffe21",
+                "3e3832f60b28a6d7",
+                "0000000000000000",
+                "3f317cc132f6094a"
+              ]
+            },
+            "velocity": [
+              "4094f662d832ef4f",
+              "4081d6eef2a92417",
+              "c0a47bde5f135336"
+            ]
+          },
+          {
+            "toe_offset": "4082c00000000000",
+            "toc_offset": "407c240000000000",
+            "state": {
+              "orbit": [
+                "41841a7a2b9dd870",
+                "3f131e65405f1881",
+                "3f131e7c5f0bb5a8",
+                "4082c00000000000",
+                "bfea24945c0a91e7",
+                "bfea33f6bec0c315",
+                "bfe75f13eaabdd58",
+                "3fe5dbae4b6bd4ae",
+                "bfea435c9906aa97",
+                "c0087024387037cb",
+                "3fc61e52d701e1d9",
+                "3fef84c44103be9d",
+                "bef2eca04acb12eb",
+                "4081cdc09ed23206",
+                "be749b3c9de1987e",
+                "c008702daec05d31",
+                "41841181f4e6450c",
+                "3ff0522805c66244",
+                "c183fe287cf36158",
+                "c14bd77d8465d35e",
+                "bff2a2ab5078614a",
+                "c17177cdf8ead436",
+                "418201d729ab530b",
+                "c147b99b5d0df4ce"
+              ],
+              "kepler_iterations": 2,
+              "clock": [
+                "3f317cace1b73e21",
+                "3e37448fbd53cc48",
+                "0000000000000000",
+                "3f317cc42646fb75"
+              ]
+            },
+            "velocity": [
+              "4095aa9803ce8a75",
+              "407c2c365c6d7996",
+              "c0a46cf4e3927231"
+            ]
+          }
+        ],
+        "rinex": "> EPH C38 CNV2\nC38 2026 01 04 00 00 00 2.668297383934e-04 2.007283228522e-12 0.000000000000e+00\n     3.074693679810e-02-4.849960937500e+02 1.372557172516e-09-8.607253879358e-01\n    -1.592747867107e-05 2.571305143647e-03-1.365598291159e-05 6.493067303202e+03\n     0.000000000000e+00-3.725290298462e-08-1.120959841551e+00-2.318993210793e-07\n     1.020058087228e+00 6.635078125000e+02-2.234033720060e+00-2.712970148953e-09\n    -5.178787145843e-10-8.935483108336e-14 2.000000000000e+00 0.000000000000e+00\n     0.000000000000e+00-5.000000000000e+00-1.000000000000e+00-1.000000000000e+00\n                       -2.677552402020e-09 5.413312464952e-09-5.587935447693e-09\n     2.000000000000e+00 0.000000000000e+00 0.000000000000e+00 0.000000000000e+00\n     0.000000000000e+00                                       0.000000000000e+00\n"
+      },
+      {
+        "satellite": "C38",
+        "message": 2,
+        "clock_epoch": [
+          "409fa80000000000",
+          "3ff0000000000000",
+          "4010000000000000",
+          "0000000000000000",
+          "0000000000000000",
+          "0000000000000000"
+        ],
+        "toc": {
+          "system": "Bdt",
+          "week": 1044,
+          "tow": "0000000000000000"
+        },
+        "toe": {
+          "system": "Bdt",
+          "week": 1044,
+          "tow": "0000000000000000"
+        },
+        "elements": [
+          "40b95d113ac85b82",
+          "3f65106af00000f0",
+          "bfeb8b0ff800ad75",
+          "3e179491fe1fbf8d",
+          "bff1ef7396397446",
+          "3ff052286dcaa21a",
+          "c001df4d122e8d25",
+          "be274de26b42b308",
+          "be01cb4f3169441c",
+          "bef0b37ffffffb7d",
+          "beeca38000000778",
+          "4084bc1000000000",
+          "c07e4ff000000000",
+          "be64000000000082",
+          "be8f2000000006c4",
+          "0000000000000000"
+        ],
+        "clock": [
+          "3f317ca8fffffe21",
+          "3d81a7fffffffd43",
+          "0000000000000000",
+          "0000000000000000"
+        ],
+        "adot_m_s": "3f9f7c20000004d6",
+        "delta_n_dot_rad_s2": "bd3926b1b363fa4d",
+        "health": 0,
+        "stated_transmission_time_sow": "0000000000000000",
+        "parameters": {
+          "kind": 0,
+          "satellite_type": 2,
+          "top_sow": "0000000000000000",
+          "sisai": [
+            0,
+            -5,
+            -1,
+            -1
+          ],
+          "sismai": 2,
+          "integrity": 0,
+          "isc_b1cd_s": null,
+          "isc_b2ad_s": null,
+          "tgd_b1cp_s": null,
+          "tgd_b2ap_s": null,
+          "tgd_b2bi_s": "be34fffffffffec3",
+          "iode": null,
+          "iodc": null
+        },
+        "issue": null,
+        "validity_limit_s": "40ac200000000000",
+        "is_usable": true,
+        "delta_a_m": "c0a1c9fdff640000",
+        "transmission_time_sow": "0000000000000000",
+        "beidou_delays": [
+          {
+            "signal": "B1I",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C38 CNV3 lacks a clock correction for B1i\")"
+            }
+          },
+          {
+            "signal": "B2I",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C38 CNV3 lacks a clock correction for B2i\")"
+            }
+          },
+          {
+            "signal": "B3I",
+            "delay": {
+              "ok": "0000000000000000"
+            }
+          },
+          {
+            "signal": "B1C",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C38 CNV3 lacks a clock correction for B1c\")"
+            }
+          },
+          {
+            "signal": "B1C_DATA",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C38 CNV3 lacks a clock correction for B1cData\")"
+            }
+          },
+          {
+            "signal": "B1C_PILOT",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C38 CNV3 lacks a clock correction for B1cPilot\")"
+            }
+          },
+          {
+            "signal": "B2A_DATA",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C38 CNV3 lacks a clock correction for B2aData\")"
+            }
+          },
+          {
+            "signal": "B2A_PILOT",
+            "delay": {
+              "err": "MissingBroadcastGroupDelay(\"C38 CNV3 lacks a clock correction for B2aPilot\")"
+            }
+          },
+          {
+            "signal": "B2B_I",
+            "delay": {
+              "ok": "be34fffffffffec3"
+            }
+          }
+        ],
+        "beidou_if_b1cp_b2ap": {
+          "err": "MissingBroadcastGroupDelay(\"C38 CNV3 lacks a clock correction for B1cPilot\")"
+        },
+        "beidou_if_b1i_b3i": {
+          "err": "MissingBroadcastGroupDelay(\"C38 CNV3 lacks a clock correction for B1i\")"
+        },
+        "navic_l1_pilot": null,
+        "navic_l1_data": null,
+        "navic_l5": null,
+        "evaluations": [
+          {
+            "toe_offset": "c082c00000000000",
+            "toc_offset": "c082c00000000000",
+            "state": {
+              "orbit": [
+                "41841a7904722c70",
+                "3f131e65405f1881",
+                "3f131e7d4ad6779a",
+                "c082c00000000000",
+                "bfecf18ba53be2b8",
+                "bfed0221673fccc4",
+                "bfe9320751a12b03",
+                "3fe3ba58968d76fa",
+                "bfed12ba88dd5c11",
+                "c00923fbb465e429",
+                "bf60030062ada980",
+                "3feffffbfe7f6a70",
+                "bef0ac53b0f11b5a",
+                "4084c3a2cf72caff",
+                "be63c1b1d18fb753",
+                "c00924040a8fbca2",
+                "41841265481d8b17",
+                "3ff05228b752cc69",
+                "c1841264a2078976",
+                "40e469d425432f30",
+                "bff13c3bdbfa8742",
+                "c1730058ac37556a",
+                "4181ae536104eec7",
+                "40e165215254c6e9"
+              ],
+              "kepler_iterations": 2,
+              "clock": [
+                "3f317ca3d3c7fe21",
+                "3e391570a32fce8e",
+                "0000000000000000",
+                "3f317cbce938a151"
+              ]
+            },
+            "velocity": [
+              "409418e57d26f377",
+              "4085744aef250870",
+              "c0a480afebb79131"
+            ]
+          },
+          {
+            "toe_offset": "0000000000000000",
+            "toc_offset": "0000000000000000",
+            "state": {
+              "orbit": [
+                "41841a7998080270",
+                "3f131e65405f1881",
+                "3f131e7cd4f116a1",
+                "0000000000000000",
+                "bfeb8b0ff800ad75",
+                "bfeb9b0ffb3ab63f",
+                "bfe84e8a40acdb3e",
+                "3fe4d01ea36862c5",
+                "bfebab136d689d6e",
+                "c008ca11ed88b480",
+                "3fb5f37100f1a55d",
+                "3fefe1d44645ecc6",
+                "bef1de13914066a8",
+                "40835bd262d7eb83",
+                "be6e9a0920e13bbb",
+                "c008ca1adc927d20",
+                "418411f195131078",
+                "3ff052285e7d9d8a",
+                "c1840d36ec9c44ef",
+                "c13b8c9e98d91c1a",
+                "bff1ef7396397446",
+                "c1723fc169297f3e",
+                "4181dc672a55aa21",
+                "c13779cecf82d439"
+              ],
+              "kepler_iterations": 2,
+              "clock": [
+                "3f317ca8fffffe21",
+                "3e3832f60b28a6d7",
+                "0000000000000000",
+                "3f317cc132f6094a"
+              ]
+            },
+            "velocity": [
+              "4094f662d832ef4f",
+              "4081d6eef2a92417",
+              "c0a47bde5f135336"
+            ]
+          },
+          {
+            "toe_offset": "4082c00000000000",
+            "toc_offset": "407c240000000000",
+            "state": {
+              "orbit": [
+                "41841a7a2b9dd870",
+                "3f131e65405f1881",
+                "3f131e7c5f0bb5a8",
+                "4082c00000000000",
+                "bfea24945c0a91e7",
+                "bfea33f6bec0c315",
+                "bfe75f13eaabdd58",
+                "3fe5dbae4b6bd4ae",
+                "bfea435c9906aa97",
+                "c0087024387037cb",
+                "3fc61e52d701e1d9",
+                "3fef84c44103be9d",
+                "bef2eca04acb12eb",
+                "4081cdc09ed23206",
+                "be749b3c9de1987e",
+                "c008702daec05d31",
+                "41841181f4e6450c",
+                "3ff0522805c66244",
+                "c183fe287cf36158",
+                "c14bd77d8465d35e",
+                "bff2a2ab5078614a",
+                "c17177cdf8ead436",
+                "418201d729ab530b",
+                "c147b99b5d0df4ce"
+              ],
+              "kepler_iterations": 2,
+              "clock": [
+                "3f317cace1b73e21",
+                "3e37448fbd53cc48",
+                "0000000000000000",
+                "3f317cc42646fb75"
+              ]
+            },
+            "velocity": [
+              "4095aa9803ce8a75",
+              "407c2c365c6d7996",
+              "c0a46cf4e3927231"
+            ]
+          }
+        ],
+        "rinex": "> EPH C38 CNV3\nC38 2026 01 04 00 00 00 2.668297383934e-04 2.007283228522e-12 0.000000000000e+00\n     3.074693679810e-02-4.849960937500e+02 1.372557172516e-09-8.607253879358e-01\n    -1.592747867107e-05 2.571305143647e-03-1.365598291159e-05 6.493067303202e+03\n     0.000000000000e+00-3.725290298462e-08-1.120959841551e+00-2.318993210793e-07\n     1.020058087228e+00 6.635078125000e+02-2.234033720060e+00-2.712970148953e-09\n    -5.178787145843e-10-8.935483108336e-14 2.000000000000e+00 0.000000000000e+00\n     0.000000000000e+00-5.000000000000e+00-1.000000000000e+00-1.000000000000e+00\n     2.000000000000e+00 0.000000000000e+00 0.000000000000e+00-4.889443516731e-09\n     0.000000000000e+00                                                         \n"
+      }
+    ],
+    "first_frame_record": {
+      "satellite": "C19",
+      "message": 0,
+      "clock_epoch": [
+        "409fa80000000000",
+        "3ff0000000000000",
+        "4010000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000"
+      ],
+      "toc": {
+        "system": "Bdt",
+        "week": 1044,
+        "tow": "0000000000000000"
+      },
+      "toe": {
+        "system": "Bdt",
+        "week": 1044,
+        "tow": "0000000000000000"
+      },
+      "elements": [
+        "40b4a2a4935ae62b",
+        "3f4c4e826000003a",
+        "400708b0b7fc9763",
+        "3e2ab092423097ea",
+        "bfe3979487efa6aa",
+        "3fef96ec428ada37",
+        "bfea966fc1c1b5c2",
+        "be3c94c4f03405ba",
+        "bdfdaf833ba80986",
+        "bee4af8000000114",
+        "3ed848fffffffe04",
+        "406ffb0000000000",
+        "c068d6e000000000",
+        "be41ffffffffff47",
+        "be10000000000068",
+        "0000000000000000"
+      ],
+      "clock": [
+        "bf4f71997ffffe8f",
+        "bd8eba00000003f1",
+        "0000000000000000",
+        "0000000000000000"
+      ],
+      "adot_m_s": "bf89dac00000051a",
+      "delta_n_dot_rad_s2": "3d40741721327dbf",
+      "health": 0,
+      "stated_transmission_time_sow": "0000000000000000",
+      "parameters": {
+        "kind": 0,
+        "satellite_type": 3,
+        "top_sow": "0000000000000000",
+        "sisai": [
+          0,
+          -5,
+          0,
+          -1
+        ],
+        "sismai": 2,
+        "integrity": 0,
+        "isc_b1cd_s": "be0dffffffffff95",
+        "isc_b2ad_s": null,
+        "tgd_b1cp_s": "3e445fffffffff8f",
+        "tgd_b2ap_s": "3e1500000000037c",
+        "tgd_b2bi_s": null,
+        "iode": 0,
+        "iodc": 0
+      },
+      "issue": 0,
+      "validity_limit_s": "40ac200000000000",
+      "is_usable": true,
+      "delta_a_m": "406af750046a0000",
+      "transmission_time_sow": "0000000000000000",
+      "beidou_delays": [
+        {
+          "signal": "B1I",
+          "delay": {
+            "err": "MissingBroadcastGroupDelay(\"C19 CNV1 lacks a clock correction for B1i\")"
+          }
+        },
+        {
+          "signal": "B2I",
+          "delay": {
+            "err": "MissingBroadcastGroupDelay(\"C19 CNV1 lacks a clock correction for B2i\")"
+          }
+        },
+        {
+          "signal": "B3I",
+          "delay": {
+            "ok": "0000000000000000"
+          }
+        },
+        {
+          "signal": "B1C",
+          "delay": {
+            "err": "MissingBroadcastGroupDelay(\"C19 CNV1 lacks a clock correction for B1c\")"
+          }
+        },
+        {
+          "signal": "B1C_DATA",
+          "delay": {
+            "ok": "3e427fffffffff96"
+          }
+        },
+        {
+          "signal": "B1C_PILOT",
+          "delay": {
+            "ok": "3e445fffffffff8f"
+          }
+        },
+        {
+          "signal": "B2A_DATA",
+          "delay": {
+            "err": "MissingBroadcastGroupDelay(\"C19 CNV1 lacks a clock correction for B2aData\")"
+          }
+        },
+        {
+          "signal": "B2A_PILOT",
+          "delay": {
+            "ok": "3e1500000000037c"
+          }
+        },
+        {
+          "signal": "B2B_I",
+          "delay": {
+            "err": "MissingBroadcastGroupDelay(\"C19 CNV1 lacks a clock correction for B2bI\")"
+          }
+        }
+      ],
+      "beidou_if_b1cp_b2ap": {
+        "ok": "3e556017d0f40403"
+      },
+      "beidou_if_b1i_b3i": {
+        "err": "MissingBroadcastGroupDelay(\"C19 CNV1 lacks a clock correction for B1i\")"
+      },
+      "navic_l1_pilot": null,
+      "navic_l1_data": null,
+      "navic_l5": null,
+      "evaluations": [
+        {
+          "toe_offset": "c082c00000000000",
+          "toc_offset": "c082c00000000000",
+          "state": {
+            "orbit": [
+              "417a9d1134d96635",
+              "3f21c04785cdffd7",
+              "3f21c061e940159c",
+              "c082c00000000000",
+              "400662452211de98",
+              "400662dd96764ff0",
+              "3fd58b1451263017",
+              "bfee21f01e5fc595",
+              "40066375fafe8dd5",
+              "3fff7bb4151c40c9",
+              "bfe6d122efb883b1",
+              "bfe66fb0f33f1f96",
+              "3ec7619e02fb8e34",
+              "c042d87be8dc2be0",
+              "3e3c17cb6f9e130e",
+              "3fff7bb701500128",
+              "417aa2999b63d567",
+              "3fef96ecd1348acd",
+              "c16497b4df31289e",
+              "417890872858ea71",
+              "bfe231201dc4c4f9",
+              "c1363aa41cbb0f24",
+              "4170f34c7d57ae44",
+              "41747f9954b1ac29"
+            ],
+            "kepler_iterations": 2,
+            "clock": [
+              "bf4f7194ffc0fe8f",
+              "be077303ac3ce55e",
+              "0000000000000000",
+              "bf4f719676f13953"
+            ]
+          },
+          "velocity": [
+            "c0a02fb1b3ea9272",
+            "4094604fc2a84efa",
+            "c093050662c663f5"
+          ]
+        },
+        {
+          "toe_offset": "0000000000000000",
+          "toc_offset": "0000000000000000",
+          "state": {
+            "orbit": [
+              "417a9d10bba80235",
+              "3f21c04785cdffd7",
+              "3f21c06236604208",
+              "0000000000000000",
+              "400708b0b7fc9763",
+              "40070926150f4c19",
+              "3fd095a6d9596b0d",
+              "bfeee82c2b8dad9e",
+              "4007099b659c0d17",
+              "400063ff752b9fa6",
+              "bfea2442e47c94d3",
+              "bfe274ab6a0eaa79",
+              "3eb015c4633bf400",
+              "402d8f2794397fc0",
+              "3e3807c933e011a3",
+              "400063fff5d9c2c0",
+              "417aa2c0df44f975",
+              "3fef96ec458bd35d",
+              "c16881b205bc8f7d",
+              "4177a662b42c384a",
+              "bfe3979487efa6aa",
+              "c1444d3c3f9f3cf8",
+              "4171b50b63a2731b",
+              "4173bc367e3c5a8d"
+            ],
+            "kepler_iterations": 2,
+            "clock": [
+              "bf4f71997ffffe8f",
+              "be020d46b43553f7",
+              "0000000000000000",
+              "bf4f719aa0d469d2"
+            ]
+          },
+          "velocity": [
+            "c09e501b28ac9180",
+            "4094e8fb4056b858",
+            "c096a3cb985c13ba"
+          ]
+        },
+        {
+          "toe_offset": "4082c00000000000",
+          "toc_offset": "407c240000000000",
+          "state": {
+            "orbit": [
+              "417a9d1042769e35",
+              "3f21c04785cdffd7",
+              "3f21c06283806e73",
+              "4082c00000000000",
+              "4007af1c538d6b6e",
+              "4007af6dd383217c",
+              "3fc7088c48d98aa6",
+              "bfef7a46362baf2f",
+              "4007afbf4a9d75c4",
+              "40010a235a2d0854",
+              "bfecc7929e160f75",
+              "bfdbfb2a734560cf",
+              "beae0729c16cf180",
+              "4050b710eb84c57c",
+              "3e33563a3499c7d8",
+              "40010a22e210614e",
+              "417aa2de864a682a",
+              "3fef96ebb9ceea56",
+              "c16c4263a8f7f5ad",
+              "41769463383fcffe",
+              "bfe4fe08f21a885b",
+              "c14cdbdc0d54099e",
+              "41727a7846bb97b2",
+              "4172d79188e9df72"
+            ],
+            "kepler_iterations": 2,
+            "clock": [
+              "bf4f719ce0aa268f",
+              "bdf9123b1980f2ae",
+              "0000000000000000",
+              "bf4f719da93bff5b"
+            ]
+          },
+          "velocity": [
+            "c09c13ce9657de46",
+            "409528882999cdaf",
+            "c09a1c607f73a9e2"
+          ]
+        }
+      ],
+      "rinex": "> EPH C19 CNV1\nC19 2026 01 04 00 00 00-9.595870506018e-04-3.493205724681e-12 0.000000000000e+00\n    -1.262426376343e-02-1.987148437500e+02 3.107093708639e-09 2.879243314167e+00\n    -9.863637387753e-06 8.638512226753e-04 5.790032446384e-06 5.282642873460e+03\n     0.000000000000e+00-8.381903171539e-09-6.122534422877e-01-9.313225746155e-10\n     9.871732043892e-01 2.558437500000e+02-8.308638366995e-01-6.654562903541e-09\n    -4.319822795102e-10 1.169089922176e-13 3.000000000000e+00 0.000000000000e+00\n     0.000000000000e+00-5.000000000000e+00 0.000000000000e+00-1.000000000000e+00\n    -8.731149137020e-10                    9.487848728895e-09 1.222360879183e-09\n     2.000000000000e+00 0.000000000000e+00 0.000000000000e+00 0.000000000000e+00\n     0.000000000000e+00                                       0.000000000000e+00\n"
+    },
+    "encoded": "     4.02           N: GNSS NAV DATA    M                   RINEX VERSION / TYPE\n                                                            END OF HEADER\n> EPH C19 CNV1\nC19 2026 01 04 00 00 00-9.595870506018e-04-3.493205724681e-12 0.000000000000e+00\n    -1.262426376343e-02-1.987148437500e+02 3.107093708639e-09 2.879243314167e+00\n    -9.863637387753e-06 8.638512226753e-04 5.790032446384e-06 5.282642873460e+03\n     0.000000000000e+00-8.381903171539e-09-6.122534422877e-01-9.313225746155e-10\n     9.871732043892e-01 2.558437500000e+02-8.308638366995e-01-6.654562903541e-09\n    -4.319822795102e-10 1.169089922176e-13 3.000000000000e+00 0.000000000000e+00\n     0.000000000000e+00-5.000000000000e+00 0.000000000000e+00-1.000000000000e+00\n    -8.731149137020e-10                    9.487848728895e-09 1.222360879183e-09\n     2.000000000000e+00 0.000000000000e+00 0.000000000000e+00 0.000000000000e+00\n     0.000000000000e+00                                       0.000000000000e+00\n> EPH C19 CNV2\nC19 2026 01 04 00 00 00-9.595870506018e-04-3.493205724681e-12 0.000000000000e+00\n    -1.262426376343e-02-1.987148437500e+02 3.107093708639e-09 2.879243314167e+00\n    -9.863637387753e-06 8.638512226753e-04 5.790032446384e-06 5.282642873460e+03\n     0.000000000000e+00-8.381903171539e-09-6.122534422877e-01-9.313225746155e-10\n     9.871732043892e-01 2.558437500000e+02-8.308638366995e-01-6.654562903541e-09\n    -4.319822795102e-10 1.169089922176e-13 3.000000000000e+00 0.000000000000e+00\n     0.000000000000e+00-5.000000000000e+00 0.000000000000e+00-1.000000000000e+00\n                       -2.735760062933e-09 9.487848728895e-09 1.222360879183e-09\n     2.000000000000e+00 0.000000000000e+00 0.000000000000e+00 0.000000000000e+00\n     0.000000000000e+00                                       0.000000000000e+00\n> EPH C19 CNV3\nC19 2026 01 04 00 00 00-9.595870506018e-04-3.493205724681e-12 0.000000000000e+00\n    -1.262426376343e-02-1.987148437500e+02 3.107093708639e-09 2.879243314167e+00\n    -9.863637387753e-06 8.638512226753e-04 5.790032446384e-06 5.282642873460e+03\n     0.000000000000e+00-8.381903171539e-09-6.122534422877e-01-9.313225746155e-10\n     9.871732043892e-01 2.558437500000e+02-8.308638366995e-01-6.654562903541e-09\n    -4.319822795102e-10 1.169089922176e-13 3.000000000000e+00 0.000000000000e+00\n     0.000000000000e+00-5.000000000000e+00 0.000000000000e+00-1.000000000000e+00\n     2.000000000000e+00 0.000000000000e+00 0.000000000000e+00 1.920852810144e-09\n     0.000000000000e+00                                                         \n> EPH C38 CNV1\nC38 2026 01 04 00 00 00 2.668297383934e-04 2.007283228522e-12 0.000000000000e+00\n     3.074693679810e-02-4.849960937500e+02 1.372557172516e-09-8.607253879358e-01\n    -1.592747867107e-05 2.571305143647e-03-1.365598291159e-05 6.493067303202e+03\n     0.000000000000e+00-3.725290298462e-08-1.120959841551e+00-2.318993210793e-07\n     1.020058087228e+00 6.635078125000e+02-2.234033720060e+00-2.712970148953e-09\n    -5.178787145843e-10-8.935483108336e-14 2.000000000000e+00 0.000000000000e+00\n     0.000000000000e+00-5.000000000000e+00-1.000000000000e+00-1.000000000000e+00\n    -9.313225746155e-10                    5.413312464952e-09-5.587935447693e-09\n     2.000000000000e+00 0.000000000000e+00 0.000000000000e+00 0.000000000000e+00\n     0.000000000000e+00                                       0.000000000000e+00\n> EPH C38 CNV2\nC38 2026 01 04 00 00 00 2.668297383934e-04 2.007283228522e-12 0.000000000000e+00\n     3.074693679810e-02-4.849960937500e+02 1.372557172516e-09-8.607253879358e-01\n    -1.592747867107e-05 2.571305143647e-03-1.365598291159e-05 6.493067303202e+03\n     0.000000000000e+00-3.725290298462e-08-1.120959841551e+00-2.318993210793e-07\n     1.020058087228e+00 6.635078125000e+02-2.234033720060e+00-2.712970148953e-09\n    -5.178787145843e-10-8.935483108336e-14 2.000000000000e+00 0.000000000000e+00\n     0.000000000000e+00-5.000000000000e+00-1.000000000000e+00-1.000000000000e+00\n                       -2.677552402020e-09 5.413312464952e-09-5.587935447693e-09\n     2.000000000000e+00 0.000000000000e+00 0.000000000000e+00 0.000000000000e+00\n     0.000000000000e+00                                       0.000000000000e+00\n> EPH C38 CNV3\nC38 2026 01 04 00 00 00 2.668297383934e-04 2.007283228522e-12 0.000000000000e+00\n     3.074693679810e-02-4.849960937500e+02 1.372557172516e-09-8.607253879358e-01\n    -1.592747867107e-05 2.571305143647e-03-1.365598291159e-05 6.493067303202e+03\n     0.000000000000e+00-3.725290298462e-08-1.120959841551e+00-2.318993210793e-07\n     1.020058087228e+00 6.635078125000e+02-2.234033720060e+00-2.712970148953e-09\n    -5.178787145843e-10-8.935483108336e-14 2.000000000000e+00 0.000000000000e+00\n     0.000000000000e+00-5.000000000000e+00-1.000000000000e+00-1.000000000000e+00\n     2.000000000000e+00 0.000000000000e+00 0.000000000000e+00-4.889443516731e-09\n     0.000000000000e+00                                                         \n"
+  },
+  "navic": {
+    "records": [
+      {
+        "satellite": "I10",
+        "message": 3,
+        "clock_epoch": [
+          "409fa80000000000",
+          "3ff0000000000000",
+          "4010000000000000",
+          "0000000000000000",
+          "0000000000000000",
+          "0000000000000000"
+        ],
+        "toc": {
+          "system": "Gpst",
+          "week": 2400,
+          "tow": "0000000000000000"
+        },
+        "toe": {
+          "system": "Gpst",
+          "week": 2400,
+          "tow": "0000000000000000"
+        },
+        "elements": [
+          "40b95d7ec0000226",
+          "3f3db2a8800001c9",
+          "40026706bee06650",
+          "3e3e305163b7e47e",
+          "3fc1664adaa0d687",
+          "3fb600b5486ca72a",
+          "bfaa4c632170065c",
+          "be3929d5f2ce847a",
+          "be00a72427b5acea",
+          "bee23a00000000d1",
+          "bed02bffffffffa0",
+          "405e5c0000000000",
+          "c070350000000000",
+          "3e81fffffffffbbc",
+          "be73000000000112",
+          "0000000000000000"
+        ],
+        "clock": [
+          "3e8421f5f40d8376",
+          "3d77bfdc07fdfbfd",
+          "0000000000000000",
+          "0000000000000000"
+        ],
+        "adot_m_s": "3f50000000000000",
+        "delta_n_dot_rad_s2": "3d06849b86a12b9b",
+        "health": 0,
+        "stated_transmission_time_sow": "0000000000000000",
+        "parameters": {
+          "kind": 1,
+          "iodec": 7,
+          "urai": 3,
+          "rsf": 1,
+          "tgd_l1p_l5_s": null,
+          "tgd_s_l5_s": "be2f000000000032",
+          "isc_s_l1p_s": null,
+          "isc_l1d_l1p_s": null,
+          "isc_l1p_s_s": "3e3dffffffffff95",
+          "isc_l1d_s_s": "3e39bfffffffff53"
+        },
+        "issue": 7,
+        "validity_limit_s": "409c200000000000",
+        "is_usable": true,
+        "delta_a_m": "4093fb5907f40000",
+        "transmission_time_sow": "0000000000000000",
+        "beidou_delays": [],
+        "beidou_if_b1cp_b2ap": null,
+        "beidou_if_b1i_b3i": null,
+        "navic_l1_pilot": {
+          "ok": "be46bfffffffffd7"
+        },
+        "navic_l1_data": {
+          "ok": "be449fffffffffb6"
+        },
+        "navic_l5": {
+          "ok": "be5163220455a0b3"
+        },
+        "evaluations": [
+          {
+            "toe_offset": "c082c00000000000",
+            "toc_offset": "c082c00000000000",
+            "state": {
+              "orbit": [
+                "41841b2732020fe8",
+                "3f131d6dbc7a4801",
+                "3f131de6708e23c0",
+                "c082c00000000000",
+                "40020d6a96b0cc08",
+                "40020e2269475402",
+                "3fe8c24f0296f298",
+                "bfe445dda928265f",
+                "40020eda351d5754",
+                "4001a5a8a897973b",
+                "bfee90a1ad825773",
+                "bfd2f364c52ec1e6",
+                "3eda3d998a9f70e2",
+                "406a7736366c6828",
+                "3e5df3dd406c699e",
+                "4001a5abf04ac88f",
+                "41841ca818b3c062",
+                "3fb600baa133b3ce",
+                "c177dcf28212bb2b",
+                "418030bd02f0629c",
+                "3fc7001883e0317b",
+                "c17d3ea7c66ecc02",
+                "417b7a1499b97e74",
+                "41463cbcec7a13a7"
+              ],
+              "kepler_iterations": 2,
+              "clock": [
+                "3e8406211e3425d3",
+                "be11609d86adef9f",
+                "0000000000000000",
+                "3e83e35fe326c9f4"
+              ]
+            },
+            "velocity": [
+              "c023642399d28400",
+              "401c87045907e500",
+              "c0638f9e56ee1709"
+            ]
+          },
+          {
+            "toe_offset": "0000000000000000",
+            "toc_offset": "0000000000000000",
+            "state": {
+              "orbit": [
+                "41841b2736b20fe8",
+                "3f131d6db5cb02c0",
+                "3f131de6771091a0",
+                "0000000000000000",
+                "40026706bee06650",
+                "400267b7cf85c2e4",
+                "3fe7d94d9e6ebb33",
+                "bfe556103c93c94e",
+                "40026868d952d1e2",
+                "4001ff374ccd11c9",
+                "bfef469a2fd2787d",
+                "bfcb13e0e6608501",
+                "3ed7846f7086ea80",
+                "406c78248ebec766",
+                "3e65e8a89733a9f8",
+                "4001ff3a3d5affda",
+                "41841cbc74b9a25c",
+                "3fb600b5f7b1ebe4",
+                "c1794193edc77928",
+                "417f4ea0672b77b0",
+                "3fc1664adaa0d687",
+                "c17d4008e0c22366",
+                "417b7b3149f55cd0",
+                "41457ff80c0d2c17"
+              ],
+              "kepler_iterations": 2,
+              "clock": [
+                "3e8421f5f40d8376",
+                "be10bd13e8edf45e",
+                "0000000000000000",
+                "3e84007bcc3ba78d"
+              ]
+            },
+            "velocity": [
+              "c0223f7fd0617700",
+              "402016776446d600",
+              "c064b40aec59efaa"
+            ]
+          },
+          {
+            "toe_offset": "4082c00000000000",
+            "toc_offset": "407c240000000000",
+            "state": {
+              "orbit": [
+                "41841b273b620fe8",
+                "3f131d6daf1bbd82",
+                "3f131de67d92ff82",
+                "4082c00000000000",
+                "4002c0a2e74d075e",
+                "4002c14cdf50ddae",
+                "3fe6e49f2531949e",
+                "bfe65bced77fc8fb",
+                "4002c1f6d072050f",
+                "400258c543ec44f6",
+                "bfefbf5e0f26b8c1",
+                "bfc00c10df09ff7e",
+                "3ed49d45d6ed225e",
+                "406e4159a685957b",
+                "3e6cac7634885ff0",
+                "400258c7d794ffd4",
+                "41841ccfffc4a8e1",
+                "3fb600b14cd8c12c",
+                "c17a99d7e5beae0f",
+                "417e2c72f8de44dc",
+                "3fb798fa62c2f726",
+                "c17d4153293a13bf",
+                "417b7c6f46b2c832",
+                "4144b8acd88aa9cd"
+              ],
+              "kepler_iterations": 2,
+              "clock": [
+                "3e8436d88c6c0ab0",
+                "be1011585f210098",
+                "0000000000000000",
+                "3e8416b5dbadc8af"
+              ]
+            },
+            "velocity": [
+              "c020f55c4d1d8900",
+              "4021d03a55983780",
+              "c065ce50fe261a46"
+            ]
+          }
+        ],
+        "rinex": "> EPH I10 L1NV\nI10 2026 01 04 00 00 00 1.500000000000e-07 1.350000000000e-12 0.000000000000e+00\n     9.765625000000e-04-2.593125000000e+02 7.028864208979e-09 2.300305834983e+00\n    -8.691102266312e-06 4.531537415460e-04-3.855675458908e-06 6.493495117188e+03\n     7.000000000000e+00 1.341104507446e-07 1.359342162629e-01-7.078051567078e-08\n     8.594830530333e-02 1.214375000000e+02-5.136403830694e-02-5.858815471753e-09\n    -4.846630453041e-10 1.000000000000e-14                    1.000000000000e+00\n     3.000000000000e+00 0.000000000000e+00                   -3.608874976635e-09\n                                           6.984919309616e-09 5.995389074087e-09\n     0.000000000000e+00                                                         \n"
+      }
+    ],
+    "first_frame_record": {
+      "satellite": "I10",
+      "message": 3,
+      "clock_epoch": [
+        "409fa80000000000",
+        "3ff0000000000000",
+        "4010000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000"
+      ],
+      "toc": {
+        "system": "Gpst",
+        "week": 2400,
+        "tow": "0000000000000000"
+      },
+      "toe": {
+        "system": "Gpst",
+        "week": 2400,
+        "tow": "0000000000000000"
+      },
+      "elements": [
+        "40b95d7ec0000226",
+        "3f3db2a8800001c9",
+        "40026706bee06650",
+        "3e3e305163b7e47e",
+        "3fc1664adaa0d687",
+        "3fb600b5486ca72a",
+        "bfaa4c632170065c",
+        "be3929d5f2ce847a",
+        "be00a72427b5acea",
+        "bee23a00000000d1",
+        "bed02bffffffffa0",
+        "405e5c0000000000",
+        "c070350000000000",
+        "3e81fffffffffbbc",
+        "be73000000000112",
+        "0000000000000000"
+      ],
+      "clock": [
+        "3e8421f5f40d8376",
+        "3d77bfdc07fdfbfd",
+        "0000000000000000",
+        "0000000000000000"
+      ],
+      "adot_m_s": "3f50000000000000",
+      "delta_n_dot_rad_s2": "3d06849b86a12b9b",
+      "health": 0,
+      "stated_transmission_time_sow": "0000000000000000",
+      "parameters": {
+        "kind": 1,
+        "iodec": 7,
+        "urai": 3,
+        "rsf": 1,
+        "tgd_l1p_l5_s": null,
+        "tgd_s_l5_s": "be2f000000000032",
+        "isc_s_l1p_s": null,
+        "isc_l1d_l1p_s": null,
+        "isc_l1p_s_s": "3e3dffffffffff95",
+        "isc_l1d_s_s": "3e39bfffffffff53"
+      },
+      "issue": 7,
+      "validity_limit_s": "409c200000000000",
+      "is_usable": true,
+      "delta_a_m": "4093fb5907f40000",
+      "transmission_time_sow": "0000000000000000",
+      "beidou_delays": [],
+      "beidou_if_b1cp_b2ap": null,
+      "beidou_if_b1i_b3i": null,
+      "navic_l1_pilot": {
+        "ok": "be46bfffffffffd7"
+      },
+      "navic_l1_data": {
+        "ok": "be449fffffffffb6"
+      },
+      "navic_l5": {
+        "ok": "be5163220455a0b3"
+      },
+      "evaluations": [
+        {
+          "toe_offset": "c082c00000000000",
+          "toc_offset": "c082c00000000000",
+          "state": {
+            "orbit": [
+              "41841b2732020fe8",
+              "3f131d6dbc7a4801",
+              "3f131de6708e23c0",
+              "c082c00000000000",
+              "40020d6a96b0cc08",
+              "40020e2269475402",
+              "3fe8c24f0296f298",
+              "bfe445dda928265f",
+              "40020eda351d5754",
+              "4001a5a8a897973b",
+              "bfee90a1ad825773",
+              "bfd2f364c52ec1e6",
+              "3eda3d998a9f70e2",
+              "406a7736366c6828",
+              "3e5df3dd406c699e",
+              "4001a5abf04ac88f",
+              "41841ca818b3c062",
+              "3fb600baa133b3ce",
+              "c177dcf28212bb2b",
+              "418030bd02f0629c",
+              "3fc7001883e0317b",
+              "c17d3ea7c66ecc02",
+              "417b7a1499b97e74",
+              "41463cbcec7a13a7"
+            ],
+            "kepler_iterations": 2,
+            "clock": [
+              "3e8406211e3425d3",
+              "be11609d86adef9f",
+              "0000000000000000",
+              "3e83e35fe326c9f4"
+            ]
+          },
+          "velocity": [
+            "c023642399d28400",
+            "401c87045907e500",
+            "c0638f9e56ee1709"
+          ]
+        },
+        {
+          "toe_offset": "0000000000000000",
+          "toc_offset": "0000000000000000",
+          "state": {
+            "orbit": [
+              "41841b2736b20fe8",
+              "3f131d6db5cb02c0",
+              "3f131de6771091a0",
+              "0000000000000000",
+              "40026706bee06650",
+              "400267b7cf85c2e4",
+              "3fe7d94d9e6ebb33",
+              "bfe556103c93c94e",
+              "40026868d952d1e2",
+              "4001ff374ccd11c9",
+              "bfef469a2fd2787d",
+              "bfcb13e0e6608501",
+              "3ed7846f7086ea80",
+              "406c78248ebec766",
+              "3e65e8a89733a9f8",
+              "4001ff3a3d5affda",
+              "41841cbc74b9a25c",
+              "3fb600b5f7b1ebe4",
+              "c1794193edc77928",
+              "417f4ea0672b77b0",
+              "3fc1664adaa0d687",
+              "c17d4008e0c22366",
+              "417b7b3149f55cd0",
+              "41457ff80c0d2c17"
+            ],
+            "kepler_iterations": 2,
+            "clock": [
+              "3e8421f5f40d8376",
+              "be10bd13e8edf45e",
+              "0000000000000000",
+              "3e84007bcc3ba78d"
+            ]
+          },
+          "velocity": [
+            "c0223f7fd0617700",
+            "402016776446d600",
+            "c064b40aec59efaa"
+          ]
+        },
+        {
+          "toe_offset": "4082c00000000000",
+          "toc_offset": "407c240000000000",
+          "state": {
+            "orbit": [
+              "41841b273b620fe8",
+              "3f131d6daf1bbd82",
+              "3f131de67d92ff82",
+              "4082c00000000000",
+              "4002c0a2e74d075e",
+              "4002c14cdf50ddae",
+              "3fe6e49f2531949e",
+              "bfe65bced77fc8fb",
+              "4002c1f6d072050f",
+              "400258c543ec44f6",
+              "bfefbf5e0f26b8c1",
+              "bfc00c10df09ff7e",
+              "3ed49d45d6ed225e",
+              "406e4159a685957b",
+              "3e6cac7634885ff0",
+              "400258c7d794ffd4",
+              "41841ccfffc4a8e1",
+              "3fb600b14cd8c12c",
+              "c17a99d7e5beae0f",
+              "417e2c72f8de44dc",
+              "3fb798fa62c2f726",
+              "c17d4153293a13bf",
+              "417b7c6f46b2c832",
+              "4144b8acd88aa9cd"
+            ],
+            "kepler_iterations": 2,
+            "clock": [
+              "3e8436d88c6c0ab0",
+              "be1011585f210098",
+              "0000000000000000",
+              "3e8416b5dbadc8af"
+            ]
+          },
+          "velocity": [
+            "c020f55c4d1d8900",
+            "4021d03a55983780",
+            "c065ce50fe261a46"
+          ]
+        }
+      ],
+      "rinex": "> EPH I10 L1NV\nI10 2026 01 04 00 00 00 1.500000000000e-07 1.350000000000e-12 0.000000000000e+00\n     9.765625000000e-04-2.593125000000e+02 7.028864208979e-09 2.300305834983e+00\n    -8.691102266312e-06 4.531537415460e-04-3.855675458908e-06 6.493495117188e+03\n     7.000000000000e+00 1.341104507446e-07 1.359342162629e-01-7.078051567078e-08\n     8.594830530333e-02 1.214375000000e+02-5.136403830694e-02-5.858815471753e-09\n    -4.846630453041e-10 1.000000000000e-14                    1.000000000000e+00\n     3.000000000000e+00 0.000000000000e+00                   -3.608874976635e-09\n                                           6.984919309616e-09 5.995389074087e-09\n     0.000000000000e+00                                                         \n"
+    },
+    "encoded": "     4.02           N: GNSS NAV DATA    M                   RINEX VERSION / TYPE\n                                                            END OF HEADER\n> EPH I10 L1NV\nI10 2026 01 04 00 00 00 1.500000000000e-07 1.350000000000e-12 0.000000000000e+00\n     9.765625000000e-04-2.593125000000e+02 7.028864208979e-09 2.300305834983e+00\n    -8.691102266312e-06 4.531537415460e-04-3.855675458908e-06 6.493495117188e+03\n     7.000000000000e+00 1.341104507446e-07 1.359342162629e-01-7.078051567078e-08\n     8.594830530333e-02 1.214375000000e+02-5.136403830694e-02-5.858815471753e-09\n    -4.846630453041e-10 1.000000000000e-14                    1.000000000000e+00\n     3.000000000000e+00 0.000000000000e+00                   -3.608874976635e-09\n                                           6.984919309616e-09 5.995389074087e-09\n     0.000000000000e+00                                                         \n"
+  },
+  "store": {
+    "modern_count": 6,
+    "selections": [
+      {
+        "preference": false,
+        "first": "B1I",
+        "set_ok": true,
+        "satellite": "C19",
+        "selected": null
+      },
+      {
+        "preference": false,
+        "first": "B1I",
+        "set_ok": true,
+        "satellite": "C38",
+        "selected": null
+      },
+      {
+        "preference": false,
+        "first": "B1I",
+        "set_ok": true,
+        "satellite": "C59",
+        "selected": null
+      },
+      {
+        "preference": false,
+        "first": "B1C_PILOT",
+        "set_ok": true,
+        "satellite": "C19",
+        "selected": {
+          "message": 1,
+          "toe": "0000000000000000"
+        }
+      },
+      {
+        "preference": false,
+        "first": "B1C_PILOT",
+        "set_ok": true,
+        "satellite": "C38",
+        "selected": {
+          "message": 1,
+          "toe": "0000000000000000"
+        }
+      },
+      {
+        "preference": false,
+        "first": "B1C_PILOT",
+        "set_ok": true,
+        "satellite": "C59",
+        "selected": null
+      },
+      {
+        "preference": false,
+        "first": "B2A_DATA",
+        "set_ok": true,
+        "satellite": "C19",
+        "selected": {
+          "message": 1,
+          "toe": "0000000000000000"
+        }
+      },
+      {
+        "preference": false,
+        "first": "B2A_DATA",
+        "set_ok": true,
+        "satellite": "C38",
+        "selected": {
+          "message": 1,
+          "toe": "0000000000000000"
+        }
+      },
+      {
+        "preference": false,
+        "first": "B2A_DATA",
+        "set_ok": true,
+        "satellite": "C59",
+        "selected": null
+      },
+      {
+        "preference": false,
+        "first": "B2B_I",
+        "set_ok": true,
+        "satellite": "C19",
+        "selected": {
+          "message": 2,
+          "toe": "0000000000000000"
+        }
+      },
+      {
+        "preference": false,
+        "first": "B2B_I",
+        "set_ok": true,
+        "satellite": "C38",
+        "selected": {
+          "message": 2,
+          "toe": "0000000000000000"
+        }
+      },
+      {
+        "preference": false,
+        "first": "B2B_I",
+        "set_ok": true,
+        "satellite": "C59",
+        "selected": null
+      },
+      {
+        "preference": true,
+        "first": "B1I",
+        "set_ok": true,
+        "satellite": "C19",
+        "selected": {
+          "message": 2,
+          "toe": "0000000000000000"
+        }
+      },
+      {
+        "preference": true,
+        "first": "B1I",
+        "set_ok": true,
+        "satellite": "C38",
+        "selected": {
+          "message": 2,
+          "toe": "0000000000000000"
+        }
+      },
+      {
+        "preference": true,
+        "first": "B1I",
+        "set_ok": true,
+        "satellite": "C59",
+        "selected": null
+      },
+      {
+        "preference": true,
+        "first": "B1C_PILOT",
+        "set_ok": true,
+        "satellite": "C19",
+        "selected": {
+          "message": 1,
+          "toe": "0000000000000000"
+        }
+      },
+      {
+        "preference": true,
+        "first": "B1C_PILOT",
+        "set_ok": true,
+        "satellite": "C38",
+        "selected": {
+          "message": 1,
+          "toe": "0000000000000000"
+        }
+      },
+      {
+        "preference": true,
+        "first": "B1C_PILOT",
+        "set_ok": true,
+        "satellite": "C59",
+        "selected": null
+      },
+      {
+        "preference": true,
+        "first": "B2A_DATA",
+        "set_ok": true,
+        "satellite": "C19",
+        "selected": {
+          "message": 1,
+          "toe": "0000000000000000"
+        }
+      },
+      {
+        "preference": true,
+        "first": "B2A_DATA",
+        "set_ok": true,
+        "satellite": "C38",
+        "selected": {
+          "message": 1,
+          "toe": "0000000000000000"
+        }
+      },
+      {
+        "preference": true,
+        "first": "B2A_DATA",
+        "set_ok": true,
+        "satellite": "C59",
+        "selected": null
+      },
+      {
+        "preference": true,
+        "first": "B2B_I",
+        "set_ok": true,
+        "satellite": "C19",
+        "selected": {
+          "message": 2,
+          "toe": "0000000000000000"
+        }
+      },
+      {
+        "preference": true,
+        "first": "B2B_I",
+        "set_ok": true,
+        "satellite": "C38",
+        "selected": {
+          "message": 2,
+          "toe": "0000000000000000"
+        }
+      },
+      {
+        "preference": true,
+        "first": "B2B_I",
+        "set_ok": true,
+        "satellite": "C59",
+        "selected": null
+      }
+    ],
+    "by_issue": [
+      {
+        "satellite": "C19",
+        "message": 0,
+        "issue": 0,
+        "found_toe": "0000000000000000"
+      },
+      {
+        "satellite": "C19",
+        "message": 1,
+        "issue": 0,
+        "found_toe": "0000000000000000"
+      },
+      {
+        "satellite": "C38",
+        "message": 0,
+        "issue": 0,
+        "found_toe": "0000000000000000"
+      },
+      {
+        "satellite": "C38",
+        "message": 1,
+        "issue": 0,
+        "found_toe": "0000000000000000"
+      }
+    ],
+    "by_issue_missing": true
+  },
+  "legacy_try_delays": [
+    {
+      "satellite": "C19",
+      "signal": "B1I",
+      "delay": {
+        "ok": "400bd21c05fa52dd"
+      }
+    },
+    {
+      "satellite": "C19",
+      "signal": "B2I",
+      "delay": {
+        "ok": "400bd21c05fa52dd"
+      }
+    },
+    {
+      "satellite": "C19",
+      "signal": "B3I",
+      "delay": {
+        "ok": "0000000000000000"
+      }
+    },
+    {
+      "satellite": "C19",
+      "signal": "B1C",
+      "delay": {
+        "err": "MissingBroadcastGroupDelay(\"D1/D2 lacks a clock correction for B1c\")"
+      }
+    },
+    {
+      "satellite": "C19",
+      "signal": "B1C_DATA",
+      "delay": {
+        "err": "MissingBroadcastGroupDelay(\"D1/D2 lacks a clock correction for B1cData\")"
+      }
+    },
+    {
+      "satellite": "C19",
+      "signal": "B1C_PILOT",
+      "delay": {
+        "err": "MissingBroadcastGroupDelay(\"D1/D2 lacks a clock correction for B1cPilot\")"
+      }
+    },
+    {
+      "satellite": "C19",
+      "signal": "B2A_DATA",
+      "delay": {
+        "err": "MissingBroadcastGroupDelay(\"D1/D2 lacks a clock correction for B2aData\")"
+      }
+    },
+    {
+      "satellite": "C19",
+      "signal": "B2A_PILOT",
+      "delay": {
+        "err": "MissingBroadcastGroupDelay(\"D1/D2 lacks a clock correction for B2aPilot\")"
+      }
+    },
+    {
+      "satellite": "C19",
+      "signal": "B2B_I",
+      "delay": {
+        "err": "MissingBroadcastGroupDelay(\"D1/D2 lacks a clock correction for B2bI\")"
+      }
+    }
+  ],
+  "station": {
+    "t_rx_j2000_s": "41c875e0a0000000",
+    "b1c_pilot": {
+      "position": [
+        "4150a13fa2c4c72c",
+        "4145ed85114252fe",
+        "414bda7025f833b5"
+      ],
+      "clock": "3e6c4b9032c06ee1",
+      "used": [
+        "C19",
+        "C21",
+        "C22",
+        "C34",
+        "C35",
+        "C36",
+        "C39",
+        "C44"
+      ],
+      "residuals": [
+        "bfe39619a839b840",
+        "bfe1237b0e39b840",
+        "3fc4e05717191f00",
+        "3fdb8dbec38c8f80",
+        "bff2e219cc1cdc20",
+        "3ff4d635e7e323e0",
+        "bfe13aa08439b840",
+        "3fef155b43c647c0"
+      ]
+    },
+    "b2a_pilot": {
+      "position": [
+        "4150a13fa72da516",
+        "4145ed8535804132",
+        "414bda703d194f0e"
+      ],
+      "clock": "3e719eeeadc64ea2",
+      "used": [
+        "C19",
+        "C21",
+        "C22",
+        "C34",
+        "C35",
+        "C36",
+        "C39",
+        "C44"
+      ],
+      "residuals": [
+        "bfe0b63b715f4a40",
+        "bfe718b8115f4a40",
+        "3fd669ce5d416b80",
+        "3fe3ae2f22a0b5c0",
+        "bff22de6ffafa520",
+        "3ff6cdf9fc505ae0",
+        "bfebda79e15f4a40",
+        "3feb8f2a82a0b5c0"
+      ]
+    },
+    "b2b_i_missing": {
+      "err": "InvalidInput { field: \"broadcast group delay for the selected code\", kind: Missing }"
+    }
+  }
+}

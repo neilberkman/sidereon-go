@@ -1,7 +1,10 @@
 mod attitude;
+mod body_frames;
 mod contracts;
+mod modern_nav;
 mod precise_positioning;
 mod reference_models;
+mod spk_segments;
 
 use serde_json::json;
 use sidereon_core::astro::{
@@ -58,6 +61,26 @@ fn main() -> Result<(), Box<dyn Error>> {
             serde_json::to_string_pretty(&reference_models::section(&fixtures))?
         );
         return Ok(());
+    }
+    let fixtures_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata");
+    match std::env::args().nth(1).as_deref() {
+        Some("--body-frames") => {
+            println!("{}", serde_json::to_string_pretty(&body_frames::section(&fixtures_root))?);
+            return Ok(());
+        }
+        Some("--modern-nav") => {
+            println!("{}", serde_json::to_string_pretty(&modern_nav::section(&fixtures_root))?);
+            return Ok(());
+        }
+        Some("--spk-segments") => {
+            let decompressed = std::path::PathBuf::from(std::env::args().nth(2).ok_or("missing directory")?);
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&spk_segments::section(&fixtures_root, &decompressed))?
+            );
+            return Ok(());
+        }
+        _ => {}
     }
     if std::env::args().nth(1).as_deref() == Some("--precise-positioning") {
         let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata");
