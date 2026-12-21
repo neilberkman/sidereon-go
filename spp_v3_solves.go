@@ -42,6 +42,29 @@ func SolveSPPBatchSerialV3(sp3 *SP3, inputs []SPPInputsV3, withGeodetic bool, po
 	return solveSPPBatchV3(sp3, inputs, withGeodetic, false, policy)
 }
 
+// SolveSPPBatchV3Serial solves independent epochs serially, each with its own
+// complete SPPInputsV3: the Galileo NeQuick-G coefficients, SBAS ionospheric
+// grid, QZSS clock and troposphere models, Base.Base.WithGeodetic, and
+// Base.Policy (validation limits and coarse search) of an epoch apply to that
+// epoch alone. An invalid row fails the call before any epoch is solved, and
+// the error of a row refused by the native solver names its epoch; a solve
+// failure of one epoch is recorded in the batch and does not fail the others.
+// A closed SP3 or SBASIono handle returns ErrClosed.
+func SolveSPPBatchV3Serial(sp3 *SP3, inputs []SPPInputsV3) (*SPPBatch, error) {
+	if sp3 == nil || sp3.handle == nil {
+		return nil, ErrClosed
+	}
+	values, err := nativeSppV3s(inputs)
+	if err != nil {
+		return nil, err
+	}
+	v, err := native.SolveSPPBatchV3Serial(sp3.handle, values)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return &SPPBatch{handle: v}, nil
+}
+
 // SolveSPPBatchParallelV3 is SolveSPPBatchSerialV3 solved in parallel.
 func SolveSPPBatchParallelV3(sp3 *SP3, inputs []SPPInputsV3, withGeodetic bool, policy SPPSolvePolicy) (*SPPBatch, error) {
 	return solveSPPBatchV3(sp3, inputs, withGeodetic, true, policy)

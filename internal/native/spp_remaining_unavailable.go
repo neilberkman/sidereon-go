@@ -82,6 +82,9 @@ func (*RinexSPPInputs) Epoch(int) (NativeRinexSPPEpoch, error) {
 func (*RinexSPPInputs) EpochInputs(int) (SppInputsV2, error) {
 	return SppInputsV2{}, unavailable()
 }
+func (*RinexSPPInputs) EpochInputsV3(int) (SppInputsV3, error) {
+	return SppInputsV3{}, unavailable()
+}
 func (*RinexSPPSolutions) Close() error {
 	return nil
 }

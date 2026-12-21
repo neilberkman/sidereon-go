@@ -5,6 +5,9 @@ package native
 func SolveSPPBatchV3(*SP3, []SppInputsV3, bool, bool, NativeSPPSolvePolicy) (*SPPBatch, error) {
 	return nil, unavailable()
 }
+func SolveSPPBatchV3Serial(*SP3, []SppInputsV3) (*SPPBatch, error) {
+	return nil, unavailable()
+}
 func SolveSPPV3AtExactEpoch(EphemerisSourceRef, SppInputsV3, *ExactEpoch) (*SppSolutionHandle, error) {
 	return nil, unavailable()
 }

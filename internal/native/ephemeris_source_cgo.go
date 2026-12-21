@@ -628,6 +628,13 @@ func SPPInputsV3Init() (SppInputsV3, error) {
 	if err != nil {
 		return SppInputsV3{}, err
 	}
+	return sppInputsV3FromC(raw)
+}
+
+// sppInputsV3FromC copies V3 inputs into Go values. The QZSS clock and
+// troposphere model are returned in Base.Models; SBASIono is nil because a
+// grid handle cannot be adopted from a borrowed pointer.
+func sppInputsV3FromC(raw C.SidereonSppInputsV3) (SppInputsV3, error) {
 	base, err := sppInputsV2FromC(raw.base)
 	if err != nil {
 		return SppInputsV3{}, err
