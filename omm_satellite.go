@@ -77,7 +77,11 @@ func (s *SGP4Satellite) PropagateMinutesSinceEpoch(minutes float64) (TEMEState, 
 	if err != nil {
 		return TEMEState{}, publicError(err)
 	}
-	value.EpochJ2000S = (s.epoch.Whole-2451545.0)*86400.0 + s.epoch.Fraction*86400.0 + minutes*60.0
+	epochS, err := native.SplitJulianToJ2000(native.JulianDate{Whole: s.epoch.Whole, Fraction: s.epoch.Fraction})
+	if err != nil {
+		return TEMEState{}, publicError(err)
+	}
+	value.EpochJ2000S = epochS + minutes*60.0
 	return TEMEState{EpochJ2000S: value.EpochJ2000S, PositionKm: value.PositionKm, VelocityKmPerS: value.VelocityKmPerS}, nil
 }
 
@@ -91,6 +95,9 @@ func (s *SGP4Satellite) PropagateJulianDate(epoch JulianDate) (TEMEState, error)
 	if err != nil {
 		return TEMEState{}, publicError(err)
 	}
-	value.EpochJ2000S = (epoch.Whole-2451545.0)*86400.0 + epoch.Fraction*86400.0
+	value.EpochJ2000S, err = native.SplitJulianToJ2000(native.JulianDate{Whole: epoch.Whole, Fraction: epoch.Fraction})
+	if err != nil {
+		return TEMEState{}, publicError(err)
+	}
 	return TEMEState{EpochJ2000S: value.EpochJ2000S, PositionKm: value.PositionKm, VelocityKmPerS: value.VelocityKmPerS}, nil
 }
