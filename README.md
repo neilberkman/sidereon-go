@@ -893,8 +893,44 @@ with an explicit yaw rate.
 - **Positioning inputs**: `SolveDGNSSPositionV2` (DGNSS from `SPPInputsV2`
   with the robust loss and GLONASS channels), `SPPConfig.PseudorangeCode`
   (single-frequency or ionosphere-free code on every solve that takes an
-  `SPPConfig`), and the IONEX fields of `EmissionMediaOptions` (`IONEX`,
-  `IONEXPolicyEnabled`, `IONEXPolicy`).
+  `SPPConfig`), `EmissionMediaOptions` V2 fields (`TropoMappingModel`,
+  `TropoVMF1Ah`, `TropoVMF1Aw`, `IonosphereKind`, `KlobucharAlpha`,
+  `KlobucharBeta`, `GalileoNeQuickAI0`, `GalileoNeQuickAI1`,
+  `GalileoNeQuickAI2`, `IONEX`, `IONEXPolicyEnabled`, `IONEXPolicy`),
+  single-query IONEX receiver height (`(*IONEX).SlantDelayAtHeight`,
+  `SlantDelayWithPolicyAtHeight`, `SlantDelayWithSlantPolicyAtHeight`,
+  `SlantDelayAtInstantAtHeight`, `SlantDelayAtInstantWithPolicyAtHeight`),
+  altitude-scaled zenith wet delay and split-JD VMF1 mapping
+  (`TropoZenithModel`, `ZWDProfile`, `TropoZenithOptions`, `ZWDSlantOptions`,
+  `DefaultZWDProfile`, `DefaultTropoZenithOptions`, `DefaultZWDSlantOptions`,
+  `TropoZenithDelayWithOptions`, `ZWDZenithWetDelay`, `TropoZWDDelayXYZ`,
+  `TropoMappingFactorsWithOptions`, `TropoMappingFactorsCheckedWithOptions`),
+  V3 SPP/DGNSS/Doppler/static solves (`SolveSPPBatchSerialV3`,
+  `SolveSPPBatchParallelV3`, `SolveSPPV3AtExactEpoch`,
+  `SolveSPPWithDopplerVelocityV3`, `SolveBroadcastWithDopplerVelocityV3`,
+  `SolveDGNSSPositionV3`, `StaticPositionEpochV3`, `StaticPositionEpochV3Init`,
+  `SolveStaticPositionSP3V3`, `SolveStaticPositionBroadcastV3`), and V3
+  RINEX/RTCM signal-policy and satellite-filter assembly (`SignalPolicyEntry`,
+  `RINEXSPPOptionsV3`, `RINEXSPPOptionsV3Init`, `SPPInputsFromRINEXObsV3`,
+  `SolveSPPFromRINEXObsV3`, `SPPInputsFromRINEXObsWithSourceV3`,
+  `SolveSPPFromRINEXObsWithSourceV3`, `SPPInputsFromRTCMMSMV2`).
+- **Conjunctions, orbit fitting, fusion, SP3 continuity, and space-weather policies**:
+  per-side default covariances and RTN process noise (`TCAPCOptionsV2`,
+  `DefaultTCAPCOptionsV2`, `TCACollisionProbabilityV2`,
+  `FindTCAConjunctionsV2`, `ScreenTCAConjunctionsFromTLECatalogV2`,
+  `DefaultTCAPropagatedCovariancePCOptionsV2`,
+  `TCAPropagatedCovariancePCOptions.ProcessNoise`), V3 orbit-fit geometry
+  thresholds (`OrbitFitOptionsV2.GeometryThresholds`,
+  `OrbitFitOptionsV3Defaults`, `OrbitFitOptionsV3TrustRegion`), full INS/GNSS
+  `FusionFilterConfig` options (`FusionConingCorrection`, `FusionIMUModel`,
+  `FusionMechanizationConfig`, `FusionFixStatusWeighting`,
+  `FusionYangPredictionAdaptiveFactor`, `FusionStationaryDetectorConfig`,
+  `FusionStationaryUpdateConfig`, `FusionNonHolonomicConstraintConfig`,
+  `FusionUKFTransform`), `SP3MergeOptions.VerifyContinuity`, and
+  policy-attached space-weather tables (`(*SpaceWeatherTable).WithPolicy`,
+  `(*SpaceWeatherTable).Policy`, `NewSourcedDragForceWithPolicy`,
+  `EstimateDecayWithSpaceWeatherTableAndPolicy`,
+  `EstimateDecayWithSourcePolicyAndContext`).
 
 ## Ownership, concurrency, and I/O
 
