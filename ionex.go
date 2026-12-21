@@ -852,6 +852,10 @@ func NewIONEXSlantPolicy(coverage IONEXCoveragePolicy, missingNodes IONEXMissing
 	return IONEXSlantPolicy{Coverage: coverage, MissingNodes: missingNodes, Mapping: mapping}
 }
 
+func publicIONEXPolicy(value native.IonexSlantPolicy) IONEXSlantPolicy {
+	return IONEXSlantPolicy{Coverage: IONEXCoveragePolicy(value.Coverage), MissingNodes: IONEXMissingNodePolicy(value.MissingNodes), Mapping: IONEXMappingPolicy(value.Mapping)}
+}
+
 func nativeIONEXPolicy(value IONEXSlantPolicy) native.IonexSlantPolicy {
 	return native.IonexSlantPolicy{Coverage: uint32(value.Coverage), MissingNodes: uint32(value.MissingNodes), Mapping: uint32(value.Mapping)}
 }

@@ -27,6 +27,14 @@ type NativeEmissionMediaOptions struct {
 	IONEX                                       *Ionex
 	IONEXPolicyEnabled                          bool
 	IONEXPolicy                                 IonexSlantPolicy
+	// V2 selects the versioned batch, which reads the fields below.
+	V2                                   bool
+	TropoMappingModel                    uint32
+	TropoVMF1Ah, TropoVMF1Aw             float64
+	IonosphereKind                       uint32
+	KlobucharAlpha, KlobucharBeta        [4]float64
+	GalileoNeQuickAI0, GalileoNeQuickAI1 float64
+	GalileoNeQuickAI2                    float64
 }
 type NativeEmissionMediaRow struct {
 	Position                [3]float64
@@ -131,6 +139,33 @@ func EmissionMediaOptionsInit() (NativeEmissionMediaOptions, error) {
 	err := callStatus(func() uint32 { return C.sidereon_emission_media_options_init(&v) })
 	return NativeEmissionMediaOptions{CarrierHz: float64(v.carrier_hz), MinElevationEnabled: bool(v.min_elevation_enabled), MinElevationRad: float64(v.min_elevation_rad), TroposphereEnabled: bool(v.troposphere_enabled), PressureHPA: float64(v.met.pressure_hpa), TemperatureK: float64(v.met.temperature_k), RelativeHumidity: float64(v.met.relative_humidity)}, err
 }
+
+// EmissionMediaOptionsV2Init returns the defaults of the versioned options,
+// which add troposphere mapping and broadcast ionosphere models.
+func EmissionMediaOptionsV2Init() (NativeEmissionMediaOptions, error) {
+	var v C.SidereonEmissionMediaOptionsV2
+	err := callStatus(func() uint32 { return C.sidereon_emission_media_options_v2_init(&v) })
+	out := NativeEmissionMediaOptions{CarrierHz: float64(v.carrier_hz), MinElevationEnabled: bool(v.min_elevation_enabled), MinElevationRad: float64(v.min_elevation_rad), TroposphereEnabled: bool(v.troposphere_enabled), PressureHPA: float64(v.met.pressure_hpa), TemperatureK: float64(v.met.temperature_k), RelativeHumidity: float64(v.met.relative_humidity), IONEXPolicy: ionexPolicyFromC(v.ionex_policy), TropoMappingModel: uint32(v.tropo_mapping_model), TropoVMF1Ah: float64(v.tropo_vmf1_ah), TropoVMF1Aw: float64(v.tropo_vmf1_aw), IonosphereKind: uint32(v.ionosphere_kind), GalileoNeQuickAI0: float64(v.galileo_nequick_ai0), GalileoNeQuickAI1: float64(v.galileo_nequick_ai1), GalileoNeQuickAI2: float64(v.galileo_nequick_ai2)}
+	for i := 0; i < 4; i++ {
+		out.KlobucharAlpha[i] = float64(v.klobuchar_alpha[i])
+		out.KlobucharBeta[i] = float64(v.klobuchar_beta[i])
+	}
+	return out, err
+}
+
+func ionexPolicyFromC(v C.SidereonIonexSlantPolicy) IonexSlantPolicy {
+	return IonexSlantPolicy{Coverage: uint32(v.coverage), MissingNodes: uint32(v.missing_nodes), Mapping: uint32(v.mapping)}
+}
+
+func cEmissionV2(v NativeEmissionMediaOptions, ionex *C.SidereonIonex) C.SidereonEmissionMediaOptionsV2 {
+	out := C.SidereonEmissionMediaOptionsV2{abi_version: C.SIDEREON_EMISSION_MEDIA_OPTIONS_V2_ABI, carrier_hz: C.double(v.CarrierHz), min_elevation_enabled: C.bool(v.MinElevationEnabled), min_elevation_rad: C.double(v.MinElevationRad), troposphere_enabled: C.bool(v.TroposphereEnabled), met: C.SidereonMet{pressure_hpa: C.double(v.PressureHPA), temperature_k: C.double(v.TemperatureK), relative_humidity: C.double(v.RelativeHumidity)}, tropo_mapping_model: C.uint32_t(v.TropoMappingModel), tropo_vmf1_ah: C.double(v.TropoVMF1Ah), tropo_vmf1_aw: C.double(v.TropoVMF1Aw), ionosphere_kind: C.uint32_t(v.IonosphereKind), galileo_nequick_ai0: C.double(v.GalileoNeQuickAI0), galileo_nequick_ai1: C.double(v.GalileoNeQuickAI1), galileo_nequick_ai2: C.double(v.GalileoNeQuickAI2), ionex: ionex, ionex_policy: ionexPolicyToC(v.IONEXPolicy)}
+	for i := 0; i < 4; i++ {
+		out.klobuchar_alpha[i] = C.double(v.KlobucharAlpha[i])
+		out.klobuchar_beta[i] = C.double(v.KlobucharBeta[i])
+	}
+	return out
+}
+
 func MissingObservablePosition() ([3]float64, error) {
 	var v [3]C.double
 	err := callStatus(func() uint32 { return C.sidereon_observable_state_missing_position_ecef_m(&v[0], 3) })
@@ -157,7 +192,7 @@ func emissionBatchWith(primaryKey uintptr, withHandle func(func(unsafe.Pointer) 
 	targets := []lockTarget{{key: primaryKey, lock: withHandle}}
 	var ionexKey uintptr
 	if opt != nil {
-		if opt.IONEXPolicyEnabled && opt.IONEX == nil {
+		if !opt.V2 && opt.IONEXPolicyEnabled && opt.IONEX == nil {
 			return nil, invalidArgument("emission-media IONEX policy requires an IONEX product")
 		}
 		if opt.IONEX != nil {
@@ -177,7 +212,17 @@ func emissionBatchWith(primaryKey uintptr, withHandle func(func(unsafe.Pointer) 
 		}
 		var optMemory unsafe.Pointer
 		var opp *C.SidereonEmissionMediaOptions
-		if opt != nil {
+		var oppV2 *C.SidereonEmissionMediaOptionsV2
+		if opt != nil && opt.V2 {
+			var allocationErr error
+			optMemory, allocationErr = checkedNativeMalloc(1, unsafe.Sizeof(C.SidereonEmissionMediaOptionsV2{}))
+			if allocationErr != nil {
+				return allocationErr
+			}
+			defer C.free(optMemory)
+			oppV2 = (*C.SidereonEmissionMediaOptionsV2)(optMemory)
+			*oppV2 = cEmissionV2(*opt, ionexPtr)
+		} else if opt != nil {
 			var allocationErr error
 			optMemory, allocationErr = checkedNativeMalloc(1, unsafe.Sizeof(C.SidereonEmissionMediaOptions{}))
 			if allocationErr != nil {
@@ -299,7 +344,11 @@ func emissionBatchWith(primaryKey uintptr, withHandle func(func(unsafe.Pointer) 
 		}
 		var status C.enum_SidereonStatus
 		rowErrors, callErr := callObservableRows(func() uint32 {
-			if broadcast {
+			if broadcast && oppV2 != nil {
+				status = C.sidereon_broadcast_emission_media_batch_at_j2000_s_v2((*C.SidereonBroadcastEphemeris)(bp), (**C.char)(satMem), (*C.double)(epochMem), nativeCount, (*C.double)(receiverMemory), oppV2, (*C.double)(posMem), (*C.bool)(hasPosMem), (*C.double)(clockMem), (*C.bool)(hasClockMem), (*C.double)(ionoMem), (*C.bool)(hasIonoMem), (*C.double)(tropoMem), (*C.bool)(hasTropoMem), (*C.enum_SidereonEmissionMediaStatus)(statusMem), (*C.enum_SidereonStatus)(resultStatusMem))
+			} else if oppV2 != nil {
+				status = C.sidereon_sp3_emission_media_batch_at_j2000_s_v2((*C.SidereonSp3)(bp), (**C.char)(satMem), (*C.double)(epochMem), nativeCount, (*C.double)(receiverMemory), oppV2, (*C.double)(posMem), (*C.bool)(hasPosMem), (*C.double)(clockMem), (*C.bool)(hasClockMem), (*C.double)(ionoMem), (*C.bool)(hasIonoMem), (*C.double)(tropoMem), (*C.bool)(hasTropoMem), (*C.enum_SidereonEmissionMediaStatus)(statusMem), (*C.enum_SidereonStatus)(resultStatusMem))
+			} else if broadcast {
 				status = C.sidereon_broadcast_emission_media_batch_at_j2000_s((*C.SidereonBroadcastEphemeris)(bp), (**C.char)(satMem), (*C.double)(epochMem), nativeCount, (*C.double)(receiverMemory), opp, (*C.double)(posMem), (*C.bool)(hasPosMem), (*C.double)(clockMem), (*C.bool)(hasClockMem), (*C.double)(ionoMem), (*C.bool)(hasIonoMem), (*C.double)(tropoMem), (*C.bool)(hasTropoMem), (*C.enum_SidereonEmissionMediaStatus)(statusMem), (*C.enum_SidereonStatus)(resultStatusMem))
 			} else {
 				status = C.sidereon_sp3_emission_media_batch_at_j2000_s((*C.SidereonSp3)(bp), (**C.char)(satMem), (*C.double)(epochMem), nativeCount, (*C.double)(receiverMemory), opp, (*C.double)(posMem), (*C.bool)(hasPosMem), (*C.double)(clockMem), (*C.bool)(hasClockMem), (*C.double)(ionoMem), (*C.bool)(hasIonoMem), (*C.double)(tropoMem), (*C.bool)(hasTropoMem), (*C.enum_SidereonEmissionMediaStatus)(statusMem), (*C.enum_SidereonStatus)(resultStatusMem))

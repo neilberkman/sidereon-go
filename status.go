@@ -13,6 +13,12 @@ import (
 
 func invalidArgument(detail string) error { return fmt.Errorf("sidereon: %s", detail) }
 
+// refusedArgument reports an input that no engine call would apply, as the
+// typed StatusInvalidArgument error that C uses for refused arguments.
+func refusedArgument(detail string) error {
+	return &StatusError{Code: StatusInvalidArgument, Text: "invalid argument", Detail: detail}
+}
+
 // StatusCode is the numeric status returned by the C ABI.
 type StatusCode int
 
