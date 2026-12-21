@@ -944,6 +944,9 @@ type NativeEmissionMediaOptions struct {
 	MinElevationRad                             float64
 	TroposphereEnabled                          bool
 	PressureHPA, TemperatureK, RelativeHumidity float64
+	IONEX                                       *Ionex
+	IONEXPolicyEnabled                          bool
+	IONEXPolicy                                 IonexSlantPolicy
 }
 type NativeEmissionMediaRow struct {
 	Position                [3]float64

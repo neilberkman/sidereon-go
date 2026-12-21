@@ -24,6 +24,9 @@ type NativeEmissionMediaOptions struct {
 	MinElevationRad                             float64
 	TroposphereEnabled                          bool
 	PressureHPA, TemperatureK, RelativeHumidity float64
+	IONEX                                       *Ionex
+	IONEXPolicyEnabled                          bool
+	IONEXPolicy                                 IonexSlantPolicy
 }
 type NativeEmissionMediaRow struct {
 	Position                [3]float64
@@ -137,16 +140,41 @@ func MissingObservablePosition() ([3]float64, error) {
 	}
 	return out, err
 }
-func cEmission(v NativeEmissionMediaOptions) C.SidereonEmissionMediaOptions {
-	return C.SidereonEmissionMediaOptions{carrier_hz: C.double(v.CarrierHz), min_elevation_enabled: C.bool(v.MinElevationEnabled), min_elevation_rad: C.double(v.MinElevationRad), troposphere_enabled: C.bool(v.TroposphereEnabled), met: C.SidereonMet{pressure_hpa: C.double(v.PressureHPA), temperature_k: C.double(v.TemperatureK), relative_humidity: C.double(v.RelativeHumidity)}}
+func cEmission(v NativeEmissionMediaOptions, ionex *C.SidereonIonex) C.SidereonEmissionMediaOptions {
+	out := C.SidereonEmissionMediaOptions{carrier_hz: C.double(v.CarrierHz), min_elevation_enabled: C.bool(v.MinElevationEnabled), min_elevation_rad: C.double(v.MinElevationRad), troposphere_enabled: C.bool(v.TroposphereEnabled), met: C.SidereonMet{pressure_hpa: C.double(v.PressureHPA), temperature_k: C.double(v.TemperatureK), relative_humidity: C.double(v.RelativeHumidity)}}
+	out.ionex = ionex
+	if ionex != nil && v.IONEXPolicyEnabled {
+		out.ionex_policy_enabled = true
+		out.ionex_policy = ionexPolicyToC(v.IONEXPolicy)
+	}
+	return out
 }
 
-func emissionBatchWith(withHandle func(func(unsafe.Pointer) error) error, satellites []string, epochs []float64, receiver [3]float64, opt *NativeEmissionMediaOptions, broadcast bool) ([]NativeEmissionMediaRow, error) {
+func emissionBatchWith(primaryKey uintptr, withHandle func(func(unsafe.Pointer) error) error, satellites []string, epochs []float64, receiver [3]float64, opt *NativeEmissionMediaOptions, broadcast bool) ([]NativeEmissionMediaRow, error) {
 	if len(satellites) != len(epochs) {
 		return nil, errors.New("sidereon: satellites and epochs have different lengths")
 	}
+	targets := []lockTarget{{key: primaryKey, lock: withHandle}}
+	var ionexKey uintptr
+	if opt != nil {
+		if opt.IONEXPolicyEnabled && opt.IONEX == nil {
+			return nil, invalidArgument("emission-media IONEX policy requires an IONEX product")
+		}
+		if opt.IONEX != nil {
+			if opt.IONEX.handle == nil {
+				return nil, ErrClosed
+			}
+			ionexKey = uintptr(unsafe.Pointer(opt.IONEX.handle))
+			targets = append(targets, lockTarget{key: ionexKey, lock: opt.IONEX.handle.with})
+		}
+	}
 	var result []NativeEmissionMediaRow
-	err := withHandle(func(bp unsafe.Pointer) error {
+	err := withDeduplicatedLocks(targets, func(resolved map[uintptr]unsafe.Pointer) error {
+		bp := resolved[primaryKey]
+		var ionexPtr *C.SidereonIonex
+		if ionexKey != 0 {
+			ionexPtr = (*C.SidereonIonex)(resolved[ionexKey])
+		}
 		var optMemory unsafe.Pointer
 		var opp *C.SidereonEmissionMediaOptions
 		if opt != nil {
@@ -157,7 +185,7 @@ func emissionBatchWith(withHandle func(func(unsafe.Pointer) error) error, satell
 			}
 			defer C.free(optMemory)
 			opp = (*C.SidereonEmissionMediaOptions)(optMemory)
-			*opp = cEmission(*opt)
+			*opp = cEmission(*opt, ionexPtr)
 		}
 		var satMem, epochMem unsafe.Pointer
 		n := len(satellites)
@@ -320,6 +348,9 @@ func emissionBatchWith(withHandle func(func(unsafe.Pointer) error) error, satell
 	})
 	runtime.KeepAlive(satellites)
 	runtime.KeepAlive(epochs)
+	if opt != nil {
+		runtime.KeepAlive(opt.IONEX)
+	}
 	return result, err
 }
 
@@ -342,14 +373,14 @@ func emissionBatch(b *BroadcastEphemeris, satellites []string, epochs []float64,
 	if b == nil || b.resource == nil {
 		return nil, ErrClosed
 	}
-	return emissionBatchWith(b.resource.with, satellites, epochs, receiver, opt, true)
+	return emissionBatchWith(uintptr(unsafe.Pointer(b.resource)), b.resource.with, satellites, epochs, receiver, opt, true)
 }
 
 func (s *SP3) EmissionBatch(satellites []string, epochs []float64, receiver [3]float64, opt *NativeEmissionMediaOptions) ([]NativeEmissionMediaRow, error) {
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed
 	}
-	return emissionBatchWith(s.handle.with, satellites, epochs, receiver, opt, false)
+	return emissionBatchWith(uintptr(unsafe.Pointer(s.handle)), s.handle.with, satellites, epochs, receiver, opt, false)
 }
 func (b *BroadcastEphemeris) EmissionBatch(satellites []string, epochs []float64, receiver [3]float64, opt *NativeEmissionMediaOptions) ([]NativeEmissionMediaRow, error) {
 	return emissionBatch(b, satellites, epochs, receiver, opt)

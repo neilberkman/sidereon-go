@@ -1,0 +1,102 @@
+{
+  "math_library": "linux-aarch64:glibc-libm@sha256:9f289abe6574516159267b261ee619a1952320c3b6a8fd152c3edc874c4c929a",
+  "satellites": [
+    "G08",
+    "G10",
+    "G16"
+  ],
+  "epochs": [
+    "41c342a9dd000000",
+    "41c342a9dcc00000",
+    "41c342a9dda00000"
+  ],
+  "receiver": [
+    "41511b0a63f4ac65",
+    "4120cd6408336e05",
+    "41511e6467620541"
+  ],
+  "cases": [
+    {
+      "name": "ionex_strict",
+      "rows": [
+        {
+          "position": [
+            "415c41c4e90649f4",
+            "c173ebfc260c181d",
+            "416b9143bf1feea2"
+          ],
+          "clock": "bf04431847372da7",
+          "ionosphere": null,
+          "troposphere": null,
+          "status": "Error",
+          "error": "Media(IonexOutOfCoverage(EpochAfterLastMap))"
+        },
+        {
+          "position": [
+            "4176d4a269f0e94f",
+            "4166546661fa1e26",
+            "41384f3c52fd152f"
+          ],
+          "clock": "bf38f0d93ce1fdef",
+          "ionosphere": null,
+          "troposphere": null,
+          "status": "Error",
+          "error": "Media(IonexOutOfCoverage(EpochAfterLastMap))"
+        },
+        {
+          "position": [
+            "4171c80a4b026889",
+            "c14dc84248b11bc3",
+            "41719f58d6f1f8a9"
+          ],
+          "clock": "bf26db87b4d42d68",
+          "ionosphere": null,
+          "troposphere": null,
+          "status": "Error",
+          "error": "Media(IonexOutOfCoverage(EpochAfterLastMap))"
+        }
+      ]
+    },
+    {
+      "name": "ionex_hold_renormalize_single_layer",
+      "rows": [
+        {
+          "position": [
+            "415c41c4e90649f4",
+            "c173ebfc260c181d",
+            "416b9143bf1feea2"
+          ],
+          "clock": "bf04431847372da7",
+          "ionosphere": "402887dbf025ddd6",
+          "troposphere": "401e47d3a0af89f8",
+          "status": "Valid",
+          "error": null
+        },
+        {
+          "position": [
+            "4176d4a269f0e94f",
+            "4166546661fa1e26",
+            "41384f3c52fd152f"
+          ],
+          "clock": "bf38f0d93ce1fdef",
+          "ionosphere": "402215031b21f679",
+          "troposphere": "4010baffd09861b3",
+          "status": "Valid",
+          "error": null
+        },
+        {
+          "position": [
+            "4171c80a4b026889",
+            "c14dc84248b11bc3",
+            "41719f58d6f1f8a9"
+          ],
+          "clock": "bf26db87b4d42d68",
+          "ionosphere": "401779a9a00829f8",
+          "troposphere": "40038f2d6b3aa951",
+          "status": "Valid",
+          "error": null
+        }
+      ]
+    }
+  ]
+}

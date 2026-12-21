@@ -2,6 +2,7 @@ package sidereon
 
 import (
 	"encoding/json"
+	"runtime"
 
 	"sidereon.dev/go/v4/internal/native"
 )
@@ -45,6 +46,29 @@ type EmissionMediaOptions struct {
 	TroposphereEnabled bool
 	// PressureHPA is atmospheric pressure in hectopascals; TemperatureK is temperature in kelvin; RelativeHumidity is the humidity fraction.
 	PressureHPA, TemperatureK, RelativeHumidity float64
+	// IONEX, when non-nil, applies its slant ionospheric delay; nil applies none.
+	IONEX *IONEX
+	// IONEXPolicyEnabled applies IONEXPolicy to the IONEX evaluation; without IONEX it is refused.
+	IONEXPolicyEnabled bool
+	// IONEXPolicy is the coverage, missing-node, and mapping policy used when IONEXPolicyEnabled is true.
+	IONEXPolicy IONEXSlantPolicy
+}
+
+func nativeEmissionMediaOptions(options *EmissionMediaOptions) (*native.NativeEmissionMediaOptions, error) {
+	if options == nil {
+		return nil, nil
+	}
+	out := &native.NativeEmissionMediaOptions{CarrierHz: options.CarrierHz, MinElevationEnabled: options.MinElevationEnabled, MinElevationRad: options.MinElevationRad, TroposphereEnabled: options.TroposphereEnabled, PressureHPA: options.PressureHPA, TemperatureK: options.TemperatureK, RelativeHumidity: options.RelativeHumidity, IONEXPolicyEnabled: options.IONEXPolicyEnabled}
+	if options.IONEX != nil {
+		if options.IONEX.handle == nil {
+			return nil, ErrClosed
+		}
+		out.IONEX = options.IONEX.handle
+	}
+	if options.IONEXPolicyEnabled {
+		out.IONEXPolicy = nativeIONEXPolicy(options.IONEXPolicy)
+	}
+	return out, nil
 }
 
 // NewEmissionMediaOptions returns the native default media options.
@@ -107,11 +131,14 @@ func (b *BroadcastEphemeris) EmissionMediaBatch(satellites []string, epochs []fl
 	if b == nil || b.handle == nil {
 		return nil, ErrClosed
 	}
-	var o *native.NativeEmissionMediaOptions
-	if options != nil {
-		o = &native.NativeEmissionMediaOptions{CarrierHz: options.CarrierHz, MinElevationEnabled: options.MinElevationEnabled, MinElevationRad: options.MinElevationRad, TroposphereEnabled: options.TroposphereEnabled, PressureHPA: options.PressureHPA, TemperatureK: options.TemperatureK, RelativeHumidity: options.RelativeHumidity}
+	o, err := nativeEmissionMediaOptions(options)
+	if err != nil {
+		return nil, err
 	}
 	v, e := b.handle.EmissionBatch(satellites, epochs, [3]float64{receiver.X, receiver.Y, receiver.Z}, o)
+	if options != nil {
+		runtime.KeepAlive(options.IONEX)
+	}
 	if e != nil {
 		return nil, publicError(e)
 	}
@@ -140,11 +167,14 @@ func (s *SP3) EmissionMediaBatch(satellites []string, epochs []float64, receiver
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed
 	}
-	var o *native.NativeEmissionMediaOptions
-	if options != nil {
-		o = &native.NativeEmissionMediaOptions{CarrierHz: options.CarrierHz, MinElevationEnabled: options.MinElevationEnabled, MinElevationRad: options.MinElevationRad, TroposphereEnabled: options.TroposphereEnabled, PressureHPA: options.PressureHPA, TemperatureK: options.TemperatureK, RelativeHumidity: options.RelativeHumidity}
+	o, err := nativeEmissionMediaOptions(options)
+	if err != nil {
+		return nil, err
 	}
 	v, err := s.handle.EmissionBatch(satellites, epochs, [3]float64{receiver.X, receiver.Y, receiver.Z}, o)
+	if options != nil {
+		runtime.KeepAlive(options.IONEX)
+	}
 	if err != nil {
 		return nil, publicError(err)
 	}
