@@ -297,6 +297,21 @@ func TestEmissionMediaV2OptionsBitExact(t *testing.T) {
 	_, err = sp3.EmissionMediaBatch(satsSP3, epochsSP3, rx, &badIONEXConflict)
 	requireStatusCode(t, "ObservableIonosphereIONEX with IONEXPolicyEnabled", err, StatusInvalidArgument)
 
+	badVMF1PolicyNoIONEX := baseOpts()
+	badVMF1PolicyNoIONEX.IONEX = nil
+	badVMF1PolicyNoIONEX.IONEXPolicyEnabled = true
+	badVMF1PolicyNoIONEX.IONEXPolicy = ionexOpts.IONEXPolicy
+	_, err = sp3.EmissionMediaBatch(satsSP3, epochsSP3, rx, &badVMF1PolicyNoIONEX)
+	st := requireStatusCode(t, "SP3 VMF1 with IONEXPolicyEnabled and nil IONEX", err, StatusInvalidArgument)
+	if !strings.Contains(st.Detail, "IONEXPolicyEnabled") {
+		t.Fatalf("SP3 VMF1 policy-without-IONEX detail = %q, want IONEXPolicyEnabled", st.Detail)
+	}
+	_, err = nav.EmissionMediaBatch(satsNav, epochsNav, rx, &badVMF1PolicyNoIONEX)
+	st = requireStatusCode(t, "Broadcast VMF1 with IONEXPolicyEnabled and nil IONEX", err, StatusInvalidArgument)
+	if !strings.Contains(st.Detail, "IONEXPolicyEnabled") {
+		t.Fatalf("Broadcast VMF1 policy-without-IONEX detail = %q, want IONEXPolicyEnabled", st.Detail)
+	}
+
 	badUnknownKind := baseOpts()
 	badUnknownKind.IonosphereKind = ObservableIonosphereKind(99)
 	_, err = sp3.EmissionMediaBatch(satsSP3, epochsSP3, rx, &badUnknownKind)
