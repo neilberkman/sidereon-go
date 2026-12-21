@@ -49,7 +49,8 @@ type GalileoIonosphereModel uint32
 const (
 	// GalileoGPSKlobuchar applies the GPS broadcast model.
 	GalileoGPSKlobuchar GalileoIonosphereModel = iota
-	// GalileoNeQuickG uses the slant ray and the epoch's GAL coefficients.
+	// GalileoNeQuickG uses Galileo NeQuick-G (European Commission OS SIS ICD
+	// Issue 1.2) along the slant ray with the epoch's GAL coefficients.
 	GalileoNeQuickG
 )
 

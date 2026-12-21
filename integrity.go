@@ -150,7 +150,26 @@ func ARAIMAllocationLPV200() (ARAIMAllocation, error) {
 	return ARAIMAllocation{v.PHMITotal, v.PHMIVert, v.PHMIHor, v.PFAVert, v.PFAHor, v.PThresholdUnmonitored, v.PEMT, maxFaultOrder}, nil
 }
 
-// RunARAIM computes integrity using MAAST 0.4 up to allocation.MaxFaultOrder.
+// RunARAIM computes ARAIM protection levels using the default two-pass WG-C
+// Reference ADD v3.1 MHSS algorithm up to allocation.MaxFaultOrder.
+//
+// Input limits:
+//   - Effective integrity and accuracy one-sigma range errors must lie in
+//     [1e-30, 1e30] m (SigmaURAM <= 1e30 m), with the largest-to-smallest
+//     integrity sigma ratio and largest-to-smallest accuracy sigma ratio
+//     across the geometry each at most 1e15, nominal biases NominalBiasM in
+//     [0, 1e30] m, and fault priors (SatelliteFaultProbability,
+//     ConstellationFaultProbability) equal to 0 or in [1e-100, 1). Violations
+//     return StatusInvalidArgument with EngineErrorFamilyAraim
+//     (kind "invalid_ism").
+//   - Allocation probabilities (PHMITotal, PHMIVertical, PHMIHorizontal,
+//     PFAVertical, PFAHorizontal, PThresholdUnmonitored, PEMT) must be 0 where
+//     allowed (disabled axis, zero unmonitored threshold, or zero PFA on an
+//     active axis when no fault modes are monitored; PEMT == 0 defaults to
+//     1e-5) or in [1e-100, 1). PHMITotal must be strictly positive, and
+//     PHMIVertical and PHMIHorizontal cannot both be zero. Violations return
+//     StatusInvalidArgument with EngineErrorFamilyAraim
+//     (kind "invalid_allocation").
 func RunARAIM(geometry ARAIMGeometry, ism ARAIMISM, allocation ARAIMAllocation) (*ARAIMResult, error) {
 	if allocation.MaxFaultOrder < 0 {
 		return nil, errors.New("sidereon: ARAIM max fault order must not be negative")
@@ -315,7 +334,15 @@ func ReliabilityFromDesign(rows []ReliabilityRow, options ReliabilityOptions) (*
 	return &ReliabilityReport{handle: h}, nil
 }
 
-// ReliabilityFromARAIM returns a reliability report from the supplied ARAIM result.
+// ReliabilityFromARAIM computes Baarda/Teunissen reliability diagnostics for
+// ARAIM geometry and an integrity support message.
+//
+// Input limits: each geometry row must have finite positive ElevationRad, and
+// the resolved effective integrity and accuracy one-sigma range errors
+// (overridden via EffectiveIntegrityM and EffectiveAccuracyM, or derived from
+// SigmaURAM, SigmaUREM, and elevation) must lie in [1e-30, 1e30] m with
+// accuracy sigma at most integrity sigma. Inputs outside these limits return
+// StatusInvalidArgument with EngineErrorFamilyAraim (kind "invalid_ism").
 func ReliabilityFromARAIM(geometry ARAIMGeometry, ism ARAIMISM, options ReliabilityOptions) (*ReliabilityReport, error) {
 	h, e := native.ReliabilityARAIM(nativeARAIMGeometry(geometry), nativeARAIMISM(ism), native.NativeReliabilityOptions{Alpha: options.Alpha, Beta: options.Beta, HasLambda0: options.HasLambda0Override, Lambda0: options.Lambda0Override, MinRedundancy: options.MinRedundancy})
 	if e != nil {
@@ -513,15 +540,21 @@ func ARAIMSatelliteModelADDV30(system uint32, elevationRad, sigmaURAM, sigmaUREM
 type ARAIMAlgorithm uint32
 
 const (
-	// ARAIMAlgorithmConservative selects the MAAST 0.4 baseline MHSS algorithm up to the supplied maximum fault order.
+	// ARAIMAlgorithmConservative selects the two-pass WG-C Reference ADD v3.1
+	// MHSS algorithm up to the supplied maximum fault order (default).
 	ARAIMAlgorithmConservative ARAIMAlgorithm = iota
-	// ARAIMAlgorithmAddFirstPass selects the ADD v3.0 first-pass equations.
+	// ARAIMAlgorithmAddFirstPass selects the single-pass WG-C Reference ADD
+	// v3.1 / v3.0 equations with Brent bracketed search.
 	ARAIMAlgorithmAddFirstPass
-	// ARAIMAlgorithmMAASTAutomatic derives fault order from event probabilities and the unmonitored-risk threshold.
+	// ARAIMAlgorithmMAASTAutomatic selects the two-pass WG-C Reference ADD v3.1
+	// MHSS algorithm with automatic maximum fault order derived from event
+	// probabilities and the unmonitored-risk threshold (Milestone 3 Report
+	// Annex A).
 	ARAIMAlgorithmMAASTAutomatic
 )
 
-// DefaultARAIMAlgorithm returns the MAAST 0.4 baseline algorithm.
+// DefaultARAIMAlgorithm returns the default two-pass WG-C Reference ADD v3.1
+// MHSS algorithm (ARAIMAlgorithmConservative).
 func DefaultARAIMAlgorithm() ARAIMAlgorithm {
 	return ARAIMAlgorithm(native.DefaultARAIMAlgorithm())
 }
@@ -546,7 +579,13 @@ type ARAIMDetailedResult struct {
 	handle *native.ARAIMDetailedResult
 }
 
-// ARAIMWithAlgorithm runs MHSS with the selected algorithm.
+// ARAIMWithAlgorithm runs MHSS with the selected algorithm. Input limits match
+// RunARAIM: effective range sigmas in [1e-30, 1e30] m (SigmaURAM <= 1e30 m),
+// integrity and accuracy sigma ratios at most 1e15, NominalBiasM in
+// [0, 1e30] m, fault priors 0 or in [1e-100, 1) (kind "invalid_ism"), and
+// allocation probabilities 0 where allowed (PHMITotal > 0, not both
+// PHMIVertical and PHMIHorizontal zero, PEMT == 0 defaults to 1e-5) or in
+// [1e-100, 1) (kind "invalid_allocation").
 func ARAIMWithAlgorithm(geometry ARAIMGeometry, ism ARAIMISM, allocation ARAIMAllocation, algorithm ARAIMAlgorithm) (*ARAIMResult, error) {
 	if allocation.MaxFaultOrder < 0 {
 		return nil, errors.New("sidereon: ARAIM max fault order must not be negative")
@@ -558,7 +597,8 @@ func ARAIMWithAlgorithm(geometry ARAIMGeometry, ism ARAIMISM, allocation ARAIMAl
 	return &ARAIMResult{handle: value}, nil
 }
 
-// ARAIMDetailed runs MHSS and records the disposition of every enumerated fault mode.
+// ARAIMDetailed runs MHSS with the selected algorithm and records the
+// disposition of every enumerated fault mode. Input limits match RunARAIM.
 func ARAIMDetailed(geometry ARAIMGeometry, ism ARAIMISM, allocation ARAIMAllocation, algorithm ARAIMAlgorithm) (*ARAIMDetailedResult, error) {
 	if allocation.MaxFaultOrder < 0 {
 		return nil, errors.New("sidereon: ARAIM max fault order must not be negative")

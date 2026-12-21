@@ -78,7 +78,8 @@ type TropoMappingModel uint32
 const (
 	// TropoMappingModelNiell selects Niell (1996) mapping functions (NMF).
 	TropoMappingModelNiell TropoMappingModel = TropoMappingModel(native.TropoMappingModelNiellValue)
-	// TropoMappingModelVMF1 selects Vienna Mapping Function 1 (VMF1, site-wise form).
+	// TropoMappingModelVMF1 selects Vienna Mapping Function 1 (VMF1, site-wise
+	// form; Böhm, Werl, and Schuh 2006; IERS Conventions (2010)).
 	TropoMappingModelVMF1 TropoMappingModel = TropoMappingModel(native.TropoMappingModelVMF1Value)
 )
 

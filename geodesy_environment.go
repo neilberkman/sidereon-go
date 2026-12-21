@@ -1191,29 +1191,42 @@ func TerrainGeoidModelLabel(model TerrainGeoidModel) (string, error) {
 	return string(value), publicError(err)
 }
 
-// AtmosphereInput contains the complete NRLMSISE-00 input, including explicit
-// presence for local solar time and Ap history.
-// AtmosphereInput contains day-of-year, UTC seconds, local solar time, solar flux, and geomagnetic index.
+// AtmosphereInput contains the complete NRLMSISE-00 input (Picone et al.,
+// 2002; Hedin, 1987), including explicit presence flags for local solar time
+// and 3-hour Ap magnetic history.
+//
+// Domain limits: DayOfYear in 1..=366, AltitudeKm in [0, 1000] km,
+// LatitudeDeg in [-90, 90] degrees, and F107, F107A, Ap, and every element of
+// ApArray (when HasApArray is true) finite and nonnegative.
 type AtmosphereInput struct {
 	// Year is the calendar year.
-	Year      int
+	Year int
+	// DayOfYear is the day of year in 1..=366 (values outside return out_of_domain with field "doy").
 	DayOfYear int
-	Second    float64
-	// AltitudeKm contains kilometres.
+	// Second is the UTC seconds into the day.
+	Second float64
+	// AltitudeKm is the geodetic altitude in kilometres, valid in [0, 1000].
 	AltitudeKm float64
-	// LatitudeDeg contains degrees.
+	// LatitudeDeg is the geodetic latitude in degrees, valid in [-90, 90]
+	// (values outside return out_of_domain with field "g_lat").
 	LatitudeDeg float64
-	// LongitudeDeg contains degrees.
+	// LongitudeDeg is the geodetic longitude in degrees.
 	LongitudeDeg float64
-	// HasLST reports whether LST is supplied.
+	// HasLST reports whether LST is supplied verbatim instead of derived from Second and LongitudeDeg.
 	HasLST bool
-	LST    float64
-	F107   float64
-	F107A  float64
-	Ap     float64
-	// HasApArray reports whether ApArray is supplied.
+	// LST is the local apparent solar time in hours when HasLST is true.
+	LST float64
+	// F107 is the daily F10.7 solar flux (finite and nonnegative).
+	F107 float64
+	// F107A is the 81-day average F10.7 solar flux (finite and nonnegative).
+	F107A float64
+	// Ap is the daily geomagnetic Ap index (finite and nonnegative), used when HasApArray is false.
+	Ap float64
+	// HasApArray reports whether ApArray carries a 7-element 3-hour Ap history
+	// (evaluating gtd7d in Ap-history mode with switch 9 set to -1).
 	HasApArray bool
-	// ApArray contains the seven daily geomagnetic Ap history values used by the atmosphere model.
+	// ApArray contains the seven 3-hour geomagnetic Ap history values (finite
+	// and nonnegative), used when HasApArray is true.
 	ApArray [7]float64
 }
 
@@ -1227,13 +1240,29 @@ func atmosphereInputToNative(value AtmosphereInput) native.AtmosphereInput {
 	return native.AtmosphereInput{Year: value.Year, DayOfYear: value.DayOfYear, Second: value.Second, AltitudeKm: value.AltitudeKm, LatitudeDeg: value.LatitudeDeg, LongitudeDeg: value.LongitudeDeg, HasLST: value.HasLST, LST: value.LST, F107: value.F107, F107A: value.F107A, Ap: value.Ap, HasApArray: value.HasApArray, ApArray: value.ApArray}
 }
 
-// DefaultAtmosphereInput returns the native quiet-Sun defaults.
+// DefaultAtmosphereInput returns the quiet-Sun defaults for F107, F107A, and
+// Ap with epoch and location fields zeroed; set DayOfYear in 1..=366 before
+// calling NRLMSISE00.
 func DefaultAtmosphereInput() AtmosphereInput {
 	value := native.AtmosphereInputDefault()
 	return AtmosphereInput{Year: value.Year, DayOfYear: value.DayOfYear, Second: value.Second, AltitudeKm: value.AltitudeKm, LatitudeDeg: value.LatitudeDeg, LongitudeDeg: value.LongitudeDeg, HasLST: value.HasLST, LST: value.LST, F107: value.F107, F107A: value.F107A, Ap: value.Ap, HasApArray: value.HasApArray, ApArray: value.ApArray}
 }
 
-// NRLMSISE00 evaluates the native neutral-atmosphere model.
+// NRLMSISE00 evaluates the NRLMSISE-00 neutral-atmosphere model (Picone et al.,
+// 2002; Hedin, 1987) via the engine's gtd7d in metric units. When HasLST is
+// false, local solar time is derived from Second and LongitudeDeg; when
+// HasApArray is true, switch 9 is set to -1 so ApArray drives 3-hour
+// Ap-history forcing instead of daily scalar Ap.
+//
+// Domain limits: DayOfYear in 1..=366, AltitudeKm in [0, 1000] km,
+// LatitudeDeg in [-90, 90] degrees, and F107, F107A, Ap, and ApArray entries
+// (when HasApArray is true) finite and nonnegative. Violations, non-finite
+// inputs, or evaluations producing a negative density or non-positive
+// temperature return StatusInvalidArgument with EngineErrorFamilyAtmosphere
+// (kind "out_of_domain" or "non_finite_input"). The "missing_ap_array" error
+// kind also belongs to EngineErrorFamilyAtmosphere in the engine schema, but
+// cannot be triggered through NRLMSISE00 because HasApArray always pairs
+// Ap-history mode selection with ApArray.
 func NRLMSISE00(input AtmosphereInput) (AtmosphereOutput, error) {
 	value, err := native.AtmosphereNRLMSISE00(atmosphereInputToNative(input))
 	return AtmosphereOutput{DensityKgM3: value.DensityKgM3, TemperatureK: value.TemperatureK}, publicError(err)
