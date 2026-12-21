@@ -324,6 +324,7 @@ func fdeInputs(value SPPConfig) (C.SidereonSppInputs, unsafe.Pointer, []*C.char,
 	inputs.pressure_hpa = C.double(value.PressureHPA)
 	inputs.temperature_k = C.double(value.TemperatureK)
 	inputs.relative_humidity = C.double(value.RelativeHumidity)
+	inputs.pseudorange_code = C.uint32_t(value.PseudorangeCode)
 	return inputs, memory, ids, nil
 }
 func solveFDE(source unsafe.Pointer, sp3 bool, config SPPConfig, options NativeFDEOptions) (*FDESolution, error) {

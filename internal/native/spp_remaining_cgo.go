@@ -260,7 +260,7 @@ func fillSppBase(dst *C.SidereonSppInputs, value SPPConfig, alloc *cRtkAlloc) er
 		}
 		observations = &rows[0]
 	}
-	*dst = C.SidereonSppInputs{observations: observations, observation_count: count, t_rx_j2000_s: C.double(value.TRxJ2000S), t_rx_second_of_day_s: C.double(value.TRxSecondOfDayS), day_of_year: C.double(value.DayOfYear), ionosphere: C.bool(value.Ionosphere), troposphere: C.bool(value.Troposphere), with_geodetic: C.bool(value.WithGeodetic)}
+	*dst = C.SidereonSppInputs{observations: observations, observation_count: count, t_rx_j2000_s: C.double(value.TRxJ2000S), t_rx_second_of_day_s: C.double(value.TRxSecondOfDayS), day_of_year: C.double(value.DayOfYear), ionosphere: C.bool(value.Ionosphere), troposphere: C.bool(value.Troposphere), with_geodetic: C.bool(value.WithGeodetic), pseudorange_code: C.uint32_t(value.PseudorangeCode)}
 	for i := 0; i < 4; i++ {
 		dst.initial_guess[i] = C.double(value.InitialGuess[i])
 		dst.klobuchar_alpha[i] = C.double(value.KlobucharAlpha[i])
@@ -519,7 +519,7 @@ func sppBaseFromC(value C.SidereonSppInputs) (SPPConfig, error) {
 	if _, err := checkedNativeAllocationSize(count, unsafe.Sizeof(C.SidereonObservation{})); err != nil {
 		return SPPConfig{}, err
 	}
-	out := SPPConfig{TRxJ2000S: float64(value.t_rx_j2000_s), TRxSecondOfDayS: float64(value.t_rx_second_of_day_s), DayOfYear: float64(value.day_of_year), Ionosphere: bool(value.ionosphere), Troposphere: bool(value.troposphere), WithGeodetic: bool(value.with_geodetic)}
+	out := SPPConfig{TRxJ2000S: float64(value.t_rx_j2000_s), TRxSecondOfDayS: float64(value.t_rx_second_of_day_s), DayOfYear: float64(value.day_of_year), Ionosphere: bool(value.ionosphere), Troposphere: bool(value.troposphere), WithGeodetic: bool(value.with_geodetic), PseudorangeCode: uint32(value.pseudorange_code)}
 	for i := 0; i < 4; i++ {
 		out.InitialGuess[i] = float64(value.initial_guess[i])
 		out.KlobucharAlpha[i] = float64(value.klobuchar_alpha[i])

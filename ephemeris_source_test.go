@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -358,6 +359,43 @@ func TestSBASIonoGridSPPV3FDEV2AndRAIMForSolution(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertPosBits("SolveFDEWithSource(IonosphereFree)", ifPolyFDESol.PositionM, wantPRIF)
+
+	// Base.Base.PseudorangeCode applies when PseudorangeCode is single-frequency;
+	// two different non-zero codes are refused.
+	v3InnerIF := v3SF
+	v3InnerIF.Base.Base.PseudorangeCode = PseudorangeCodeIonosphereFree
+	innerIFH, err := SolveSPPV3(EphemerisSourceFromBroadcast(nav), v3InnerIF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = innerIFH.Close() })
+	innerIFSol, err := innerIFH.Solution()
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertPosBits("SolveSPPV3(Base.Base IonosphereFree)", innerIFSol.PositionM, wantPRIF)
+	v3BothIF := v3InnerIF
+	v3BothIF.PseudorangeCode = PseudorangeCodeIonosphereFree
+	bothIFH, err := SolveSPPV3(EphemerisSourceFromBroadcast(nav), v3BothIF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = bothIFH.Close() })
+	bothIFSol, err := bothIFH.Solution()
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertPosBits("SolveSPPV3(both IonosphereFree)", bothIFSol.PositionM, wantPRIF)
+	v3Conflict := v3InnerIF
+	v3Conflict.PseudorangeCode = PseudorangeCode(99)
+	if _, err := SolveSPPV3(EphemerisSourceFromBroadcast(nav), v3Conflict); err == nil {
+		t.Fatal("expected a refusal of conflicting pseudorange codes")
+	} else {
+		var statusErr *StatusError
+		if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument || !strings.Contains(statusErr.Detail, "conflicting pseudorange codes") {
+			t.Fatalf("conflicting PseudorangeCode err = %v, want StatusInvalidArgument", err)
+		}
+	}
 
 	v3BadCode := v3SF
 	v3BadCode.PseudorangeCode = PseudorangeCode(99)

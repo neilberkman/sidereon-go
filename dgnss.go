@@ -148,7 +148,8 @@ func (a *DGNSSApplied) Dropped(index int) (string, error) {
 // the common path delays, and the corrected rover is solved with the
 // ionosphere and troposphere off. config.Ionosphere, Troposphere,
 // KlobucharAlpha, KlobucharBeta, PressureHPA, TemperatureK, and
-// RelativeHumidity are therefore not used. The DGNSS solve takes no solve
+// RelativeHumidity are therefore not used. config.PseudorangeCode applies to
+// the base corrections and to the rover solve. The DGNSS solve takes no solve
 // policy: a config.Validation with HasMaxGDOP set, or with any other limit
 // that differs from SPPInputsV2Init's Policy.Validation, returns
 // StatusInvalidArgument, as do non-zero config.Models, because the solve always
@@ -165,8 +166,8 @@ func SolveDGNSSPosition(sp3 *SP3, basePosition [3]float64, base, rover []DGNSSOb
 }
 
 // SolveDGNSSPositionV2 is SolveDGNSSPosition with the V2 SPP inputs: the
-// robust loss (RobustEnabled, Robust) and the GLONASS channels reach the DGNSS
-// solve. The channels set the carrier by
+// robust loss (RobustEnabled, Robust), input.Base.PseudorangeCode, and the
+// GLONASS channels reach the DGNSS solve. The channels set the carrier by
 // which a GLONASS satellite's uncorrected-ionosphere variance is scaled.
 //
 // The DGNSS solve applies no atmospheric correction and takes no solve policy,

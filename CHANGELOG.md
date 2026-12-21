@@ -273,11 +273,20 @@ All notable changes to this module are documented here.
   preference values (`NavMessagePreferLegacy`, `NavMessagePreferModern`), and
   the error family `EngineErrorFamilyRINEXNav` with `RINEXNavError`.
 - Add `SolveDGNSSPositionV2`, a DGNSS solve from `SPPInputsV2` whose robust
-  loss and GLONASS channels reach the engine. The DGNSS solve applies no
-  atmospheric correction and takes no solve policy, so `Base.Ionosphere`,
-  `Base.Troposphere`, `BeidouKlobucharEnabled`, coarse search, a validation
-  limit that differs from `SPPInputsV2Init`'s, and non-zero `Models` return
-  `StatusInvalidArgument` with the name of the field.
+  loss, pseudorange code, and GLONASS channels reach the engine. The DGNSS
+  solve applies no atmospheric correction and takes no solve policy, so
+  `Base.Ionosphere`, `Base.Troposphere`, `BeidouKlobucharEnabled`, coarse
+  search, a validation limit that differs from `SPPInputsV2Init`'s, and
+  non-zero `Models` return `StatusInvalidArgument` with the name of the field.
+- Add `SPPConfig.PseudorangeCode`, which states whether the pseudoranges are
+  single-frequency code (the zero value, as before) or ionosphere-free code.
+  It reaches every solve that takes an `SPPConfig`, directly or as
+  `SPPInputsV2.Base`, including `SolveSPP`, `SolveSPPV2`, `SolveBroadcast`,
+  `SolveFDE`, `SolveDGNSSPosition`, and `SolveDGNSSPositionV2`, and
+  `(*RINEXSPPInputs).EpochInputs` returns the code of the assembled epoch. In
+  `SPPInputsV3`, `Base.Base.PseudorangeCode` applies when `PseudorangeCode` is
+  single-frequency, and two different non-zero codes return
+  `StatusInvalidArgument`.
 - Add `EmissionMediaOptions.IONEX`, `IONEXPolicyEnabled`, and `IONEXPolicy`,
   which apply an IONEX slant delay, with or without a slant policy, to
   `(*SP3).EmissionMediaBatch` and `(*BroadcastEphemeris).EmissionMediaBatch`.

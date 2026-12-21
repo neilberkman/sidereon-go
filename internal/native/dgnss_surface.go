@@ -167,6 +167,7 @@ func makeDgnssBaseInputs(config SPPConfig, alloc *cRtkAlloc) (*C.SidereonSppInpu
 	inputs.base.pressure_hpa = C.double(config.PressureHPA)
 	inputs.base.temperature_k = C.double(config.TemperatureK)
 	inputs.base.relative_humidity = C.double(config.RelativeHumidity)
+	inputs.base.pseudorange_code = C.uint32_t(config.PseudorangeCode)
 	if config.Validation != nil {
 		v := config.Validation
 		policy := NativeSPPSolvePolicy{UseValidationOptions: true, Validation: NativeSPPValidationOptions{MaxGDOPEnabled: v.HasMaxGDOP, MaxGDOP: v.MaxGDOP, MaxPDOPEnabled: v.HasMaxPDOP, MaxPDOP: v.MaxPDOP, MinPlausibleRadiusM: v.MinPlausibleRadiusM, MaxPlausibleRadiusM: v.MaxPlausibleRadiusM, MaxConvergedResidualRMSM: v.MaxConvergedResidualRMSM}}
@@ -449,8 +450,8 @@ func SolveDgnssPosition(sp3 *SP3, basePosition [3]float64, base, rover []DgnssCo
 	return solveDgnssPosition(sp3, basePosition, base, rover, inputs, alloc)
 }
 
-// SolveDgnssPositionV2 solves with the V2 SPP inputs. The robust loss and the
-// GLONASS channels reach the solve. The ionosphere,
+// SolveDgnssPositionV2 solves with the V2 SPP inputs. The robust loss, the
+// pseudorange code, and the GLONASS channels reach the solve. The ionosphere,
 // troposphere, and BeiDou Klobuchar switches, SPP model options, and a solve
 // policy other than C's default are refused, because the DGNSS solve applies
 // none of them.

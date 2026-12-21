@@ -95,11 +95,13 @@ func requireInvalidArgumentNaming(t *testing.T, label string, err error, detail 
 // atmospheric corrections off, so the 4.6.0-style config (corrections on, with
 // Klobuchar coefficients and meteorology) and the same config with the
 // switches off give the engine's bits; the generator asserts that the engine
-// agrees with itself on both. The robust loss reaches the solve.
+// agrees with itself on both. The robust loss and the ionosphere-free code
+// reach the solve.
 func TestDGNSSSolvesMatchTheEngine(t *testing.T) {
 	f := loadDGNSSFixture(t)
 	single := jsonAt(t, f.golden, "cases", 0)
 	robustCase := jsonAt(t, f.golden, "cases", 1)
+	free := jsonAt(t, f.golden, "cases", 2)
 	solve := func(config SPPConfig) (*DGNSSSolution, error) {
 		return SolveDGNSSPosition(f.sp3, f.basePosition, f.base, f.rover, config)
 	}
@@ -140,6 +142,20 @@ func TestDGNSSSolvesMatchTheEngine(t *testing.T) {
 		Robust: SPPRobustConfig{HuberK: 1.0, ScaleFloorM: 2.0, MaxOuter: 50, OuterToleranceM: 1e-3},
 	})
 	requireDGNSSBits(t, "v2 robust", s, err, robustCase)
+
+	ionosphereFree := f.config
+	ionosphereFree.PseudorangeCode = PseudorangeCodeIonosphereFree
+	s, err = solve(ionosphereFree)
+	requireDGNSSBits(t, "v1 ionosphere-free", s, err, free)
+	s, err = solveV2(SPPInputsV2{Base: withoutAtmosphere(ionosphereFree)})
+	requireDGNSSBits(t, "v2 ionosphere-free", s, err, free)
+
+	unknownCode := f.config
+	unknownCode.PseudorangeCode = PseudorangeCode(99)
+	_, err = solve(unknownCode)
+	requireInvalidArgumentNaming(t, "v1 unknown code", err, "pseudorange_code")
+	_, err = solveV2(SPPInputsV2{Base: withoutAtmosphere(unknownCode)})
+	requireInvalidArgumentNaming(t, "v2 unknown code", err, "pseudorange_code")
 
 	if _, err := SolveDGNSSPositionV2(nil, f.basePosition, f.base, f.rover, SPPInputsV2{Base: f.config}); err != ErrClosed {
 		t.Fatalf("nil SP3 error = %v", err)
@@ -240,6 +256,85 @@ func TestDGNSSRefusesInputsItDoesNotApply(t *testing.T) {
 	withModels.Models = SPPModelOptions{TroposphereModel: TroposphereSaastamoinenNiell}
 	requireInvalidArgumentNaming(t, "v1 models", solve(withModels), "model options")
 	requireInvalidArgumentNaming(t, "v2 models", solveV2(SPPInputsV2{Base: plain, Models: SPPModelOptions{QZSSClock: QZSSClockSeparate}}), "model options")
+}
+
+// TestPseudorangeCodeReachesSPPAndFDE pins SPPConfig.PseudorangeCode on the
+// SP3 single-point and FDE solves, with the ionosphere and troposphere
+// corrections on, to sidereon-core's positioning::solve_with_policy and
+// quality::fde_spp by bits. The FDE cases also pin that the Klobuchar
+// coefficients of config reach the FDE solve. The broadcast case pins the code
+// on the legacy broadcast entry point.
+func TestPseudorangeCodeReachesSPPAndFDE(t *testing.T) {
+	f := loadDGNSSFixture(t)
+	options, err := DefaultFDEOptions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, code := range []PseudorangeCode{PseudorangeCodeSingleFrequency, PseudorangeCodeIonosphereFree} {
+		config := f.config
+		config.PseudorangeCode = code
+		label := jsonAt(t, f.golden, "spp", i, "name").(string)
+
+		s, err := SolveSPP(f.sp3, config)
+		if err != nil {
+			t.Fatalf("SolveSPP %s: %v", label, err)
+		}
+		requireSPPSolutionBits(t, "SolveSPP "+label, s, jsonAt(t, f.golden, "spp", i))
+
+		handle, err := SolveSPPV2(f.sp3, SPPInputsV2{Base: config})
+		if err != nil {
+			t.Fatalf("SolveSPPV2 %s: %v", label, err)
+		}
+		s, err = handle.Solution()
+		_ = handle.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		requireSPPSolutionBits(t, "SolveSPPV2 "+label, s, jsonAt(t, f.golden, "spp", i))
+
+		result, err := SolveFDE(f.sp3, config, options)
+		if err != nil {
+			t.Fatalf("SolveFDE %s: %v", label, err)
+		}
+		s, err = result.Solution()
+		_ = result.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		requireSPPSolutionBits(t, "SolveFDE "+label, s, jsonAt(t, f.golden, "fde", i))
+	}
+
+	// The legacy broadcast entry point, at the first ESBC epoch as RINEX
+	// assembly with its defaults gives it, against positioning::solve_broadcast.
+	_, nav, obs := loadTestSP3AndNav(t)
+	assembled, err := SPPInputsFromRINEXObs(obs, nav, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = assembled.Close() })
+	epoch, err := assembled.EpochInputs(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if epoch.Base.PseudorangeCode != PseudorangeCodeSingleFrequency {
+		t.Fatalf("assembled PseudorangeCode = %v", epoch.Base.PseudorangeCode)
+	}
+	for i, code := range []PseudorangeCode{PseudorangeCodeSingleFrequency, PseudorangeCodeIonosphereFree} {
+		config := epoch.Base
+		config.PseudorangeCode = code
+		s, err := SolveBroadcast(nav, config)
+		if err != nil {
+			t.Fatalf("SolveBroadcast %v: %v", code, err)
+		}
+		requireSPPSolutionBits(t, "SolveBroadcast "+jsonAt(t, f.golden, "broadcast", i, "name").(string), s, jsonAt(t, f.golden, "broadcast", i))
+	}
+
+	unknown := f.config
+	unknown.PseudorangeCode = PseudorangeCode(99)
+	_, err = SolveSPP(f.sp3, unknown)
+	requireInvalidArgumentNaming(t, "SolveSPP unknown code", err, "pseudorange_code")
+	_, err = SolveFDE(f.sp3, unknown, options)
+	requireInvalidArgumentNaming(t, "SolveFDE unknown code", err, "pseudorange_code")
 }
 
 // TestFDEPassesKlobucharCoefficients pins that the Klobuchar coefficients of
