@@ -1180,3 +1180,190 @@ func TestNumericEpochFunctionsIgnoreLocalZone(t *testing.T) {
 		}
 	}
 }
+
+func TestRequestOptionTimeFunctionsIgnoreLocalZone(t *testing.T) {
+	ionex := orbitalResource[*IONEX](t)(ParseIONEX(readPositioningFixture(t, "ionex/synthetic_2map_7x7.20i")))
+	sp3 := orbitalResource[*SP3](t)(LoadSP3(readPositioningFixture(t, "trimmed.sp3")))
+	swTable := orbitalResource[*SpaceWeatherTable](t)(ParseSpaceWeatherCSV([]byte(requestOptionsSWCSV)))
+	lenient, err := LenientSpaceWeatherPolicy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	exactEpoch := orbitalResource[*ExactEpoch](t)(NewExactEpoch(646_272_000, 0))
+	v3Def, err := SPPInputsV3Init()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rx := [3]float64{4_484_537.56180868, 550_328.016017378, 4_487_719.615357698}
+	var obs []SPPObservation
+	for _, sat := range []string{"G08", "G10", "G16", "G18", "G20", "G21", "G26", "G27"} {
+		pred, err := sp3.PredictObservables(sat, ECEF{X: rx[0], Y: rx[1], Z: rx[2]}, 646_272_000.0, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		satClk := 0.0
+		if pred.HasSatelliteClock {
+			satClk = pred.SatelliteClockS * 299792458.0
+		}
+		obs = append(obs, SPPObservation{SatelliteID: sat, PseudorangeM: pred.GeometricRangeM - satClk + 15.0})
+	}
+	v3Def.Base.Base.Observations = obs
+	v3Def.Base.Base.TRxJ2000S = 646_272_000.0
+	v3Def.Base.Base.TRxSecondOfDayS = 43_200.0
+	v3Def.Base.Base.DayOfYear = 176.5
+	v3Def.Base.Base.InitialGuess = [4]float64{rx[0] + 10, rx[1] - 10, rx[2] + 5, 0}
+
+	epochIn := int64(646232400)
+	epochHold := int64(646243200)
+	fullPolicy := IONEXSlantPolicy{Coverage: IONEXCoveragePolicyHold, MissingNodes: IONEXMissingNodesRenormalize, Mapping: IONEXMappingSingleLayer}
+	instIn := utcNanosClockEpoch(epochIn, 375_000_000)
+	instHold := utcNanosClockEpoch(epochHold, 250_000_000)
+	degToRad := math.Pi / 180.0
+	geo := Geodetic{LatitudeRad: 47.0 * degToRad, LongitudeRad: 11.0 * degToRad, HeightM: 1250.0}
+	vmf1 := TropoMappingOptions{Model: TropoMappingModelVMF1, VMF1Ah: 0.00123, VMF1Aw: 0.00056}
+	zwdDef, err := DefaultZWDSlantOptions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	zwdDef.UnixNanos = 1_700_000_000_000_000_000
+	zwdDef.DayOfYear = 185
+	rcvXYZ := [3]float64{4_269_993.0, 829_915.0, 4_642_670.0}
+	satXYZ := [3]float64{rcvXYZ[0] + 12_000_000.0, rcvXYZ[1] + 8_000_000.0, rcvXYZ[2] + 14_000_000.0}
+	tcaStart := JulianDate{Whole: 2459025.0, Fraction: 0.0}
+	tcaEnd := JulianDate{Whole: 2459025.0, Fraction: 0.25}
+	tcaPC, err := DefaultTCAPCOptionsV2()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tcaPC.HardBodyRadiusKm = 0.02
+	decayCfg, err := DefaultDecayConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	decayCfg.Drag = DragParameters{BCFactorM2PerKg: 0.02, CutoffAltitudeKm: 100.0, Weather: SpaceWeather{F107: 150, F107A: 150, Ap: 15}}
+	decayCfg.ScanStepS = 30.0
+	decayCfg.MaxDurationS = 86_400.0
+	decayState := CartesianState{EpochTDBSeconds: 771_724_800.0, PositionKm: [3]float64{6528.137, 0, 0}, VelocityKmPerS: [3]float64{0, 7.814, 0}}
+
+	timeType := reflect.TypeOf(time.Time{})
+	cases := []struct {
+		name string
+		fn   any
+		eval func() []uint64
+	}{
+		{"IONEX.SlantDelayAtHeight", (*IONEX).SlantDelayAtHeight, func() []uint64 {
+			v, err := ionex.SlantDelayAtHeight(40, 10, 3000, 0, 10, epochIn, 1575.42e6)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return []uint64{math.Float64bits(v)}
+		}},
+		{"IONEX.SlantDelayWithPolicyAtHeight", (*IONEX).SlantDelayWithPolicyAtHeight, func() []uint64 {
+			v, _, err := ionex.SlantDelayWithPolicyAtHeight(40, 10, 3000, 0, 10, epochHold, 1575.42e6, IONEXCoveragePolicyHold)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return []uint64{math.Float64bits(v.DelayM)}
+		}},
+		{"IONEX.SlantDelayWithSlantPolicyAtHeight", (*IONEX).SlantDelayWithSlantPolicyAtHeight, func() []uint64 {
+			v, _, err := ionex.SlantDelayWithSlantPolicyAtHeight(40, 10, 3000, 0, 10, epochHold, 1575.42e6, fullPolicy)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return []uint64{math.Float64bits(v.DelayM)}
+		}},
+		{"IONEX.SlantDelayAtInstantAtHeight", (*IONEX).SlantDelayAtInstantAtHeight, func() []uint64 {
+			v, _, err := ionex.SlantDelayAtInstantAtHeight(40, 10, 3000, 0, 10, instIn, 1575.42e6)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return []uint64{math.Float64bits(v)}
+		}},
+		{"IONEX.SlantDelayAtInstantWithPolicyAtHeight", (*IONEX).SlantDelayAtInstantWithPolicyAtHeight, func() []uint64 {
+			v, err := ionex.SlantDelayAtInstantWithPolicyAtHeight(40, 10, 3000, 0, 10, instHold, 1575.42e6, fullPolicy)
+			if err != nil || !v.IsOK {
+				t.Fatalf("row=%+v err=%v", v, err)
+			}
+			return []uint64{math.Float64bits(v.Evaluation.DelayM)}
+		}},
+		{"TropoZWDDelayXYZ", TropoZWDDelayXYZ, func() []uint64 {
+			v, err := TropoZWDDelayXYZ(zwdDef, satXYZ, rcvXYZ, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return []uint64{math.Float64bits(v)}
+		}},
+		{"TropoMappingFactorsWithOptions", TropoMappingFactorsWithOptions, func() []uint64 {
+			v, err := TropoMappingFactorsWithOptions(12*degToRad, geo, GPST, 2459025.0, 0.25, &vmf1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return []uint64{math.Float64bits(v.Dry), math.Float64bits(v.Wet)}
+		}},
+		{"TropoMappingFactorsCheckedWithOptions", TropoMappingFactorsCheckedWithOptions, func() []uint64 {
+			v, _, err := TropoMappingFactorsCheckedWithOptions(12*degToRad, geo, GPST, 2459025.0, 0.25, &vmf1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return []uint64{math.Float64bits(v.Dry), math.Float64bits(v.Wet)}
+		}},
+		{"SolveSPPV3AtExactEpoch", SolveSPPV3AtExactEpoch, func() []uint64 {
+			h, err := SolveSPPV3AtExactEpoch(EphemerisSourceFromSP3(sp3), v3Def, exactEpoch)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer h.Close()
+			sol, err := h.Solution()
+			if err != nil {
+				t.Fatal(err)
+			}
+			return []uint64{math.Float64bits(sol.PositionM[0]), math.Float64bits(sol.ReceiverClockS)}
+		}},
+		{"FindTCAConjunctionsV2", FindTCAConjunctionsV2, func() []uint64 {
+			hits, err := FindTCAConjunctionsV2(requestOptionsTCAP1, requestOptionsTCAP2, requestOptionsTCAS1, requestOptionsTCAS2, tcaStart, tcaEnd, nil, tcaPC)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return []uint64{math.Float64bits(hits[0].CollisionProbability.PC)}
+		}},
+		{"ScreenTCAConjunctionsFromTLECatalogV2", ScreenTCAConjunctionsFromTLECatalogV2, func() []uint64 {
+			hits, err := ScreenTCAConjunctionsFromTLECatalogV2(requestOptionsTCAP1, requestOptionsTCAP2, []TCATLEPair{{Line1: requestOptionsTCAS1, Line2: requestOptionsTCAS2}}, tcaStart, tcaEnd, 1e9, nil, tcaPC)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return []uint64{math.Float64bits(hits[0].Conjunction.CollisionProbability.PC)}
+		}},
+		{"EstimateDecayWithSpaceWeatherTableAndPolicy", EstimateDecayWithSpaceWeatherTableAndPolicy, func() []uint64 {
+			est, err := EstimateDecayWithSpaceWeatherTableAndPolicy(decayState, decayCfg, swTable, &lenient)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return []uint64{math.Float64bits(est.TimeToDecayS)}
+		}},
+		{"EstimateDecayWithSourcePolicyAndContext", EstimateDecayWithSourcePolicyAndContext, func() []uint64 {
+			est, err := EstimateDecayWithSourcePolicyAndContext(decayState, decayCfg, swTable, &lenient, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return []uint64{math.Float64bits(est.TimeToDecayS)}
+		}},
+	}
+	original := time.Local
+	defer func() { time.Local = original }()
+	for _, tc := range cases {
+		ft := reflect.TypeOf(tc.fn)
+		for i := 0; i < ft.NumIn(); i++ {
+			if ft.In(i) == timeType {
+				t.Fatalf("%s parameter %d is time.Time; expected numeric or explicit-scale epoch", tc.name, i)
+			}
+		}
+		time.Local = time.UTC
+		want := tc.eval()
+		for _, zone := range []*time.Location{time.FixedZone("UTC-8", -8*3600), time.FixedZone("UTC+5:30", 5*3600+1800)} {
+			time.Local = zone
+			if got := tc.eval(); !reflect.DeepEqual(got, want) {
+				t.Fatalf("%s under %s = %x, want %x", tc.name, zone, got, want)
+			}
+		}
+	}
+}

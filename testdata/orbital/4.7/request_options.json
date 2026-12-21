@@ -1,0 +1,974 @@
+{
+  "math_library": "linux-aarch64:glibc-libm@sha256:9f289abe6574516159267b261ee619a1952320c3b6a8fd152c3edc874c4c929a",
+  "ionex_height": {
+    "epoch_in_s": 646232400,
+    "epoch_hold_s": 646243200,
+    "delay_h0": "4019edf781983f8c",
+    "delay_h3000": "401a00916fcdacba",
+    "delay_h10000": "401a2c92e7f28ef2",
+    "hold_cov_delay": "4021269e6bff9351",
+    "hold_cov_held": true,
+    "hold_full_delay": "4021269e6bff9351",
+    "hold_full_held": true,
+    "inst_delay": "401a00ca1836da6c",
+    "inst_hold_delay": "4021269e6bff9351",
+    "inst_hold_held": true
+  },
+  "emission_media_v2": {
+    "receiver_ecef": [
+      "415262eb4c35d9e3",
+      "4129efa79b29bf52",
+      "414f1f5392dea67b"
+    ],
+    "sp3_vmf1_klobuchar": [
+      {
+        "position": [
+          "415c41c4e90649f4",
+          "c173ebfc260c181d",
+          "416b9143bf1feea2"
+        ],
+        "clock": "bf04431847372da7",
+        "ionosphere": "4020cee9bab1e0da",
+        "troposphere": "401e4cd175d0bd49",
+        "status": "Valid"
+      },
+      {
+        "position": [
+          "4176d4a269f0e94f",
+          "4166546661fa1e26",
+          "41384f3c52fd152f"
+        ],
+        "clock": "bf38f0d93ce1fdef",
+        "ionosphere": "401851c9de54948d",
+        "troposphere": "40069eccb91c354f",
+        "status": "Valid"
+      },
+      {
+        "position": [
+          "4171c80a4b026889",
+          "c14dc84248b11bc3",
+          "41719f58d6f1f8a9"
+        ],
+        "clock": "bf26db87b4d42d68",
+        "ionosphere": "401076ec4161f5b4",
+        "troposphere": "3fff783ebe4c43eb",
+        "status": "Valid"
+      }
+    ],
+    "sp3_vmf1_nequick": [
+      {
+        "position": [
+          "415c41c4e90649f4",
+          "c173ebfc260c181d",
+          "416b9143bf1feea2"
+        ],
+        "clock": "bf04431847372da7",
+        "ionosphere": "4016830f6bc3ad01",
+        "troposphere": "401e4cd175d0bd49",
+        "status": "Valid"
+      },
+      {
+        "position": [
+          "4176d4a269f0e94f",
+          "4166546661fa1e26",
+          "41384f3c52fd152f"
+        ],
+        "clock": "bf38f0d93ce1fdef",
+        "ionosphere": "400afffedbb79f87",
+        "troposphere": "40069eccb91c354f",
+        "status": "Valid"
+      },
+      {
+        "position": [
+          "4171c80a4b026889",
+          "c14dc84248b11bc3",
+          "41719f58d6f1f8a9"
+        ],
+        "clock": "bf26db87b4d42d68",
+        "ionosphere": "400428e6356e3de1",
+        "troposphere": "3fff783ebe4c43eb",
+        "status": "Valid"
+      }
+    ],
+    "sp3_vmf1_ionex_policy": [
+      {
+        "position": [
+          "415c41c4e90649f4",
+          "c173ebfc260c181d",
+          "416b9143bf1feea2"
+        ],
+        "clock": "bf04431847372da7",
+        "ionosphere": "40205cc598b17547",
+        "troposphere": "401e4cd175d0bd49",
+        "status": "Valid"
+      },
+      {
+        "position": [
+          "4176d4a269f0e94f",
+          "4166546661fa1e26",
+          "41384f3c52fd152f"
+        ],
+        "clock": "bf38f0d93ce1fdef",
+        "ionosphere": "4013f593230f1a05",
+        "troposphere": "40069eccb91c354f",
+        "status": "Valid"
+      },
+      {
+        "position": [
+          "4171c80a4b026889",
+          "c14dc84248b11bc3",
+          "41719f58d6f1f8a9"
+        ],
+        "clock": "bf26db87b4d42d68",
+        "ionosphere": "400d7b58c6cacd63",
+        "troposphere": "3fff783ebe4c43eb",
+        "status": "Valid"
+      }
+    ],
+    "nav_vmf1_klobuchar": [
+      {
+        "position": [
+          "4174ce012949b5ad",
+          "c16a4b7835a73bb4",
+          "c15518adbc048bc0"
+        ],
+        "clock": "bf3f477466b5e6fb",
+        "ionosphere": "400fb36928d46080",
+        "troposphere": "40226c98c99fb38e",
+        "status": "Valid"
+      },
+      {
+        "position": [
+          "4173754cfe06b341",
+          "c15158f23e678395",
+          "416f344531d1d2fb"
+        ],
+        "clock": "bef0138668314655",
+        "ionosphere": "3ff97c2ed2313774",
+        "troposphere": "3fffbc18489a445d",
+        "status": "Valid"
+      },
+      {
+        "position": [
+          "c1660d9665bceb22",
+          "416acddf3997cb37",
+          "4176437e7ba00510"
+        ],
+        "clock": "bf4cfd76f4a27c8d",
+        "ionosphere": "4012bad369b0658a",
+        "troposphere": "4037d51d9baed08d",
+        "status": "Valid"
+      }
+    ],
+    "nav_vmf1_nequick": [
+      {
+        "position": [
+          "4174ce012949b5ad",
+          "c16a4b7835a73bb4",
+          "c15518adbc048bc0"
+        ],
+        "clock": "bf3f477466b5e6fb",
+        "ionosphere": "4001d58b2208159a",
+        "troposphere": "40226c98c99fb38e",
+        "status": "Valid"
+      },
+      {
+        "position": [
+          "4173754cfe06b341",
+          "c15158f23e678395",
+          "416f344531d1d2fb"
+        ],
+        "clock": "bef0138668314655",
+        "ionosphere": "3feea2916257204b",
+        "troposphere": "3fffbc18489a445d",
+        "status": "Valid"
+      },
+      {
+        "position": [
+          "c1660d9665bceb22",
+          "416acddf3997cb37",
+          "4176437e7ba00510"
+        ],
+        "clock": "bf4cfd76f4a27c8d",
+        "ionosphere": "4003b49c2088ce2a",
+        "troposphere": "4037d51d9baed08d",
+        "status": "Valid"
+      }
+    ]
+  },
+  "tropo": {
+    "rcv_xyz": [
+      "4150522f630b5cd7",
+      "412961415b439c91",
+      "4151b5ddbec7d796"
+    ],
+    "sat_xyz": [
+      "416f0c77b185ae6c",
+      "4160d85415b439c9",
+      "4171c76f6fb1f5e6"
+    ],
+    "zenith_saast": [
+      "3fffe164b0d122e8",
+      "3fb118660ac85bac"
+    ],
+    "zenith_zwd": [
+      "3fffe164b0d122e8",
+      "3fc74fa8722abc0d"
+    ],
+    "zwd_wet_1250": "3fc74fa8722abc0d",
+    "xyz_derived": "40020a6e9e7e2507",
+    "xyz_explicit": "40016427d3643c53",
+    "mf_niell": [
+      "4012c0e7851c3f0c",
+      "4013002e723618f2"
+    ],
+    "mf_vmf1": [
+      "4012c14b6b5b35f7",
+      "40130296455c25b1"
+    ]
+  },
+  "spp_v3": {
+    "base_pos": [
+      "41511b0a63f4ac65",
+      "4120cd6408336e05",
+      "41511e6467620541"
+    ],
+    "rover_pos": [
+      "41511b6e63f4ac65",
+      "4120cb7008336e05",
+      "41511e89e7620541"
+    ],
+    "obs1": [
+      {
+        "sat": "G08",
+        "pr": "4176b15f4e25babd"
+      },
+      {
+        "sat": "G10",
+        "pr": "4175a2f08c89ad8f"
+      },
+      {
+        "sat": "G16",
+        "pr": "4173803dab13f463"
+      },
+      {
+        "sat": "G18",
+        "pr": "4174bb360c172497"
+      },
+      {
+        "sat": "G20",
+        "pr": "41743c391be1ac49"
+      },
+      {
+        "sat": "G21",
+        "pr": "4173d0da5f670904"
+      },
+      {
+        "sat": "G26",
+        "pr": "41741e6a813bfb65"
+      },
+      {
+        "sat": "G27",
+        "pr": "417452df9ba203a7"
+      }
+    ],
+    "obs2": [
+      {
+        "sat": "G08",
+        "pr": "4176ad45fb302796"
+      },
+      {
+        "sat": "G10",
+        "pr": "41759ed455c5af22"
+      },
+      {
+        "sat": "G16",
+        "pr": "4173800001d56052"
+      },
+      {
+        "sat": "G18",
+        "pr": "4174bec7102ee249"
+      },
+      {
+        "sat": "G20",
+        "pr": "41743ad2eb3fd335"
+      },
+      {
+        "sat": "G21",
+        "pr": "4173d20904fff3f5"
+      },
+      {
+        "sat": "G26",
+        "pr": "417421867afd524e"
+      },
+      {
+        "sat": "G27",
+        "pr": "4174503044eed2d0"
+      }
+    ],
+    "dop1": [
+      {
+        "sat": "G08",
+        "doppler": "40a6fc314cfb56b6"
+      },
+      {
+        "sat": "G10",
+        "doppler": "40a7142dbade0ac7"
+      },
+      {
+        "sat": "G16",
+        "doppler": "4066c8a8b56e34f8"
+      },
+      {
+        "sat": "G18",
+        "doppler": "c0a3f4e52fd478dd"
+      },
+      {
+        "sat": "G20",
+        "doppler": "408fa9dc6f7586a5"
+      },
+      {
+        "sat": "G21",
+        "doppler": "c08a5552776d859f"
+      },
+      {
+        "sat": "G26",
+        "doppler": "c0a15ef6bfb00bcd"
+      },
+      {
+        "sat": "G27",
+        "doppler": "409e2a6111f77f12"
+      }
+    ],
+    "base_dgnss": [
+      {
+        "sat": "G08",
+        "pr": "4176b1746801d074"
+      },
+      {
+        "sat": "G10",
+        "pr": "4175a2fd3c092e4f"
+      },
+      {
+        "sat": "G16",
+        "pr": "41738058eb581abd"
+      },
+      {
+        "sat": "G18",
+        "pr": "4174bb3685200962"
+      },
+      {
+        "sat": "G20",
+        "pr": "41743c41fa6fc0c5"
+      },
+      {
+        "sat": "G21",
+        "pr": "4173d0ed8c2530ee"
+      },
+      {
+        "sat": "G26",
+        "pr": "41741e826236f48a"
+      },
+      {
+        "sat": "G27",
+        "pr": "417452f8a07e1776"
+      }
+    ],
+    "rover_dgnss": [
+      {
+        "sat": "G08",
+        "pr": "4176b16eee25babd"
+      },
+      {
+        "sat": "G10",
+        "pr": "4175a2f08c89ad8f"
+      },
+      {
+        "sat": "G16",
+        "pr": "4173803dab13f463"
+      },
+      {
+        "sat": "G18",
+        "pr": "4174bb360c172497"
+      },
+      {
+        "sat": "G20",
+        "pr": "41743c391be1ac49"
+      },
+      {
+        "sat": "G21",
+        "pr": "4173d0da5f670904"
+      },
+      {
+        "sat": "G26",
+        "pr": "41741e6a813bfb65"
+      },
+      {
+        "sat": "G27",
+        "pr": "417452df9ba203a7"
+      }
+    ],
+    "nav_dop": [
+      {
+        "sat": "G02",
+        "doppler": "c0a868d1f25c79ca"
+      },
+      {
+        "sat": "G05",
+        "doppler": "c0903562b0fec924"
+      },
+      {
+        "sat": "G07",
+        "doppler": "c09cd033a3c42aa2"
+      },
+      {
+        "sat": "G08",
+        "doppler": "409e9b3b826c7498"
+      },
+      {
+        "sat": "G09",
+        "doppler": "c0ab1382059d4d9d"
+      },
+      {
+        "sat": "G13",
+        "doppler": "40a38a0b29db996d"
+      },
+      {
+        "sat": "G15",
+        "doppler": "40abc9076dab575a"
+      },
+      {
+        "sat": "G18",
+        "doppler": "4092b2e5067d92b5"
+      },
+      {
+        "sat": "G21",
+        "doppler": "409f8cdc37d6d2db"
+      },
+      {
+        "sat": "G27",
+        "doppler": "407d9c1339a5e23c"
+      },
+      {
+        "sat": "G28",
+        "doppler": "40a936e7df0872ff"
+      },
+      {
+        "sat": "G30",
+        "doppler": "405685469330eb91"
+      },
+      {
+        "sat": "E01",
+        "doppler": "c0a479a85edb6ec5"
+      },
+      {
+        "sat": "E03",
+        "doppler": "40a4d0ce137f39a7"
+      },
+      {
+        "sat": "E05",
+        "doppler": "4087e1a102c7a0b5"
+      },
+      {
+        "sat": "E09",
+        "doppler": "c09ced23af37e91c"
+      },
+      {
+        "sat": "E13",
+        "doppler": "409558efa2173452"
+      },
+      {
+        "sat": "E15",
+        "doppler": "c091b2d6825c5141"
+      },
+      {
+        "sat": "E24",
+        "doppler": "40a407ae6b3f1639"
+      },
+      {
+        "sat": "E31",
+        "doppler": "c06489623f52a184"
+      },
+      {
+        "sat": "C05",
+        "doppler": "c00250a68bd03ac2"
+      },
+      {
+        "sat": "C07",
+        "doppler": "c07e9503b235599d"
+      },
+      {
+        "sat": "C10",
+        "doppler": "406f17677240ec9e"
+      },
+      {
+        "sat": "C12",
+        "doppler": "408282584ede1e1a"
+      },
+      {
+        "sat": "C19",
+        "doppler": "40a400a065c89240"
+      },
+      {
+        "sat": "C20",
+        "doppler": "c07486f035dcd902"
+      },
+      {
+        "sat": "C23",
+        "doppler": "c09ef09b8731d73b"
+      },
+      {
+        "sat": "C32",
+        "doppler": "c0a7c3d2d5361ba2"
+      },
+      {
+        "sat": "C34",
+        "doppler": "40998e20887b4206"
+      },
+      {
+        "sat": "C37",
+        "doppler": "4092ff32357ce4ee"
+      }
+    ],
+    "batch": [
+      {
+        "position": [
+          "41511b6f3cff5f6a",
+          "4120cb65e81c24be",
+          "41511e8ac825d65f"
+        ],
+        "clock": "3e5ee85b00c91d79",
+        "residuals": [
+          "c004154575800000",
+          "c009074485000000",
+          "bfe1394196000000",
+          "3fb33ea6c0000000",
+          "400df909f7000000",
+          "c011b2a989400000",
+          "40008b59f8800000",
+          "400caa8a43000000"
+        ]
+      },
+      {
+        "position": [
+          "41511b6f3d7cbbf8",
+          "4120cb65f2d1f365",
+          "41511e8acc60d317"
+        ],
+        "clock": "3e5f14577a37e5ac",
+        "residuals": [
+          "c003b7db09000000",
+          "c008cfd044000000",
+          "bfe18ab094000000",
+          "3fa69d3180000000",
+          "400e1aafaf800000",
+          "c0118018c9400000",
+          "40002be24a800000",
+          "400c866af4800000"
+        ]
+      }
+    ],
+    "exact": {
+      "position": [
+        "41511b6f3cff6846",
+        "4120cb65e835421e",
+        "41511e8ac82f2851"
+      ],
+      "clock": "3e5ee8b28bb097c0",
+      "residuals": [
+        "c0041479cc800000",
+        "c00906db37000000",
+        "bfe139ff00000000",
+        "3fb32e8490000000",
+        "400df94dc4800000",
+        "c011b23bdd000000",
+        "40008a9bac800000",
+        "400caa3710000000"
+      ]
+    },
+    "dop_sp3": {
+      "position": [
+        "41511b6f3cff5f6a",
+        "4120cb65e81c24be",
+        "41511e8ac825d65f"
+      ],
+      "velocity": [
+        "3f4e5eb24b89517f",
+        "3f381a5a36c89890",
+        "3f5240decc947e9b"
+      ],
+      "clock_drift": "3d8c78628e823850"
+    },
+    "dop_nav": {
+      "position": [
+        "414b544c2cc3e448",
+        "412040dbd279040e",
+        "4153f61ce627694f"
+      ],
+      "velocity": [
+        "3f18eddb3d82ad17",
+        "3f0638b1fd699ffe",
+        "3f07c6d2f95184cb"
+      ],
+      "clock_drift": "3d6929911f91ef14"
+    },
+    "dgnss_v3": {
+      "position": [
+        "41511b9a428b4436",
+        "4120cc25102f0d5a",
+        "41511eae96db07f0"
+      ],
+      "clock": "3ea703a85c52a93c",
+      "baseline": "4084d6a94f17cc58"
+    },
+    "static_sp3": [
+      "41511b6f3d3b60d9",
+      "4120cb65ed78b1c9",
+      "41511e8aca41716b"
+    ],
+    "static_nav": [
+      "414b544c2cc3e448",
+      "412040dbd279040e",
+      "4153f61ce627694f"
+    ]
+  },
+  "rinex_spp_v3": {
+    "allow_satellites": [
+      "G02",
+      "G05",
+      "G07",
+      "G08",
+      "G09",
+      "G13"
+    ],
+    "custom_obs_sats": [
+      "G02",
+      "G05",
+      "G07",
+      "G08",
+      "G09",
+      "G13"
+    ],
+    "custom_obs_prs": [
+      "4178a663dbeb851f",
+      "4173fa16481cac08",
+      "4174c4b1dbae147b",
+      "4177d4139a000000",
+      "4177688b4547ae14",
+      "4174b0c525f3b646"
+    ],
+    "custom_sol": {
+      "position": [
+        "414b544b79227625",
+        "412040db1656b50f",
+        "4153f61c96e73594"
+      ],
+      "clock": "3f3f8487a57050d9",
+      "residuals": [
+        "be40000000000000",
+        "be40000000000000",
+        "be66000000000000",
+        "be40000000000000"
+      ]
+    },
+    "default_sol": {
+      "position": [
+        "414b544bf22a6934",
+        "412040db9e50714a",
+        "4153f61cc7d31913"
+      ],
+      "clock": "3f3f849d3b0d3029",
+      "residuals": [
+        "3f9b479dc0000000",
+        "bf9db0ca00000000",
+        "bfde77e0c8000000",
+        "bfcbc5c568000000",
+        "bfab4bf380000000",
+        "bfca9daac8000000",
+        "bfe166b300000000",
+        "3ffbad8378000000",
+        "bfd2d7a27c000000",
+        "3fc06a2093ca6256",
+        "3fd3fc8865e5312b",
+        "3fe049575cf29896",
+        "3fd3f958f9e5312b",
+        "3fc2f2a1fbca6256",
+        "bffb6326a886b3b5",
+        "3fd579d9ede5312b",
+        "bfd9c04d67f85798",
+        "3fda8ad4d007a868",
+        "3fc1a75f600f50d0",
+        "3f7a936e01ea1a00",
+        "bfc8302407f0af30",
+        "bfc1674acff0af30",
+        "bfd394fa23f85798",
+        "3fd62f4ffc07a868"
+      ]
+    },
+    "rtcm_sats": [
+      "E02"
+    ],
+    "rtcm_prs": [
+      "4174a81655bc8f8f"
+    ]
+  },
+  "tca_v2": {
+    "pc_primary_custom": "3ad666ca04000000",
+    "pc_secondary_custom": "3eb48e7951351dad",
+    "find_v2_pcs": [
+      "3ad666ca04000000",
+      "0000000000000000",
+      "0000000000000000",
+      "0000000000000000",
+      "0000000000000000",
+      "0000000000000000",
+      "0000000000000000",
+      "0000000000000000"
+    ],
+    "screen_v2_pcs": [
+      "3eb48e7951351dad",
+      "3e9fbf6060d3d725",
+      "3e80d6afa7e821bb",
+      "3e53a26676ca7226",
+      "3e20cedbcd5ff084",
+      "3ddd732268510b34",
+      "3d9475e454e9a2a9",
+      "3d3acd9110fcd5ac"
+    ],
+    "prop_none_pcs": [
+      "3dc906ac567a8dae",
+      "3dc86573559ebf48",
+      "3dcad40716115caf",
+      "3dca1dc3123ad9c4",
+      "3dcce8b928a4997f",
+      "3dcc19ca8ddb645f",
+      "3dcf56ccc5596b42",
+      "3dce6a459d51e1e1"
+    ],
+    "prop_noisy_pcs": [
+      "3dc52d6ec64b580c",
+      "3dc504a7d3adb672",
+      "3dc74c2671901f15",
+      "3dc70eefa12b3f4d",
+      "3dc9b00dc97c26fb",
+      "3dc95e97e946f4ec",
+      "3dcc70b98b40f22c",
+      "3dcbffbd0cdaf76d"
+    ]
+  },
+  "orbit_fit_v3": {
+    "default_tier": "Nominal",
+    "tight_tier": "Weak",
+    "tight_pos": [
+      "40d998951b60bbc6",
+      "c0a78c07be3ecb77",
+      "c0957c851e73583c"
+    ],
+    "tight_vel": [
+      "3fdac379299f4597",
+      "40016383e845edae",
+      "4009a318e2336a19"
+    ],
+    "tight_cond": "40d4abc673500133",
+    "tight_gdop": "3fecf93ed39c853c"
+  },
+  "fusion": {
+    "ekf_pos": [
+      "414e84807e284c56",
+      "4146e35fbb34f452",
+      "414e848016fc5a52"
+    ],
+    "ekf_vel": [
+      "4022d4350e5f1311",
+      "c015cc10eb261517",
+      "4002f350c177a03f"
+    ],
+    "ekf_nis": "3f41bd503f727ed2",
+    "ukf_pos": [
+      "414e84807ee5e423",
+      "4146e35fba73ed6a",
+      "414e848013efecaa"
+    ],
+    "ukf_vel": [
+      "4022cf555d628a4c",
+      "c015e56d1130e5ce",
+      "4002f7e46d0e56fd"
+    ],
+    "ukf_nis": "3f4c5c940cfab8cb"
+  },
+  "sp3_merge_continuity": {
+    "attested": false,
+    "pairs_checked": 96,
+    "residuals_checked": 0,
+    "residuals_skipped": 0,
+    "defects_count": 96,
+    "violations_count": 96,
+    "first_speed_defect": {
+      "sat": "G08",
+      "from_j2000_s": "41c3429f74000000",
+      "to_j2000_s": "41c342a136000000",
+      "interval_s": "408c200000000000",
+      "displacement_m": "41461e0d0012355f",
+      "implied_speed_m_s": "40a92a27d291df6d",
+      "bound_m_s": "4097700000000000"
+    }
+  },
+  "space_weather_policy": {
+    "epoch_s": "41c6ffcb00000000",
+    "sample_f107": "4065600000000000",
+    "sample_f107a": "4063200000000000",
+    "sample_ap": "4010000000000000",
+    "drag_accel": [
+      "8000000000000000",
+      "be165e457999ac14",
+      "bcebeae7ae545f4e"
+    ],
+    "decay_time_s": "40c4ec2c00000000",
+    "decay_alt_km": "405900827a2cab8c",
+    "decay_pos_km": [
+      "40b8391b10a87e03",
+      "409d48d30e49b2c8",
+      "bf602f5e47a7d246"
+    ],
+    "fit_obs": [
+      {
+        "t_s": "41c6ffcb00000000",
+        "pos_m": [
+          "4159799e40000000",
+          "0000000000000000",
+          "0000000000000000"
+        ]
+      },
+      {
+        "t_s": "41c6ffcb3c000000",
+        "pos_m": [
+          "41593ae029ab0201",
+          "412c33b1c78b8e5a",
+          "3ea051095cfcd736"
+        ]
+      },
+      {
+        "t_s": "41c6ffcb78000000",
+        "pos_m": [
+          "41587fdaf8cd417c",
+          "413bee3c36811f1e",
+          "3ed458ea14d89da5"
+        ]
+      },
+      {
+        "t_s": "41c6ffcbb4000000",
+        "pos_m": [
+          "41574c27ef418bd2",
+          "41449c85622b3533",
+          "3ef2690a4f372f0e"
+        ]
+      },
+      {
+        "t_s": "41c6ffcbf0000000",
+        "pos_m": [
+          "4155a5b2c2fb03a2",
+          "414adc658d99a34d",
+          "3f068e67f8969e1e"
+        ]
+      },
+      {
+        "t_s": "41c6ffcc2c000000",
+        "pos_m": [
+          "4153949c72501e24",
+          "41504bfb04c593e9",
+          "3f166199d872309b"
+        ]
+      },
+      {
+        "t_s": "41c6ffcc68000000",
+        "pos_m": [
+          "4151231337814895",
+          "4152d97d052c894f",
+          "3f236e9e4fb4d4a2"
+        ]
+      },
+      {
+        "t_s": "41c6ffcca4000000",
+        "pos_m": [
+          "414cba40c1e8abeb",
+          "41550a25d2169d54",
+          "3f2ec137c65f8bce"
+        ]
+      },
+      {
+        "t_s": "41c6ffcce0000000",
+        "pos_m": [
+          "4146a0da0ac769ee",
+          "4156d32bd4bf9c8a",
+          "3f36b9fc86c00544"
+        ]
+      },
+      {
+        "t_s": "41c6ffcd1c000000",
+        "pos_m": [
+          "414017fd7087cd78",
+          "41582bc3f7484472",
+          "3f3fdba75092e136"
+        ]
+      },
+      {
+        "t_s": "41c6ffcd58000000",
+        "pos_m": [
+          "41327fb628093a20",
+          "41590d4cf357045c",
+          "3f45678637801941"
+        ]
+      },
+      {
+        "t_s": "41c6ffcd94000000",
+        "pos_m": [
+          "4111d14c0bd53432",
+          "4159736ff86b2ab3",
+          "3f4bc66ae9f51259"
+        ]
+      },
+      {
+        "t_s": "41c6ffcdd0000000",
+        "pos_m": [
+          "c1235a017f8cfeb9",
+          "41595c36093a1eed",
+          "3f517e8773c1aaf4"
+        ]
+      },
+      {
+        "t_s": "41c6ffce0c000000",
+        "pos_m": [
+          "c1379eab5c408f18",
+          "4158c811a707c163",
+          "3f557950e001afcc"
+        ]
+      },
+      {
+        "t_s": "41c6ffce48000000",
+        "pos_m": [
+          "c1428dfef54866ca",
+          "4157b9dc9b8b04c0",
+          "3f59c0cc08f461fb"
+        ]
+      },
+      {
+        "t_s": "41c6ffce84000000",
+        "pos_m": [
+          "c148f1435485595b",
+          "415636c9ec753d46",
+          "3f5e3b84aa58ae6a"
+        ]
+      }
+    ],
+    "fit_pos_km": [
+      "40ba1623126d3ca9",
+      "3e99dcd3de2353f8",
+      "3cdb333333333333"
+    ],
+    "fit_vel_km_s": [
+      "bdf603edbdae147b",
+      "401ee7381d7e7497",
+      "3c33f7ced916872b"
+    ]
+  }
+}
