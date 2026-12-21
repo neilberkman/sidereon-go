@@ -273,8 +273,11 @@ All notable changes to this module are documented here.
   preference values (`NavMessagePreferLegacy`, `NavMessagePreferModern`), and
   the error family `EngineErrorFamilyRINEXNav` with `RINEXNavError`.
 - Add `SolveDGNSSPositionV2`, a DGNSS solve from `SPPInputsV2` whose robust
-  loss, BeiDou Klobuchar coefficients, solve policy, and GLONASS channels reach
-  the engine.
+  loss and GLONASS channels reach the engine. The DGNSS solve applies no
+  atmospheric correction and takes no solve policy, so `Base.Ionosphere`,
+  `Base.Troposphere`, `BeidouKlobucharEnabled`, coarse search, a validation
+  limit that differs from `SPPInputsV2Init`'s, and non-zero `Models` return
+  `StatusInvalidArgument` with the name of the field.
 - Add `EmissionMediaOptions.IONEX`, `IONEXPolicyEnabled`, and `IONEXPolicy`,
   which apply an IONEX slant delay, with or without a slant policy, to
   `(*SP3).EmissionMediaBatch` and `(*BroadcastEphemeris).EmissionMediaBatch`.
@@ -418,6 +421,11 @@ All notable changes to this module are documented here.
   `undefined_receive_time`, and `SPPInputsFromRTCMMSM` falls back to the next
   preferred signal code on a satellite when a higher-priority cell carries an
   invalid or missing pseudorange.
+- `SolveDGNSSPosition` returns `StatusInvalidArgument` for non-zero
+  `SPPConfig.Models`, and for an `SPPConfig.Validation` whose limits differ
+  from `SPPInputsV2Init`'s `Policy.Validation`; it accepted both and solved
+  without them, because the DGNSS solve has no model options and no solve
+  policy. An enabled `HasMaxGDOP` keeps its earlier refusal.
 - `SolveDGNSSPosition` rejects solutions whose doubled differential covariance
   or baseline vector overflows binary64 and computes baseline length via nested
   `hypot` when the squared norm is not normal; positioning residual RMS
@@ -431,12 +439,6 @@ All notable changes to this module are documented here.
 
 ### Fixed
 
-- `SolveDGNSSPosition` passes `SPPConfig.KlobucharAlpha`, `KlobucharBeta`,
-  `PressureHPA`, `TemperatureK`, and `RelativeHumidity` to the solve; it
-  accepted them and solved with the initializer's coefficients and
-  meteorology. Non-zero `SPPConfig.Models` return `StatusInvalidArgument`,
-  because the DGNSS solve always uses the GPS QZSS clock and the RTKLIB
-  troposphere; they were ignored.
 - Nominal GNSS yaw, GNSS attitude turn timing, and eclipse-season geometry
   return defined finite values even when intermediate vector norms or products
   overflow or underflow.
