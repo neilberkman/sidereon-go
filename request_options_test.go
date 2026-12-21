@@ -1152,7 +1152,7 @@ func TestFusionFilterExtendedConfigBitExact(t *testing.T) {
 		FixedSigmaMultiplier:  0.75,
 	}
 	cfg.LoosePredictionAdaptation = &FusionYangPredictionAdaptiveFactor{
-		Threshold:              1.5,
+		Threshold:              0.2,
 		OutlierGateProbability: 0.99,
 	}
 	cfg.LooseStationaryUpdates = &FusionStationaryUpdateConfig{
@@ -1180,7 +1180,7 @@ func TestFusionFilterExtendedConfigBitExact(t *testing.T) {
 	}
 	fix := FusionLooseMeasurement{
 		EpochJ2000S:    0.1,
-		PositionECEFM:  [3]float64{pos0[0] + 1.5, pos0[1] - 0.8, pos0[2] + 0.4},
+		PositionECEFM:  [3]float64{pos0[0] + 5.0, pos0[1] - 3.5, pos0[2] + 2.5},
 		Covariance:     []float64{4, 0, 0, 0, 4, 0, 0, 0, 9},
 		FixStatus:      FusionFixFloat,
 		SatellitesUsed: 8,
@@ -1199,6 +1199,155 @@ func TestFusionFilterExtendedConfigBitExact(t *testing.T) {
 	requireBitVec3(t, "ekf_pos", ekfState.PositionECEFM, jsonAt(t, fx, "ekf_pos"))
 	requireBitVec3(t, "ekf_vel", ekfState.VelocityECEFMPerS, jsonAt(t, fx, "ekf_vel"))
 	requireBit(t, "ekf_nis", ekfUpd.NIS, jsonAt(t, fx, "ekf_nis"))
+
+	// Confirm LoosePredictionAdaptation alters UpdateLoose bits vs nil.
+	noAdaptCfg := cfg
+	noAdaptCfg.LoosePredictionAdaptation = nil
+	ekfNoAdapt := orbitalResource[*FusionFilter](t)(NewFusionFilter(nav0, diag15, noAdaptCfg))
+	if err := ekfNoAdapt.Propagate(sample); err != nil {
+		t.Fatal(err)
+	}
+	noAdaptUpd, err := ekfNoAdapt.UpdateLoose(fix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	noAdaptState := orbitalResult[FusionState](t)(ekfNoAdapt.State())
+	if noAdaptState.PositionECEFM == ekfState.PositionECEFM && math.Float64bits(noAdaptUpd.NIS) == math.Float64bits(ekfUpd.NIS) {
+		t.Fatal("LoosePredictionAdaptation did not change UpdateLoose output bits")
+	}
+
+	// Non-holonomic constraint update on the moving EKF state.
+	nhcUpd, nhcPresent, err := ekf.UpdateNonHolonomic()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !nhcPresent || !nhcUpd.Applied {
+		t.Fatalf("UpdateNonHolonomic = (present=%v, applied=%v), want true/true", nhcPresent, nhcUpd.Applied)
+	}
+	nhcState := orbitalResult[FusionState](t)(ekf.State())
+	requireBitVec3(t, "nhc_pos", nhcState.PositionECEFM, jsonAt(t, fx, "nhc_pos"))
+	requireBitVec3(t, "nhc_vel", nhcState.VelocityECEFMPerS, jsonAt(t, fx, "nhc_vel"))
+	requireBit(t, "nhc_nis", nhcUpd.NIS, jsonAt(t, fx, "nhc_nis"))
+
+	noNHCCfg := cfg
+	noNHCCfg.LooseNonHolonomic = nil
+	ekfNoNHC := orbitalResource[*FusionFilter](t)(NewFusionFilter(nav0, diag15, noNHCCfg))
+	if err := ekfNoNHC.Propagate(sample); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ekfNoNHC.UpdateLoose(fix); err != nil {
+		t.Fatal(err)
+	}
+	if _, present, err := ekfNoNHC.UpdateNonHolonomic(); err != nil || present {
+		t.Fatalf("UpdateNonHolonomic with nil config = (present=%v, err=%v), want false/nil", present, err)
+	}
+
+	// Stationary update over WindowLen = 3 stationary IMU samples.
+	statNav0 := FusionNavState{
+		PositionECEFM:      [3]float64{6_378_137.0, 0.0, 0.0},
+		VelocityECEFMPerS:  [3]float64{0.05, -0.04, 0.03},
+		AttitudeBodyToECEF: att0,
+	}
+	statCfg, err := DefaultFusionFilterConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	statCfg.IMUSpec = imuSpec
+	statCfg.LooseStationaryUpdates = cfg.LooseStationaryUpdates
+	statSamples := []FusionIMUSample{
+		{EpochJ2000S: 0.1, Kind: FusionIMURate, SpecificForceMPerS2: [3]float64{9.78, 0, 0}, AngularRateRadPerS: [3]float64{0.001, -0.0005, 0.0002}},
+		{EpochJ2000S: 0.2, Kind: FusionIMURate, SpecificForceMPerS2: [3]float64{9.78, 0, 0}, AngularRateRadPerS: [3]float64{0.001, -0.0005, 0.0002}},
+		{EpochJ2000S: 0.3, Kind: FusionIMURate, SpecificForceMPerS2: [3]float64{9.78, 0, 0}, AngularRateRadPerS: [3]float64{0.001, -0.0005, 0.0002}},
+	}
+	statFilter := orbitalResource[*FusionFilter](t)(NewFusionFilter(statNav0, diag15, statCfg))
+	if err := statFilter.Propagate(statSamples[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err := statFilter.Propagate(statSamples[1]); err != nil {
+		t.Fatal(err)
+	}
+	if _, present, err := statFilter.UpdateStationary(); err != nil || present {
+		t.Fatalf("UpdateStationary before WindowLen = (present=%v, err=%v), want false/nil", present, err)
+	}
+	if err := statFilter.Propagate(statSamples[2]); err != nil {
+		t.Fatal(err)
+	}
+	statUpd, statPresent, err := statFilter.UpdateStationary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !statPresent || !statUpd.Applied {
+		t.Fatalf("UpdateStationary = (present=%v, applied=%v), want true/true", statPresent, statUpd.Applied)
+	}
+	statState := orbitalResult[FusionState](t)(statFilter.State())
+	requireBitVec3(t, "stationary_pos", statState.PositionECEFM, jsonAt(t, fx, "stationary_pos"))
+	requireBitVec3(t, "stationary_vel", statState.VelocityECEFMPerS, jsonAt(t, fx, "stationary_vel"))
+	requireBitVec3(t, "stationary_gyro_bias", statState.GyroBiasRadPerS, jsonAt(t, fx, "stationary_gyro_bias"))
+	requireBit(t, "stationary_nis", statUpd.NIS, jsonAt(t, fx, "stationary_nis"))
+
+	noStatCfg := statCfg
+	noStatCfg.LooseStationaryUpdates = nil
+	noStatFilter := orbitalResource[*FusionFilter](t)(NewFusionFilter(statNav0, diag15, noStatCfg))
+	for _, s := range statSamples {
+		if err := noStatFilter.Propagate(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, present, err := noStatFilter.UpdateStationary(); err != nil || present {
+		t.Fatalf("UpdateStationary with nil config = (present=%v, err=%v), want false/nil", present, err)
+	}
+
+	// Tight-coupled SP3 update exercising TightLeverArmBodyM.
+	sp3 := orbitalResource[*SP3](t)(LoadSP3(readPositioningFixture(t, "trimmed.sp3")))
+	tightEpochS := jsonFloat(t, jsonAt(t, fx, "tight_epoch"))
+	tightNav0 := FusionNavState{
+		EpochJ2000S:        tightEpochS,
+		PositionECEFM:      [3]float64{4_484_537.56180868, 550_328.016017378, 4_487_719.615357698},
+		VelocityECEFMPerS:  vel0,
+		AttitudeBodyToECEF: att0,
+	}
+	rawTightObs := jsonAt(t, fx, "tight_obs").([]any)
+	tightObs := make([]FusionTightObservation, len(rawTightObs))
+	for i, row := range rawTightObs {
+		tightObs[i] = FusionTightObservation{
+			SatelliteID:  jsonAt(t, row, "sat").(string),
+			PseudorangeM: jsonFloat(t, jsonAt(t, row, "pseudorange_m")),
+			SigmaM:       jsonFloat(t, jsonAt(t, row, "sigma_m")),
+		}
+	}
+	tightEpoch := FusionTightEpoch{EpochJ2000S: tightEpochS, Observations: tightObs}
+
+	tightCfg, err := DefaultFusionFilterConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tightCfg.IMUSpec = imuSpec
+	tightCfg.TightLeverArmBodyM = [3]float64{0.4, 0.1, -0.2}
+	tightFilter := orbitalResource[*FusionFilter](t)(NewFusionFilter(tightNav0, diag15, tightCfg))
+	tightUpd, _, err := tightFilter.UpdateTightSP3(tightEpoch, sp3, nil, FusionTightDirect)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !tightUpd.Applied {
+		t.Fatal("UpdateTightSP3 did not apply")
+	}
+	tightState := orbitalResult[FusionState](t)(tightFilter.State())
+	requireBitVec3(t, "tight_pos", tightState.PositionECEFM, jsonAt(t, fx, "tight_pos"))
+	requireBitVec3(t, "tight_vel", tightState.VelocityECEFMPerS, jsonAt(t, fx, "tight_vel"))
+	requireBit(t, "tight_clock_bias_m", tightState.TightClockBiasM, jsonAt(t, fx, "tight_clock_bias_m"))
+	requireBit(t, "tight_nis", tightUpd.NIS, jsonAt(t, fx, "tight_nis"))
+
+	tightZeroCfg := tightCfg
+	tightZeroCfg.TightLeverArmBodyM = [3]float64{}
+	tightZeroFilter := orbitalResource[*FusionFilter](t)(NewFusionFilter(tightNav0, diag15, tightZeroCfg))
+	tightZeroUpd, _, err := tightZeroFilter.UpdateTightSP3(tightEpoch, sp3, nil, FusionTightDirect)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tightZeroState := orbitalResult[FusionState](t)(tightZeroFilter.State())
+	if tightZeroState.PositionECEFM == tightState.PositionECEFM && math.Float64bits(tightZeroUpd.NIS) == math.Float64bits(tightUpd.NIS) {
+		t.Fatal("TightLeverArmBodyM did not change UpdateTightSP3 output bits")
+	}
 
 	ukfCfg, err := DefaultFusionFilterConfig()
 	if err != nil {
@@ -1249,6 +1398,18 @@ func TestFusionFilterExtendedConfigBitExact(t *testing.T) {
 	badWindow.LooseStationaryUpdates = &statCopy
 	_, err = NewFusionFilter(nav0, diag15, badWindow)
 	requireStatusCode(t, "negative WindowLen", err, StatusInvalidArgument)
+
+	badNHC := cfg
+	nhcCopy := *cfg.LooseNonHolonomic
+	nhcCopy.LateralVelocitySigmaMPerS = -0.1
+	badNHC.LooseNonHolonomic = &nhcCopy
+	_, err = NewFusionFilter(nav0, diag15, badNHC)
+	requireStatusCode(t, "negative LooseNonHolonomic lateral sigma", err, StatusInvalidArgument)
+
+	badTightLever := cfg
+	badTightLever.TightLeverArmBodyM = [3]float64{math.NaN(), 0, 0}
+	_, err = NewFusionFilter(nav0, diag15, badTightLever)
+	requireStatusCode(t, "NaN TightLeverArmBodyM", err, StatusInvalidArgument)
 }
 
 func TestSP3MergeVerifyContinuityBitExact(t *testing.T) {
