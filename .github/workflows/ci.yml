@@ -112,6 +112,9 @@ jobs:
         run: |
           ./scripts/check-doc-comments.sh
           ./scripts/check-abi-coverage.sh
+      - name: reference generator tests
+        if: matrix.go == 'module' && matrix.os == 'ubuntu-24.04'
+        run: python3 -m unittest discover -s scripts/orbital-fixtures -p "test_*.py"
       - name: race tests
         run: go test ./... -race
       - name: deterministic fixture smokes
