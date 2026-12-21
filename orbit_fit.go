@@ -11,8 +11,14 @@ type OrbitFitOptions struct {
 	ForceComponents ForceModelComponents
 	// MuKm3PerS2Enabled reports whether MuKm3PerS2 is supplied.
 	MuKm3PerS2Enabled bool
-	MuKm3PerS2        float64
-	Integrator        PropagationIntegrator
+	// MuKm3PerS2 is the gravitational parameter in km³/s² used when
+	// MuKm3PerS2Enabled is true. PropagationForceModelEarthPhaseA and
+	// PropagationForceModelEarthPhaseB have their own gravitational parameter;
+	// a value given here is ignored with them. In a
+	// PropagationForceModelComposite it applies to two-body and zonal gravity;
+	// the other components keep their own values.
+	MuKm3PerS2 float64
+	Integrator PropagationIntegrator
 	// AbsTol is the absolute integration tolerance.
 	AbsTol float64
 	// RelTol is the relative integration tolerance.

@@ -1257,12 +1257,14 @@ func DefaultAtmosphereInput() AtmosphereInput {
 // Domain limits: DayOfYear in 1..=366, AltitudeKm in [0, 1000] km,
 // LatitudeDeg in [-90, 90] degrees, and F107, F107A, Ap, and ApArray entries
 // (when HasApArray is true) finite and nonnegative. Violations, non-finite
-// inputs, or evaluations producing a negative density or non-positive
-// temperature return StatusInvalidArgument with EngineErrorFamilyAtmosphere
-// (kind "out_of_domain" or "non_finite_input"). The "missing_ap_array" error
+// inputs, and evaluations with a result that is not finite return
+// StatusInvalidArgument with EngineErrorFamilyAtmosphere (kind
+// "out_of_domain" or "non_finite_input"). The "missing_ap_array" error
 // kind also belongs to EngineErrorFamilyAtmosphere in the engine schema, but
 // cannot be triggered through NRLMSISE00 because HasApArray always pairs
 // Ap-history mode selection with ApArray.
+//
+// Every finite result of the model is returned, a negative density included.
 func NRLMSISE00(input AtmosphereInput) (AtmosphereOutput, error) {
 	value, err := native.AtmosphereNRLMSISE00(atmosphereInputToNative(input))
 	return AtmosphereOutput{DensityKgM3: value.DensityKgM3, TemperatureK: value.TemperatureK}, publicError(err)

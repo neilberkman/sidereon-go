@@ -117,8 +117,9 @@ type ModifiedEquinoctialElements struct {
 	Retrograde RetrogradeFactor
 }
 
-// KeplerSolution contains the solved eccentric anomaly in radians and the
-// C solver's accepted iteration count.
+// KeplerSolution contains the solved eccentric, parabolic (Barker) or
+// hyperbolic anomaly and the iterations to convergence, zero for parabolic
+// and circular orbits.
 type KeplerSolution struct {
 	// AnomalyRad is the anomaly rad in radians.
 	AnomalyRad float64
@@ -161,6 +162,12 @@ func publicCartesian(value native.CartesianState) CartesianState {
 // CartesianToClassical converts an inertial Cartesian state to classical
 // orbital elements, evaluated from the published two-body equations and
 // compared with Orekit and high-precision arithmetic. mu is in km^3/s^2.
+//
+// Input range: the position length must be in [1e-9, 1e15] km, the velocity
+// length in [1e-9, 1e9] km/s, and mu in [1e-9, 1e15] km^3/s^2. Position and
+// velocity within 1e-15 rad of one line are a rectilinear trajectory and are
+// refused. Refusals return StatusInvalidArgument with
+// EngineErrorFamilyElements.
 func CartesianToClassical(state CartesianState, mu float64) (ClassicalElements, error) {
 	value, err := native.CartesianToClassical(nativeCartesian(state), mu)
 	return publicClassical(value), publicError(err)
@@ -170,6 +177,12 @@ func CartesianToClassical(state CartesianState, mu float64) (ClassicalElements, 
 // Cartesian state, evaluated from the published two-body equations and
 // compared with Orekit and high-precision arithmetic. mu is in km^3/s^2; the
 // returned EpochTDBSeconds is zero because the route is epoch-free.
+//
+// Input range: P in [1e-9, 1e15] km, mu in [1e-9, 1e15] km^3/s^2, eccentricity
+// in [0, 1e6], and angles up to 1e9 rad. A parabolic or hyperbolic true
+// anomaly must keep 1 + e cos(nu) at 1e-9 or more, which excludes the
+// asymptote. Anything else returns StatusInvalidArgument with
+// EngineErrorFamilyElements.
 func ClassicalToCartesian(elements ClassicalElements, mu float64) (CartesianState, error) {
 	value, err := native.ClassicalToCartesian(nativeClassical(elements), mu)
 	return publicCartesian(value), publicError(err)
@@ -177,12 +190,24 @@ func ClassicalToCartesian(elements ClassicalElements, mu float64) (CartesianStat
 
 // ClassicalToEquinoctial converts classical elements using the selected pole
 // chart.
+//
+// Input range: P in [1e-9, 1e15] km, eccentricity in [0, 1e6], inclination in
+// [0, pi], angles up to 1e9 rad, and an open-orbit true anomaly as in
+// TrueToEccentricAnomaly. Parabolic orbits are refused with the error kind
+// "parabolic_equinoctial", and the inclination pole of the retrograde factor
+// with "retrograde_pole". Refusals return StatusInvalidArgument.
 func ClassicalToEquinoctial(elements ClassicalElements, factor RetrogradeFactor) (EquinoctialElements, error) {
 	value, err := native.ClassicalToEquinoctial(nativeClassical(elements), uint32(factor))
 	return publicEquinoctial(value), publicError(err)
 }
 
 // EquinoctialToClassical converts equinoctial elements to classical elements.
+//
+// Input range: semi-major axis of magnitude [1e-9, 1e15] km, eccentricity up
+// to 1e6 and not parabolic, and mean longitude up to 1e9 rad for an ellipse or
+// 1e24 for a hyperbola. Parabolic orbits are refused with the error kind
+// "parabolic_equinoctial", and the inclination pole of the retrograde factor
+// with "retrograde_pole". Refusals return StatusInvalidArgument.
 func EquinoctialToClassical(elements EquinoctialElements) (ClassicalElements, error) {
 	value, err := native.EquinoctialToClassical(nativeEquinoctial(elements))
 	return publicClassical(value), publicError(err)
@@ -190,18 +215,34 @@ func EquinoctialToClassical(elements EquinoctialElements) (ClassicalElements, er
 
 // ClassicalToModifiedEquinoctial converts classical to modified equinoctial
 // elements using the selected pole chart.
+//
+// Input range: P in [1e-9, 1e15] km, eccentricity in [0, 1e6], inclination in
+// [0, pi], angles up to 1e9 rad, and an open-orbit true anomaly as in
+// TrueToEccentricAnomaly. The inclination pole of the retrograde factor is
+// refused with the error kind "retrograde_pole". Refusals return
+// StatusInvalidArgument.
 func ClassicalToModifiedEquinoctial(elements ClassicalElements, factor RetrogradeFactor) (ModifiedEquinoctialElements, error) {
 	value, err := native.ClassicalToModifiedEquinoctial(nativeClassical(elements), uint32(factor))
 	return publicModifiedEquinoctial(value), publicError(err)
 }
 
 // ModifiedEquinoctialToClassical converts modified equinoctial elements.
+//
+// Input range: P in [1e-9, 1e15] km, eccentricity up to 1e6, true longitude up
+// to 1e9 rad, and for an open orbit 1 + F cos(L) + G sin(L) of 1e-9 or more.
+// The inclination pole of the retrograde factor is refused with the error kind
+// "retrograde_pole". Refusals return StatusInvalidArgument.
 func ModifiedEquinoctialToClassical(elements ModifiedEquinoctialElements) (ClassicalElements, error) {
 	value, err := native.ModifiedEquinoctialToClassical(nativeModifiedEquinoctial(elements))
 	return publicClassical(value), publicError(err)
 }
 
 // CartesianToEquinoctial converts an ECI state to equinoctial elements.
+//
+// Input range: as CartesianToClassical. Parabolic orbits are refused with the
+// error kind "parabolic_equinoctial", and the inclination pole of the
+// retrograde factor with "retrograde_pole". Refusals return
+// StatusInvalidArgument.
 func CartesianToEquinoctial(state CartesianState, mu float64, factor RetrogradeFactor) (EquinoctialElements, error) {
 	value, err := native.CartesianToEquinoctial(nativeCartesian(state), mu, uint32(factor))
 	return publicEquinoctial(value), publicError(err)
@@ -209,6 +250,13 @@ func CartesianToEquinoctial(state CartesianState, mu float64, factor RetrogradeF
 
 // EquinoctialToCartesian converts equinoctial elements to an ECI state. The
 // returned EpochTDBSeconds is zero because the C route is epoch-free.
+//
+// Input range: semi-major axis of magnitude [1e-9, 1e15] km, eccentricity up
+// to 1e6 and not parabolic, and mean longitude up to 1e9 rad for an ellipse or
+// 1e24 for a hyperbola, with mu in [1e-9, 1e15] km^3/s^2. Parabolic orbits are
+// refused with the error kind "parabolic_equinoctial", and the inclination
+// pole of the retrograde factor with "retrograde_pole". Refusals return
+// StatusInvalidArgument.
 func EquinoctialToCartesian(elements EquinoctialElements, mu float64) (CartesianState, error) {
 	value, err := native.EquinoctialToCartesian(nativeEquinoctial(elements), mu)
 	return publicCartesian(value), publicError(err)
@@ -216,6 +264,10 @@ func EquinoctialToCartesian(elements EquinoctialElements, mu float64) (Cartesian
 
 // CartesianToModifiedEquinoctial converts an ECI state to modified
 // equinoctial elements.
+//
+// Input range: as CartesianToClassical. The inclination pole of the retrograde
+// factor is refused with the error kind "retrograde_pole". Refusals return
+// StatusInvalidArgument.
 func CartesianToModifiedEquinoctial(state CartesianState, mu float64, factor RetrogradeFactor) (ModifiedEquinoctialElements, error) {
 	value, err := native.CartesianToModifiedEquinoctial(nativeCartesian(state), mu, uint32(factor))
 	return publicModifiedEquinoctial(value), publicError(err)
@@ -224,41 +276,75 @@ func CartesianToModifiedEquinoctial(state CartesianState, mu float64, factor Ret
 // ModifiedEquinoctialToCartesian converts modified equinoctial elements to an
 // ECI state. The returned EpochTDBSeconds is zero because the C route is
 // epoch-free.
+//
+// Input range: P in [1e-9, 1e15] km, eccentricity up to 1e6, true longitude up
+// to 1e9 rad, and for an open orbit 1 + F cos(L) + G sin(L) of 1e-9 or more,
+// with mu in [1e-9, 1e15] km^3/s^2. The inclination pole of the retrograde
+// factor is refused with the error kind "retrograde_pole". Refusals return
+// StatusInvalidArgument.
 func ModifiedEquinoctialToCartesian(elements ModifiedEquinoctialElements, mu float64) (CartesianState, error) {
 	value, err := native.ModifiedEquinoctialToCartesian(nativeModifiedEquinoctial(elements), mu)
 	return publicCartesian(value), publicError(err)
 }
 
-// MeanToEccentricAnomaly converts mean anomaly to eccentric anomaly. Angles
-// are radians and eccentricity is dimensionless.
+// MeanToEccentricAnomaly converts mean anomaly to eccentric, parabolic
+// (Barker) or hyperbolic anomaly. Angles are radians and eccentricity is
+// dimensionless.
+//
+// Input range: eccentricity in [0, 1e6], elliptic mean anomaly up to 1e9 rad,
+// and parabolic or hyperbolic mean anomaly up to 1e24 in magnitude. Anything
+// else returns StatusInvalidArgument with EngineErrorFamilyAnomaly.
 func MeanToEccentricAnomaly(mean, eccentricity float64) (float64, error) {
 	value, err := native.MeanToEccentricAnomaly(mean, eccentricity)
 	return value, publicError(err)
 }
 
-// EccentricToMeanAnomaly converts eccentric anomaly to mean anomaly. Angles
-// are radians and eccentricity is dimensionless.
+// EccentricToMeanAnomaly converts eccentric, parabolic (Barker) or hyperbolic
+// anomaly to mean anomaly. Angles are radians and eccentricity is
+// dimensionless.
+//
+// Input range: eccentricity in [0, 1e6] and, in magnitude, eccentric anomaly
+// up to 1e9 rad, parabolic (Barker) anomaly up to 1e12, and hyperbolic anomaly
+// up to 56. Anything else returns StatusInvalidArgument with
+// EngineErrorFamilyAnomaly.
 func EccentricToMeanAnomaly(eccentric, eccentricity float64) (float64, error) {
 	value, err := native.EccentricToMeanAnomaly(eccentric, eccentricity)
 	return value, publicError(err)
 }
 
-// EccentricToTrueAnomaly converts eccentric anomaly to true anomaly. Angles
-// are radians and eccentricity is dimensionless.
+// EccentricToTrueAnomaly converts eccentric, parabolic (Barker) or hyperbolic
+// anomaly to true anomaly in [0, 2*pi). Angles are radians and eccentricity is
+// dimensionless.
+//
+// Input range: eccentricity in [0, 1e6] and, in magnitude, eccentric anomaly
+// up to 1e9 rad, parabolic (Barker) anomaly up to 1e12, and hyperbolic anomaly
+// up to 56. Anything else returns StatusInvalidArgument with
+// EngineErrorFamilyAnomaly.
 func EccentricToTrueAnomaly(eccentric, eccentricity float64) (float64, error) {
 	value, err := native.EccentricToTrueAnomaly(eccentric, eccentricity)
 	return value, publicError(err)
 }
 
-// TrueToEccentricAnomaly converts true anomaly to eccentric anomaly. Angles
-// are radians and eccentricity is dimensionless.
+// TrueToEccentricAnomaly converts true anomaly to eccentric, parabolic
+// (Barker) or hyperbolic anomaly. Angles are radians and eccentricity is
+// dimensionless.
+//
+// Input range: eccentricity in [0, 1e6] and true anomaly up to 1e9 rad in
+// magnitude. A parabolic or hyperbolic true anomaly must keep 1 + e cos(nu) at
+// 1e-9 or more. At or beyond the asymptote the call returns
+// StatusInvalidArgument with the error kind "beyond_asymptote", and otherwise
+// outside the range with "inconsistent_elements".
 func TrueToEccentricAnomaly(trueAnomaly, eccentricity float64) (float64, error) {
 	value, err := native.TrueToEccentricAnomaly(trueAnomaly, eccentricity)
 	return value, publicError(err)
 }
 
-// MeanToTrueAnomaly converts mean anomaly to true anomaly. Angles are radians
-// and eccentricity is dimensionless.
+// MeanToTrueAnomaly converts mean anomaly to true anomaly in [0, 2*pi). Angles
+// are radians and eccentricity is dimensionless.
+//
+// Input range: eccentricity in [0, 1e6], elliptic mean anomaly up to 1e9 rad,
+// and parabolic or hyperbolic mean anomaly up to 1e24 in magnitude. Anything
+// else returns StatusInvalidArgument with EngineErrorFamilyAnomaly.
 func MeanToTrueAnomaly(mean, eccentricity float64) (float64, error) {
 	value, err := native.MeanToTrueAnomaly(mean, eccentricity)
 	return value, publicError(err)
@@ -266,12 +352,22 @@ func MeanToTrueAnomaly(mean, eccentricity float64) (float64, error) {
 
 // TrueToMeanAnomaly converts true anomaly to mean anomaly. Angles are radians
 // and eccentricity is dimensionless.
+//
+// Input range: eccentricity in [0, 1e6] and true anomaly up to 1e9 rad in
+// magnitude. A parabolic or hyperbolic true anomaly must keep 1 + e cos(nu) at
+// 1e-9 or more. At or beyond the asymptote the call returns
+// StatusInvalidArgument with the error kind "beyond_asymptote", and otherwise
+// outside the range with "inconsistent_elements".
 func TrueToMeanAnomaly(trueAnomaly, eccentricity float64) (float64, error) {
 	value, err := native.TrueToMeanAnomaly(trueAnomaly, eccentricity)
 	return value, publicError(err)
 }
 
 // SolveKepler solves Kepler's equation and returns the C solver diagnostics.
+//
+// Input range: eccentricity in [0, 1e6], elliptic mean anomaly up to 1e9 rad,
+// and parabolic or hyperbolic mean anomaly up to 1e24 in magnitude. Anything
+// else returns StatusInvalidArgument with EngineErrorFamilyAnomaly.
 func SolveKepler(mean, eccentricity float64) (KeplerSolution, error) {
 	value, err := native.SolveKepler(mean, eccentricity)
 	return KeplerSolution{AnomalyRad: value.AnomalyRad, Iterations: value.Iterations}, publicError(err)
@@ -279,6 +375,13 @@ func SolveKepler(mean, eccentricity float64) (KeplerSolution, error) {
 
 // PropagateKepler advances the mean anomaly in classical elements by dt
 // seconds. mu is in km^3/s^2.
+//
+// Input range: P and the magnitude of the semi-major axis in [1e-9, 1e15] km,
+// mu in [1e-9, 1e15] km^3/s^2, dt zero or of magnitude [1e-9, 1e15] s,
+// eccentricity in [0, 1e6], inclination in [0, pi], and angles up to 1e9 rad.
+// The mean anomaly swept by an ellipse must not exceed 1e9 rad, and that
+// reached on an open orbit must not exceed 1e24. Anything else returns
+// StatusInvalidArgument.
 func PropagateKepler(elements ClassicalElements, mu, dt float64) (ClassicalElements, error) {
 	value, err := native.PropagateKepler(nativeClassical(elements), mu, dt)
 	return publicClassical(value), publicError(err)
@@ -309,6 +412,13 @@ const (
 // high-precision arithmetic. Positions are km, the supplied initial velocity
 // and returned transfer velocities are km/s, and dt is seconds. revolutions
 // must fit the native signed 32-bit parameter.
+//
+// Input range: r1 and r2 lengths in [1e-9, 1e15] km with a ratio of at most
+// 1e9, dt in [1e-9, 1e15] s, v1 zero or of length [1e-9, 1e9] km/s, and
+// revolutions zero or more. Directions closer than 1e-15 rad count as the
+// same: parallel endpoints are refused, and antipodal endpoints take the
+// transfer plane from v1, which is read only then. Anything else returns
+// StatusInvalidArgument.
 func LambertBattin(r1, r2, v1 [3]float64, direction LambertDirection, energy LambertEnergy, revolutions int, dt float64) ([3]float64, [3]float64, error) {
 	if direction != LambertShortWay && direction != LambertLongWay {
 		return [3]float64{}, [3]float64{}, errors.New("sidereon: Lambert direction must be 0 or 1")
@@ -372,6 +482,9 @@ func RelativeMeanMotionCircular(radiusKm float64) (float64, error) {
 }
 
 // RelativeMeanMotionFromState derives rad/s from a chief ECI state.
+//
+// Input range: as CartesianToClassical, with an elliptic orbit about the
+// Earth. Refusals return StatusInvalidArgument with EngineErrorFamilyRtnFrame.
 func RelativeMeanMotionFromState(chief CartesianState) (float64, error) {
 	value, err := native.RelativeMeanMotionFromState(nativeCartesian(chief))
 	return value, publicError(err)

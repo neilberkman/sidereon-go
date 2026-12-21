@@ -91,7 +91,12 @@ type OrbitParameterFitOptions struct {
 	ForceComponents ForceModelComponents
 	// GravityTideSystem selects the Earth gravity tide convention.
 	GravityTideSystem GravityTideSystem
-	// MuKm3S2 overrides the central gravitational parameter in km³/s² when present.
+	// MuKm3S2 overrides the central gravitational parameter in km³/s² when
+	// present. PropagationForceModelEarthPhaseA and
+	// PropagationForceModelEarthPhaseB have their own gravitational parameter;
+	// a value given here is ignored with them. In a
+	// PropagationForceModelComposite it applies to two-body and zonal gravity;
+	// the other components keep their own values.
 	MuKm3S2 *float64
 	// Drag configures the atmospheric drag force when present.
 	Drag *DragParameters
@@ -200,6 +205,12 @@ func FitInertialOrbitParameters(samples []InertialPositionSample, satellite stri
 }
 
 // FitInertialOrbitParametersWithValidity estimates from GCRF positions with the specified UT1 coverage behavior.
+//
+// The UT1 policy of the call also applies to the built-in Earth-orientation
+// provider, used by force models that need one when options.PropagationContext
+// gives none. A provider given by the caller keeps its own policy; one that
+// differs from the call is refused with the error kind
+// "ut1_validity_mismatch".
 func FitInertialOrbitParametersWithValidity(samples []InertialPositionSample, satellite string, initialState *CartesianState, options OrbitParameterFitOptions, permissive bool) (*OrbitParameterFit, error) {
 	return fitInertialOrbitParameters(samples, satellite, initialState, options, &permissive)
 }
@@ -219,6 +230,12 @@ func FitSP3ECEFOrbitParameters(product *SP3, provider *IERS2010EarthOrientationP
 }
 
 // FitSP3ECEFOrbitParametersWithValidity estimates from SP3 positions with the specified UT1 coverage behavior.
+//
+// The UT1 policy of the call also applies to the built-in Earth-orientation
+// provider, used by force models that need one when options.PropagationContext
+// gives none. A provider given by the caller keeps its own policy; one that
+// differs from the call is refused with the error kind
+// "ut1_validity_mismatch".
 func FitSP3ECEFOrbitParametersWithValidity(product *SP3, provider *IERS2010EarthOrientationProvider, satellite string, initialState *CartesianState, options OrbitParameterFitOptions, permissive bool) (*OrbitParameterFit, error) {
 	return fitSP3ECEFOrbitParameters(product, provider, satellite, initialState, options, &permissive)
 }
@@ -495,6 +512,12 @@ func FitInertialOrbitParametersWithFormalCovariance(samples []InertialPositionSa
 }
 
 // FitInertialOrbitParametersWithFormalCovarianceAndValidity fits GCRF positions with the specified UT1 coverage behavior.
+//
+// The UT1 policy of the call also applies to the built-in Earth-orientation
+// provider, used by force models that need one when options.PropagationContext
+// gives none. A provider given by the caller keeps its own policy; one that
+// differs from the call is refused with the error kind
+// "ut1_validity_mismatch".
 func FitInertialOrbitParametersWithFormalCovarianceAndValidity(samples []InertialPositionSample, satellite string, initialState *CartesianState, options OrbitParameterFitOptions, permissive bool) (*FormalOrbitParameterFit, error) {
 	return fitInertialOrbitParametersWithFormalCovariance(samples, satellite, initialState, options, &permissive)
 }
@@ -514,6 +537,12 @@ func FitSP3ECEFOrbitParametersWithFormalCovariance(product *SP3, provider *IERS2
 }
 
 // FitSP3ECEFOrbitParametersWithFormalCovarianceAndValidity fits terrestrial SP3 positions with the specified UT1 coverage behavior.
+//
+// The UT1 policy of the call also applies to the built-in Earth-orientation
+// provider, used by force models that need one when options.PropagationContext
+// gives none. A provider given by the caller keeps its own policy; one that
+// differs from the call is refused with the error kind
+// "ut1_validity_mismatch".
 func FitSP3ECEFOrbitParametersWithFormalCovarianceAndValidity(product *SP3, provider *IERS2010EarthOrientationProvider, satellite string, initialState *CartesianState, options OrbitParameterFitOptions, permissive bool) (*FormalOrbitParameterFit, error) {
 	return fitSP3ECEFOrbitParametersWithFormalCovariance(product, provider, satellite, initialState, options, &permissive)
 }
