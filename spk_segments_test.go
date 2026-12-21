@@ -90,12 +90,12 @@ func TestSPKSegmentTypesBitExact(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer little.Close()
+	defer func() { _ = little.Close() }()
 	big, err := LoadSPK(readGzipSPK(t, "segment_types_big.bsp.gz"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer big.Close()
+	defer func() { _ = big.Close() }()
 	rows := jsonAt(t, golden, "rows").([]any)
 	if len(rows) == 0 || jsonInt(t, jsonAt(t, golden, "rows_equal_to_oracle")) != int64(len(rows)) {
 		t.Fatalf("engine rows %d, equal to the oracle %v", len(rows), jsonAt(t, golden, "rows_equal_to_oracle"))
@@ -124,7 +124,7 @@ func TestSPKSegmentTypesBitExact(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer galileo.Close()
+	defer func() { _ = galileo.Close() }()
 	galileoRows := jsonAt(t, golden, "galileo_rows").([]any)
 	if jsonInt(t, jsonAt(t, golden, "galileo_rows_equal_to_oracle")) != int64(len(galileoRows)) {
 		t.Fatal("engine Galileo rows differ from the oracle")

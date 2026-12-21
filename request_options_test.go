@@ -23,7 +23,7 @@ const (
 	requestOptionsTCAS2 = "2 43205  51.6400 145.0000 0002000  80.0000 280.0000 15.50000000220007"
 )
 
-func requireStatusCode(t *testing.T, label string, err error, code StatusCode) *StatusError {
+func requireStatusCode(t *testing.T, label string, err error, code StatusCode) StatusError {
 	t.Helper()
 	if err == nil {
 		t.Fatalf("%s: got nil error, want status %v", label, code)
@@ -35,7 +35,7 @@ func requireStatusCode(t *testing.T, label string, err error, code StatusCode) *
 	if st.Code != code {
 		t.Fatalf("%s: status = %v (%q), want %v", label, st.Code, st.Detail, code)
 	}
-	return st
+	return *st
 }
 
 func requireBitVec3(t *testing.T, label string, got [3]float64, want any) {
@@ -582,7 +582,7 @@ func TestSPPV3SolvesAndDefaultsBitExact(t *testing.T) {
 		if err != nil {
 			t.Fatalf("SolveSPPBatchV3(parallel=%v): %v", parallel, err)
 		}
-		defer batch.Close()
+		defer func() { _ = batch.Close() }()
 		for idx := 0; idx < 2; idx++ {
 			sh := orbitalResource[*SPPSolutionHandle](t)(batch.Solution(idx))
 			sol := orbitalResult[SPPSolution](t)(sh.Solution())
@@ -683,7 +683,7 @@ func TestSPPV3SolvesAndDefaultsBitExact(t *testing.T) {
 	if err != nil || kind != StaticPositionErrorNone {
 		t.Fatalf("SolveStaticPositionSP3V3 = (%v, %v)", kind, err)
 	}
-	defer staticSP3.Close()
+	defer func() { _ = staticSP3.Close() }()
 	requireBitVec3(t, "static_sp3", orbitalResult[[3]float64](t)(staticSP3.Position()), jsonAt(t, fx, "static_sp3"))
 
 	navStaticOpts := staticOpts
@@ -692,7 +692,7 @@ func TestSPPV3SolvesAndDefaultsBitExact(t *testing.T) {
 	if err != nil || kind != StaticPositionErrorNone {
 		t.Fatalf("SolveStaticPositionBroadcastV3 = (%v, %v)", kind, err)
 	}
-	defer staticNav.Close()
+	defer func() { _ = staticNav.Close() }()
 	requireBitVec3(t, "static_nav", orbitalResult[[3]float64](t)(staticNav.Position()), jsonAt(t, fx, "static_nav"))
 
 	// Policy & cross-mode refusals straight from C.
@@ -1048,7 +1048,7 @@ func TestOrbitFitV3GeometryThresholdsBitExact(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer valRep.Close()
+	defer func() { _ = valRep.Close() }()
 	valFits := orbitalResult[[]OrbitFitSolution](t)(valRep.Fits())
 	if valFits[0].GeometryQuality.Tier != fitsTight[0].GeometryQuality.Tier {
 		t.Fatalf("FitSP3PreciseOrbitWithValidity tier = %v, want %v", valFits[0].GeometryQuality.Tier, fitsTight[0].GeometryQuality.Tier)
@@ -1387,8 +1387,8 @@ func TestSP3MergeVerifyContinuityBitExact(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer combined.Close()
-	defer report.Close()
+	defer func() { _ = combined.Close() }()
+	defer func() { _ = report.Close() }()
 
 	raw, err := report.ContinuityJSON()
 	if err != nil {
