@@ -44,7 +44,7 @@ class ProductSourceTests(unittest.TestCase):
     def test_pinned_git_revision(self):
         from products import verify_sources
 
-        rev = "f0fe72d92fd0541c867093e6a074befef2382126"
+        rev = "fbb7ffc5ea30b92f75053e7d779f8ed791d51e69"
         git_url = "https://github.com/neilberkman/sidereon"
         dependency = {"git": git_url, "rev": rev}
         source = f"git+{git_url}?rev={rev}#{rev}"
