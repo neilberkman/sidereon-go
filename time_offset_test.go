@@ -1061,12 +1061,12 @@ func TestNumericEpochFunctionsIgnoreLocalZone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pck.Close()
+	defer func() { _ = pck.Close() }()
 	pool, err := NewBinaryPCKKernels()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
+	defer func() { _ = pool.Close() }()
 	if err := pool.Push(pck); err != nil {
 		t.Fatal(err)
 	}
@@ -1074,7 +1074,7 @@ func TestNumericEpochFunctionsIgnoreLocalZone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer store.Close()
+	defer func() { _ = store.Close() }()
 	if err := store.SetNavMessagePreference(NavMessagePreferModern); err != nil {
 		t.Fatal(err)
 	}
@@ -1083,7 +1083,7 @@ func TestNumericEpochFunctionsIgnoreLocalZone(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer o.Close()
+		defer func() { _ = o.Close() }()
 		info, err := o.Info()
 		if err != nil {
 			t.Fatal(err)
@@ -1312,7 +1312,7 @@ func TestRequestOptionTimeFunctionsIgnoreLocalZone(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer h.Close()
+			defer func() { _ = h.Close() }()
 			sol, err := h.Solution()
 			if err != nil {
 				t.Fatal(err)

@@ -68,7 +68,7 @@ func requireDGNSSBits(t *testing.T, label string, solution *DGNSSSolution, err e
 	if err != nil {
 		t.Fatalf("%s: %v", label, err)
 	}
-	defer solution.Close()
+	defer func() { _ = solution.Close() }()
 	s, err := solution.Solution()
 	if err != nil {
 		t.Fatal(err)

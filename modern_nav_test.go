@@ -380,7 +380,7 @@ func TestModernNavBroadcastStoreSelectionAndDelays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer store.Close()
+	defer func() { _ = store.Close() }()
 	if n, err := store.ModernRecordCount(); err != nil || int64(n) != jsonInt(t, jsonAt(t, golden, "store", "modern_count")) {
 		t.Fatalf("ModernRecordCount = %d, %v", n, err)
 	}
@@ -557,7 +557,7 @@ func TestModernNavPositioningByCode(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer store.Close()
+		defer func() { _ = store.Close() }()
 		if err := store.SetNavMessagePreference(preference); err != nil {
 			t.Fatal(err)
 		}

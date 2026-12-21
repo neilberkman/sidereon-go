@@ -144,7 +144,7 @@ func engineKindFromDebug(debug string) string {
 	return out.String()
 }
 
-func requireEngineError(t *testing.T, label string, err error, family EngineErrorFamily, kind string) *StatusError {
+func requireEngineError(t *testing.T, label string, err error, family EngineErrorFamily, kind string) StatusError {
 	t.Helper()
 	var status *StatusError
 	if !errors.As(err, &status) || status.Engine == nil {
@@ -153,7 +153,7 @@ func requireEngineError(t *testing.T, label string, err error, family EngineErro
 	if status.Engine.Family != family || status.Engine.Kind != kind {
 		t.Fatalf("%s: engine error %s/%s, want %s/%s (%v)", label, status.Engine.FamilyName, status.Engine.Kind, family.Name(), kind, err)
 	}
-	return status
+	return *status
 }
 
 func requireFrameJSON(t *testing.T, label string, got BodyFixedFrame, want any) {
@@ -380,7 +380,7 @@ func TestBodyOrientationTransformsAndFrameTags(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer mars.Close()
+	defer func() { _ = mars.Close() }()
 	marsFrame := mustFrame(t)(IAUBodyFixedFrame(IAUBodyMars))
 	earthFrame := mustFrame(t)(IAUBodyFixedFrame(IAUBodyEarth))
 	fixed := mustPosition(t, marsFrame, [3]float64{3396.19, -12.5, 1.25e3})
@@ -587,7 +587,7 @@ func TestBinaryPCKKernelsBitExact(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
+	defer func() { _ = pool.Close() }()
 	if err := pool.PushBytes(readBodyFrameKernel(t, "moon_pa_de421_excerpt.bpc")); err != nil {
 		t.Fatal(err)
 	}
@@ -662,17 +662,17 @@ func TestMoonFramesBitExact(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer de440.Close()
+	defer func() { _ = de440.Close() }()
 	de421, err := ParseBinaryPCK(readBodyFrameKernel(t, "moon_pa_de421_excerpt.bpc"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer de421.Close()
+	defer func() { _ = de421.Close() }()
 	pool, err := NewBinaryPCKKernels()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
+	defer func() { _ = pool.Close() }()
 	if err := pool.Push(de421); err != nil {
 		t.Fatal(err)
 	}
@@ -1049,17 +1049,17 @@ func TestObserveFromBodySurfaceBitExact(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer spk.Close()
+	defer func() { _ = spk.Close() }()
 	pck, err := ParseBinaryPCK(readBodyFrameKernel(t, "moon_pa_de440_excerpt.bpc"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pck.Close()
+	defer func() { _ = pck.Close() }()
 	me, err := MoonMEOrientationFromPCK(pck, MoonFrameSeriesDE440, bodyFrameET)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer me.Close()
+	defer func() { _ = me.Close() }()
 	moonFrame := mustFrame(t)(MoonMEBodyFixedFrame(MoonFrameSeriesDE440))
 	moonEll, _ := BodyEllipsoidFromIAUBody(IAUBodyMoon)
 	tranquility, err := PlanetocentricFromDegrees(23.47314, 0.67416, 1735.4)

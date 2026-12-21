@@ -747,13 +747,6 @@ func wrapBodyOrientation(handle *native.BodyOrientation, err error) (*BodyOrient
 	return &BodyOrientation{handle: handle}, nil
 }
 
-func (o *BodyOrientation) nativeHandle() *native.BodyOrientation {
-	if o == nil {
-		return nil
-	}
-	return o.handle
-}
-
 // IAUOrientation evaluates the ICRF-to-IAU_<BODY> orientation and rate of body at etTDBS, TDB seconds past J2000.
 func IAUOrientation(body IAUBody, etTDBS float64) (*BodyOrientation, error) {
 	return wrapBodyOrientation(native.IAUOrientation(uint32(body), etTDBS))
