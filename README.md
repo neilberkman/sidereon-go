@@ -856,6 +856,40 @@ with an explicit yaw rate.
   `(EphemerisSourceRef).PredictObservablesBatch`,
   `(EphemerisSourceRef).PredictObservablesBatchWithMedia`,
   `MMapTerrainFromDTEDTileList`, and `MMapTerrainFromDTEDTree`.
+- **Non-Earth body-fixed frames, binary PCK, lunar frames, and surface observers**:
+  frame-tagged positions and states (`BodyFixedFrame`, `IAUBodyFixedFrame`,
+  `MoonPABodyFixedFrame`, `MoonMEBodyFixedFrame`, `PCKBodyFixedFrame`,
+  `BodyFixedPositionKm`, `BodyFixedStateKm`, `BodyInertialPositionKm`,
+  `BodyInertialStateKm`), IAU WGCCRE 2015 orientations (`IAUBody`,
+  `IAUBodies`, `IAUBodyFromNAIFID`, `IAUOrientation`, `IAUOrientationByNAIFID`,
+  `IAUOrientationAnglesAt`, `BodyOrientation`), NAIF binary PCK kernels
+  (`ParseBinaryPCK`, `LoadBinaryPCK`, `BinaryPCK`, `NewBinaryPCKKernels`,
+  `BinaryPCKKernels`), lunar Principal-Axis and Mean-Earth frames
+  (`MoonFrameSeries`, `MoonPAToMEMatrix`, `MoonMEToPAMatrix`,
+  `MoonPAToMEPosition`, `MoonMEToPAPosition`, `MoonPAToMEState`,
+  `MoonMEToPAState`, `MoonPAToMEOrientation`, `MoonMEToPAOrientation`,
+  `MoonPAOrientationFromPCK`, `MoonMEOrientationFromPCK`,
+  `MoonPAOrientationFromKernels`, `MoonMEOrientationFromKernels`), ellipsoids
+  (`BodyEllipsoidSphere`, `BodyEllipsoidOblate`, `BodyEllipsoidTriaxial`,
+  `BodyEllipsoidFromFlattening`, `BodyEllipsoidFromIAUBody`), planetocentric
+  and planetographic coordinates (`PlanetocentricFromRadians`,
+  `PlanetocentricToBodyFixed`, `BodyFixedToPlanetocentric`,
+  `PlanetocentricSurfaceToBodyFixed`, `PositiveLongitudeSense`,
+  `PlanetographicFromDegrees`, `PlanetographicToBodyFixed`,
+  `BodyFixedToPlanetographic`), sub-observer points
+  (`SubObserverPointOnBody`), illumination angles
+  (`SurfaceIlluminationAngles`), and surface observations
+  (`BodySurfaceObserver`, `BodyObserveOptions`, `ObserveFromBodySurfaceSPK`,
+  `ObserveFromBodySurfaceSPKKernels`, `ObserveFromBodySurfaceBarycentricState`,
+  `ObserveFromBodySurfaceDirect`, `BodyObserveError.SpeedLimit`).
+- **BeiDou CNAV-1/2/3 and NavIC L1 records**: `ModernBroadcastRecord`,
+  `ParseRINEXNavModernRecords`, `ModernBroadcastRecordFromRINEX`,
+  `EncodeRINEXNavV4Modern`, `BroadcastEphemerisFromModernRecords`,
+  `(*BroadcastEphemeris).ExtendModernRecords`, `ModernRecords`,
+  `SelectModernRecordAt`, `SelectModernByIssueAt`,
+  `(BroadcastGroupDelays).TryBeiDouCodeDelayM`, the B1C, B2a, and B2b BeiDou
+  codes (`BeiDouSPPSignalB1CData` through `BeiDouSPPSignalB2BI`), and
+  `NavMessagePreferLegacy`/`NavMessagePreferModern`.
 
 ## Ownership, concurrency, and I/O
 
