@@ -141,6 +141,9 @@ func gapFitOptionsToC(opts GapFitOptions, env *C.SidereonStatePropagationEnviron
 	out.bound_m = C.double(opts.BoundM)
 	out.use_custom_fit = C.bool(opts.UseCustomFit)
 	if opts.UseCustomFit {
+		if opts.Fit.GeometryThresholds != nil {
+			return C.SidereonGapFitOptions{}, invalidArgument("GapFitOptions.Fit.GeometryThresholds is not supported by SP3OrbitEvents")
+		}
 		cFit, err := cOrbitFitOptionsV2(opts.Fit)
 		if err != nil {
 			return C.SidereonGapFitOptions{}, err

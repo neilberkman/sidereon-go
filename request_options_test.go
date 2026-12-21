@@ -1068,6 +1068,48 @@ func TestOrbitFitV3GeometryThresholdsBitExact(t *testing.T) {
 		_, err := FitSP3PreciseOrbitV2(sp3, "G08", &bad, PropagationEnvironment{})
 		requireStatusCode(t, tc.name, err, StatusInvalidArgument)
 	}
+
+	// SP3OrbitEvents refuses GapFitOptions.Fit.GeometryThresholds when UseCustomFit is enabled,
+	// and leaves inactive GapFit / Fit modes unchecked.
+	gapOpts, err := DefaultSP3OrbitEventOptions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	gapOpts.EnableGapFit = true
+	gapOpts.GapFit.UseCustomFit = true
+	for _, tc := range []struct {
+		name string
+		th   GeometryQualityThresholds
+	}{
+		{"sp3_events_invalid_thresholds", GeometryQualityThresholds{CondCutoff: -1.0, GDOPCutoff: math.NaN()}},
+		{"sp3_events_valid_thresholds", GeometryQualityThresholds{CondCutoff: 1e6, GDOPCutoff: 100.0}},
+	} {
+		opts := gapOpts
+		th := tc.th
+		opts.GapFit.Fit = defOpts
+		opts.GapFit.Fit.GeometryThresholds = &th
+		_, err := SP3OrbitEvents([]*SP3{sp3}, &opts)
+		st := requireStatusCode(t, tc.name, err, StatusInvalidArgument)
+		if !strings.Contains(st.Detail, "GeometryThresholds") {
+			t.Fatalf("%s: detail = %q, want GeometryThresholds", tc.name, st.Detail)
+		}
+	}
+	inactiveCustom := gapOpts
+	inactiveCustom.GapFit.UseCustomFit = false
+	inactiveCustom.GapFit.Fit.GeometryThresholds = &GeometryQualityThresholds{CondCutoff: -1.0, GDOPCutoff: math.NaN()}
+	if rep, err := SP3OrbitEvents([]*SP3{sp3}, &inactiveCustom); err != nil {
+		t.Fatalf("SP3OrbitEvents with UseCustomFit=false refused inactive GeometryThresholds: %v", err)
+	} else {
+		_ = rep.Close()
+	}
+	inactiveGap := gapOpts
+	inactiveGap.EnableGapFit = false
+	inactiveGap.GapFit.Fit.GeometryThresholds = &GeometryQualityThresholds{CondCutoff: -1.0, GDOPCutoff: math.NaN()}
+	if rep, err := SP3OrbitEvents([]*SP3{sp3}, &inactiveGap); err != nil {
+		t.Fatalf("SP3OrbitEvents with EnableGapFit=false refused inactive GeometryThresholds: %v", err)
+	} else {
+		_ = rep.Close()
+	}
 }
 
 func TestFusionFilterExtendedConfigBitExact(t *testing.T) {
