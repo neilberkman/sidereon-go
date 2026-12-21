@@ -118,6 +118,7 @@ type TCAPropagatedCovariancePCOptions struct {
 	MuKm3PerS2Enabled    bool
 	MuKm3PerS2           float64
 	ForceOptions         *TCAForceOptions
+	ProcessNoise         *NativeProcessNoise
 }
 
 type TCATLEPair struct {
@@ -1091,6 +1092,9 @@ func FindTCAConjunctionsWithPropagatedCovarianceFromTLEs(lines [4]string, startW
 	cPcOptions, err := cTCAPropagatedCovariancePCOptions(pcOptions)
 	if err != nil {
 		return nil, err
+	}
+	if pcOptions.ProcessNoise != nil {
+		return findTCAConjunctionsWithPropagatedCovarianceV2(cLines, [4]float64{startWhole, startFraction, endWhole, endFraction}, &cTcaOptions, &cPcOptions, *pcOptions.ProcessNoise, pcOptions.ForceOptions)
 	}
 	if pcOptions.ForceOptions != nil {
 		return findTCAConjunctionsWithForceOptions(cLines, [4]float64{startWhole, startFraction, endWhole, endFraction}, &cTcaOptions, &cPcOptions, *pcOptions.ForceOptions)

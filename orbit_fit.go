@@ -454,7 +454,8 @@ func DefaultTrustRegionSolve() TrustRegionSolve {
 }
 
 // OrbitFitOptionsV2 extends OrbitFitOptions with estimator selection,
-// trust-region linear solver selection, and an optional explicit integration method.
+// trust-region linear solver selection, an optional explicit integration method,
+// and optional geometry-quality classification thresholds.
 // Use Equal to compare values.
 type OrbitFitOptionsV2 struct {
 	// Base holds force-model, integrator, tolerance, and residual-ledger settings.
@@ -467,6 +468,9 @@ type OrbitFitOptionsV2 struct {
 	HasExplicitMethod bool
 	// ExplicitMethod selects the numerical integration method when HasExplicitMethod is true.
 	ExplicitMethod IntegrationMethod
+	// GeometryThresholds optionally overrides the engine's geometry-quality
+	// classification thresholds (CondCutoff and GDOPCutoff). Nil uses engine defaults.
+	GeometryThresholds *GeometryQualityThresholds
 }
 
 // Equal compares extended orbit-fit settings, ignoring ExplicitMethod when HasExplicitMethod is false.
@@ -474,26 +478,45 @@ func (value OrbitFitOptionsV2) Equal(other OrbitFitOptionsV2) bool {
 	return value.Base.Equal(other.Base) &&
 		value.Estimator == other.Estimator &&
 		value.LinearSolve == other.LinearSolve &&
-		equalOptionalValue(value.HasExplicitMethod, value.ExplicitMethod, other.HasExplicitMethod, other.ExplicitMethod)
+		equalOptionalValue(value.HasExplicitMethod, value.ExplicitMethod, other.HasExplicitMethod, other.ExplicitMethod) &&
+		equalPointerValue(value.GeometryThresholds, other.GeometryThresholds)
 }
 
 func nativeOrbitFitOptionsV2(value OrbitFitOptionsV2) native.OrbitFitOptionsV2 {
+	var thresholds *native.GeometryQualityThresholds
+	if value.GeometryThresholds != nil {
+		t := native.GeometryQualityThresholds{
+			CondCutoff: value.GeometryThresholds.CondCutoff,
+			GDOPCutoff: value.GeometryThresholds.GDOPCutoff,
+		}
+		thresholds = &t
+	}
 	return native.OrbitFitOptionsV2{
-		Base:              nativeOrbitFitOptions(value.Base),
-		Estimator:         uint32(value.Estimator),
-		LinearSolve:       uint32(value.LinearSolve),
-		HasExplicitMethod: value.HasExplicitMethod,
-		ExplicitMethod:    uint32(value.ExplicitMethod),
+		Base:               nativeOrbitFitOptions(value.Base),
+		Estimator:          uint32(value.Estimator),
+		LinearSolve:        uint32(value.LinearSolve),
+		HasExplicitMethod:  value.HasExplicitMethod,
+		ExplicitMethod:     uint32(value.ExplicitMethod),
+		GeometryThresholds: thresholds,
 	}
 }
 
 func publicOrbitFitOptionsV2(value native.OrbitFitOptionsV2) OrbitFitOptionsV2 {
+	var thresholds *GeometryQualityThresholds
+	if value.GeometryThresholds != nil {
+		t := GeometryQualityThresholds{
+			CondCutoff: value.GeometryThresholds.CondCutoff,
+			GDOPCutoff: value.GeometryThresholds.GDOPCutoff,
+		}
+		thresholds = &t
+	}
 	return OrbitFitOptionsV2{
-		Base:              publicOrbitFitOptions(value.Base),
-		Estimator:         OrbitFitEstimator(value.Estimator),
-		LinearSolve:       TrustRegionSolve(value.LinearSolve),
-		HasExplicitMethod: value.HasExplicitMethod,
-		ExplicitMethod:    IntegrationMethod(value.ExplicitMethod),
+		Base:               publicOrbitFitOptions(value.Base),
+		Estimator:          OrbitFitEstimator(value.Estimator),
+		LinearSolve:        TrustRegionSolve(value.LinearSolve),
+		HasExplicitMethod:  value.HasExplicitMethod,
+		ExplicitMethod:     IntegrationMethod(value.ExplicitMethod),
+		GeometryThresholds: thresholds,
 	}
 }
 
@@ -508,6 +531,21 @@ func OrbitFitOptionsV2Defaults() (OrbitFitOptionsV2, error) {
 // the damped finite-difference trust-region estimator with the selected linear solver.
 func OrbitFitOptionsV2TrustRegion(linearSolve TrustRegionSolve) (OrbitFitOptionsV2, error) {
 	value, err := native.OrbitFitOptionsV2TrustRegion(uint32(linearSolve))
+	return publicOrbitFitOptionsV2(value), publicError(err)
+}
+
+// OrbitFitOptionsV3Defaults returns extended orbit-fit options initialized with
+// core defaults (OrbitFitEstimatorAuto) and populated default GeometryThresholds.
+func OrbitFitOptionsV3Defaults() (OrbitFitOptionsV2, error) {
+	value, err := native.OrbitFitOptionsV3Defaults()
+	return publicOrbitFitOptionsV2(value), publicError(err)
+}
+
+// OrbitFitOptionsV3TrustRegion returns extended orbit-fit options configured for
+// the damped finite-difference trust-region estimator with the selected linear
+// solver and populated default GeometryThresholds.
+func OrbitFitOptionsV3TrustRegion(linearSolve TrustRegionSolve) (OrbitFitOptionsV2, error) {
+	value, err := native.OrbitFitOptionsV3TrustRegion(uint32(linearSolve))
 	return publicOrbitFitOptionsV2(value), publicError(err)
 }
 
