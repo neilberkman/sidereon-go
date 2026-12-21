@@ -1306,7 +1306,7 @@ fn space_weather_policy_section() -> Value {
     })
 }
 
-fn satellite_event_report_json(report: &SatelliteEventReport) -> Value {
+pub fn satellite_event_report_json(report: &SatelliteEventReport) -> Value {
     let satellites: Vec<Value> = report
         .satellites
         .iter()
