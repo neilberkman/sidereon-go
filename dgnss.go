@@ -143,11 +143,34 @@ func (a *DGNSSApplied) Dropped(index int) (string, error) {
 // Duplicate base observations whose satellite tokens resolve to the same
 // satellite (including distinct spellings such as "G05" and "G5") fail with
 // StatusInvalidArgument and EngineErrorFamilyDgnss regardless of input order.
+// The Klobuchar coefficients and surface meteorology of config reach the solve;
+// non-zero config.Models return StatusInvalidArgument because the DGNSS solve
+// always uses the GPS QZSS clock and the RTKLIB troposphere.
 func SolveDGNSSPosition(sp3 *SP3, basePosition [3]float64, base, rover []DGNSSObservation, config SPPConfig) (*DGNSSSolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
 	}
 	handle, err := native.SolveDgnssPosition(sp3.handle, basePosition, nativeDGNSSObservations(base), nativeDGNSSObservations(rover), nativeSPPConfig(config))
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return &DGNSSSolution{handle: handle}, nil
+}
+
+// SolveDGNSSPositionV2 is SolveDGNSSPosition with the full V2 SPP inputs: the
+// robust loss, BeiDou Klobuchar coefficients, solve policy, and GLONASS
+// channels reach the DGNSS solve. The DGNSS solve always uses the GPS QZSS clock
+// and the RTKLIB troposphere, so non-zero Models (in input or input.Base) return
+// StatusInvalidArgument.
+func SolveDGNSSPositionV2(sp3 *SP3, basePosition [3]float64, base, rover []DGNSSObservation, input SPPInputsV2) (*DGNSSSolution, error) {
+	if sp3 == nil || sp3.handle == nil {
+		return nil, ErrClosed
+	}
+	nativeInput, err := nativeSppV2(input)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	handle, err := native.SolveDgnssPositionV2(sp3.handle, basePosition, nativeDGNSSObservations(base), nativeDGNSSObservations(rover), nativeInput)
 	if err != nil {
 		return nil, publicError(err)
 	}

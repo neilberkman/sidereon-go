@@ -160,6 +160,13 @@ func makeDgnssBaseInputs(config SPPConfig, alloc *cRtkAlloc) (*C.SidereonSppInpu
 	inputs.base.ionosphere = C.bool(config.Ionosphere)
 	inputs.base.troposphere = C.bool(config.Troposphere)
 	inputs.base.with_geodetic = C.bool(config.WithGeodetic)
+	for i := 0; i < 4; i++ {
+		inputs.base.klobuchar_alpha[i] = C.double(config.KlobucharAlpha[i])
+		inputs.base.klobuchar_beta[i] = C.double(config.KlobucharBeta[i])
+	}
+	inputs.base.pressure_hpa = C.double(config.PressureHPA)
+	inputs.base.temperature_k = C.double(config.TemperatureK)
+	inputs.base.relative_humidity = C.double(config.RelativeHumidity)
 	if config.Validation != nil {
 		v := config.Validation
 		policy := NativeSPPSolvePolicy{UseValidationOptions: true, Validation: NativeSPPValidationOptions{MaxGDOPEnabled: v.HasMaxGDOP, MaxGDOP: v.MaxGDOP, MaxPDOPEnabled: v.HasMaxPDOP, MaxPDOP: v.MaxPDOP, MinPlausibleRadiusM: v.MinPlausibleRadiusM, MaxPlausibleRadiusM: v.MaxPlausibleRadiusM, MaxConvergedResidualRMSM: v.MaxConvergedResidualRMSM}}
@@ -368,21 +375,54 @@ func ApplyDgnssCorrections(observations []DgnssCodeObservation, corrections *Dgn
 	return newDgnssApplied(pointer)
 }
 
+// errDgnssModels refuses SPP model options on DGNSS solves: the native DGNSS
+// solve always uses the GPS QZSS clock and the RTKLIB troposphere.
+func errDgnssModels() error {
+	return invalidArgument("DGNSS solves use the GPS QZSS clock and the RTKLIB troposphere; SPP model options are not supported")
+}
+
 func SolveDgnssPosition(sp3 *SP3, basePosition [3]float64, base, rover []DgnssCodeObservation, config SPPConfig) (*DgnssSolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
 	}
+	// A max_gdop validation is refused by the native DGNSS solve before it
+	// reads anything else, so that refusal keeps precedence over this one.
+	if config.Models != (NativeSPPModelOptions{}) && (config.Validation == nil || !config.Validation.HasMaxGDOP) {
+		return nil, errDgnssModels()
+	}
 	alloc := new(cRtkAlloc)
 	defer alloc.close()
+	inputs, err := makeDgnssBaseInputs(config, alloc)
+	if err != nil {
+		return nil, err
+	}
+	return solveDgnssPosition(sp3, basePosition, base, rover, inputs, alloc)
+}
+
+// SolveDgnssPositionV2 solves with the full V2 SPP inputs, including the
+// robust loss, BeiDou Klobuchar coefficients, solve policy, and GLONASS channels.
+func SolveDgnssPositionV2(sp3 *SP3, basePosition [3]float64, base, rover []DgnssCodeObservation, value SppInputsV2) (*DgnssSolution, error) {
+	if sp3 == nil || sp3.handle == nil {
+		return nil, ErrClosed
+	}
+	if value.Models != (NativeSPPModelOptions{}) || value.Base.Models != (NativeSPPModelOptions{}) {
+		return nil, errDgnssModels()
+	}
+	alloc := new(cRtkAlloc)
+	defer alloc.close()
+	inputs, err := makeSppV2(value, alloc)
+	if err != nil {
+		return nil, err
+	}
+	return solveDgnssPosition(sp3, basePosition, base, rover, inputs, alloc)
+}
+
+func solveDgnssPosition(sp3 *SP3, basePosition [3]float64, base, rover []DgnssCodeObservation, inputs *C.SidereonSppInputsV2, alloc *cRtkAlloc) (*DgnssSolution, error) {
 	baseObservations, err := makeDgnssObservations(base, alloc)
 	if err != nil {
 		return nil, err
 	}
 	roverObservations, err := makeDgnssObservations(rover, alloc)
-	if err != nil {
-		return nil, err
-	}
-	inputs, err := makeDgnssBaseInputs(config, alloc)
 	if err != nil {
 		return nil, err
 	}
