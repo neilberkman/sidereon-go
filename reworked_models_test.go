@@ -233,10 +233,10 @@ func TestNRLMSISE00DomainLimitsAndApHistoryBitExact(t *testing.T) {
 	base.LatitudeDeg = 30.0
 	base.LongitudeDeg = -90.0
 
-	checkOutOfDomain := func(label string, in AtmosphereInput, wantField string) {
+	checkAtmError := func(label string, in AtmosphereInput, wantKind, wantField string) {
 		t.Helper()
 		_, err := NRLMSISE00(in)
-		st := requireStatusEngineError(t, label, err, StatusInvalidArgument, EngineErrorFamilyAtmosphere, "out_of_domain")
+		st := requireStatusEngineError(t, label, err, StatusInvalidArgument, EngineErrorFamilyAtmosphere, wantKind)
 		gotField, ok := st.Engine.TypedFields["field"]
 		if !ok || gotField.Kind != EngineJSONString || gotField.String != wantField {
 			t.Fatalf("%s: error field = %+v, want %q", label, gotField, wantField)
@@ -246,17 +246,32 @@ func TestNRLMSISE00DomainLimitsAndApHistoryBitExact(t *testing.T) {
 	for _, badDOY := range []int{-1, 0, 367} {
 		in := base
 		in.DayOfYear = badDOY
-		checkOutOfDomain("doy", in, "doy")
+		checkAtmError("doy", in, "out_of_domain", "doy")
 	}
 	for _, badLat := range []float64{-90.001, 90.001} {
 		in := base
 		in.LatitudeDeg = badLat
-		checkOutOfDomain("g_lat", in, "g_lat")
+		checkAtmError("g_lat", in, "out_of_domain", "g_lat")
 	}
 	negAp := base
 	negAp.HasApArray = true
 	negAp.ApArray = [7]float64{4, 4, -1, 4, 4, 4, 4}
-	checkOutOfDomain("ap_array", negAp, "ap_array")
+	checkAtmError("ap_array/negative", negAp, "out_of_domain", "ap_array")
+
+	for _, badAp := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
+		in := base
+		in.HasApArray = true
+		in.ApArray = [7]float64{4, 4, badAp, 4, 4, 4, 4}
+		checkAtmError("ap_array/non_finite", in, "non_finite_input", "ap_array")
+	}
+
+	// Inactive ApArray is not validated when HasApArray is false.
+	ignoredAp := base
+	ignoredAp.HasApArray = false
+	ignoredAp.ApArray = [7]float64{math.NaN(), math.Inf(1), -1, 0, 0, 0, 0}
+	if out, err := NRLMSISE00(ignoredAp); err != nil || out.DensityKgM3 <= 0 || out.TemperatureK <= 0 {
+		t.Fatalf("NRLMSISE00(HasApArray=false with invalid ApArray) = (%+v, %v)", out, err)
+	}
 
 	// Inclusive domain endpoints succeed.
 	for _, tc := range []struct {
