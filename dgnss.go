@@ -143,9 +143,16 @@ func (a *DGNSSApplied) Dropped(index int) (string, error) {
 // Duplicate base observations whose satellite tokens resolve to the same
 // satellite (including distinct spellings such as "G05" and "G5") fail with
 // StatusInvalidArgument and EngineErrorFamilyDgnss regardless of input order.
-// The Klobuchar coefficients and surface meteorology of config reach the solve;
-// non-zero config.Models return StatusInvalidArgument because the DGNSS solve
-// always uses the GPS QZSS clock and the RTKLIB troposphere.
+//
+// The DGNSS solve applies no atmospheric correction: the differential removes
+// the common path delays, and the corrected rover is solved with the
+// ionosphere and troposphere off. config.Ionosphere, Troposphere,
+// KlobucharAlpha, KlobucharBeta, PressureHPA, TemperatureK, and
+// RelativeHumidity are therefore not used. The DGNSS solve takes no solve
+// policy: a config.Validation with HasMaxGDOP set, or with any other limit
+// that differs from SPPInputsV2Init's Policy.Validation, returns
+// StatusInvalidArgument, as do non-zero config.Models, because the solve always
+// uses the GPS QZSS clock and the RTKLIB troposphere.
 func SolveDGNSSPosition(sp3 *SP3, basePosition [3]float64, base, rover []DGNSSObservation, config SPPConfig) (*DGNSSSolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
@@ -157,11 +164,19 @@ func SolveDGNSSPosition(sp3 *SP3, basePosition [3]float64, base, rover []DGNSSOb
 	return &DGNSSSolution{handle: handle}, nil
 }
 
-// SolveDGNSSPositionV2 is SolveDGNSSPosition with the full V2 SPP inputs: the
-// robust loss, BeiDou Klobuchar coefficients, solve policy, and GLONASS
-// channels reach the DGNSS solve. The DGNSS solve always uses the GPS QZSS clock
-// and the RTKLIB troposphere, so non-zero Models (in input or input.Base) return
-// StatusInvalidArgument.
+// SolveDGNSSPositionV2 is SolveDGNSSPosition with the V2 SPP inputs: the
+// robust loss (RobustEnabled, Robust) and the GLONASS channels reach the DGNSS
+// solve. The channels set the carrier by
+// which a GLONASS satellite's uncorrected-ionosphere variance is scaled.
+//
+// The DGNSS solve applies no atmospheric correction and takes no solve policy,
+// so these inputs return StatusInvalidArgument instead of being ignored:
+// input.Base.Ionosphere, input.Base.Troposphere, BeidouKlobucharEnabled, a
+// Policy (or input.Base.Validation) with coarse search enabled or with a
+// validation limit that differs from SPPInputsV2Init's, and non-zero Models in
+// input or input.Base. Validation limits are read only when
+// Policy.UseValidationOptions is set, and Klobuchar and meteorology values
+// only by the switches above, so values left in unused fields are not checked.
 func SolveDGNSSPositionV2(sp3 *SP3, basePosition [3]float64, base, rover []DGNSSObservation, input SPPInputsV2) (*DGNSSSolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed

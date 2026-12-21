@@ -3,88 +3,241 @@
 package sidereon
 
 import (
+	"errors"
+	"strings"
 	"testing"
 )
 
-// TestDGNSSInputsReachTheEngine pins that the Klobuchar coefficients, surface
-// meteorology, and robust loss of a DGNSS solve reach the engine: each case
-// matches sidereon-core's dgnss::solve_position by bits
-// (scripts/orbital-fixtures, dynamics.py --dgnss).
-func TestDGNSSInputsReachTheEngine(t *testing.T) {
+// dgnssFixture is the observation set of testdata/orbital/4.7/dgnss.json
+// (scripts/orbital-fixtures, dynamics.py --dgnss) with a 4.6.0-style config
+// whose ionosphere and troposphere corrections are on.
+type dgnssFixture struct {
+	golden       jsonTree
+	sp3          *SP3
+	basePosition [3]float64
+	base, rover  []DGNSSObservation
+	config       SPPConfig
+}
+
+func loadDGNSSFixture(t *testing.T) dgnssFixture {
+	t.Helper()
 	golden := loadEngineFixture(t, "dgnss.json")
 	sp3, err := LoadSP3(readPositioningFixture(t, "trimmed.sp3"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = sp3.Close() })
+	f := dgnssFixture{golden: golden, sp3: sp3, basePosition: jsonVec3(t, jsonAt(t, golden, "base_position"))}
 	satellites := jsonAt(t, golden, "satellites").([]any)
-	var base, rover []DGNSSObservation
 	for i := range satellites {
 		pseudorange := jsonFloat(t, jsonAt(t, golden, "base_bits", i))
-		base = append(base, DGNSSObservation{SatelliteID: satellites[i].(string), PseudorangeM: pseudorange})
-		rover = append(rover, DGNSSObservation{SatelliteID: satellites[i].(string), PseudorangeM: pseudorange + jsonFloat(t, jsonAt(t, golden, "rover_offsets", i))})
+		f.base = append(f.base, DGNSSObservation{SatelliteID: satellites[i].(string), PseudorangeM: pseudorange})
+		f.rover = append(f.rover, DGNSSObservation{SatelliteID: satellites[i].(string), PseudorangeM: pseudorange + jsonFloat(t, jsonAt(t, golden, "rover_offsets", i))})
 	}
-	basePosition := jsonVec3(t, jsonAt(t, golden, "base_position"))
-	config := SPPConfig{
+	f.config = SPPConfig{
 		TRxJ2000S: 646272000.0, TRxSecondOfDayS: 43200.0, DayOfYear: 176.5,
 		InitialGuess: [4]float64{4.5e6, 0.5e6, 4.5e6, 0}, Ionosphere: true, Troposphere: true, WithGeodetic: true,
 		PressureHPA: 950.0, TemperatureK: 280.0, RelativeHumidity: 0.3,
 	}
 	for i := 0; i < 4; i++ {
-		config.KlobucharAlpha[i] = jsonFloat(t, jsonAt(t, golden, "klobuchar_alpha", i))
-		config.KlobucharBeta[i] = jsonFloat(t, jsonAt(t, golden, "klobuchar_beta", i))
+		f.config.KlobucharAlpha[i] = jsonFloat(t, jsonAt(t, golden, "klobuchar_alpha", i))
+		f.config.KlobucharBeta[i] = jsonFloat(t, jsonAt(t, golden, "klobuchar_beta", i))
 	}
-	for _, o := range rover {
-		config.Observations = append(config.Observations, SPPObservation(o))
+	for _, o := range f.rover {
+		f.config.Observations = append(f.config.Observations, SPPObservation(o))
 	}
-	check := func(label string, solution *DGNSSSolution, want any) {
-		t.Helper()
-		defer solution.Close()
-		s, err := solution.Solution()
-		if err != nil {
-			t.Fatal(err)
-		}
-		requireBits(t, label+".position", s.PositionM[:], jsonAt(t, want, "position"))
-		requireBit(t, label+".clock", s.ReceiverClockS, jsonAt(t, want, "clock"))
-		requireBits(t, label+".residuals", s.ResidualsM, jsonAt(t, want, "residuals"))
-		vector, length, err := solution.Baseline()
-		if err != nil {
-			t.Fatal(err)
-		}
-		requireBits(t, label+".baseline_vector", vector[:], jsonAt(t, want, "baseline_vector"))
-		requireBit(t, label+".baseline", length, jsonAt(t, want, "baseline"))
+	return f
+}
+
+// withoutAtmosphere returns config with the ionosphere and troposphere
+// switches off. The Klobuchar and meteorology values stay, unread.
+func withoutAtmosphere(config SPPConfig) SPPConfig {
+	config.Ionosphere, config.Troposphere = false, false
+	return config
+}
+
+func requireSPPSolutionBits(t *testing.T, label string, s SPPSolution, want any) {
+	t.Helper()
+	requireBits(t, label+".position", s.PositionM[:], jsonAt(t, want, "position"))
+	requireBit(t, label+".clock", s.ReceiverClockS, jsonAt(t, want, "clock"))
+	requireBits(t, label+".residuals", s.ResidualsM, jsonAt(t, want, "residuals"))
+}
+
+func requireDGNSSBits(t *testing.T, label string, solution *DGNSSSolution, err error, want any) {
+	t.Helper()
+	if err != nil {
+		t.Fatalf("%s: %v", label, err)
 	}
-	solution, err := SolveDGNSSPosition(sp3, basePosition, base, rover, config)
+	defer solution.Close()
+	s, err := solution.Solution()
 	if err != nil {
 		t.Fatal(err)
 	}
-	check("klobuchar_met", solution, jsonAt(t, golden, "cases", 0))
-	v2, err := SolveDGNSSPositionV2(sp3, basePosition, base, rover, SPPInputsV2{Base: config})
+	requireSPPSolutionBits(t, label, s, want)
+	vector, length, err := solution.Baseline()
 	if err != nil {
 		t.Fatal(err)
 	}
-	check("klobuchar_met v2", v2, jsonAt(t, golden, "cases", 0))
-	robust, err := SolveDGNSSPositionV2(sp3, basePosition, base, rover, SPPInputsV2{
-		Base: config, RobustEnabled: true,
+	requireBits(t, label+".baseline_vector", vector[:], jsonAt(t, want, "baseline_vector"))
+	requireBit(t, label+".baseline", length, jsonAt(t, want, "baseline"))
+}
+
+func requireInvalidArgumentNaming(t *testing.T, label string, err error, detail string) {
+	t.Helper()
+	var status *StatusError
+	if !errors.As(err, &status) || status.Code != StatusInvalidArgument || !strings.Contains(status.Detail, detail) {
+		t.Fatalf("%s: err = %T %v, want StatusInvalidArgument naming %q", label, err, err, detail)
+	}
+}
+
+// TestDGNSSSolvesMatchTheEngine pins both DGNSS solves to sidereon-core's
+// dgnss::solve_position by bits. The engine solves the corrected rover with the
+// atmospheric corrections off, so the 4.6.0-style config (corrections on, with
+// Klobuchar coefficients and meteorology) and the same config with the
+// switches off give the engine's bits; the generator asserts that the engine
+// agrees with itself on both. The robust loss reaches the solve.
+func TestDGNSSSolvesMatchTheEngine(t *testing.T) {
+	f := loadDGNSSFixture(t)
+	single := jsonAt(t, f.golden, "cases", 0)
+	robustCase := jsonAt(t, f.golden, "cases", 1)
+	solve := func(config SPPConfig) (*DGNSSSolution, error) {
+		return SolveDGNSSPosition(f.sp3, f.basePosition, f.base, f.rover, config)
+	}
+	solveV2 := func(input SPPInputsV2) (*DGNSSSolution, error) {
+		return SolveDGNSSPositionV2(f.sp3, f.basePosition, f.base, f.rover, input)
+	}
+
+	s, err := solve(f.config)
+	requireDGNSSBits(t, "v1 corrections on", s, err, single)
+	s, err = solve(withoutAtmosphere(f.config))
+	requireDGNSSBits(t, "v1 corrections off", s, err, single)
+	s, err = solveV2(SPPInputsV2{Base: withoutAtmosphere(f.config)})
+	requireDGNSSBits(t, "v2", s, err, single)
+
+	// SPPInputsV2Init's policy is the default and is accepted.
+	initial, err := SPPInputsV2Init()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !initial.Policy.UseValidationOptions {
+		t.Fatal("SPPInputsV2Init policy does not use validation options")
+	}
+	fromInit := initial
+	observations, guess := f.config.Observations, f.config.InitialGuess
+	fromInit.Base.Observations, fromInit.Base.InitialGuess = observations, guess
+	fromInit.Base.TRxJ2000S, fromInit.Base.TRxSecondOfDayS, fromInit.Base.DayOfYear = f.config.TRxJ2000S, f.config.TRxSecondOfDayS, f.config.DayOfYear
+	fromInit.Base.WithGeodetic = true
+	s, err = solveV2(fromInit)
+	requireDGNSSBits(t, "v2 from SPPInputsV2Init", s, err, single)
+	defaultValidation := initial.Policy.Validation
+	withDefaultValidation := f.config
+	withDefaultValidation.Validation = &defaultValidation
+	s, err = solve(withDefaultValidation)
+	requireDGNSSBits(t, "v1 default validation", s, err, single)
+
+	s, err = solveV2(SPPInputsV2{
+		Base: withoutAtmosphere(f.config), RobustEnabled: true,
 		Robust: SPPRobustConfig{HuberK: 1.0, ScaleFloorM: 2.0, MaxOuter: 50, OuterToleranceM: 1e-3},
 	})
+	requireDGNSSBits(t, "v2 robust", s, err, robustCase)
+
+	if _, err := SolveDGNSSPositionV2(nil, f.basePosition, f.base, f.rover, SPPInputsV2{Base: f.config}); err != ErrClosed {
+		t.Fatalf("nil SP3 error = %v", err)
+	}
+}
+
+// TestDGNSSRefusesInputsItDoesNotApply pins the refusals of inputs the DGNSS
+// solve does not apply: the atmospheric switches of SolveDGNSSPositionV2, a
+// solve policy or validation other than the default, and model options. An
+// enabled max GDOP keeps C's own refusal. Fields that are read only in a mode
+// that is off are not checked.
+func TestDGNSSRefusesInputsItDoesNotApply(t *testing.T) {
+	f := loadDGNSSFixture(t)
+	plain := withoutAtmosphere(f.config)
+	solve := func(config SPPConfig) error {
+		s, err := SolveDGNSSPosition(f.sp3, f.basePosition, f.base, f.rover, config)
+		if err == nil {
+			_ = s.Close()
+		}
+		return err
+	}
+	solveV2 := func(input SPPInputsV2) error {
+		s, err := SolveDGNSSPositionV2(f.sp3, f.basePosition, f.base, f.rover, input)
+		if err == nil {
+			_ = s.Close()
+		}
+		return err
+	}
+	initial, err := SPPInputsV2Init()
 	if err != nil {
 		t.Fatal(err)
 	}
-	check("klobuchar_met_robust", robust, jsonAt(t, golden, "cases", 1))
+	limits := initial.Policy.Validation
+	policy := func(edit func(*SolutionValidationOptions)) SPPSolvePolicy {
+		v := limits
+		edit(&v)
+		return SPPSolvePolicy{UseValidationOptions: true, Validation: v}
+	}
 
-	// The DGNSS solve has no model options: non-default models are refused.
-	withModels := config
+	atmospheric := []struct {
+		name  string
+		input SPPInputsV2
+		field string
+	}{
+		{"ionosphere", SPPInputsV2{Base: SPPConfig{Ionosphere: true}}, "Base.Ionosphere"},
+		{"troposphere", SPPInputsV2{Base: SPPConfig{Troposphere: true}}, "Base.Troposphere"},
+		{"BeiDou Klobuchar", SPPInputsV2{BeidouKlobucharEnabled: true}, "BeidouKlobucharEnabled"},
+	}
+	for _, c := range atmospheric {
+		input := c.input
+		input.Base.Observations, input.Base.TRxJ2000S, input.Base.TRxSecondOfDayS = plain.Observations, plain.TRxJ2000S, plain.TRxSecondOfDayS
+		input.Base.DayOfYear, input.Base.InitialGuess = plain.DayOfYear, plain.InitialGuess
+		requireInvalidArgumentNaming(t, "v2 "+c.name, solveV2(input), c.field)
+	}
+
+	policies := []struct {
+		name   string
+		policy SPPSolvePolicy
+		field  string
+	}{
+		{"max plausible radius", policy(func(v *SolutionValidationOptions) { v.MaxPlausibleRadiusM = 1 }), "MaxPlausibleRadiusM"},
+		{"min plausible radius", policy(func(v *SolutionValidationOptions) { v.MinPlausibleRadiusM = 0 }), "MinPlausibleRadiusM"},
+		{"max residual RMS", policy(func(v *SolutionValidationOptions) { v.MaxConvergedResidualRMSM = 1e-9 }), "MaxConvergedResidualRMSM"},
+		{"max PDOP", policy(func(v *SolutionValidationOptions) { v.HasMaxPDOP, v.MaxPDOP = true, 1e-6 }), "MaxPDOP"},
+		{"coarse search", SPPSolvePolicy{CoarseSearchEnabled: true, CoarseSearchSeeds: 3}, "CoarseSearchEnabled"},
+	}
+	for _, c := range policies {
+		requireInvalidArgumentNaming(t, "v2 "+c.name, solveV2(SPPInputsV2{Base: plain, Policy: c.policy}), c.field)
+		if c.policy.UseValidationOptions {
+			validation := c.policy.Validation
+			viaBase := plain
+			viaBase.Validation = &validation
+			requireInvalidArgumentNaming(t, "v2 base "+c.name, solveV2(SPPInputsV2{Base: viaBase}), c.field)
+			config := f.config
+			config.Validation = &validation
+			requireInvalidArgumentNaming(t, "v1 "+c.name, solve(config), c.field)
+		}
+	}
+
+	// Limits are read only with UseValidationOptions, and the seed count only
+	// with coarse search: values left there are not checked.
+	unread := SPPSolvePolicy{Validation: SolutionValidationOptions{MaxPlausibleRadiusM: 1, HasMaxPDOP: true, MaxPDOP: 1e-6}, CoarseSearchSeeds: 3}
+	if err := solveV2(SPPInputsV2{Base: plain, Policy: unread}); err != nil {
+		t.Fatalf("v2 unread policy fields: %v", err)
+	}
+
+	// C refuses an enabled max GDOP before anything else is read.
+	maxGDOP := limits
+	maxGDOP.HasMaxGDOP, maxGDOP.MaxGDOP = true, 1e-6
+	maxGDOP.MaxPlausibleRadiusM = 1
+	gdopConfig := f.config
+	gdopConfig.Validation = &maxGDOP
+	gdopConfig.Models = SPPModelOptions{TroposphereModel: TroposphereSaastamoinenNiell}
+	requireInvalidArgumentNaming(t, "v1 max GDOP", solve(gdopConfig), "max_gdop")
+	requireInvalidArgumentNaming(t, "v2 max GDOP", solveV2(SPPInputsV2{Base: SPPConfig{Ionosphere: true}, Policy: SPPSolvePolicy{UseValidationOptions: true, Validation: maxGDOP}}), "max_gdop")
+
+	withModels := f.config
 	withModels.Models = SPPModelOptions{TroposphereModel: TroposphereSaastamoinenNiell}
-	if _, err := SolveDGNSSPosition(sp3, basePosition, base, rover, withModels); err == nil {
-		t.Fatal("SolveDGNSSPosition accepted SPP model options")
-	} else if status, ok := err.(*StatusError); !ok || status.Code != StatusInvalidArgument {
-		t.Fatalf("model options error = %T %v", err, err)
-	}
-	if _, err := SolveDGNSSPositionV2(sp3, basePosition, base, rover, SPPInputsV2{Base: config, Models: SPPModelOptions{QZSSClock: QZSSClockSeparate}}); err == nil {
-		t.Fatal("SolveDGNSSPositionV2 accepted SPP model options")
-	}
-	if _, err := SolveDGNSSPositionV2(nil, basePosition, base, rover, SPPInputsV2{Base: config}); err != ErrClosed {
-		t.Fatalf("nil SP3 error = %v", err)
-	}
+	requireInvalidArgumentNaming(t, "v1 models", solve(withModels), "model options")
+	requireInvalidArgumentNaming(t, "v2 models", solveV2(SPPInputsV2{Base: plain, Models: SPPModelOptions{QZSSClock: QZSSClockSeparate}}), "model options")
 }
