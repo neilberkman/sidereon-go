@@ -567,6 +567,35 @@ func (r *RinexSPPInputs) EpochInputs(index int) (SppInputsV2, error) {
 	return result, nil
 }
 
+// EpochInputsV3 copies the assembled V3 inputs of one epoch, including the
+// Galileo NeQuick-G coefficients, QZSS clock, and troposphere model of the
+// assembly.
+func (r *RinexSPPInputs) EpochInputsV3(index int) (SppInputsV3, error) {
+	if r == nil || r.handle == nil {
+		return SppInputsV3{}, ErrClosed
+	}
+	idx, err := cSize(index, "RINEX SPP epoch index")
+	if err != nil {
+		return SppInputsV3{}, err
+	}
+	var out C.SidereonSppInputsV3
+	var result SppInputsV3
+	var op error
+	err = r.handle.read(func(p unsafe.Pointer) error {
+		withCThread(func() {
+			op = statusErrorLocked(uint32(C.sidereon_rinex_spp_inputs_epoch_inputs_v3((*C.SidereonRinexSppInputs)(p), idx, &out)))
+			if op == nil {
+				result, op = sppInputsV3FromC(out)
+			}
+		})
+		return op
+	})
+	if err != nil {
+		return SppInputsV3{}, err
+	}
+	return result, nil
+}
+
 func sppInputsV2FromC(out C.SidereonSppInputsV2) (SppInputsV2, error) {
 	base, err := sppBaseFromC(out.base)
 	if err != nil {

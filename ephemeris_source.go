@@ -416,6 +416,12 @@ func SPPInputsV3Init() (SPPInputsV3, error) {
 	if err != nil {
 		return SPPInputsV3{}, publicError(err)
 	}
+	return publicSppV3(v)
+}
+
+// publicSppV3 copies native V3 inputs. The QZSS clock and troposphere model
+// are returned in Base.Models with Models nil, and SBASIono is nil.
+func publicSppV3(v native.SppInputsV3) (SPPInputsV3, error) {
 	base, err := publicSppV2(v.Base)
 	if err != nil {
 		return SPPInputsV3{}, err

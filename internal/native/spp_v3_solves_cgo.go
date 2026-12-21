@@ -108,6 +108,68 @@ func SolveSPPBatchV3(sp3 *SP3, inputs []SppInputsV3, withGeodetic, parallel bool
 	return newSppBatch(out)
 }
 
+func makeSppBatchInputV3Array(values []SppInputsV3, resolved map[uintptr]unsafe.Pointer, alloc *cRtkAlloc) (*C.SidereonSppBatchInputV3, C.size_t, error) {
+	count, err := checkedNativeSize(len(values))
+	if err != nil || len(values) == 0 {
+		return nil, count, err
+	}
+	bytes, err := checkedNativeAllocationSize(len(values), unsafe.Sizeof(C.SidereonSppBatchInputV3{}))
+	if err != nil {
+		return nil, 0, err
+	}
+	memory, err := alloc.malloc(bytes, "SPP V3 batch input array")
+	if err != nil {
+		return nil, 0, err
+	}
+	rows := unsafe.Slice((*C.SidereonSppBatchInputV3)(memory), len(values))
+	for i, value := range values {
+		row := &rows[i]
+		if err := callStatus(func() uint32 { return uint32(C.sidereon_spp_batch_input_v3_init(row)) }); err != nil {
+			return nil, 0, err
+		}
+		if err := fillSppV3(&row.inputs, value, resolvedSBASGrid(value, resolved), alloc); err != nil {
+			return nil, 0, err
+		}
+	}
+	return &rows[0], count, nil
+}
+
+// SolveSPPBatchV3Serial solves independent epochs serially, each with its
+// own complete V3 inputs, geodetic flag (Base.Base.WithGeodetic), and solve
+// policy (Base.Policy).
+func SolveSPPBatchV3Serial(sp3 *SP3, inputs []SppInputsV3) (*SPPBatch, error) {
+	if sp3 == nil || sp3.handle == nil {
+		return nil, ErrClosed
+	}
+	targets, err := sbasGridLockTargets(inputs)
+	if err != nil {
+		return nil, err
+	}
+	targets = append(targets, lockTarget{key: uintptr(unsafe.Pointer(sp3.handle)), lock: sp3.handle.with})
+	alloc := new(cRtkAlloc)
+	defer alloc.close()
+	var out *C.SidereonSppBatch
+	err = withDeduplicatedLocks(targets, func(resolved map[uintptr]unsafe.Pointer) error {
+		rows, count, buildErr := makeSppBatchInputV3Array(inputs, resolved, alloc)
+		if buildErr != nil {
+			return buildErr
+		}
+		sp3Pointer := (*C.SidereonSp3)(resolved[uintptr(unsafe.Pointer(sp3.handle))])
+		return statusCall(func() C.enum_SidereonStatus {
+			return C.sidereon_solve_spp_batch_v3_serial(sp3Pointer, rows, count, &out)
+		})
+	})
+	keepSppV3Alive(inputs)
+	runtime.KeepAlive(sp3)
+	if err != nil {
+		if out != nil {
+			withCThread(func() { C.sidereon_spp_batch_free(out) })
+		}
+		return nil, err
+	}
+	return newSppBatch(out)
+}
+
 // SolveSPPV3AtExactEpoch solves one epoch at an exact receive epoch against
 // any ephemeris source with the complete V3 inputs.
 func SolveSPPV3AtExactEpoch(src EphemerisSourceRef, input SppInputsV3, receiveEpoch *ExactEpoch) (*SppSolutionHandle, error) {

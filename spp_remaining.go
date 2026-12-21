@@ -337,6 +337,24 @@ func (r *RINEXSPPInputs) EpochInputs(i int) (SPPInputsV2, error) {
 	return publicSppV2(v)
 }
 
+// EpochInputsV3 returns detached V3 inputs for one assembled RINEX epoch: the
+// fields of EpochInputs together with the epoch's Galileo NeQuick-G
+// coefficients (GalileoNeQuickEnabled and GalileoNeQuick), and the QZSS clock
+// and troposphere model of the assembly options in Base.Models. Models and
+// SBASIono are nil. Passing the result to SolveSPPV3 solves the epoch as the
+// assembly configured it. An index outside the assembled epochs returns
+// StatusInvalidArgument; a closed handle returns ErrClosed.
+func (r *RINEXSPPInputs) EpochInputsV3(i int) (SPPInputsV3, error) {
+	if r == nil || r.handle == nil {
+		return SPPInputsV3{}, ErrClosed
+	}
+	v, e := r.handle.EpochInputsV3(i)
+	if e != nil {
+		return SPPInputsV3{}, publicError(e)
+	}
+	return publicSppV3(v)
+}
+
 // Close releases RINEX SPP solutions and is idempotent.
 func (r *RINEXSPPSolutions) Close() error {
 	if r == nil || r.handle == nil {
