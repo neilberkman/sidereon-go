@@ -2,6 +2,7 @@ mod attitude;
 mod body_frames;
 mod contracts;
 mod dgnss;
+mod emission_media;
 mod modern_nav;
 mod precise_positioning;
 mod reference_models;
@@ -71,6 +72,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         Some("--dgnss") => {
             println!("{}", serde_json::to_string_pretty(&dgnss::section())?);
+            return Ok(());
+        }
+        Some("--emission-media") => {
+            println!("{}", serde_json::to_string_pretty(&emission_media::section())?);
             return Ok(());
         }
         Some("--modern-nav") => {
