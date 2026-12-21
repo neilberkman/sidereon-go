@@ -158,16 +158,18 @@ func publicCartesian(value native.CartesianState) CartesianState {
 	return CartesianState{EpochTDBSeconds: value.EpochTDBSeconds, PositionKm: value.PositionKm, VelocityKmPerS: value.VelocityKmPerS}
 }
 
-// CartesianToClassical converts an ECI state to classical elements. mu is in
-// km^3/s^2.
+// CartesianToClassical converts an inertial Cartesian state to classical
+// orbital elements, evaluated from the published two-body equations and
+// compared with Orekit and high-precision arithmetic. mu is in km^3/s^2.
 func CartesianToClassical(state CartesianState, mu float64) (ClassicalElements, error) {
 	value, err := native.CartesianToClassical(nativeCartesian(state), mu)
 	return publicClassical(value), publicError(err)
 }
 
-// ClassicalToCartesian converts classical elements to an ECI state. mu is in
-// km^3/s^2; the returned EpochTDBSeconds is zero because the C route is
-// epoch-free.
+// ClassicalToCartesian converts classical orbital elements to an inertial
+// Cartesian state, evaluated from the published two-body equations and
+// compared with Orekit and high-precision arithmetic. mu is in km^3/s^2; the
+// returned EpochTDBSeconds is zero because the route is epoch-free.
 func ClassicalToCartesian(elements ClassicalElements, mu float64) (CartesianState, error) {
 	value, err := native.ClassicalToCartesian(nativeClassical(elements), mu)
 	return publicCartesian(value), publicError(err)
@@ -302,10 +304,11 @@ const (
 	LambertHighEnergy LambertEnergy = 1
 )
 
-// LambertBattin solves the Battin Lambert boundary-value problem. Positions
-// are km, the supplied initial velocity and returned transfer velocities are
-// km/s, and dt is seconds. revolutions must fit the native signed 32-bit
-// parameter.
+// LambertBattin solves the Battin Lambert boundary-value problem (Battin
+// 1987), evaluated from the published equations and compared with Orekit and
+// high-precision arithmetic. Positions are km, the supplied initial velocity
+// and returned transfer velocities are km/s, and dt is seconds. revolutions
+// must fit the native signed 32-bit parameter.
 func LambertBattin(r1, r2, v1 [3]float64, direction LambertDirection, energy LambertEnergy, revolutions int, dt float64) ([3]float64, [3]float64, error) {
 	if direction != LambertShortWay && direction != LambertLongWay {
 		return [3]float64{}, [3]float64{}, errors.New("sidereon: Lambert direction must be 0 or 1")
@@ -341,15 +344,22 @@ func RTNToECICovariance(covarianceRTN [3][3]float64, positionKm, velocityKmPerS 
 	return value, publicError(err)
 }
 
-// CWStateTransitionMatrix returns the 6x6 row-major Clohessy-Wiltshire state
-// transition matrix. Mean motion is rad/s and dt is seconds.
+// CWStateTransitionMatrix returns the 6x6 row-major Hill (1878) /
+// Clohessy-Wiltshire (1960) state-transition matrix for circular chief mean
+// motion (rad/s) and elapsed time dt (s). Outputs outside the finite binary64
+// range return StatusInvalidArgument with EngineErrorFamilyRtnFrame
+// (kind "invalid_input").
 func CWStateTransitionMatrix(meanMotion, dt float64) ([6][6]float64, error) {
 	value, err := native.CWSTM(meanMotion, dt)
 	return value, publicError(err)
 }
 
-// CWPropagate propagates a relative Cartesian state with the Clohessy-Wiltshire
-// model. Position/velocity are km and km/s; mean motion is rad/s and dt is s.
+// CWPropagate propagates a rotating-frame relative Cartesian state using the
+// closed-form Hill (1878) / Clohessy-Wiltshire (1960) equations. Position and
+// velocity are km and km/s; mean motion is rad/s and dt is seconds. At zero
+// elapsed time it returns the exact input state; extreme-scale states whose
+// propagated coordinates overflow binary64 return StatusInvalidArgument with
+// EngineErrorFamilyRtnFrame (kind "invalid_input").
 func CWPropagate(state CartesianState, meanMotion, dt float64) (CartesianState, error) {
 	value, err := native.CWPropagate(nativeCartesian(state), meanMotion, dt)
 	return publicCartesian(value), publicError(err)

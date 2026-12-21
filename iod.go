@@ -27,20 +27,28 @@ func publicGibbs(value native.GibbsResult) GibbsResult {
 	return GibbsResult{VelocityKmPerS: value.VelocityKmPerS, Theta12Rad: value.Theta12Rad, Theta23Rad: value.Theta23Rad, CoplanarRad: value.CoplanarRad}
 }
 
-// InitialOrbitGibbs returns the Gibbs initial-orbit solution.
+// InitialOrbitGibbs computes the Gibbs three-position initial-orbit solution
+// (Gibbs 1889), evaluated from the published equations and compared with
+// Orekit and high-precision arithmetic.
 func InitialOrbitGibbs(r1Km, r2Km, r3Km [3]float64) (GibbsResult, error) {
 	value, err := native.IODGibbs(r1Km, r2Km, r3Km)
 	return publicGibbs(value), publicError(err)
 }
 
-// InitialOrbitHerrickGibbs returns the Herrick-Gibbs initial-orbit solution.
+// InitialOrbitHerrickGibbs computes the Herrick-Gibbs three-position
+// initial-orbit solution (Herrick 1971) for closely spaced epochs, evaluated
+// from the published equations and compared with Orekit and high-precision
+// arithmetic.
 func InitialOrbitHerrickGibbs(r1Km, r2Km, r3Km [3]float64, jd1, jd2, jd3 float64) (GibbsResult, error) {
 	value, err := native.IODHGibbs(r1Km, r2Km, r3Km, jd1, jd2, jd3)
 	return publicGibbs(value), publicError(err)
 }
 
-// InitialOrbitGaussAngles takes three right-ascension/declination pairs in
-// radians, split Julian dates, and ECI site positions in km.
+// InitialOrbitGaussAngles computes the Gauss angles-only initial-orbit
+// solution (Gauss 1809), evaluated from the published equations and compared
+// with Orekit and high-precision arithmetic. It takes three
+// right-ascension/declination pairs in radians, split Julian dates, and ECI
+// site positions in km.
 func InitialOrbitGaussAngles(declinationRad, rightAscensionRad, jd, jdFraction [3]float64, siteECIKm [3][3]float64) (GaussAnglesResult, error) {
 	value, err := native.IODGaussAngles(declinationRad, rightAscensionRad, jd, jdFraction, siteECIKm)
 	return GaussAnglesResult{PositionKm: value.PositionKm, VelocityKmPerS: value.VelocityKmPerS}, publicError(err)

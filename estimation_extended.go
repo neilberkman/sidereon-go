@@ -88,7 +88,8 @@ func ResidualJarqueBera(values []float64) (JarqueBera, error) {
 	return JarqueBera{value.Statistic, value.PValue}, publicError(err)
 }
 
-// ResidualShapiroWilk computes the C Shapiro-Wilk normality statistic.
+// ResidualShapiroWilk computes the Shapiro-Wilk W normality test statistic
+// (Shapiro and Wilk 1965 for n = 3; Royston 1992 for n >= 4).
 func ResidualShapiroWilk(values []float64) (ShapiroWilk, error) {
 	value, err := native.ResidualShapiroWilk(values)
 	return ShapiroWilk{value.W, value.PValue}, publicError(err)

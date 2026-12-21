@@ -262,13 +262,15 @@ func GalileoNequickGNative(ai0, ai1, ai2, latDeg, lonDeg, elDeg, tGalS, dayOfYea
 	return value, publicError(err)
 }
 
-// NequickGDelayM evaluates full NeQuick-G slant delay in metres.
+// NequickGDelayM evaluates Galileo NeQuick-G slant group delay in metres
+// (European Commission OS SIS ICD, Issue 1.2, September 2016).
 func NequickGDelayM(ai0, ai1, ai2 float64, ray NequickGRay, frequencyHz float64) (float64, error) {
 	value, err := native.NequickGDelayM(ai0, ai1, ai2, nativeNequickGRay(ray), frequencyHz)
 	return value, publicError(err)
 }
 
-// NequickGStecTecu evaluates full NeQuick-G slant TEC in TECU.
+// NequickGStecTecu evaluates Galileo NeQuick-G slant total electron content in
+// TECU (European Commission OS SIS ICD, Issue 1.2, September 2016).
 func NequickGStecTecu(ai0, ai1, ai2 float64, ray NequickGRay) (float64, error) {
 	value, err := native.NequickGStecTecu(ai0, ai1, ai2, nativeNequickGRay(ray))
 	return value, publicError(err)
