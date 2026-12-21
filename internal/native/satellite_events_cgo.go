@@ -141,9 +141,6 @@ func gapFitOptionsToC(opts GapFitOptions, env *C.SidereonStatePropagationEnviron
 	out.bound_m = C.double(opts.BoundM)
 	out.use_custom_fit = C.bool(opts.UseCustomFit)
 	if opts.UseCustomFit {
-		if opts.Fit.GeometryThresholds != nil {
-			return C.SidereonGapFitOptions{}, invalidArgument("GapFitOptions.Fit.GeometryThresholds is not supported by SP3OrbitEvents")
-		}
 		cFit, err := cOrbitFitOptionsV2(opts.Fit)
 		if err != nil {
 			return C.SidereonGapFitOptions{}, err
@@ -155,6 +152,43 @@ func gapFitOptionsToC(opts GapFitOptions, env *C.SidereonStatePropagationEnviron
 	}
 	out.permissive_ut1 = C.bool(opts.PermissiveUT1)
 	return out, nil
+}
+
+// gapFitOptionsV2ToC builds gap-fit options whose custom orbit fit carries
+// Fit.GeometryThresholds. It is used only when UseCustomFit is true and
+// Fit.GeometryThresholds is non-nil; C refuses thresholds that are not finite
+// and positive.
+func gapFitOptionsV2ToC(opts GapFitOptions, env *C.SidereonStatePropagationEnvironment) (C.SidereonGapFitOptionsV2, error) {
+	minSide, err := checkedNativeSize(opts.MinSideSamples)
+	if err != nil {
+		return C.SidereonGapFitOptionsV2{}, err
+	}
+	out := C.sidereon_gap_fit_options_v2_default()
+	out.side_s = C.double(opts.SideS)
+	out.min_side_samples = minSide
+	out.max_gap_s = C.double(opts.MaxGapS)
+	out.bound_m = C.double(opts.BoundM)
+	out.use_custom_fit = C.bool(opts.UseCustomFit)
+	if opts.UseCustomFit {
+		cFit, err := cOrbitFitOptionsV3(opts.Fit)
+		if err != nil {
+			return C.SidereonGapFitOptionsV2{}, err
+		}
+		out.fit = cFit
+		out.environment = env
+	} else {
+		out.environment = nil
+	}
+	out.permissive_ut1 = C.bool(opts.PermissiveUT1)
+	return out, nil
+}
+
+// sp3OrbitEventsUseGeometryThresholds reports whether the options set
+// geometry thresholds on an active custom gap fit. Only then is the call
+// routed to the entry point that takes them; every other configuration keeps
+// the call and the result it had before.
+func sp3OrbitEventsUseGeometryThresholds(options *SP3OrbitEventOptions) bool {
+	return options != nil && options.EnableGapFit && options.GapFit.UseCustomFit && options.GapFit.Fit.GeometryThresholds != nil
 }
 
 func clockJumpOptionsToC(opts ClockJumpOptions, alloc *cRtkAlloc) (C.SidereonClockJumpOptions, error) {
@@ -391,36 +425,55 @@ func SP3OrbitEvents(products []*SP3, options *SP3OrbitEventOptions) (*SatelliteE
 	}
 	alloc := new(cRtkAlloc)
 	defer alloc.close()
+	withThresholds := sp3OrbitEventsUseGeometryThresholds(options)
 	invoke := func(pointers []unsafe.Pointer, rawEnv *C.SidereonStatePropagationEnvironment) (*SatelliteEventReport, error) {
 		var pins runtime.Pinner
 		defer pins.Unpin()
 		var cOptsPtr *C.SidereonSp3OrbitEventOptions
 		var cOpts C.SidereonSp3OrbitEventOptions
+		var cOptsV2Ptr *C.SidereonSp3OrbitEventOptionsV2
+		var cOptsV2 C.SidereonSp3OrbitEventOptionsV2
 		if options != nil {
 			sel, selErr := satelliteSelectionToC(options.Satellites, alloc)
 			if selErr != nil {
 				return nil, selErr
 			}
-			cOpts = C.sidereon_sp3_orbit_event_options_default()
-			cOpts.satellites = sel
-			cOpts.has_product_disagreement_bound_m = C.bool(options.HasProductDisagreementBoundM)
-			cOpts.product_disagreement_bound_m = C.double(options.ProductDisagreementBoundM)
-			cOpts.has_hold_out_tolerance_m = C.bool(options.HasHoldOutToleranceM)
-			cOpts.hold_out_tolerance_m = C.double(options.HoldOutToleranceM)
-			cOpts.enable_gap_fit = C.bool(options.EnableGapFit)
-			if options.EnableGapFit {
-				var gapEnv *C.SidereonStatePropagationEnvironment
-				if options.GapFit.UseCustomFit && rawEnv != nil {
-					pins.Pin(rawEnv)
-					gapEnv = rawEnv
-				}
-				gapFit, gapErr := gapFitOptionsToC(options.GapFit, gapEnv)
+			var gapEnv *C.SidereonStatePropagationEnvironment
+			if options.EnableGapFit && options.GapFit.UseCustomFit && rawEnv != nil {
+				pins.Pin(rawEnv)
+				gapEnv = rawEnv
+			}
+			if withThresholds {
+				cOptsV2 = C.sidereon_sp3_orbit_event_options_v2_default()
+				cOptsV2.satellites = sel
+				cOptsV2.has_product_disagreement_bound_m = C.bool(options.HasProductDisagreementBoundM)
+				cOptsV2.product_disagreement_bound_m = C.double(options.ProductDisagreementBoundM)
+				cOptsV2.has_hold_out_tolerance_m = C.bool(options.HasHoldOutToleranceM)
+				cOptsV2.hold_out_tolerance_m = C.double(options.HoldOutToleranceM)
+				cOptsV2.enable_gap_fit = C.bool(options.EnableGapFit)
+				gapFit, gapErr := gapFitOptionsV2ToC(options.GapFit, gapEnv)
 				if gapErr != nil {
 					return nil, gapErr
 				}
-				cOpts.gap_fit = gapFit
+				cOptsV2.gap_fit = gapFit
+				cOptsV2Ptr = &cOptsV2
+			} else {
+				cOpts = C.sidereon_sp3_orbit_event_options_default()
+				cOpts.satellites = sel
+				cOpts.has_product_disagreement_bound_m = C.bool(options.HasProductDisagreementBoundM)
+				cOpts.product_disagreement_bound_m = C.double(options.ProductDisagreementBoundM)
+				cOpts.has_hold_out_tolerance_m = C.bool(options.HasHoldOutToleranceM)
+				cOpts.hold_out_tolerance_m = C.double(options.HoldOutToleranceM)
+				cOpts.enable_gap_fit = C.bool(options.EnableGapFit)
+				if options.EnableGapFit {
+					gapFit, gapErr := gapFitOptionsToC(options.GapFit, gapEnv)
+					if gapErr != nil {
+						return nil, gapErr
+					}
+					cOpts.gap_fit = gapFit
+				}
+				cOptsPtr = &cOpts
 			}
-			cOptsPtr = &cOpts
 		}
 		var rawPtrs []*C.SidereonSp3
 		var ptrBase **C.SidereonSp3
@@ -433,10 +486,14 @@ func SP3OrbitEvents(products []*SP3, options *SP3OrbitEventOptions) (*SatelliteE
 		}
 		var out *C.SidereonSatelliteEventReport
 		callErr := callStatus(func() uint32 {
+			if cOptsV2Ptr != nil {
+				return uint32(C.sidereon_sp3_orbit_events_v2(ptrBase, C.size_t(len(rawPtrs)), cOptsV2Ptr, &out))
+			}
 			return uint32(C.sidereon_sp3_orbit_events(ptrBase, C.size_t(len(rawPtrs)), cOptsPtr, &out))
 		})
 		runtime.KeepAlive(rawPtrs)
 		runtime.KeepAlive(cOpts)
+		runtime.KeepAlive(cOptsV2)
 		if callErr != nil {
 			if out != nil {
 				withCThread(func() { C.sidereon_satellite_event_report_free(out) })
