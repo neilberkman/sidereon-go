@@ -3,8 +3,10 @@
 //! V3 SPP/DGNSS/Doppler/static solves, RINEX/RTCM signal policy and satellite
 //! filtering, TCA V2 per-side default covariances and RTN process noise,
 //! V3 orbit-fit geometry thresholds, INS/GNSS fusion filter options, SP3
-//! merge continuity verification, and SpaceWeatherSource::TableWithPolicy
-//! across sampling, drag, decay, and orbit-parameter fitting.
+//! merge continuity verification, SpaceWeatherSource::TableWithPolicy
+//! across sampling, drag, decay, and orbit-parameter fitting, SP3 orbit events
+//! with gap-fit geometry thresholds, serial SPP batches with per-epoch V3
+//! inputs, and V3 epoch inputs assembled from RINEX observations.
 
 use serde_json::{json, Value};
 use sidereon_core::astro::constants::MU_EARTH;
@@ -75,7 +77,11 @@ use sidereon_core::positioning::{
     Observation, PseudorangeCode, QzssClock, ReceiverSolution, RinexSppOptions, RobustConfig,
     SolveInputs, SolvePolicy, StaticEpoch, StaticSolveOptions, SurfaceMet, TroposphereModel,
 };
+use sidereon_core::quality::SolutionValidationOptions;
 use sidereon_core::rinex::observations::{ObsEpochTime, RinexObs};
+use sidereon_core::satellite_events::{
+    sp3_orbit_events, EventEvidence, GapFitOptions, SatelliteEventReport, Sp3OrbitEventOptions,
+};
 use sidereon_core::rtcm::{MsmHeader, MsmKind, MsmMessage, MsmSatellite, MsmSignal};
 use sidereon_core::sbas::store::{SbasIgp, SbasIonoGrid};
 use sidereon_core::{GnssSatelliteId, GnssSystem};
@@ -1295,8 +1301,348 @@ fn space_weather_policy_section() -> Value {
     })
 }
 
+fn satellite_event_report_json(report: &SatelliteEventReport) -> Value {
+    let satellites: Vec<Value> = report
+        .satellites
+        .iter()
+        .map(|(sat, timeline)| {
+            let events: Vec<Value> = timeline
+                .events
+                .iter()
+                .map(|event| {
+                    let evidence: Vec<Value> = event
+                        .evidence
+                        .iter()
+                        .map(|item| match item {
+                            EventEvidence::ArcFitResidual {
+                                rms_3d_m,
+                                bound_m,
+                                samples,
+                                ..
+                            } => json!({
+                                "kind": "ArcFitResidual",
+                                "rms_3d_m": b(*rms_3d_m),
+                                "bound_m": b(*bound_m),
+                                "samples": samples,
+                            }),
+                            other => json!({ "kind": format!("{other:?}") }),
+                        })
+                        .collect();
+                    json!({
+                        "kind": format!("{:?}", event.kind),
+                        "start": b(event.start_j2000_s),
+                        "end": opt_b(event.end_j2000_s),
+                        "evidence": evidence,
+                    })
+                })
+                .collect();
+            let untested: Vec<Value> = timeline
+                .untested
+                .iter()
+                .map(|span| {
+                    json!({
+                        "start": b(span.start_j2000_s),
+                        "end": b(span.end_j2000_s),
+                        "reason": format!("{:?}", span.reason),
+                    })
+                })
+                .collect();
+            json!({
+                "satellite": sat.to_string(),
+                "first": b(timeline.first_j2000_s),
+                "last": b(timeline.last_j2000_s),
+                "events": events,
+                "untested": untested,
+            })
+        })
+        .collect();
+    json!({ "satellites": satellites })
+}
+
+/// SP3 orbit events with custom gap-fit orbit options that carry geometry
+/// thresholds. The gap-fit test keeps only the RMS residual of each fit
+/// (`fit_gaps` in the engine's `satellite_events/orbit.rs`), and the rank test
+/// that can fail a fit does not read the thresholds, so the report with tight
+/// thresholds equals the report with the default ones; the generator asserts
+/// that equality.
+fn sp3_orbit_events_v2_section(fixtures: &Path) -> Value {
+    let products: Vec<Sp3> = [
+        "sp3/IGS0OPSFIN_20240040000_01D_15M_ORB_G03_G04_G05.SP3",
+        "sp3/IGS0OPSFIN_20240050000_01D_15M_ORB_G03_G04_G05.SP3",
+        "sp3/IGS0OPSFIN_20240060000_01D_15M_ORB_G03_G04_G05.SP3",
+    ]
+    .iter()
+    .map(|name| Sp3::parse(&std::fs::read(fixtures.join(name)).unwrap()).unwrap())
+    .collect();
+    let refs: Vec<&Sp3> = products.iter().collect();
+    let thresholds = GeometryQualityThresholds {
+        cond_cutoff: 1.0,
+        gdop_cutoff: 0.1,
+    };
+    let mut gap = GapFitOptions::default();
+    gap.fit.geometry_thresholds = thresholds;
+    let mut options = Sp3OrbitEventOptions::default();
+    options.gap_fit = Some(gap);
+    let report = sp3_orbit_events(&refs, &options).unwrap();
+    let default_report = sp3_orbit_events(&refs, &Sp3OrbitEventOptions::default()).unwrap();
+    assert_eq!(report, default_report);
+    let arc_fit_events = report
+        .satellites
+        .values()
+        .flat_map(|timeline| timeline.events.iter())
+        .flat_map(|event| event.evidence.iter())
+        .filter(|item| matches!(item, EventEvidence::ArcFitResidual { .. }))
+        .count();
+    assert!(arc_fit_events > 0);
+    json!({
+        "cond_cutoff": b(thresholds.cond_cutoff),
+        "gdop_cutoff": b(thresholds.gdop_cutoff),
+        "report": satellite_event_report_json(&report),
+    })
+}
+
+fn sp3_batch_v3_serial_obs(
+    sp3: &Sp3,
+    rx: [f64; 3],
+    epoch: f64,
+    satellites: &[&str],
+) -> Vec<Observation> {
+    satellites
+        .iter()
+        .map(|sat_str| {
+            let sat = GnssSatelliteId::from_str(sat_str).unwrap();
+            let p = observables_predict(sp3, sat, rx, epoch, PredictOptions::default()).unwrap();
+            let sat_clk_m = p.sat_clock_s.unwrap_or(0.0) * C_M_S;
+            Observation {
+                satellite_id: sat,
+                pseudorange_m: p.geometric_range_m - sat_clk_m + 15.0,
+            }
+        })
+        .collect()
+}
+
+/// Serial SPP batch whose epochs each carry their own Galileo NeQuick-G
+/// coefficients, SBAS grid, QZSS clock, troposphere model, geodetic flag, and
+/// solve policy. Receiver near Tokyo on 2020-06-25 01:00 GPST, so that GPS,
+/// Galileo, and QZSS satellites are all in view of the multi-constellation
+/// product. Each contrast solve changes one field of one epoch and must change
+/// the solution bits.
+fn spp_batch_v3_serial_section(fixtures: &Path) -> Value {
+    let sp3 = Sp3::parse(
+        &std::fs::read(fixtures.join("rtk/GBM0MGXRAP_20201770000_01D_05M_ORB_120epoch.sp3"))
+            .unwrap(),
+    )
+    .unwrap();
+    let rx_geo = Wgs84Geodetic::new(35.68_f64.to_radians(), 139.77_f64.to_radians(), 40.0).unwrap();
+    let rx = geodetic_to_itrf(rx_geo).unwrap().as_array();
+    let t0 = 646_318_800.0;
+    let epochs = [t0, t0 + 30.0, t0 + 60.0];
+
+    let candidates: Vec<String> = sp3
+        .satellites()
+        .iter()
+        .map(|sat| sat.to_string())
+        .filter(|name| name.starts_with('G') || name.starts_with('E') || name.starts_with('J'))
+        .collect();
+    let visible: Vec<String> = candidates
+        .into_iter()
+        .filter(|name| {
+            let sat = GnssSatelliteId::from_str(name).unwrap();
+            epochs.iter().all(|epoch| {
+                observables_predict(&sp3, sat, rx, *epoch, PredictOptions::default())
+                    .map(|p| p.elevation_deg > 15.0 && p.sat_clock_s.is_some())
+                    .unwrap_or(false)
+            })
+        })
+        .collect();
+    let visible_refs: Vec<&str> = visible.iter().map(String::as_str).collect();
+    assert!(visible_refs.iter().filter(|s| s.starts_with('E')).count() >= 3);
+    assert!(visible_refs.iter().any(|s| s.starts_with('J')));
+
+    let mut igps = Vec::new();
+    for lat in [20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0] {
+        for lon in [120.0, 125.0, 130.0, 135.0, 140.0, 145.0, 150.0, 155.0, 160.0] {
+            igps.push(SbasIgp {
+                lat_deg: lat,
+                lon_deg: lon,
+                vertical_delay_m: 3.25,
+                give_variance_m2: Some(0.16),
+                t0_j2000_s: t0,
+            });
+        }
+    }
+    let grid = SbasIonoGrid::new(igps, 2);
+
+    let base_inputs = |epoch: f64| -> SolveInputs {
+        let mut i = SolveInputs::default();
+        i.observations = sp3_batch_v3_serial_obs(&sp3, rx, epoch, &visible_refs);
+        i.t_rx_j2000_s = epoch;
+        i.t_rx_second_of_day_s = 3_600.0 + (epoch - t0);
+        i.day_of_year = 177.0 + (3_600.0 + (epoch - t0)) / 86_400.0;
+        i.initial_guess = [rx[0] + 40.0, rx[1] - 25.0, rx[2] + 30.0, 0.0];
+        i.corrections = Corrections {
+            ionosphere: true,
+            troposphere: true,
+        };
+        i.klobuchar = KlobucharCoeffs {
+            alpha: [4.6566e-09, 1.4901e-08, -5.9605e-08, -1.1921e-07],
+            beta: [81920.0, 98304.0, -65536.0, -524290.0],
+        };
+        i.met = SurfaceMet {
+            pressure_hpa: 1005.0,
+            temperature_k: 296.0,
+            relative_humidity: 0.7,
+        };
+        i
+    };
+    let nequick = GalileoNequickCoeffs {
+        ai0: 28.25,
+        ai1: 0.0078125,
+        ai2: 0.010071,
+    };
+
+    // Epoch 0: NeQuick-G for Galileo, separate QZSS clock, Saastamoinen with
+    // Niell mapping, geodetic output, default policy.
+    let mut e0 = base_inputs(epochs[0]);
+    e0.galileo_nequick = Some(nequick);
+    e0.qzss_clock = QzssClock::Separate;
+    e0.troposphere_model = TroposphereModel::SaastamoinenNiell;
+    // Epoch 1: the SBAS grid, which takes precedence over NeQuick-G; no
+    // geodetic output.
+    let mut e1 = base_inputs(epochs[1]);
+    e1.galileo_nequick = Some(nequick);
+    e1.sbas_iono = Some(grid.clone());
+    // Epoch 2: a maximum GDOP that no geometry meets.
+    let e2 = base_inputs(epochs[2]);
+    let mut strict_validation = SolutionValidationOptions::default();
+    strict_validation.max_gdop = Some(0.5);
+    let strict = SolvePolicy {
+        validation: strict_validation,
+        coarse_search_seeds: None,
+    };
+
+    let s0 = solve_with_policy(&sp3, &e0, true, SolvePolicy::default()).unwrap();
+    let s1 = solve_with_policy(&sp3, &e1, false, SolvePolicy::default()).unwrap();
+    let e2_strict = solve_with_policy(&sp3, &e2, false, strict);
+    assert!(e2_strict.is_err());
+    let s2 = solve_with_policy(&sp3, &e2, false, SolvePolicy::default()).unwrap();
+    assert!(s0.geodetic.is_some());
+    assert!(s1.geodetic.is_none());
+
+    let mut e0_no_nequick = e0.clone();
+    e0_no_nequick.galileo_nequick = None;
+    let mut e0_qzss_gps = e0.clone();
+    e0_qzss_gps.qzss_clock = QzssClock::Gps;
+    let mut e0_rtklib_tropo = e0.clone();
+    e0_rtklib_tropo.troposphere_model = TroposphereModel::Rtklib;
+    let mut e1_no_sbas = e1.clone();
+    e1_no_sbas.sbas_iono = None;
+    let c_no_nequick = solve_with_policy(&sp3, &e0_no_nequick, true, SolvePolicy::default()).unwrap();
+    let c_qzss_gps = solve_with_policy(&sp3, &e0_qzss_gps, true, SolvePolicy::default()).unwrap();
+    let c_rtklib_tropo =
+        solve_with_policy(&sp3, &e0_rtklib_tropo, true, SolvePolicy::default()).unwrap();
+    let c_no_sbas = solve_with_policy(&sp3, &e1_no_sbas, false, SolvePolicy::default()).unwrap();
+    for (base, contrast) in [
+        (&s0, &c_no_nequick),
+        (&s0, &c_qzss_gps),
+        (&s0, &c_rtklib_tropo),
+        (&s1, &c_no_sbas),
+    ] {
+        assert_ne!(
+            base.position.x_m.to_bits(),
+            contrast.position.x_m.to_bits()
+        );
+    }
+
+    json!({
+        "t0": b(t0),
+        "rx": rx.map(b),
+        "satellites": visible,
+        "obs": epochs.iter().map(|epoch| {
+            sp3_batch_v3_serial_obs(&sp3, rx, *epoch, &visible_refs)
+                .iter()
+                .map(|o| json!({"sat": o.satellite_id.to_string(), "pr": b(o.pseudorange_m)}))
+                .collect::<Vec<_>>()
+        }).collect::<Vec<_>>(),
+        "e0": sol_json(&s0),
+        "e0_geodetic": s0.geodetic.map(|g| [b(g.lat_rad), b(g.lon_rad), b(g.height_m)]),
+        "e1": sol_json(&s1),
+        "e2_strict_error": format!("{:?}", e2_strict.unwrap_err()),
+        "e2": sol_json(&s2),
+        "e0_no_nequick": sol_json(&c_no_nequick),
+        "e0_qzss_gps": sol_json(&c_qzss_gps),
+        "e0_rtklib_tropo": sol_json(&c_rtklib_tropo),
+        "e1_no_sbas": sol_json(&c_no_sbas),
+    })
+}
+
+/// V3 epoch inputs assembled from a RINEX file with NeQuick-G for Galileo, a
+/// separate QZSS clock, and Saastamoinen with Niell mapping. The file's
+/// epoch has Galileo but no QZSS observations, so the NeQuick-G coefficients
+/// and the troposphere model each change the solution and the QZSS clock does
+/// not; the generator asserts all three.
+fn rinex_epoch_inputs_v3_section(fixtures: &Path) -> Value {
+    let nav = BroadcastEphemeris::from_nav(
+        &std::fs::read_to_string(fixtures.join("nav/ESBC00DNK_R_20201770000_01D_MN.rnx")).unwrap(),
+    )
+    .unwrap();
+    let obs = RinexObs::parse(
+        &std::fs::read_to_string(fixtures.join("obs/ESBC00DNK_R_20201770000_01D_30S_MO_trim.rnx"))
+            .unwrap(),
+    )
+    .unwrap();
+    let mut options = RinexSppOptions::default_for(&obs)
+        .unwrap()
+        .with_galileo_ionosphere(GalileoIonosphereModel::NequickG);
+    options.qzss_clock = QzssClock::Separate;
+    options.troposphere_model = TroposphereModel::SaastamoinenNiell;
+    let epochs = spp_inputs_from_rinex_obs(&obs, &nav, &options).unwrap();
+    let inputs = &epochs[0].inputs;
+    let gal = inputs.galileo_nequick.unwrap();
+    assert_eq!(inputs.qzss_clock, QzssClock::Separate);
+    assert_eq!(inputs.troposphere_model, TroposphereModel::SaastamoinenNiell);
+    let solve = |i: &SolveInputs| solve_with_policy(&nav, i, false, SolvePolicy::default()).unwrap();
+    let full = solve(inputs);
+    let mut no_nequick = inputs.clone();
+    no_nequick.galileo_nequick = None;
+    let mut qzss_gps = inputs.clone();
+    qzss_gps.qzss_clock = QzssClock::Gps;
+    let mut rtklib_tropo = inputs.clone();
+    rtklib_tropo.troposphere_model = TroposphereModel::Rtklib;
+    let mut v2_view = inputs.clone();
+    v2_view.galileo_nequick = None;
+    v2_view.qzss_clock = QzssClock::Gps;
+    v2_view.troposphere_model = TroposphereModel::Rtklib;
+    let s_no_nequick = solve(&no_nequick);
+    let s_qzss_gps = solve(&qzss_gps);
+    let s_rtklib = solve(&rtklib_tropo);
+    let s_v2 = solve(&v2_view);
+    assert_ne!(full.position.x_m.to_bits(), s_no_nequick.position.x_m.to_bits());
+    assert_ne!(full.position.x_m.to_bits(), s_rtklib.position.x_m.to_bits());
+    assert_ne!(full.position.x_m.to_bits(), s_v2.position.x_m.to_bits());
+    assert_eq!(full.position.x_m.to_bits(), s_qzss_gps.position.x_m.to_bits());
+    assert!(!inputs
+        .observations
+        .iter()
+        .any(|o| o.satellite_id.system == GnssSystem::Qzss));
+    json!({
+        "epoch_count": epochs.len(),
+        "galileo_nequick": [b(gal.ai0), b(gal.ai1), b(gal.ai2)],
+        "obs_sats": inputs.observations.iter().map(|o| o.satellite_id.to_string()).collect::<Vec<_>>(),
+        "obs_prs": inputs.observations.iter().map(|o| b(o.pseudorange_m)).collect::<Vec<_>>(),
+        "t_rx": b(inputs.t_rx_j2000_s),
+        "full": sol_json(&full),
+        "no_nequick": sol_json(&s_no_nequick),
+        "rtklib_tropo": sol_json(&s_rtklib),
+        "v2_view": sol_json(&s_v2),
+    })
+}
+
 pub fn section(fixtures: &Path) -> Value {
     json!({
+        "sp3_orbit_events_v2": sp3_orbit_events_v2_section(fixtures),
+        "spp_batch_v3_serial": spp_batch_v3_serial_section(fixtures),
+        "rinex_epoch_inputs_v3": rinex_epoch_inputs_v3_section(fixtures),
         "ionex_height": ionex_height_section(fixtures),
         "emission_media_v2": emission_media_v2_section(fixtures),
         "tropo": tropo_section(),
