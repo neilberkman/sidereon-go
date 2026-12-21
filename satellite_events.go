@@ -62,7 +62,8 @@ const (
 	UntestedReasonTooFewSamples UntestedReason = UntestedReason(native.UntestedReasonTooFewSamplesValue)
 	// UntestedReasonGapTooLong indicates a data gap exceeded GapFitOptions.MaxGapS.
 	UntestedReasonGapTooLong UntestedReason = UntestedReason(native.UntestedReasonGapTooLongValue)
-	// UntestedReasonFitFailed indicates an orbit fit across the gap failed to produce a result.
+	// UntestedReasonFitFailed indicates an orbit fit across the gap failed on
+	// its samples. Refused fit options are an error of the call instead.
 	UntestedReasonFitFailed UntestedReason = UntestedReason(native.UntestedReasonFitFailedValue)
 	// UntestedReasonClockGap indicates a clock interval exceeded the series sampling spacing times GapFactor.
 	UntestedReasonClockGap UntestedReason = UntestedReason(native.UntestedReasonClockGapValue)
@@ -135,10 +136,19 @@ type GapFitOptions struct {
 	// the geometry-quality tier of each gap fit; the arc-fit test compares
 	// only the fit's RMS residual with BoundM, so the event report does not
 	// depend on them.
+	//
+	// Options that no samples can be fitted with, such as a space-weather
+	// table without drag or an Earth-orientation provider in Environment with
+	// another UT1 policy, return StatusInvalidArgument with
+	// EngineErrorFamilySatelliteEvents (kind "gap_fit_options"), also when the
+	// series has no gap.
 	Fit OrbitFitOptionsV2
 	// Environment holds optional propagation environment settings used when UseCustomFit is true.
 	Environment PropagationEnvironment
-	// PermissiveUT1 selects permissive UT1 validity when true and strict UT1 validity when false.
+	// PermissiveUT1 selects permissive UT1 validity when true and strict UT1
+	// validity when false. The built-in Earth-orientation provider, used by
+	// force models that need one when Environment gives none, has this policy.
+	// A provider in Environment must have it too.
 	PermissiveUT1 bool
 }
 
@@ -553,6 +563,14 @@ func DefaultBroadcastEventOptions() (BroadcastEventOptions, error) {
 
 // SP3OrbitEvents detects orbit maneuvers and discontinuities across a series of
 // SP3 products. Passing nil for options uses native defaults.
+//
+// Gap-fit options that no samples can be fitted with return
+// StatusInvalidArgument with EngineErrorFamilySatelliteEvents (kind
+// "gap_fit_options", whose "cause" is the refusal of the orbit fit), with or
+// without a gap in the series. Fixed space weather that is negative or not
+// finite is refused the same way when the fit of a gap reads it. A fit that
+// fails on the samples of one gap leaves that gap untested
+// (UntestedReasonFitFailed).
 func SP3OrbitEvents(products []*SP3, options *SP3OrbitEventOptions) (*SatelliteEventReport, error) {
 	nativeProducts := make([]*native.SP3, len(products))
 	for i, sp3 := range products {

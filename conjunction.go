@@ -246,7 +246,12 @@ type TCAPropagatedCovariancePCOptions struct {
 	MaxSteps uint32
 	// MuKm3PerS2Enabled selects the caller-supplied gravitational parameter when true.
 	MuKm3PerS2Enabled bool
-	// MuKm3PerS2 is the mu km3 per s2 in cubic kilometres per second squared.
+	// MuKm3PerS2 is the gravitational parameter in km³/s² used when
+	// MuKm3PerS2Enabled is true. PropagationForceModelEarthPhaseA and
+	// PropagationForceModelEarthPhaseB have their own gravitational parameter;
+	// a value given here is ignored with them. In a
+	// PropagationForceModelComposite it applies to two-body and zonal gravity;
+	// the other components keep their own values.
 	MuKm3PerS2 float64
 	// ForceOptions configures additional forces used for covariance propagation.
 	ForceOptions *TCAForceOptions

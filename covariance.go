@@ -153,6 +153,10 @@ type PropagationConfig struct {
 	// MuEnabled controls use of MuKm3S2.
 	MuEnabled bool
 	// MuKm3S2 is the gravitational parameter in km³/s².
+	// PropagationForceModelEarthPhaseA and PropagationForceModelEarthPhaseB
+	// have their own gravitational parameter; a value given here is ignored
+	// with them. In a PropagationForceModelComposite it applies to two-body
+	// and zonal gravity; the other components keep their own values.
 	MuKm3S2 float64
 	// HasDrag controls use of Drag.
 	HasDrag bool

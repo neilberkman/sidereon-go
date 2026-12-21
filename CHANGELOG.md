@@ -593,19 +593,70 @@ All notable changes to this module are documented here.
   `EstimateDecayWithSpaceWeatherTable`, `EstimateDecayWithSourceAndContext`,
   `EstimateDecayWithSpaceWeatherTableAndPolicy`,
   `EstimateDecayWithSourcePolicyAndContext`, and drag-enabled propagations and
-  orbit fits) evaluate the NRL Fortran formulation with continuity-derived
-  cubic splines, compensated local solar time, and repeated-squaring
-  `Ap`-history powers, shifting realistic total mass densities by up to `1e-6`
-  relative at 200 km (`2e-14` relative elsewhere) and decay estimates by up to
-  `8e-11` relative; the engine also fixes switch 9 (`switches[9] == 2`), which
-  previously counted the daily magnetic term twice instead of disabling it (up
-  to `2e4` relative in density). `NRLMSISE00` refuses `DayOfYear` outside
-  `1..=366`, `LatitudeDeg` outside `[-90, 90]`, negative entries in `ApArray`
-  when `HasApArray` is true, and evaluations yielding negative density or
-  non-positive temperature with `StatusInvalidArgument` and
-  `EngineErrorFamilyAtmosphere` (`out_of_domain`), and refuses non-finite
-  entries in `ApArray` when `HasApArray` is true with `StatusInvalidArgument`
-  and `EngineErrorFamilyAtmosphere` (`non_finite_input`).
+  orbit fits) equal the NRL Fortran source of NRLMSISE-00, compiled in double
+  precision, bit for bit. At exactly 200 km helium now gets its turbopause and
+  chemistry correction, which changes total mass density by up to `2e-6`
+  relative. At other altitudes, results with a daily `Ap` and an explicit `LST`
+  keep their bits; with a derived local solar time, and for drag at epochs
+  without a split TT, densities change by up to `3e-14` relative, and by up to
+  `1e-7` right at local midnight.
+- `NRLMSISE00` refuses `DayOfYear` outside `1..=366`, `LatitudeDeg` outside
+  `[-90, 90]`, and negative entries in `ApArray` when `HasApArray` is true with
+  `StatusInvalidArgument` and `EngineErrorFamilyAtmosphere` (`out_of_domain`),
+  and non-finite entries in `ApArray` when `HasApArray` is true with
+  `non_finite_input`. Every finite result is returned, a negative density
+  included: below 62.5 km, inputs with an `Ap` above about 590 that were
+  refused now give a result.
+- The anomaly conversions (`SolveKepler`, `MeanToEccentricAnomaly`,
+  `MeanToTrueAnomaly`, `EccentricToMeanAnomaly`, `EccentricToTrueAnomaly`,
+  `TrueToEccentricAnomaly`, `TrueToMeanAnomaly`) and `PropagateKepler` are more
+  accurate near parabolic orbits and for large angles. Realistic results change
+  by up to `2e-10` rad for ellipses and `2e-7` relative for open orbits, and
+  `PropagateKepler` by up to `2e-13` rad. `KeplerSolution.Iterations` is the
+  count to convergence, zero for parabolic and circular orbits.
+- `CartesianToClassical`, `ClassicalToCartesian` and
+  `RelativeMeanMotionFromState` are more accurate for near-circular,
+  near-equatorial and near-parabolic orbits. Realistic angles change by up to
+  `2e-8` rad, the semi-major axis by up to `3e-14` relative, and positions and
+  velocities by up to `4e-15` relative.
+- The equinoctial conversions (`CartesianToEquinoctial`,
+  `EquinoctialToCartesian`, `CartesianToModifiedEquinoctial`,
+  `ModifiedEquinoctialToCartesian`, `ClassicalToEquinoctial`,
+  `EquinoctialToClassical`, `ClassicalToModifiedEquinoctial`,
+  `ModifiedEquinoctialToClassical`) change realistic angles by up to `2e-10`
+  rad, inclination components by up to `7e-9`, and positions and velocities by
+  up to `2e-10` relative. `EquinoctialToClassical` derives the argument of
+  latitude and true longitude of circular orbits from the true longitude, and
+  the mean longitude of a hyperbolic orbit no longer has an offset of `2*pi`
+  when the node and argument of perigee add to `2*pi` or more. Inputs at the
+  inclination pole of the retrograde factor are refused with `retrograde_pole`
+  by `EquinoctialToClassical`, `EquinoctialToCartesian`,
+  `ModifiedEquinoctialToClassical` and `ModifiedEquinoctialToCartesian` too.
+- `InitialOrbitGibbs` velocities change by up to `2e-15` relative, and
+  `InitialOrbitGaussAngles` by up to `5e-11` relative on ordinary arcs and
+  `2e-5` on short ones. `InitialOrbitHerrickGibbs` keeps its velocities; its
+  angles change by up to `1e-14` rad. `InitialOrbitGaussAngles` now accepts
+  orbits beyond the geostationary altitude and epochs in any order.
+  `InitialOrbitGibbs` refuses collinear pairs on the same side and positions
+  that no conic section joins (`orbit_not_possible`).
+- `LambertBattin` solves every transfer with one universal time-of-flight
+  equation. End velocities without a full revolution change by up to `2e-4`
+  relative on elliptical and `4e-3` on strongly hyperbolic long-way transfers,
+  closer to high-precision solutions in every measured case.
+- The two-body conversions, initial orbit determination and `LambertBattin`
+  refuse inputs far beyond any orbit with their existing errors, for example
+  lengths outside `[1e-9, 1e15]` km or angles above `1e9` rad, and position and
+  velocity on one line. Components below `1e-20` of their vector count as zero.
+  The documentation of each call gives its range.
+- `FitSGP4TLE` starts from the new equinoctial conversion, and the precise-orbit
+  fits (`FitSP3PreciseOrbit*`, `FitSP3ECEFPreciseOrbit*`,
+  `FitPreciseEphemerisSampleOrbit*`, `FitPreciseEphemerisStateSampleOrbit*` and
+  the orbit-parameter fits) without an initial state from the new Herrick-Gibbs
+  estimate, so their results can change in the last digits.
+- Orbit and orbit-parameter fits refuse estimator options out of range, such as
+  `NormalizedQROptions.PositionScaleM` of zero, with the message
+  `Cartesian batch fit options` instead of
+  `Cartesian batch fit parameters or measurements`. The status is unchanged.
 
 ### Fixed
 
@@ -678,6 +729,23 @@ All notable changes to this module are documented here.
   (`gtd7d` with `switches[9] = -1`) when `AtmosphereInput.HasApArray` is true;
   previously `ApArray` was accepted and not used, and daily scalar `Ap` was
   evaluated instead.
+- `SP3OrbitEvents` returns `StatusInvalidArgument` with
+  `EngineErrorFamilySatelliteEvents` (`gap_fit_options`, with the refusal of
+  the orbit fit as its `cause`) when no samples can be fitted with the options
+  in `GapFitOptions.Fit`, with or without a gap in the series. Before, every
+  gap was listed as `UntestedReasonFitFailed` and a maneuver in it stayed
+  unseen. A fit that fails on the samples of one gap is still listed for that
+  gap.
+- Orbit fits, orbit-parameter fits and gap fits with permissive UT1
+  (`permissiveUT1`, `permissive`, `GapFitOptions.PermissiveUT1`) run with the
+  built-in Earth orientation when the force model needs one
+  (`PropagationForceModelEarthPhaseB`, solid-Earth tide, pole tide or spherical
+  harmonics) and the call gives no provider. Before, the built-in provider
+  stayed strict: the fits were refused with `ut1_validity_mismatch`, and a gap
+  fit, which is permissive by default, left every gap as
+  `UntestedReasonFitFailed`. Strict calls, calls without a UT1 policy and calls
+  with a provider are unchanged; a provider whose policy differs from the call
+  is still refused.
 
 ## [4.6.0] - 2026-12-19
 
