@@ -28,6 +28,9 @@ func TestADDV30AndUnsupportedConstellation(t *testing.T) {
 	if err := json.Unmarshal(data, &fixture); err != nil {
 		t.Fatal(err)
 	}
+	if len(fixture.Sigma) == 0 || len(fixture.Galileo) == 0 {
+		t.Fatalf("empty ARAIM sigma fixture tables: sigma=%d galileo=%d", len(fixture.Sigma), len(fixture.Galileo))
+	}
 	for _, row := range fixture.Sigma {
 		model, err := ARAIMSatelliteModelADDV30(uint32(GNSSSystemGPS), row.Elevation*math.Pi/180, 0.75, 0.5, 0.5, 1e-5)
 		if err != nil {
