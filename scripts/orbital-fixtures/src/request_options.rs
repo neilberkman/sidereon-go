@@ -54,8 +54,8 @@ use sidereon_core::fusion::{
     ErrorStateLayout, FusionFilterKind, GnssFixMeasurement, GnssFixStatus, GnssFixStatusWeighting,
     ImuBias, ImuCalibration, ImuErrorModel, ImuGrade, ImuSample, ImuSpec, InertialFilter,
     InertialFilterConfig, InsFilterState, NavState, NonHolonomicConstraintConfig,
-    StationaryDetectorConfig, StationaryUpdateConfig, UnscentedTransformOptions,
-    YangPredictionAdaptiveFactor,
+    StationaryDetectorConfig, StationaryUpdateConfig, TightGnssEpoch, TightGnssObservation,
+    UnscentedTransformOptions, YangPredictionAdaptiveFactor,
 };
 use sidereon_core::geometry_quality::GeometryQualityThresholds;
 use sidereon_core::observables::{
@@ -870,7 +870,7 @@ fn orbit_fit_v3_section(fixtures: &Path) -> Value {
     })
 }
 
-fn fusion_section() -> Value {
+fn fusion_section(fixtures: &Path) -> Value {
     let pos0 = [4_000_000.0, 3_000_000.0, 4_000_000.0];
     let vel0 = [10.0, -5.0, 2.0];
     let att0 = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
@@ -908,7 +908,7 @@ fn fusion_section() -> Value {
         fixed_sigma_multiplier: 0.75,
     };
     cfg.loose.prediction_adaptation = Some(YangPredictionAdaptiveFactor {
-        threshold: 1.5,
+        threshold: 0.2,
         outlier_gate_probability: 0.99,
     });
     cfg.loose.stationary_updates = Some(StationaryUpdateConfig::new(
@@ -927,7 +927,7 @@ fn fusion_section() -> Value {
     ];
     let fix = GnssFixMeasurement {
         t_j2000_s: 0.1,
-        position_ecef_m: [pos0[0] + 1.5, pos0[1] - 0.8, pos0[2] + 0.4],
+        position_ecef_m: [pos0[0] + 5.0, pos0[1] - 3.5, pos0[2] + 2.5],
         velocity_ecef_mps: None,
         covariance: cov_gnss,
         fix_status: GnssFixStatus::Float,
@@ -935,13 +935,175 @@ fn fusion_section() -> Value {
         solution_valid: true,
     };
 
-    let mut ekf = InertialFilter::with_config(state0.clone(), cfg).unwrap();
+    let run_ekf_loose = |c: InertialFilterConfig| -> ([u64; 3], [u64; 3], u64) {
+        let mut f = InertialFilter::with_config(state0.clone(), c).unwrap();
+        f.propagate(sample).unwrap();
+        let u = f.update_loose(&fix).unwrap();
+        (
+            f.state().nominal.position_ecef_m.map(f64::to_bits),
+            f.state().nominal.velocity_ecef_mps.map(f64::to_bits),
+            u.nis.to_bits(),
+        )
+    };
+
+    let mut ekf = InertialFilter::with_config(state0.clone(), cfg.clone()).unwrap();
     ekf.propagate(sample).unwrap();
     let ekf_upd = ekf.update_loose(&fix).unwrap();
+    let ekf_pos = ekf.state().nominal.position_ecef_m;
+    let ekf_vel = ekf.state().nominal.velocity_ecef_mps;
+    let ekf_sig = (
+        ekf_pos.map(f64::to_bits),
+        ekf_vel.map(f64::to_bits),
+        ekf_upd.nis.to_bits(),
+    );
+
+    // Confirm each active loose/IMU field alters the engine output bits.
+    let mut no_imu_model = cfg.clone();
+    no_imu_model.imu_model = ImuErrorModel::default();
+    assert_ne!(run_ekf_loose(no_imu_model), ekf_sig);
+
+    let mut no_dcm = cfg.clone();
+    no_dcm.imu_to_body_dcm = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    assert_ne!(run_ekf_loose(no_dcm), ekf_sig);
+
+    let mut no_loose_lever = cfg.clone();
+    no_loose_lever.loose.lever_arm_body_m = [0.0; 3];
+    assert_ne!(run_ekf_loose(no_loose_lever), ekf_sig);
+
+    let mut no_fix_weight = cfg.clone();
+    no_fix_weight.loose.fix_status_weighting = GnssFixStatusWeighting::default();
+    assert_ne!(run_ekf_loose(no_fix_weight), ekf_sig);
+
+    let mut no_adapt = cfg.clone();
+    no_adapt.loose.prediction_adaptation = None;
+    assert_ne!(run_ekf_loose(no_adapt), ekf_sig);
+
+    // Non-holonomic constraint update on the moving EKF state.
+    let nhc_upd = ekf
+        .update_non_holonomic()
+        .unwrap()
+        .expect("non-holonomic update must apply");
+    assert!(nhc_upd.applied);
+    let nhc_pos = ekf.state().nominal.position_ecef_m;
+    let nhc_vel = ekf.state().nominal.velocity_ecef_mps;
+    assert_ne!(nhc_vel.map(f64::to_bits), ekf_vel.map(f64::to_bits));
+
+    let mut no_nhc_cfg = cfg.clone();
+    no_nhc_cfg.loose.non_holonomic = None;
+    let mut no_nhc = InertialFilter::with_config(state0.clone(), no_nhc_cfg).unwrap();
+    no_nhc.propagate(sample).unwrap();
+    no_nhc.update_loose(&fix).unwrap();
+    assert!(no_nhc.update_non_holonomic().unwrap().is_none());
+
+    let mut alt_nhc_cfg = cfg.clone();
+    alt_nhc_cfg.loose.non_holonomic = Some(NonHolonomicConstraintConfig::new(0.2, 0.2, 1.0, 0.5));
+    let mut alt_nhc = InertialFilter::with_config(state0.clone(), alt_nhc_cfg).unwrap();
+    alt_nhc.propagate(sample).unwrap();
+    alt_nhc.update_loose(&fix).unwrap();
+    let alt_nhc_upd = alt_nhc.update_non_holonomic().unwrap().unwrap();
+    assert_ne!(alt_nhc_upd.nis.to_bits(), nhc_upd.nis.to_bits());
+
+    // Stationary update over WindowLen = 3 stationary IMU samples.
+    let stat_pos0 = [6_378_137.0, 0.0, 0.0];
+    let stat_vel0 = [0.05, -0.04, 0.03];
+    let stat_nav0 = NavState::new(0.0, stat_pos0, stat_vel0, att0).unwrap();
+    let stat_state0 =
+        InsFilterState::from_diagonal(stat_nav0, ErrorStateLayout::Fifteen, &diag15).unwrap();
+    let mut stat_cfg = InertialFilterConfig::new(imu_spec).unwrap();
+    stat_cfg.loose.stationary_updates = Some(StationaryUpdateConfig::new(
+        StationaryDetectorConfig::new(3, 0.25, 0.05),
+        0.02,
+        0.002,
+    ));
+    let stat_samples = [
+        ImuSample::rate(0.1, [9.78, 0.0, 0.0], [0.001, -0.0005, 0.0002]),
+        ImuSample::rate(0.2, [9.78, 0.0, 0.0], [0.001, -0.0005, 0.0002]),
+        ImuSample::rate(0.3, [9.78, 0.0, 0.0], [0.001, -0.0005, 0.0002]),
+    ];
+    let mut stat_filter =
+        InertialFilter::with_config(stat_state0.clone(), stat_cfg.clone()).unwrap();
+    stat_filter.propagate(stat_samples[0]).unwrap();
+    stat_filter.propagate(stat_samples[1]).unwrap();
+    assert!(stat_filter.update_stationary().unwrap().is_none());
+    stat_filter.propagate(stat_samples[2]).unwrap();
+    let stat_upd = stat_filter
+        .update_stationary()
+        .unwrap()
+        .expect("stationary update must apply after WindowLen samples");
+    assert!(stat_upd.applied);
+    let stat_pos = stat_filter.state().nominal.position_ecef_m;
+    let stat_vel = stat_filter.state().nominal.velocity_ecef_mps;
+    let stat_gyro_bias = stat_filter.state().nominal.gyro_bias_rps;
+
+    let no_stat_cfg = InertialFilterConfig::new(imu_spec).unwrap();
+    let mut no_stat = InertialFilter::with_config(stat_state0.clone(), no_stat_cfg).unwrap();
+    for s in stat_samples {
+        no_stat.propagate(s).unwrap();
+    }
+    assert!(no_stat.update_stationary().unwrap().is_none());
+
+    let mut alt_stat_cfg = stat_cfg.clone();
+    alt_stat_cfg.loose.stationary_updates = Some(StationaryUpdateConfig::new(
+        StationaryDetectorConfig::new(3, 0.25, 0.05),
+        0.04,
+        0.004,
+    ));
+    let mut alt_stat = InertialFilter::with_config(stat_state0, alt_stat_cfg).unwrap();
+    for s in stat_samples {
+        alt_stat.propagate(s).unwrap();
+    }
+    let alt_stat_upd = alt_stat.update_stationary().unwrap().unwrap();
+    assert_ne!(alt_stat_upd.nis.to_bits(), stat_upd.nis.to_bits());
+
+    // Tight-coupled SP3 update exercising TightLeverArmBodyM.
+    let sp3 = Sp3::parse(&std::fs::read(fixtures.join("trimmed.sp3")).unwrap()).unwrap();
+    let t_tight = 646_272_000.0;
+    let tight_pos0 = [4_484_537.56180868, 550_328.016017378, 4_487_719.615357698];
+    let tight_nav0 = NavState::new(t_tight, tight_pos0, vel0, att0).unwrap();
+    let tight_state0 =
+        InsFilterState::from_diagonal(tight_nav0, ErrorStateLayout::Fifteen, &diag15).unwrap();
+    let mut tight_obs = Vec::new();
+    let mut tight_obs_json = Vec::new();
+    for sat_str in ["G08", "G10", "G16", "G18", "G20", "G21", "G26", "G27"] {
+        let sat = GnssSatelliteId::from_str(sat_str).unwrap();
+        let p = observables_predict(&sp3, sat, tight_pos0, t_tight, PredictOptions::default())
+            .unwrap();
+        let sat_clk_m = p.sat_clock_s.unwrap_or(0.0) * C_M_S;
+        let pr_m = p.geometric_range_m - sat_clk_m + 15.0;
+        let sigma_m = 2.0;
+        tight_obs.push(TightGnssObservation::pseudorange(sat, pr_m, sigma_m).unwrap());
+        tight_obs_json.push(json!({
+            "sat": sat_str,
+            "pseudorange_m": b(pr_m),
+            "sigma_m": b(sigma_m),
+        }));
+    }
+    let tight_epoch = TightGnssEpoch::new(t_tight, tight_obs).unwrap();
+
+    let mut tight_cfg = InertialFilterConfig::new(imu_spec).unwrap();
+    tight_cfg.tight.lever_arm_body_m = [0.4, 0.1, -0.2];
+    let mut tight_filter =
+        InertialFilter::with_config(tight_state0.clone(), tight_cfg).unwrap();
+    let tight_upd = tight_filter.update_tight(&sp3, &tight_epoch).unwrap();
+    assert!(tight_upd.applied);
+
+    let tight_zero_cfg = InertialFilterConfig::new(imu_spec).unwrap();
+    let mut tight_zero = InertialFilter::with_config(tight_state0, tight_zero_cfg).unwrap();
+    let tight_zero_upd = tight_zero.update_tight(&sp3, &tight_epoch).unwrap();
+    assert_ne!(
+        tight_filter.state().nominal.position_ecef_m.map(f64::to_bits),
+        tight_zero.state().nominal.position_ecef_m.map(f64::to_bits),
+    );
+    assert_ne!(tight_upd.nis.to_bits(), tight_zero_upd.nis.to_bits());
 
     let mut ukf_cfg = InertialFilterConfig::new(imu_spec).unwrap();
     ukf_cfg.filter_kind = FusionFilterKind::Ukf;
     ukf_cfg.loose.lever_arm_body_m = [0.5, -0.25, 0.3];
+    let mut ukf_default_transform =
+        InertialFilter::with_config(state0.clone(), ukf_cfg.clone()).unwrap();
+    ukf_default_transform.propagate(sample).unwrap();
+    let ukf_def_upd = ukf_default_transform.update_loose(&fix).unwrap();
+
     let mut transform = UnscentedTransformOptions::default();
     transform.alpha = 0.1;
     transform.beta = 2.5;
@@ -950,11 +1112,25 @@ fn fusion_section() -> Value {
     let mut ukf = InertialFilter::with_config(state0, ukf_cfg).unwrap();
     ukf.propagate(sample).unwrap();
     let ukf_upd = ukf.update_loose(&fix).unwrap();
+    assert_ne!(ukf_upd.nis.to_bits(), ukf_def_upd.nis.to_bits());
 
     json!({
-        "ekf_pos": ekf.state().nominal.position_ecef_m.map(b),
-        "ekf_vel": ekf.state().nominal.velocity_ecef_mps.map(b),
+        "ekf_pos": ekf_pos.map(b),
+        "ekf_vel": ekf_vel.map(b),
         "ekf_nis": b(ekf_upd.nis),
+        "nhc_pos": nhc_pos.map(b),
+        "nhc_vel": nhc_vel.map(b),
+        "nhc_nis": b(nhc_upd.nis),
+        "stationary_pos": stat_pos.map(b),
+        "stationary_vel": stat_vel.map(b),
+        "stationary_gyro_bias": stat_gyro_bias.map(b),
+        "stationary_nis": b(stat_upd.nis),
+        "tight_epoch": b(t_tight),
+        "tight_obs": tight_obs_json,
+        "tight_pos": tight_filter.state().nominal.position_ecef_m.map(b),
+        "tight_vel": tight_filter.state().nominal.velocity_ecef_mps.map(b),
+        "tight_clock_bias_m": b(tight_filter.tight_clock_state().unwrap().bias_m),
+        "tight_nis": b(tight_upd.nis),
         "ukf_pos": ukf.state().nominal.position_ecef_m.map(b),
         "ukf_vel": ukf.state().nominal.velocity_ecef_mps.map(b),
         "ukf_nis": b(ukf_upd.nis),
@@ -1128,7 +1304,7 @@ pub fn section(fixtures: &Path) -> Value {
         "rinex_spp_v3": rinex_spp_v3_section(fixtures),
         "tca_v2": tca_v2_section(),
         "orbit_fit_v3": orbit_fit_v3_section(fixtures),
-        "fusion": fusion_section(),
+        "fusion": fusion_section(fixtures),
         "sp3_merge_continuity": sp3_merge_continuity_section(fixtures),
         "space_weather_policy": space_weather_policy_section(),
     })

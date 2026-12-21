@@ -774,27 +774,109 @@
   },
   "fusion": {
     "ekf_pos": [
-      "414e84807e284c56",
-      "4146e35fbb34f452",
-      "414e848016fc5a52"
+      "414e8481a642fd1b",
+      "4146e35ed6b11b62",
+      "414e848091786c63"
     ],
     "ekf_vel": [
-      "4022d4350e5f1311",
-      "c015cc10eb261517",
-      "4002f350c177a03f"
+      "4022e0343fadc3b1",
+      "c015deb848a6ab0f",
+      "400306e35f4e1771"
     ],
-    "ekf_nis": "3f41bd503f727ed2",
+    "ekf_nis": "3feb6463a5794fec",
+    "nhc_pos": [
+      "414e8481ae9c09b6",
+      "4146e35eee7c3566",
+      "414e8480859355c2"
+    ],
+    "nhc_vel": [
+      "4022a46620844854",
+      "c00433f0c4a979a1",
+      "3ff2fb9cd515edaa"
+    ],
+    "nhc_nis": "4025aec51df58479",
+    "stationary_pos": [
+      "415854a640006c55",
+      "bf4043bae728ed60",
+      "3f34946c5f3135e0"
+    ],
+    "stationary_vel": [
+      "3ef4e7da1f4e9800",
+      "beeecfc34733e000",
+      "3ee759a13f731000"
+    ],
+    "stationary_gyro_bias": [
+      "3f2a36245518e494",
+      "bf1a35d9f101d2b7",
+      "3efaa9486331df93"
+    ],
+    "stationary_nis": "3fd0839b12248bfc",
+    "tight_epoch": "41c342aa00000000",
+    "tight_obs": [
+      {
+        "sat": "G08",
+        "pseudorange_m": "4176b15f4e25babd",
+        "sigma_m": "4000000000000000"
+      },
+      {
+        "sat": "G10",
+        "pseudorange_m": "4175a2f08c89ad8f",
+        "sigma_m": "4000000000000000"
+      },
+      {
+        "sat": "G16",
+        "pseudorange_m": "4173803dab13f463",
+        "sigma_m": "4000000000000000"
+      },
+      {
+        "sat": "G18",
+        "pseudorange_m": "4174bb360c172497",
+        "sigma_m": "4000000000000000"
+      },
+      {
+        "sat": "G20",
+        "pseudorange_m": "41743c391be1ac49",
+        "sigma_m": "4000000000000000"
+      },
+      {
+        "sat": "G21",
+        "pseudorange_m": "4173d0da5f670904",
+        "sigma_m": "4000000000000000"
+      },
+      {
+        "sat": "G26",
+        "pseudorange_m": "41741e6a813bfb65",
+        "sigma_m": "4000000000000000"
+      },
+      {
+        "sat": "G27",
+        "pseudorange_m": "417452df9ba203a7",
+        "sigma_m": "4000000000000000"
+      }
+    ],
+    "tight_pos": [
+      "41511b6f45a8b68c",
+      "4120cb6a6ff0d239",
+      "41511e8af3d7ced3"
+    ],
+    "tight_vel": [
+      "4024000000000000",
+      "c014000000000000",
+      "4000000000000000"
+    ],
+    "tight_clock_bias_m": "402ff7945808c723",
+    "tight_nis": "40353e56dd060eac",
     "ukf_pos": [
-      "414e84807ee5e423",
-      "4146e35fba73ed6a",
-      "414e848013efecaa"
+      "414e8481befd2725",
+      "4146e35ec38d1056",
+      "414e8480a17ecdac"
     ],
     "ukf_vel": [
-      "4022cf555d628a4c",
-      "c015e56d1130e5ce",
-      "4002f7e46d0e56fd"
+      "4022dc487c0e9f6b",
+      "c015f9902d0cc1aa",
+      "40030e7fd7b76550"
     ],
-    "ukf_nis": "3f4c5c940cfab8cb"
+    "ukf_nis": "3ffa0663560e74cb"
   },
   "sp3_merge_continuity": {
     "attested": false,
