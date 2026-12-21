@@ -360,8 +360,8 @@ All notable changes to this module are documented here.
 
 ### Changed
 
-- The engine is `sidereon-core` `fbb7ffc5ea30b92f75053e7d779f8ed791d51e69`
-  and the C interface `sidereon-c` `8a9fad69782399c87c292df3b3b1d1dd27a48aa2`.
+- The engine is `sidereon-core` `4ffa8c41f4f44da4548cddd043e8d7d4dcff51f7`
+  and the C interface `sidereon-c` `a457113ee26120803c2acf9057f5f1eac0ab4c43`.
   These engine changes reach calls that existed in 4.6.0:
   - `LoadSPK`, `(*SPK).State`, `(*SPK).StateInFrame`, and the calls that read
     an `SPK` (`ObserveBody`, `ObserveSPKBody`, `AlmanacSeasons`,
