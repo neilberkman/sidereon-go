@@ -600,10 +600,12 @@ All notable changes to this module are documented here.
   `8e-11` relative; the engine also fixes switch 9 (`switches[9] == 2`), which
   previously counted the daily magnetic term twice instead of disabling it (up
   to `2e4` relative in density). `NRLMSISE00` refuses `DayOfYear` outside
-  `1..=366`, `LatitudeDeg` outside `[-90, 90]`, negative or non-finite entries
-  in `ApArray` when `HasApArray` is true, and evaluations yielding negative
-  density or non-positive temperature with `StatusInvalidArgument` and
-  `EngineErrorFamilyAtmosphere` (`out_of_domain`).
+  `1..=366`, `LatitudeDeg` outside `[-90, 90]`, negative entries in `ApArray`
+  when `HasApArray` is true, and evaluations yielding negative density or
+  non-positive temperature with `StatusInvalidArgument` and
+  `EngineErrorFamilyAtmosphere` (`out_of_domain`), and refuses non-finite
+  entries in `ApArray` when `HasApArray` is true with `StatusInvalidArgument`
+  and `EngineErrorFamilyAtmosphere` (`non_finite_input`).
 
 ### Fixed
 
