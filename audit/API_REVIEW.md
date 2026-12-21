@@ -10,14 +10,14 @@ C release and native archive rebuild).
 ## C interface inventory
 
 The C header contains 3,530 unique function declarations (at `sidereon-c`
-`8a9fad69782399c87c292df3b3b1d1dd27a48aa2`). The
+`a457113ee26120803c2acf9057f5f1eac0ab4c43`). The
 `audit/ABI_IMPLEMENTATION_MAP.md` accounts for 3,487 direct
 calls, 43 composed operations, and no intentional exclusions.
 
 The 199 declarations added for the engine at
-`fbb7ffc5ea30b92f75053e7d779f8ed791d51e69` (125 for body-fixed frames and
+`4ffa8c41f4f44da4548cddd043e8d7d4dcff51f7` (125 for body-fixed frames and
 modern navigation, plus 74 versioned request-option declarations carried in
-`8a9fad69782399c87c292df3b3b1d1dd27a48aa2`) are all direct calls:
+`a457113ee26120803c2acf9057f5f1eac0ab4c43`) are all direct calls:
 
 - Non-Earth body-fixed frames (`sidereon_body_fixed_frame_*`,
   `sidereon_body_fixed_*_km_new`, `sidereon_body_inertial_*_km_new`),
