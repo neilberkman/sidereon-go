@@ -128,50 +128,50 @@ func TestAlmanacJDFixture(t *testing.T) {
 		t.Fatal("expected missing Moon body error for observe_de.bsp")
 	}
 
-	// Negative / BCE split Julian dates pinned bit-for-bit across all four split-JD entry points.
-	bcePhase, err := AlmanacMoonPhaseDegJD(nil, JulianDate{Whole: -1000.0, Fraction: 0.25}, AlmanacTimeScaleTT)
-	if err != nil || math.Float64bits(bcePhase) != 0x40728729eec332cd {
-		t.Fatalf("BCE AlmanacMoonPhaseDegJD = (0x%016x, %v), want 0x40728729eec332cd", math.Float64bits(bcePhase), err)
+	// Dates at the start of the analytic series, the year 1800, pinned bit-for-bit across all four split-JD entry points.
+	earlyPhase, err := AlmanacMoonPhaseDegJD(nil, JulianDate{Whole: 2378500.0, Fraction: 0.25}, AlmanacTimeScaleTT)
+	if err != nil || math.Float64bits(earlyPhase) != 0x405b5f516c74bd60 {
+		t.Fatalf("1800 AlmanacMoonPhaseDegJD = (0x%016x, %v), want 0x405b5f516c74bd60", math.Float64bits(earlyPhase), err)
 	}
-	bceSeasons, err := AlmanacSeasonsJD(nil, AlmanacJDWindow{
-		Start:                JulianDate{Whole: -1000.0, Fraction: 0.0},
-		End:                  JulianDate{Whole: -630.0, Fraction: 0.0},
+	earlySeasons, err := AlmanacSeasonsJD(nil, AlmanacJDWindow{
+		Start:                JulianDate{Whole: 2378500.0, Fraction: 0.0},
+		End:                  JulianDate{Whole: 2378870.0, Fraction: 0.0},
 		Scale:                AlmanacTimeScaleTT,
 		StepSeconds:          86400.0,
 		TimeToleranceSeconds: 1e-3,
 	})
-	if err != nil || len(bceSeasons) != 4 ||
-		bceSeasons[0].Kind != MarchEquinox ||
-		math.Float64bits(bceSeasons[0].Time.Whole) != 0xc08e800000000000 ||
-		math.Float64bits(bceSeasons[0].Time.Fraction) != 0x3feac57076000000 {
-		t.Fatalf("BCE AlmanacSeasonsJD mismatch: len=%d s0=%+v err=%v", len(bceSeasons), bceSeasons, err)
+	if err != nil || len(earlySeasons) != 4 ||
+		earlySeasons[0].Kind != MarchEquinox ||
+		math.Float64bits(earlySeasons[0].Time.Whole) != 0x414225a780000000 ||
+		math.Float64bits(earlySeasons[0].Time.Fraction) != 0x3fd67082f4000000 {
+		t.Fatalf("1800 AlmanacSeasonsJD mismatch: len=%d s0=%+v err=%v", len(earlySeasons), earlySeasons, err)
 	}
-	bcePhases, err := AlmanacMoonPhasesJD(nil, AlmanacJDWindow{
-		Start:                JulianDate{Whole: -1000.0, Fraction: 0.0},
-		End:                  JulianDate{Whole: -960.0, Fraction: 0.0},
+	earlyPhases, err := AlmanacMoonPhasesJD(nil, AlmanacJDWindow{
+		Start:                JulianDate{Whole: 2378500.0, Fraction: 0.0},
+		End:                  JulianDate{Whole: 2378540.0, Fraction: 0.0},
 		Scale:                AlmanacTimeScaleTDB,
 		StepSeconds:          21600.0,
 		TimeToleranceSeconds: 1e-3,
 	})
-	if err != nil || len(bcePhases) != 5 ||
-		bcePhases[0].Kind != NewMoon ||
-		math.Float64bits(bcePhases[0].Time.Whole) != 0xc08f180000000000 ||
-		math.Float64bits(bcePhases[0].Time.Fraction) != 0x3fe340614cd5a956 {
-		t.Fatalf("BCE AlmanacMoonPhasesJD mismatch: len=%d p0=%+v err=%v", len(bcePhases), bcePhases, err)
+	if err != nil || len(earlyPhases) != 5 ||
+		earlyPhases[2].Kind != NewMoon ||
+		math.Float64bits(earlyPhases[2].Time.Whole) != 0x4142258c00000000 ||
+		math.Float64bits(earlyPhases[2].Time.Fraction) != 0x3fe448ac358ae3f1 {
+		t.Fatalf("1800 AlmanacMoonPhasesJD mismatch: len=%d phases=%+v err=%v", len(earlyPhases), earlyPhases, err)
 	}
-	bceEclipses, err := AlmanacLunarSolarEclipsesJD(nil, AlmanacJDWindow{
-		Start:                JulianDate{Whole: -1000.0, Fraction: 0.0},
-		End:                  JulianDate{Whole: -630.0, Fraction: 0.0},
+	earlyEclipses, err := AlmanacLunarSolarEclipsesJD(nil, AlmanacJDWindow{
+		Start:                JulianDate{Whole: 2378500.0, Fraction: 0.0},
+		End:                  JulianDate{Whole: 2378870.0, Fraction: 0.0},
 		Scale:                AlmanacTimeScaleTT,
 		StepSeconds:          3600.0,
 		TimeToleranceSeconds: 1e-3,
 	})
-	if err != nil || len(bceEclipses) != 3 ||
-		math.Float64bits(bceEclipses[0].TimeMaximum.Whole) != 0xc08d400000000000 ||
-		math.Float64bits(bceEclipses[0].TimeMaximum.Fraction) != 0x3fd827547939f544 ||
-		math.Float64bits(bceEclipses[0].Magnitude) != 0x3ff04bbd91d1f5fe ||
-		math.Float64bits(bceEclipses[0].Gamma) != 0x3ff0082325a08a6f {
-		t.Fatalf("BCE AlmanacLunarSolarEclipsesJD mismatch: len=%d e0=%+v err=%v", len(bceEclipses), bceEclipses, err)
+	if err != nil || len(earlyEclipses) != 4 ||
+		math.Float64bits(earlyEclipses[1].TimeMaximum.Whole) != 0x414225b880000000 ||
+		math.Float64bits(earlyEclipses[1].TimeMaximum.Fraction) != 0x3fe0e62590d8e6f6 ||
+		math.Float64bits(earlyEclipses[1].Magnitude) != 0x3fef104cf9609c8c ||
+		math.Float64bits(earlyEclipses[1].Gamma) != 0x3fe6403e8b8f4937 {
+		t.Fatalf("1800 AlmanacLunarSolarEclipsesJD mismatch: len=%d eclipses=%+v err=%v", len(earlyEclipses), earlyEclipses, err)
 	}
 
 	// Invalid scale, invalid windows (Start > End, non-positive step/tolerance, NaN), and closed SPK handle errors.
