@@ -14,15 +14,51 @@ The shared C source ref is the one-line file
 check consume that file. Keep it to one non-empty line and do not add a second
 source-ref setting.
 
-The 4.6.0 archive set uses the sidereon-c `v4.6.0` release and its exact
+The archive set uses the C release named in that file and its exact
 `bindings/c/include/sidereon.h` as `internal/native/include/sidereon.h`.
-The manifest records `release_target=4.6.0`, `header_version=4.6.0`,
-`source_ref=v4.6.0`, `codegen_units=1`, the resolved C commit and the header
-checksum. Its seven rows record each archive's checksum, byte count, Rust
-target, libc, C ref and C commit. Archives are compiled with one codegen unit
-per crate (`CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`) so the module stays within
-the Go module proxy's 500 MiB source-tree limit. The release check requires
-the header and archive provenance to agree.
+`internal/native/lib/manifest.sha256` records the release target, the header
+version and checksum, the C ref and its resolved commit, and `codegen_units=1`.
+Its seven rows record each archive's checksum, byte count, Rust target, libc, C
+ref and C commit. Archives are compiled with one codegen unit per crate
+(`CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`) to keep the module within the size
+limit below. The release check requires the header and archive provenance to
+agree.
+
+## Moving to a new C release
+
+The sidereon-c tag `vX.Y.Z` has to be public and its engine crates have to be
+on crates.io. On Linux arm64, with a sidereon-c checkout at that tag, one
+command writes every version, pin, count and reference value:
+
+```sh
+./scripts/prepare_release.py X.Y.Z --c-repo ../sidereon-c
+```
+
+The versions of the engine and of `trust-region-least-squares` come from the
+engine crate that Cargo resolves. On another machine run it with
+`--no-references`, and run it again with `--only-references` on Linux arm64.
+`python3 scripts/prepare_release.py --help` lists the files it writes. Read the
+new `CHANGELOG.md` section before the commit.
+
+Then, in this order:
+
+1. Commit, push the branch, and dispatch the Native archives workflow on it
+   with `verify_reproduction=false`.
+2. Copy the workflow's archives and `manifest.sha256` into
+   `internal/native/lib/` and commit them.
+3. Run the release candidate checks below, then tag `vX.Y.Z`.
+
+## Module size
+
+The Go command and the module proxy refuse a module whose zip file or extracted
+content is larger than 500 MiB (524,288,000 bytes). CI and the archive workflow
+compare the module's files with that limit:
+
+```sh
+./scripts/check-module-size.sh
+```
+
+## Archives
 
 On macOS, run `./scripts/build-native-archives.sh` to produce the seven
 archives and `internal/native/lib/manifest.sha256`. The Native archives

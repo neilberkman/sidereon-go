@@ -1,5 +1,6 @@
 """Write product references using the native workspace specified by its manifest."""
 
+import argparse
 import json
 import subprocess
 import sys
@@ -19,8 +20,11 @@ def verify_sources(packages, core_pin):
         core_version = core_pin.removeprefix("=")
         if core_version == core_pin:
             raise ValueError("sidereon-core requires an exact registry version")
+        # The engine's own manifest names the solver release it was built with.
+        core = next(p for p in packages if p["name"] == "sidereon-core")
+        solver, = [d["req"].lstrip("^=") for d in core["dependencies"] if d["name"] == "trust-region-least-squares"]
         releases = {"sidereon": core_version, "sidereon-core": core_version,
-                    "trust-region-least-squares": "0.13.1"}
+                    "trust-region-least-squares": solver}
         for name, version in releases.items():
             resolved = [(p["version"], p["source"]) for p in packages if p["name"] == name]
             if resolved != [(version, REGISTRY)]:
@@ -88,7 +92,7 @@ def build_archive(manifest, pin):
     return archive, core_version
 
 
-def generate(manifest):
+def generate(manifest, tec_reference=None):
     fixtures = Path(__file__).resolve().parent
     with (fixtures / "Cargo.toml").open("rb") as file:
         pin = tomllib.load(file)["dependencies"]["sidereon-core"]
@@ -106,7 +110,18 @@ def generate(manifest):
             fixtures / "products.c", archive, "-lm", "-ldl", "-lpthread", "-o", binary,
         ], check=True)
         sys.stdout.buffer.write(run_fixture(binary))
+        if tec_reference:
+            binary = root / "tec"
+            subprocess.run([
+                "cc", "-std=c11", "-O0", "-ffp-contract=off", f"-I{workspace / 'bindings/c/include'}",
+                fixtures.parent / "generate-tec-reference.c", archive, "-lm", "-ldl", "-lpthread", "-o", binary,
+            ], check=True)
+            Path(tec_reference).write_bytes(subprocess.check_output([binary]))
 
 
 if __name__ == "__main__":
-    generate(sys.argv[1])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest", help="Cargo.toml of a sidereon-c checkout at C_REVISION")
+    parser.add_argument("--tec-reference", help="also write the TEC reference values to this file")
+    options = parser.parse_args()
+    generate(options.manifest, options.tec_reference)

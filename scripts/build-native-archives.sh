@@ -41,7 +41,13 @@ SIDEREON_C_REF=$(awk '
 SIDEREON_C_REF=$(printf '%s' "$SIDEREON_C_REF" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
 SIDEREON_C_REPOSITORY="${SIDEREON_C_REPOSITORY:-https://github.com/neilberkman/sidereon-c.git}"
 SIDEREON_C_SOURCE="${SIDEREON_C_SOURCE:-}"
-RELEASE_VERSION="${SIDEREON_RELEASE_VERSION:-4.6.0}"
+# A release ref names the version; for a commit it is the vendored header's.
+RELEASE_VERSION="${SIDEREON_RELEASE_VERSION:-}"
+if [[ -z "$RELEASE_VERSION" && "$SIDEREON_C_REF" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+  RELEASE_VERSION="${BASH_REMATCH[1]}"
+elif [[ -z "$RELEASE_VERSION" ]]; then
+  RELEASE_VERSION=$(sed -n 's/^#define SIDEREON_VERSION_STRING "\(.*\)"$/\1/p' "$ROOT_DIR/internal/native/include/sidereon.h")
+fi
 GLIBC_FLOOR="${SIDEREON_GLIBC_FLOOR:-2.17}"
 CARGO_ZIGBUILD_VERSION="0.23.3"
 

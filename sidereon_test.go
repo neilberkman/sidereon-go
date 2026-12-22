@@ -6,9 +6,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -40,9 +42,18 @@ func TestVendoredHeaderMatchesPinnedPublicHeader(t *testing.T) {
 }
 
 func TestLibraryVersionAndCalendarValues(t *testing.T) {
+	header, err := os.ReadFile(filepath.Join("internal", "native", "include", "sidereon.h"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	version := LibraryVersion()
-	if version.Major != 4 || version.Minor != 6 || version.Patch != 0 || version.String != "4.6.0" {
-		t.Fatalf("unexpected library version: %+v", version)
+	for macro, got := range map[string]string{
+		"MAJOR": fmt.Sprint(version.Major), "MINOR": fmt.Sprint(version.Minor),
+		"PATCH": fmt.Sprint(version.Patch), "STRING": strconv.Quote(version.String),
+	} {
+		if line := "#define SIDEREON_VERSION_" + macro + " " + got + "\n"; !strings.Contains(strings.ReplaceAll(string(header), "\r", ""), line) {
+			t.Errorf("library version %+v: the header has no line %q", version, line)
+		}
 	}
 
 	second, err := SecondOfDay(1, 2, 3.5)
