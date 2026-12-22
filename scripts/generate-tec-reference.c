@@ -43,7 +43,7 @@ typedef enum SidereonStatus (*TextCall)(const void *, uint8_t *, size_t, size_t 
 static void text(const char *name, const void *handle, TextCall call) {
     size_t written = 0, required = 0;
     check(call(handle, NULL, 0, &written, &required), name);
-    uint8_t *buffer = malloc(required + 1);
+    uint8_t *buffer = calloc(required + 1, 1);
     check(call(handle, buffer, required, &written, &required), name);
     printf("\"%s\": \"%.*s\"", name, (int)written, (const char *)buffer);
     free(buffer);
