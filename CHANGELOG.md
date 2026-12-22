@@ -668,6 +668,10 @@ All notable changes to this module are documented here.
   differ; it is zero for parabolic and exactly circular orbits, and an orbit
   with an eccentricity above zero and up to `1e-10`, which gave 0, now has a
   count.
+- `TrueToEccentricAnomaly`, `TrueToMeanAnomaly`, `PropagateKepler` and
+  `ClassicalToEquinoctial` take every true anomaly of an open orbit up to the
+  last double before the asymptote. 4.6.0 refused the last few and lost digits
+  before them.
 - `CartesianToClassical` and `ClassicalToCartesian` return the double nearest to
   the exact result for every element and vector component over the whole
   supported input range. Realistic angles change by up to `2e-8` rad, the
@@ -707,8 +711,18 @@ All notable changes to this module are documented here.
   zero, so `RelativeMeanMotionFromState` now accepts the ellipses among these
   states.
 - The pass searches (`(*TLE).FindPasses`, `(*TLE).FindPassesValues` and
-  `(*SatelliteConstellation).Passes`) refuse a request of more than `1e8`
-  sampling steps, where 4.6.0 overflowed or ran without end.
+  `(*SatelliteConstellation).Passes`) and the exact pass searches
+  (`(*TLE).FindExactPasses`, `(*TLE).FindExactPassesValues`,
+  `(*TLE).FindExactPassesWithValidity`, `BatchTLEFindExactPasses` and
+  `(*SatelliteConstellation).ExactPasses`) refuse a search of more than `1e8`
+  sampling steps with `StatusInvalidArgument`. The reason is
+  `too many samples`, and the field names the input that causes it, such as
+  `coarse_step_seconds`, `elevation_mask_deg`, `mean_motion_rev_per_day` or
+  `end_time`. For such requests the searches of 4.6.0 overflowed, ran for a
+  very long time or ran without end.
+- The same searches with a positive `TimeToleranceSeconds` no longer refuse some
+  searches of more than a million steps whose step is not a whole number of
+  seconds, such as 0.7 s over nine days.
 - `InitialOrbitGibbs`, `InitialOrbitHerrickGibbs` and `InitialOrbitGaussAngles`
   return the double nearest to the exact value of the published formulas for
   the given inputs. On arcs of 20 seconds to 50 minutes between Earth orbits of

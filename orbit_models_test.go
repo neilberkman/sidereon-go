@@ -320,11 +320,11 @@ func TestTwoBodyCallsRefuseInputsOutsideTheirRange(t *testing.T) {
 		anomaly, ecc float64
 	}{
 		{"mean, ellipse", MeanToEccentricAnomaly, 1e10, 0.1},
-		{"mean, hyperbola", MeanToEccentricAnomaly, 1e25, 2},
+		{"mean, hyperbola", MeanToEccentricAnomaly, 1e61, 2},
 		{"eccentricity", MeanToTrueAnomaly, 1, 1e7},
 		{"eccentric", EccentricToMeanAnomaly, 1e10, 0.1},
-		{"hyperbolic", EccentricToMeanAnomaly, 57, 2},
-		{"Barker", EccentricToTrueAnomaly, 1e13, 1},
+		{"hyperbolic", EccentricToMeanAnomaly, 141, 2},
+		{"Barker", EccentricToTrueAnomaly, 1e21, 1},
 		{"true, asymptote", TrueToEccentricAnomaly, 3, 2},
 		{"true, ellipse", TrueToMeanAnomaly, 1e10, 0.1},
 		{"true to mean, asymptote", TrueToMeanAnomaly, 3, 2},
@@ -726,7 +726,7 @@ func TestOpenOrbitsJustInsideTheAsymptote(t *testing.T) {
 	const asymptote = 0x1.0c152382d7365p+1 // the double nearest to 2 pi / 3
 	const gapOfDouble = 2*math.Pi/3 - asymptote
 	coe := ClassicalElements{P: 7000, A: -7000.0 / 3, Ecc: 2, Incl: 0.5, RAAN: 1, ArgP: 2, OrbitType: OrbitEllipticalInclined}
-	for _, before := range []float64{1e-3, 1e-9, 1e-11, 1e-13} {
+	for _, before := range []float64{1e-3, 1e-9, 1e-11, 1e-13, 0} {
 		coe.Nu = asymptote - before
 		d := asymptote - coe.Nu + gapOfDouble
 		want := coe.P / (math.Sqrt(3)*math.Sin(d) + 2*math.Sin(d/2)*math.Sin(d/2))
@@ -755,8 +755,43 @@ func TestOpenOrbitsJustInsideTheAsymptote(t *testing.T) {
 		if got := math.Sqrt(r[0]*r[0] + r[1]*r[1] + r[2]*r[2]); math.Abs(got/want-1) > 1e-14 {
 			t.Fatalf("%g rad before the asymptote: modified equinoctial radius %v, want %v", before, got, want)
 		}
+
+		// tanh(H / 2) = tan(nu / 2) / sqrt(3), and tan(nu / 2) is
+		// sqrt(3) - 4 tan(d / 2) / (1 + sqrt(3) tan(d / 2)).
+		near := func(label string, got float64, err error, want, tolerance float64) {
+			t.Helper()
+			if err != nil || math.Abs(got-want) > tolerance {
+				t.Fatalf("%g rad before the asymptote, %s: %v (%v), want %v", before, label, got, err, want)
+			}
+		}
+		u := math.Tan(d/2) / (1 + math.Sqrt(3)*math.Tan(d/2))
+		hyperbolic := math.Log(2-4/math.Sqrt(3)*u) - math.Log(4/math.Sqrt(3)*u)
+		mean := 2*math.Sinh(hyperbolic) - hyperbolic
+		h, err := TrueToEccentricAnomaly(coe.Nu, 2)
+		near("hyperbolic anomaly", h, err, hyperbolic, 1e-13)
+		m, err := TrueToMeanAnomaly(coe.Nu, 2)
+		near("mean anomaly", m, err, mean, 1e-12*mean)
+		trueAnomaly, err := EccentricToTrueAnomaly(h, 2)
+		near("true anomaly", trueAnomaly, err, coe.Nu, 1e-15)
+		trueAnomaly, err = MeanToTrueAnomaly(m, 2)
+		near("true anomaly from the mean", trueAnomaly, err, coe.Nu, 1e-15)
+		later, err := PropagateKepler(coe, mu, 60)
+		if err != nil || later.Nu < coe.Nu {
+			t.Fatalf("%g rad before the asymptote, propagated: %v (%v)", before, later.Nu, err)
+		}
+		eq, err := ClassicalToEquinoctial(coe, RetrogradeFactorPrograde)
+		near("mean longitude", eq.Lambda, err, mean, 1e-12*mean+math.Pi)
 	}
-	coe.Nu = asymptote + 1e-13
+	coe.Nu = math.Nextafter(asymptote, 3)
+	_, eccErr := TrueToEccentricAnomaly(coe.Nu, 2)
+	_, meanErr := TrueToMeanAnomaly(coe.Nu, 2)
+	_, keplerErr := PropagateKepler(coe, mu, 60)
+	for _, err := range []error{eccErr, meanErr, keplerErr} {
+		st := requireStatusCode(t, "anomaly beyond the asymptote", err, StatusInvalidArgument)
+		if st.Engine == nil || st.Engine.Kind != "beyond_asymptote" {
+			t.Fatalf("anomaly beyond the asymptote: engine error %+v", st.Engine)
+		}
+	}
 	_, err := ClassicalToCartesian(coe, mu)
 	requireStatusCode(t, "beyond the asymptote", err, StatusInvalidArgument)
 	_, err = ClassicalToModifiedEquinoctial(coe, RetrogradeFactorPrograde)
@@ -789,5 +824,40 @@ func TestSemiMajorAxisRange(t *testing.T) {
 		requireStatusCode(t, "equinoctial to classical", err, StatusInvalidArgument)
 		_, err = EquinoctialToCartesian(eq, EarthMuKm3PerS2)
 		requireStatusCode(t, "equinoctial to state", err, StatusInvalidArgument)
+	}
+}
+
+func TestOpenAnomalyLimits(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		call  func(anomaly, eccentricity float64) (float64, error)
+		ecc   float64
+		limit float64
+	}{
+		{"hyperbolic from mean", MeanToEccentricAnomaly, 1.5, 1e60},
+		{"parabolic from mean", MeanToEccentricAnomaly, 1, 1e60},
+		{"true from mean, hyperbola", MeanToTrueAnomaly, 1.5, 1e60},
+		{"true from mean, parabola", MeanToTrueAnomaly, 1, 1e60},
+		{"mean from hyperbolic", EccentricToMeanAnomaly, 1.5, 140},
+		{"true from hyperbolic", EccentricToTrueAnomaly, 1.5, 140},
+		{"mean from parabolic", EccentricToMeanAnomaly, 1, 1e20},
+		{"true from parabolic", EccentricToTrueAnomaly, 1, 1e20},
+	} {
+		for _, sign := range []float64{1, -1} {
+			if value, err := tc.call(sign*tc.limit, tc.ecc); err != nil || math.IsNaN(value) || math.IsInf(value, 0) {
+				t.Fatalf("%s at %g: %v (%v)", tc.name, sign*tc.limit, value, err)
+			}
+			_, err := tc.call(sign*tc.limit*1.001, tc.ecc)
+			requireStatusCode(t, tc.name, err, StatusInvalidArgument)
+		}
+	}
+	if solution, err := SolveKepler(1e60, 1.5); err != nil || math.Abs(solution.AnomalyRad-math.Log(2e60/1.5)) > 1e-13 {
+		t.Fatalf("Kepler's equation at 1e60: %+v (%v)", solution, err)
+	}
+	// A mean anomaly of 1e30 is reached on the shortest hyperbola.
+	open := ClassicalElements{P: 1.25e-9, A: -1e-9, Ecc: 1.5, Incl: 0.5, OrbitType: OrbitEllipticalInclined}
+	later, err := PropagateKepler(open, 1e9, 1e12)
+	if err != nil || math.Abs(later.Nu-math.Acos(-1/1.5)) > 1e-14 {
+		t.Fatalf("hyperbola after 1e12 s: %v (%v)", later.Nu, err)
 	}
 }
