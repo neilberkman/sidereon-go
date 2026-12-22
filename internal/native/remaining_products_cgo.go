@@ -69,7 +69,7 @@ func cPreciseSamples(values []PreciseEphemerisSample) (unsafe.Pointer, C.size_t,
 	if err != nil {
 		return nil, 0, err
 	}
-	p := C.malloc(C.size_t(size))
+	p := C.calloc(1, C.size_t(size))
 	if p == nil {
 		return nil, 0, errors.New("sidereon: unable to allocate native precise samples")
 	}

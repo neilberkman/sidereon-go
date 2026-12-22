@@ -55,7 +55,7 @@ func withTLEPointers(tles []*TLE, fn func(**C.SidereonTle) error) error {
 	}
 	var memory unsafe.Pointer
 	if len(tles) > 0 {
-		memory = C.malloc(C.size_t(len(tles)) * C.size_t(unsafe.Sizeof(uintptr(0))))
+		memory = C.calloc(C.size_t(len(tles)), C.size_t(unsafe.Sizeof(uintptr(0))))
 		if memory == nil {
 			return errors.New("sidereon: unable to allocate satellite pointer array")
 		}
@@ -141,7 +141,7 @@ func (s *SatelliteConstellation) CatalogNumber(index int) (string, error) {
 			if _, err := checkedNativeAllocationSize(n, 1); err != nil {
 				return err
 			}
-			buffer := C.malloc(C.size_t(n))
+			buffer := C.calloc(1, C.size_t(n))
 			if buffer == nil {
 				return errors.New("sidereon: unable to allocate catalog number")
 			}
@@ -167,7 +167,7 @@ func epochsToC(values []int64) (unsafe.Pointer, error) {
 	if len(values) == 0 {
 		return nil, nil
 	}
-	memory := C.malloc(C.size_t(len(values)) * C.size_t(unsafe.Sizeof(C.int64_t(0))))
+	memory := C.calloc(C.size_t(len(values)), C.size_t(unsafe.Sizeof(C.int64_t(0))))
 	if memory == nil {
 		return nil, errors.New("sidereon: unable to allocate epoch array")
 	}

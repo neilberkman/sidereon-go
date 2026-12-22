@@ -249,7 +249,7 @@ func allocCGeodesicRing(vertices [][2]float64, allocs *[]unsafe.Pointer) (C.Side
 	if err != nil {
 		return C.SidereonGeodesicRing{}, err
 	}
-	mem := C.malloc(C.size_t(size))
+	mem := C.calloc(1, C.size_t(size))
 	if mem == nil {
 		return C.SidereonGeodesicRing{}, errors.New("sidereon: unable to allocate geodesic ring vertices")
 	}

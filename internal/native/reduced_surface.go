@@ -122,7 +122,7 @@ func reducedSamples(values []NativeECEFSample) (unsafe.Pointer, C.size_t, error)
 	if len(values) == 0 {
 		return nil, count, nil
 	}
-	p := C.malloc(C.size_t(size))
+	p := C.calloc(1, C.size_t(size))
 	if p == nil {
 		return nil, 0, errors.New("sidereon: unable to allocate reduced-orbit samples")
 	}

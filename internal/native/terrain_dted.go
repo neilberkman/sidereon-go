@@ -259,7 +259,7 @@ func dtedEntries(entries []DtedTileListEntry) ([]C.SidereonDtedTileListEntry, []
 	}
 	var entryMemory unsafe.Pointer
 	if entryBytes != 0 {
-		entryMemory = C.malloc(C.size_t(entryBytes))
+		entryMemory = C.calloc(1, C.size_t(entryBytes))
 		if entryMemory == nil {
 			return nil, nil, errors.New("sidereon: unable to allocate native DTED entries")
 		}

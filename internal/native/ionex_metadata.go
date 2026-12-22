@@ -720,7 +720,7 @@ func cDoubleArray(values []float64) (unsafe.Pointer, error) {
 	if e != nil {
 		return nil, e
 	}
-	p := C.malloc(C.size_t(size))
+	p := C.calloc(1, C.size_t(size))
 	if p == nil {
 		return nil, errors.New("sidereon: unable to allocate native double array")
 	}
@@ -738,7 +738,7 @@ func cBoolArray(values []bool) (unsafe.Pointer, error) {
 	if e != nil {
 		return nil, e
 	}
-	p := C.malloc(C.size_t(size))
+	p := C.calloc(1, C.size_t(size))
 	if p == nil {
 		return nil, errors.New("sidereon: unable to allocate native bool array")
 	}
@@ -1051,7 +1051,7 @@ func buildIONEXFromGridWithOutcome(s TecGridSamples, captureOutcome bool) (*Ione
 	if header != nil {
 		defer withCThread(func() { C.sidereon_ionex_header_free(header) })
 	}
-	inMem := C.malloc(C.size_t(unsafe.Sizeof(C.SidereonTecGridSamples{})))
+	inMem := C.calloc(1, C.size_t(unsafe.Sizeof(C.SidereonTecGridSamples{})))
 	if inMem == nil {
 		return nil, emptyOutcome, errors.New("sidereon: unable to allocate native IONEX grid descriptor")
 	}
@@ -1170,7 +1170,7 @@ func buildIONEXFromTECSamples(samples []TecSample, shellHeightKm, baseRadiusKm f
 	}
 	var mem unsafe.Pointer
 	if len(samples) > 0 {
-		mem = C.malloc(C.size_t(len(samples)) * C.size_t(unsafe.Sizeof(C.SidereonTecSample{})))
+		mem = C.calloc(C.size_t(len(samples)), C.size_t(unsafe.Sizeof(C.SidereonTecSample{})))
 		if mem == nil {
 			return nil, emptyOutcome, errors.New("sidereon: unable to allocate native TEC samples")
 		}

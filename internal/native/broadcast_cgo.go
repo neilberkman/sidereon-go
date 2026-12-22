@@ -109,7 +109,7 @@ func withCStringArray(values []string, fn func(**C.char, C.size_t) error) error 
 				err = e
 				return
 			}
-			memory = C.malloc(C.size_t(arraySize))
+			memory = C.calloc(1, C.size_t(arraySize))
 			if memory == nil {
 				err = errors.New("sidereon: unable to allocate native satellite array")
 				return

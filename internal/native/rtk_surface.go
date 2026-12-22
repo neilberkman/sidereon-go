@@ -421,7 +421,7 @@ func makePseudorangeObservations(values []PseudorangeObservation) (unsafe.Pointe
 	if len(values) == 0 {
 		return nil, nil, nil
 	}
-	memory := C.malloc(C.size_t(bytes))
+	memory := C.calloc(1, C.size_t(bytes))
 	if memory == nil {
 		return nil, nil, errors.New("sidereon: unable to allocate native pseudorange observations")
 	}
@@ -459,7 +459,7 @@ func CombineIonosphereFreePseudoranges(band1, band2 []PseudorangeObservation, ov
 	}
 	var overrideMemory unsafe.Pointer
 	if len(overrides) != 0 {
-		overrideMemory = C.malloc(C.size_t(overrideBytes))
+		overrideMemory = C.calloc(1, C.size_t(overrideBytes))
 		if overrideMemory == nil {
 			return nil, errors.New("sidereon: unable to allocate native ionosphere-free overrides")
 		}

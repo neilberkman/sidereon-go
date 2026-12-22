@@ -118,7 +118,7 @@ func NewGNSSAlmanac(format uint32, records []GNSSAlmanacRecord) (*GNSSAlmanac, e
 		if sizeErr != nil {
 			return nil, sizeErr
 		}
-		mem = C.malloc(C.size_t(size))
+		mem = C.calloc(1, C.size_t(size))
 		if mem == nil {
 			return nil, errors.New("sidereon: unable to allocate GNSS almanac records")
 		}

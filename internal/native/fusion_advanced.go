@@ -64,7 +64,7 @@ func FusionVelocityMatchOutage(states []NativeFusionVelocityMatchState, first Na
 	}
 	var stateMem unsafe.Pointer
 	if len(states) > 0 {
-		stateMem = C.malloc(C.size_t(stateSize))
+		stateMem = C.calloc(1, C.size_t(stateSize))
 		if stateMem == nil {
 			return nil, NativeFusionVelocityMatchedTrajectory{}, errors.New("sidereon: unable to allocate velocity-match states")
 		}
@@ -124,7 +124,7 @@ func FusionVelocityMatchOutage(states []NativeFusionVelocityMatchState, first Na
 		return nil, NativeFusionVelocityMatchedTrajectory{}, err
 	}
 	if n > 0 {
-		outPtr = C.malloc(C.size_t(outMem))
+		outPtr = C.calloc(1, C.size_t(outMem))
 		if outPtr == nil {
 			return nil, NativeFusionVelocityMatchedTrajectory{}, errors.New("sidereon: unable to allocate velocity-match output")
 		}

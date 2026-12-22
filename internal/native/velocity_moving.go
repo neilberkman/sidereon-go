@@ -144,7 +144,7 @@ func newVelocityObservations(values []VelocityObservation) (*velocityObservation
 	if err != nil {
 		return nil, nil, 0, err
 	}
-	memory.array = C.malloc(C.size_t(size))
+	memory.array = C.calloc(1, C.size_t(size))
 	if memory.array == nil {
 		return nil, nil, 0, errors.New("sidereon: unable to allocate native velocity observations")
 	}

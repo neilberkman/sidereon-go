@@ -126,7 +126,7 @@ func allocNativeArray(count int, elementSize uintptr) (unsafe.Pointer, error) {
 	if count == 0 {
 		return nil, nil
 	}
-	p := C.malloc(C.size_t(count) * C.size_t(elementSize))
+	p := C.calloc(C.size_t(count), C.size_t(elementSize))
 	if p == nil {
 		return nil, errors.New("sidereon: unable to allocate native array")
 	}

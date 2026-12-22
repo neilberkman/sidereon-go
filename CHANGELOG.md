@@ -722,6 +722,10 @@ All notable changes to this module are documented here.
 
 ### Fixed
 
+- Structures with pointers that a call passes to the C library are built in
+  zeroed memory. In 4.6.0 and earlier the garbage collector could read old
+  content of that memory as a pointer and end the program with `found bad
+  pointer in Go heap`.
 - Modern RINEX 4 record accessors and writers (`IsUsable`, `ToRINEX`,
   `EncodeRINEXNavV4Modern`, `DeltaAM`, `Issue`, `ValidityLimitS`,
   `TransmissionTimeSOW`, `BeiDouCodeDelayS`, `BeiDouIonosphereFreeDelayS`,

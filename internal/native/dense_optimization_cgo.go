@@ -37,7 +37,7 @@ func cInt8s(values []int8, label string) (unsafe.Pointer, C.size_t, error) {
 	if err != nil {
 		return nil, 0, fmt.Errorf("sidereon: %s: %w", label, err)
 	}
-	pointer := C.malloc(C.size_t(size))
+	pointer := C.calloc(1, C.size_t(size))
 	if pointer == nil {
 		return nil, 0, errors.New("sidereon: unable to allocate native int8 buffer")
 	}

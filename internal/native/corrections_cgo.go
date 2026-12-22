@@ -792,7 +792,7 @@ func (r *SSRIngestRefusals) Refusal(index int) (NativeSSRIngestRefusal, error) {
 			}
 			var buffer unsafe.Pointer
 			if count > 0 {
-				buffer = C.malloc(C.size_t(count))
+				buffer = C.calloc(1, C.size_t(count))
 				if buffer == nil {
 					return errors.New("sidereon: unable to allocate SSR ingest refusal text")
 				}

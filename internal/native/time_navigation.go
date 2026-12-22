@@ -476,9 +476,9 @@ func LnavEncode(params LnavParams, options LnavOptions) (sf1, sf2, sf3 []byte, e
 	withCThread(func() {
 		p := cLnavParams(params)
 		o := cLnavOptions(options)
-		output1 = C.malloc(C.size_t(300))
-		output2 = C.malloc(C.size_t(300))
-		output3 = C.malloc(C.size_t(300))
+		output1 = C.calloc(1, C.size_t(300))
+		output2 = C.calloc(1, C.size_t(300))
+		output3 = C.calloc(1, C.size_t(300))
 		if output1 == nil || output2 == nil || output3 == nil {
 			err = errors.New("sidereon: unable to allocate native LNAV output")
 			return
@@ -518,7 +518,7 @@ func LnavParity(data24 []byte, d29Prev, d30Prev byte) ([]byte, error) {
 		if err != nil {
 			return
 		}
-		output = C.malloc(C.size_t(6))
+		output = C.calloc(1, C.size_t(6))
 		if output == nil {
 			err = errors.New("sidereon: unable to allocate native LNAV parity output")
 			return

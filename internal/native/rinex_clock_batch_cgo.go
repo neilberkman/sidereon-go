@@ -31,7 +31,7 @@ func (clock *RinexClock) RemoveRecords(indices []int) (int, error) {
 		if err != nil {
 			return 0, err
 		}
-		values = C.malloc(C.size_t(size))
+		values = C.calloc(1, C.size_t(size))
 		if values == nil {
 			return 0, invalidArgument("unable to allocate RINEX clock removal indices")
 		}
@@ -76,7 +76,7 @@ func (clock *RinexClock) SetRecordsValues(edits []NativeClockRecordValuesEdit) (
 		if err != nil {
 			return 0, err
 		}
-		pointer = C.malloc(C.size_t(size))
+		pointer = C.calloc(1, C.size_t(size))
 		if pointer == nil {
 			return 0, invalidArgument("unable to allocate RINEX clock value edits")
 		}

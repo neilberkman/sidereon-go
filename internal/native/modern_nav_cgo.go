@@ -270,7 +270,7 @@ func withModernRecordArray(records []NativeModernBroadcastRecord, fn func(*C.Sid
 	if err != nil {
 		return err
 	}
-	memory := C.malloc(C.size_t(size))
+	memory := C.calloc(1, C.size_t(size))
 	if memory == nil {
 		return errors.New("sidereon: unable to allocate native modern broadcast records")
 	}

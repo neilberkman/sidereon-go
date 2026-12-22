@@ -756,7 +756,7 @@ func cFusionTight(v NativeFusionTightEpoch) (C.SidereonFusionTightEpoch, unsafe.
 	}
 	var mem unsafe.Pointer
 	if len(v.Observations) > 0 {
-		mem = C.malloc(C.size_t(size))
+		mem = C.calloc(1, C.size_t(size))
 		if mem == nil {
 			return C.SidereonFusionTightEpoch{}, nil, nil, errors.New("sidereon: unable to allocate tight observations")
 		}

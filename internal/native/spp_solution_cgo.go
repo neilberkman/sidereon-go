@@ -40,7 +40,7 @@ func withSPPInputs(config SPPConfig, fn func(*C.SidereonSppInputs) error) error 
 				operationErr = err
 				return
 			}
-			observationMemory = C.malloc(C.size_t(size))
+			observationMemory = C.calloc(1, C.size_t(size))
 			if observationMemory == nil {
 				operationErr = errors.New("sidereon: unable to allocate native observations")
 				return
