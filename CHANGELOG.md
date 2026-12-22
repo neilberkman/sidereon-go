@@ -401,9 +401,9 @@ All notable changes to this module are documented here.
     8, 9, 12, 13, 14, 15, 17, 18 (subtypes 0 and 1), and 19 (subtypes 0, 1,
     and 2), where they returned the `unsupported_binary_format` or
     `unsupported_state_segment_type` SPK error.
-  - SPK Type 21 segments recover exact finite states in rational arithmetic
-    when binary64 intermediates overflow, where they returned an error; every
-    state returned before keeps its bits.
+  - SPK Type 21 segments return the correctly rounded finite state when
+    binary64 intermediates overflow, where they returned an error; every state
+    returned before keeps its bits.
   - `ParseBroadcastEphemeris` and `LoadBroadcastEphemeris` decode and keep
     RINEX 4 BeiDou CNAV-1/2/3 and NavIC L1 records. Legacy D1/D2 and NavIC
     LNAV records stay the default under `NavMessagePreferLegacy` with legacy
@@ -418,6 +418,12 @@ All notable changes to this module are documented here.
     with `StatusInvalidArgument`), an SPP error of kind `invalid_input` with
     kind `missing`, or an RTKLIB SPP error of kind `missing_group_delay`
     (`StatusInvalidArgument`).
+  - Broadcast, SBAS and SSR sources measure a transmission time that lies more
+    than a week from the reference epoch of the selected record by the full
+    time difference, with one week crossover. 4.6.0 reduced times in seconds to
+    the week. The clock polynomial is therefore extrapolated over whole weeks,
+    and a satellite whose position or clock is then not finite has no state.
+    Times within a week keep their bits.
 
 - TLE assumed-decimal decoding for `B*` and the second mean-motion derivative
   scales by `libm::pow(10.0, exp)` instead of integer powers, shifting
@@ -611,25 +617,27 @@ All notable changes to this module are documented here.
   error.
 - `NequickGStecTecu`, `NequickGDelayM`, and positioning, FDE, Doppler, static,
   and RINEX calls enabling `GalileoNeQuickG` or setting
-  `SPPInputsV3.GalileoNeQuickEnabled` (`SolveSPPV3`,
-  `SolveSPPV3AtExactEpoch`, `SolveSPPBatchSerialV3`, `SolveSPPBatchParallelV3`,
-  `SolveSPPBatchV3Serial`, `SolveSPPWithPlacementPseudoranges`,
-  `SolveSPPWithDopplerVelocityV3`, `SolveBroadcastWithDopplerVelocityV3`,
-  `SolveStaticPositionSP3V3`, `SolveStaticPositionBroadcastV3`, `SolveFDEV2`,
-  `SolveFDEBroadcastV2`, `SolveFDEWithSource`, `SolveRobustFDEV2`,
-  `SolveRobustFDEBroadcastV2`, `SolveRobustFDEWithSource`,
-  `SolveSPPFromRINEXObsV2`, `SolveSPPFromRINEXObsWithSourceV2`,
-  `SolveSPPFromRINEXObsV3`, `SolveSPPFromRINEXObsWithSourceV3`, and
-  `(*RINEXSPPInputs).Solve`, plus loosely coupled fusion of those fixes) return the
-  exact value of the equations of European Commission Issue 1.2 for the given
-  doubles, rounded once to the nearest double. This fixes wrong delays of up to
-  `500` TECU (`80` m on E1) for a receiver at a pole and changes the slant TEC
-  of 12,000 rays from the ground by up to `4e-7` TECU, 99 % of them by less
-  than `7e-12` TECU. One ray takes about 0.6 ms on an Apple M4 core instead of
-  0.1 ms; `NequickGArithmeticFast` keeps the speed. Large longitudes wrap
-  without precision loss, unobstructed limb rays are accepted, and sub-surface
-  chords return an error. A ray from height 0 to a satellite that is below the
-  horizon only by rounding is now refused.
+  `SPPInputsV3.GalileoNeQuickEnabled` (`SolveSPPV3`, `SolveSPPV3AtExactEpoch`,
+  `SolveSPPBatchSerialV3`, `SolveSPPBatchParallelV3`, `SolveSPPBatchV3Serial`,
+  `SolveSPPWithPlacementPseudoranges`, `SolveSPPWithDopplerVelocityV3`,
+  `SolveBroadcastWithDopplerVelocityV3`, `SolveStaticPositionSP3V3`,
+  `SolveStaticPositionBroadcastV3`, `SolveFDEV2`, `SolveFDEBroadcastV2`,
+  `SolveFDEWithSource`, `SolveRobustFDEV2`, `SolveRobustFDEBroadcastV2`,
+  `SolveRobustFDEWithSource`, `SolveSPPFromRINEXObsV2`,
+  `SolveSPPFromRINEXObsWithSourceV2`, `SolveSPPFromRINEXObsV3`,
+  `SolveSPPFromRINEXObsWithSourceV3`, and `(*RINEXSPPInputs).Solve`, plus
+  loosely coupled fusion of those fixes) return the exact value of the equations
+  of European Commission Issue 1.2 for the given doubles, rounded once to the
+  nearest double. This fixes wrong delays of up to `500` TECU (`80` m on E1) for
+  a receiver at a pole and changes the slant TEC of 12,000 rays from the ground
+  by up to `4e-7` TECU, 99 % of them by less than `7e-12` TECU. An exact ray
+  takes 5 to 9 times as long as in 4.6.0: on an Apple M4 core 0.58 ms instead of
+  0.09 ms in the median from the ground to a navigation satellite. Rare rays
+  take much longer, an exact tie up to about a second. `NequickGArithmeticFast`
+  keeps the speed. Large longitudes wrap without precision loss, unobstructed
+  limb rays are accepted, and sub-surface chords return an error. A ray from
+  height 0 to a satellite that is below the horizon only by rounding is now
+  refused.
 - `NRLMSISE00` and NRLMSISE-00 drag and decay calls (`DragForceAcceleration`,
   `NewDragForce`, `NewSourcedDragForce`, `NewSourcedDragForceWithPolicy`,
   `EstimateDecay`, `EstimateDecayWithContext`,
@@ -768,12 +776,30 @@ All notable changes to this module are documented here.
   (`FitIntervalS`, `SampleStepS`) rather than unread solver options,
   normalizes `-0.0` reference times to `+0.0`, and preserves finite
   radial/transverse URE components at large position differences.
-- `RAIM` and `RAIMForSolution` reject non-finite normalized residuals, state
-  corrections, covariances, and test statistics, recover finite weighted sums
-  across intermediate overflow/subnormals, and use Temme's uniform asymptotic
+- `RAIM` and `RAIMForSolution` return an error when a normalized residual, state
+  correction, covariance or test statistic of the result is not finite. A
+  statistic that overflows during the fault search is a detected fault, so an
+  outlier whose square is above the binary64 range is still excluded, as in
+  4.6.0. They recover finite weighted sums across intermediate
+  overflow/subnormals, and use Temme's uniform asymptotic
   expansion in chi-square inverse evaluations at large degrees of freedom
   (`dof >= 20,000,000`); `PseudorangeVariance` recovers finite elevation-CN0
-  variances when `10^(-cn0/10)` alone underflows.
+  variances when `10^(-cn0/10)` alone underflows, and with elevation and CN0
+  `PseudorangeVariance`, `PseudorangeSigmas` and `WeightVector` can change by one
+  ULP for ordinary inputs.
+- `SolidEarthTide` returns `StatusInvalidArgument` when a Sun or Moon position
+  close to the geocenter gives a displacement beyond the binary64 range, instead
+  of NaN without an error.
+- `DTEDTerrain` lookups return a terrain error when a tile file or directory
+  cannot be examined, for example without search permission, instead of the
+  sea-level height of a missing tile. Where several tiles of a terrain store
+  build are damaged, the error can name another tile than in 4.6.0, because all
+  headers are checked first.
+- `(*GeoidGrid).UndulationRad` and `(*GeoidGrid).UndulationsRad` on a regional
+  grid return a finite value for finite longitudes above about `3e306` rad
+  instead of NaN.
+- `EncodeCRINEX` and `NewestPublishedProduct` no longer fail with `StatusPanic`
+  on text with characters of more than one byte.
 - `CollisionProbability` recovers small transverse spreads under high-aspect
   covariances and evaluates normalized polar grids at large scales;
   eclipse-season umbra bracketing avoids collapsing to the deepest instant

@@ -670,3 +670,124 @@ func TestEarthForceModelsKeepTheirGravitationalParameter(t *testing.T) {
 		}
 	}
 }
+
+// States with an eccentricity next to 1. The semi-major axes are the doubles
+// nearest to mu / (2 mu / |r| - |v|^2), from rational arithmetic.
+func TestSemiMajorAxisNextToAParabola(t *testing.T) {
+	const mu = EarthMuKm3PerS2
+	for _, tc := range []struct {
+		v [3]float64
+		a uint64
+	}{
+		{[3]float64{0, 5e-05, 0}, 0x40ab5800000293fa},
+		{[3]float64{3, 4e-05, 1e-05}, 0x40adb0a72e49e69d},
+		{[3]float64{10.67, 4e-05, 0}, 0x416494b7a790172c},
+		{[3]float64{10.68, 4e-05, 0}, 0xc141395f45db4d7e},
+		{[3]float64{0, 10.671730905249529, 0}, 0x4318de49377a47fe},
+		{[3]float64{0, 10.671730905270874, 0}, 0xc318dde6219fa85a},
+	} {
+		state := CartesianState{PositionKm: [3]float64{7000, 0, 0}, VelocityKmPerS: tc.v}
+		coe, err := CartesianToClassical(state, mu)
+		if err != nil || math.Float64bits(coe.A) != tc.a {
+			t.Fatalf("semi-major axis for %v: %v (%v), want %v", tc.v, coe.A, err, math.Float64frombits(tc.a))
+		}
+		motion, err := RelativeMeanMotionFromState(state)
+		if coe.A < 0 {
+			requireStatusCode(t, "mean motion of a hyperbola", err, StatusInvalidArgument)
+		} else if want := math.Sqrt(mu / (coe.A * coe.A * coe.A)); err != nil || math.Abs(motion/want-1) > 1e-15 {
+			t.Fatalf("mean motion for %v: %v (%v), want %v", tc.v, motion, err, want)
+		}
+	}
+
+	// 2 mu / |r| = |v|^2 = 4 exactly.
+	for _, tc := range []struct{ v, sign float64 }{{2, 0}, {math.Nextafter(2, 0), 1}, {math.Nextafter(2, 3), -1}} {
+		state := CartesianState{PositionKm: [3]float64{4, 0, 0}, VelocityKmPerS: [3]float64{0, tc.v, 0}}
+		coe, err := CartesianToClassical(state, 8)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tc.sign == 0 && !(math.IsInf(coe.A, 1) && coe.Ecc == 1) {
+			t.Fatalf("parabola: A %v, Ecc %v", coe.A, coe.Ecc)
+		}
+		if tc.sign != 0 && (math.IsInf(coe.A, 0) || coe.A*tc.sign < 1e15) {
+			t.Fatalf("speed %v: A %v", tc.v, coe.A)
+		}
+		later, err := PropagateKepler(coe, 8, 3)
+		if err != nil || later.A != coe.A {
+			t.Fatalf("speed %v: propagated A %v (%v), want %v", tc.v, later.A, err, coe.A)
+		}
+	}
+}
+
+func TestOpenOrbitsJustInsideTheAsymptote(t *testing.T) {
+	const mu = EarthMuKm3PerS2
+	// With an eccentricity of 2 the asymptote is at 2 pi / 3, and at an angle d
+	// before it 1 + e cos(nu) is sqrt(3) sin(d) + 1 - cos(d).
+	const asymptote = 0x1.0c152382d7365p+1 // the double nearest to 2 pi / 3
+	const gapOfDouble = 2*math.Pi/3 - asymptote
+	coe := ClassicalElements{P: 7000, A: -7000.0 / 3, Ecc: 2, Incl: 0.5, RAAN: 1, ArgP: 2, OrbitType: OrbitEllipticalInclined}
+	for _, before := range []float64{1e-3, 1e-9, 1e-11, 1e-13} {
+		coe.Nu = asymptote - before
+		d := asymptote - coe.Nu + gapOfDouble
+		want := coe.P / (math.Sqrt(3)*math.Sin(d) + 2*math.Sin(d/2)*math.Sin(d/2))
+		state, err := ClassicalToCartesian(coe, mu)
+		if err != nil {
+			t.Fatalf("%g rad before the asymptote: %v", before, err)
+		}
+		r := state.PositionKm
+		if got := math.Sqrt(r[0]*r[0] + r[1]*r[1] + r[2]*r[2]); math.Abs(got/want-1) > 1e-14 {
+			t.Fatalf("%g rad before the asymptote: radius %v, want %v", before, got, want)
+		}
+		mee, err := ClassicalToModifiedEquinoctial(coe, RetrogradeFactorPrograde)
+		if err != nil {
+			t.Fatalf("%g rad before the asymptote, modified equinoctial: %v", before, err)
+		}
+		mee = ModifiedEquinoctialElements{P: mee.P, F: 2, H: mee.H, K: mee.K, L: coe.Nu, Retrograde: RetrogradeFactorPrograde}
+		back, err := ModifiedEquinoctialToClassical(mee)
+		if err != nil || back.Ecc != 2 {
+			t.Fatalf("%g rad before the asymptote: classical elements %+v (%v)", before, back, err)
+		}
+		state, err = ModifiedEquinoctialToCartesian(mee, mu)
+		if err != nil {
+			t.Fatalf("%g rad before the asymptote, state: %v", before, err)
+		}
+		r = state.PositionKm
+		if got := math.Sqrt(r[0]*r[0] + r[1]*r[1] + r[2]*r[2]); math.Abs(got/want-1) > 1e-14 {
+			t.Fatalf("%g rad before the asymptote: modified equinoctial radius %v, want %v", before, got, want)
+		}
+	}
+	coe.Nu = asymptote + 1e-13
+	_, err := ClassicalToCartesian(coe, mu)
+	requireStatusCode(t, "beyond the asymptote", err, StatusInvalidArgument)
+	_, err = ClassicalToModifiedEquinoctial(coe, RetrogradeFactorPrograde)
+	requireStatusCode(t, "beyond the asymptote, modified equinoctial", err, StatusInvalidArgument)
+}
+
+func TestSemiMajorAxisRange(t *testing.T) {
+	eq := EquinoctialElements{H: 0.01, K: 0.02, P: 0.1, Q: 0.2, Lambda: 0.5, Retrograde: RetrogradeFactorPrograde}
+	// A hyperbola with an eccentricity of 1e6 and the shortest P has the shortest A.
+	open := ClassicalElements{P: 1e-9, A: -1e-9 / (1e12 - 1), Ecc: 1e6, Incl: 0.5, OrbitType: OrbitEllipticalInclined}
+	if _, err := ClassicalToEquinoctial(open, RetrogradeFactorPrograde); err != nil {
+		t.Fatalf("A of %g km: %v", open.A, err)
+	}
+	if _, err := PropagateKepler(open, 1e-9, 1e-9); err != nil {
+		t.Fatalf("A of %g km, propagated: %v", open.A, err)
+	}
+	// Next to a parabola the longest P has a much longer A.
+	flat := ClassicalElements{P: 1e15, Ecc: 1 - 1e-9, Incl: 0.5, OrbitType: OrbitEllipticalInclined}
+	flat.A = flat.P / ((1 - flat.Ecc) * (1 + flat.Ecc))
+	wide, err := ClassicalToEquinoctial(flat, RetrogradeFactorPrograde)
+	if err != nil || wide.A != flat.A {
+		t.Fatalf("A of %g km: %v (%v)", flat.A, wide.A, err)
+	}
+	if _, err := PropagateKepler(flat, EarthMuKm3PerS2, 1e6); err != nil {
+		t.Fatalf("A of %g km, propagated: %v", flat.A, err)
+	}
+	for _, a := range []float64{0.99e-21, 1.01e25} {
+		eq.A = a
+		_, err := EquinoctialToClassical(eq)
+		requireStatusCode(t, "equinoctial to classical", err, StatusInvalidArgument)
+		_, err = EquinoctialToCartesian(eq, EarthMuKm3PerS2)
+		requireStatusCode(t, "equinoctial to state", err, StatusInvalidArgument)
+	}
+}

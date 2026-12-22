@@ -780,3 +780,41 @@ func TestTropoMappingFactorsCheckedAtRTKLIBEpochErrorPaths(t *testing.T) {
 		t.Fatalf("valid VMF1 at low elevation: detail.Kind = %v, want TropoMappingErrorLowElevation", lowDetail.Kind)
 	}
 }
+
+func TestPassSearchesRefuseTooManySteps(t *testing.T) {
+	_, _, tle := loadISSTLEForExactPasses(t)
+	station := PassStation{LatitudeDeg: 37.7749, LongitudeDeg: -122.4194, AltitudeM: 50.0}
+	start := time.UnixMicro(1_530_662_400_000_000).UTC()
+	end := start.Add(24 * time.Hour)
+	options, err := DefaultPassFinderOptions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A step of a microsecond divides a day into 8.64e10.
+	options.StepSeconds = 1e-6
+	refuse := func(label string, err error) {
+		t.Helper()
+		st := requireStatusCode(t, label, err, StatusInvalidArgument)
+		if !strings.Contains(st.Detail, "too many samples") {
+			t.Fatalf("%s: %q", label, st.Detail)
+		}
+	}
+	_, err = tle.FindPassesValues(station, start, end, &options)
+	refuse("passes", err)
+	_, err = tle.FindExactPassesValues(station, start, end, &options)
+	refuse("exact passes", err)
+
+	fleet, err := NewSatelliteConstellation([]*TLE{tle})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = fleet.Close() }()
+	passes, err := fleet.Passes(station, start, end, &options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = passes.Close() }()
+	if detail, err := passes.ErrorDetail(0); err != nil || detail.Fields.Field != "step_seconds" || detail.Fields.Reason != "too many samples" {
+		t.Fatalf("constellation passes: %+v (%v)", detail, err)
+	}
+}

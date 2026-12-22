@@ -206,3 +206,43 @@ func TestAlmanacJDFixture(t *testing.T) {
 		t.Fatalf("closed SPK err = %v, want ErrClosed", err)
 	}
 }
+
+func TestAnalyticAlmanacRefusesDatesOutsideItsSeries(t *testing.T) {
+	const first, last = 2378495.0, 2524595.0
+	window := AlmanacJDWindow{Scale: AlmanacTimeScaleTT, StepSeconds: 21600, TimeToleranceSeconds: 1}
+	calls := map[string]func(AlmanacJDWindow) error{
+		"seasons":  func(w AlmanacJDWindow) error { _, err := AlmanacSeasonsJD(nil, w); return err },
+		"phases":   func(w AlmanacJDWindow) error { _, err := AlmanacMoonPhasesJD(nil, w); return err },
+		"eclipses": func(w AlmanacJDWindow) error { _, err := AlmanacLunarSolarEclipsesJD(nil, w); return err },
+	}
+	for name, call := range calls {
+		for _, w := range [][2]JulianDate{
+			{{Whole: first}, {Whole: first + 30}}, {{Whole: last - 30}, {Whole: last}},
+		} {
+			window.Start, window.End = w[0], w[1]
+			if err := call(window); err != nil {
+				t.Fatalf("%s from %v to %v: %v", name, w[0], w[1], err)
+			}
+		}
+		for _, w := range [][2]JulianDate{
+			{{Whole: first - 1, Fraction: 0.99}, {Whole: first + 30}},
+			{{Whole: last - 30}, {Whole: last, Fraction: 0.01}},
+			{{Whole: -1000}, {Whole: -960}},
+		} {
+			window.Start, window.End = w[0], w[1]
+			st := requireStatusCode(t, name, call(window), StatusInvalidArgument)
+			if st.Engine == nil || st.Engine.Family != EngineErrorFamilyAlmanac || st.Engine.Kind != "invalid_input" {
+				t.Fatalf("%s from %v to %v: engine error %+v", name, w[0], w[1], st.Engine)
+			}
+		}
+	}
+	for _, at := range []float64{first, last} {
+		if _, err := AlmanacMoonPhaseDegJD(nil, JulianDate{Whole: at}, AlmanacTimeScaleTT); err != nil {
+			t.Fatalf("phase at %v: %v", at, err)
+		}
+	}
+	for _, at := range []JulianDate{{Whole: first - 1, Fraction: 0.99}, {Whole: last, Fraction: 0.01}} {
+		_, err := AlmanacMoonPhaseDegJD(nil, at, AlmanacTimeScaleTT)
+		requireStatusCode(t, "phase", err, StatusInvalidArgument)
+	}
+}
