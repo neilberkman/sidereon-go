@@ -4,6 +4,7 @@ mod contracts;
 mod dgnss;
 mod emission_media;
 mod modern_nav;
+mod nequick_arithmetic;
 mod orbit_models;
 mod precise_positioning;
 mod reference_models;
@@ -82,6 +83,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         Some("--modern-nav") => {
             println!("{}", serde_json::to_string_pretty(&modern_nav::section(&fixtures_root))?);
+            return Ok(());
+        }
+        Some("--nequick-arithmetic") => {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&nequick_arithmetic::section(&fixtures_root))?
+            );
             return Ok(());
         }
         Some("--orbit-models") => {

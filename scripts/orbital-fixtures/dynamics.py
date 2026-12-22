@@ -22,6 +22,7 @@ def main():
     selection.add_argument("--emission-media", action="store_true")
     selection.add_argument("--request-options", action="store_true")
     selection.add_argument("--orbit-models", action="store_true")
+    selection.add_argument("--nequick-arithmetic", action="store_true")
     selection.add_argument("--spk-segments", action="store_true")
     options = parser.parse_args()
     manifest = Path(__file__).with_name("Cargo.toml")
@@ -39,7 +40,8 @@ def main():
                                       ("--dgnss", options.dgnss),
                                       ("--emission-media", options.emission_media),
                                       ("--request-options", options.request_options),
-                                      ("--orbit-models", options.orbit_models)) if chosen]
+                                      ("--orbit-models", options.orbit_models),
+                                      ("--nequick-arithmetic", options.nequick_arithmetic)) if chosen]
     if options.spk_segments:
         spk = Path(__file__).resolve().parents[2] / "testdata" / "spk"
         with tempfile.TemporaryDirectory() as directory:
