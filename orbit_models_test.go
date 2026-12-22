@@ -279,6 +279,47 @@ func TestTwoBodyCallsRefuseInputsOutsideTheirRange(t *testing.T) {
 		refuse(label+" modified equinoctial", err, EngineErrorFamilyEquinoctial)
 	}
 
+	inclined, negative, hyperbolicA := valid, valid, valid
+	inclined.OrbitType, inclined.LonPer = OrbitEllipticalEquatorial, 0.5
+	negative.Ecc = -0.1
+	hyperbolicA.A = -valid.A
+	low, high := valid, valid
+	low.Incl, high.Incl = -0.5, 4
+	for label, coe := range map[string]ClassicalElements{
+		"inclination of an equatorial type": inclined, "negative eccentricity": negative,
+		"negative inclination": low, "inclination above pi": high,
+	} {
+		_, err := ClassicalToEquinoctial(coe, RetrogradeFactorPrograde)
+		refuse(label+" equinoctial", err, EngineErrorFamilyEquinoctial)
+		_, err = ClassicalToModifiedEquinoctial(coe, RetrogradeFactorPrograde)
+		refuse(label+" modified equinoctial", err, EngineErrorFamilyEquinoctial)
+	}
+	_, err = ClassicalToCartesian(negative, mu)
+	refuse("negative eccentricity", err, EngineErrorFamilyElements)
+	_, err = ClassicalToEquinoctial(hyperbolicA, RetrogradeFactorPrograde)
+	refuse("semi-major axis of a hyperbola", err, EngineErrorFamilyEquinoctial)
+	if _, err = ClassicalToModifiedEquinoctial(hyperbolicA, RetrogradeFactorPrograde); err != nil {
+		t.Fatalf("modified equinoctial elements read the semi-major axis: %v", err)
+	}
+	beyond := ModifiedEquinoctialElements{P: 7000, F: 1.5, H: 0.1, L: 3, Retrograde: RetrogradeFactorPrograde}
+	_, err = ModifiedEquinoctialToClassical(beyond)
+	refuse("asymptote, modified equinoctial to classical", err, EngineErrorFamilyEquinoctial)
+	_, err = ModifiedEquinoctialToCartesian(beyond, mu)
+	refuse("asymptote, modified equinoctial to state", err, EngineErrorFamilyEquinoctial)
+
+	// 1 - 1e-12 of the escape speed: the eccentricity is within 1e-10 of 1.
+	nearParabolic := CartesianState{PositionKm: [3]float64{7000, 0, 0}, VelocityKmPerS: [3]float64{0, math.Sqrt(2*mu/7000) * (1 - 1e-12), 0}}
+	parabola, err := CartesianToClassical(nearParabolic, mu)
+	if err != nil || !math.IsInf(parabola.A, 0) {
+		t.Fatalf("semi-major axis of a parabola: %v (%v)", parabola.A, err)
+	}
+	_, err = RelativeMeanMotionFromState(nearParabolic)
+	refuse("mean motion of a parabola", err, EngineErrorFamilyRtnFrame)
+	parabola.A = math.NaN()
+	if parabola, err = PropagateKepler(parabola, mu, 60); err != nil || !math.IsNaN(parabola.A) {
+		t.Fatalf("semi-major axis of a propagated parabola: %v (%v)", parabola.A, err)
+	}
+
 	for _, tc := range []struct {
 		label        string
 		call         func(float64, float64) (float64, error)

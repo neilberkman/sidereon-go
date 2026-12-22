@@ -161,7 +161,8 @@ func publicCartesian(value native.CartesianState) CartesianState {
 
 // CartesianToClassical converts an inertial Cartesian state to classical
 // orbital elements. Each element is exact for the given inputs and rounded
-// once to the nearest double. mu is in km^3/s^2.
+// once to the nearest double. mu is in km^3/s^2. A is infinite for an
+// eccentricity within 1e-10 of 1.
 //
 // Input range: the position length must be in [1e-9, 1e15] km, the velocity
 // length in [1e-9, 1e9] km/s, and mu in [1e-9, 1e15] km^3/s^2. Position and
@@ -193,10 +194,13 @@ func ClassicalToCartesian(elements ClassicalElements, mu float64) (CartesianStat
 //
 // Input range: P in [1e-9, 1e15] km, eccentricity in [0, 1e6], inclination in
 // [0, pi], angles up to 1e9 rad, and an open-orbit true anomaly as in
-// TrueToEccentricAnomaly. A circular OrbitType needs an eccentricity below
-// 1e-10. Parabolic orbits are refused with the error kind
-// "parabolic_equinoctial", and the inclination pole of the retrograde factor
-// with "retrograde_pole". Refusals return StatusInvalidArgument.
+// TrueToEccentricAnomaly. The inclination must fit OrbitType: an equatorial
+// type needs one within 1e-10 rad of 0 or pi, and OrbitCircularInclined one
+// farther from both. A circular type needs an eccentricity below 1e-10. A must
+// be positive for an ellipse and negative for a hyperbola. Parabolic orbits are
+// refused with the error kind "parabolic_equinoctial", and the inclination pole
+// of the retrograde factor with "retrograde_pole". Refusals return
+// StatusInvalidArgument.
 func ClassicalToEquinoctial(elements ClassicalElements, factor RetrogradeFactor) (EquinoctialElements, error) {
 	value, err := native.ClassicalToEquinoctial(nativeClassical(elements), uint32(factor))
 	return publicEquinoctial(value), publicError(err)
@@ -219,9 +223,11 @@ func EquinoctialToClassical(elements EquinoctialElements) (ClassicalElements, er
 //
 // Input range: P in [1e-9, 1e15] km, eccentricity in [0, 1e6], inclination in
 // [0, pi], angles up to 1e9 rad, and an open-orbit true anomaly as in
-// TrueToEccentricAnomaly. A circular OrbitType needs an eccentricity below
-// 1e-10. The inclination pole of the retrograde factor is refused with the
-// error kind "retrograde_pole". Refusals return StatusInvalidArgument.
+// TrueToEccentricAnomaly. The inclination must fit OrbitType: an equatorial
+// type needs one within 1e-10 rad of 0 or pi, and OrbitCircularInclined one
+// farther from both. A circular type needs an eccentricity below 1e-10. A is not
+// read. The inclination pole of the retrograde factor is refused with the error
+// kind "retrograde_pole". Refusals return StatusInvalidArgument.
 func ClassicalToModifiedEquinoctial(elements ClassicalElements, factor RetrogradeFactor) (ModifiedEquinoctialElements, error) {
 	value, err := native.ClassicalToModifiedEquinoctial(nativeClassical(elements), uint32(factor))
 	return publicModifiedEquinoctial(value), publicError(err)
@@ -382,6 +388,7 @@ func SolveKepler(mean, eccentricity float64) (KeplerSolution, error) {
 // Input range: P and the magnitude of the semi-major axis in [1e-9, 1e15] km,
 // mu in [1e-9, 1e15] km^3/s^2, dt zero or of magnitude [1e-9, 1e15] s,
 // eccentricity in [0, 1e6], inclination in [0, pi], and angles up to 1e9 rad.
+// The semi-major axis of a parabolic orbit is not read and is returned as given.
 // The mean anomaly swept by an ellipse must not exceed 1e9 rad, and that
 // reached on an open orbit must not exceed 1e24. Anything else returns
 // StatusInvalidArgument.

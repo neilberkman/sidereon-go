@@ -674,8 +674,10 @@ All notable changes to this module are documented here.
   `7e-9` in inclination components, and `2e-10` relative in positions and
   velocities. `EquinoctialToClassical` derives the argument of
   latitude and true longitude of circular orbits from the true longitude, and
-  the mean longitude of a hyperbolic orbit no longer has an offset of `2*pi`
-  when the node and argument of perigee add to `2*pi` or more. The singular
+  the mean longitude of a hyperbolic orbit is `atan2(H, K)` plus the mean
+  anomaly. 4.6.0 used the sum or difference of node and argument of perigee in
+  place of `atan2(H, K)`, so the mean longitude changes by one or two turns
+  where that angle lies outside `(-pi, pi]`. The singular
   inclination of the retrograde factor is refused with `retrograde_pole` only
   within `1e-10` rad of it, where 4.6.0 refused it within `1e-8` rad.
 - `ClassicalToCartesian`, `ClassicalToEquinoctial` and
@@ -683,6 +685,21 @@ All notable changes to this module are documented here.
   eccentricity of `1e-10` or more, which 4.6.0 accepted. The error kind is
   `degenerate_orbit` for `ClassicalToCartesian` and `anomaly` with the cause
   `inconsistent_elements` for the others.
+- `ClassicalToEquinoctial` and `ClassicalToModifiedEquinoctial` also refuse an
+  inclination that does not fit the orbit type or lies outside `[0, pi]`.
+  `ClassicalToModifiedEquinoctial` and `ClassicalToCartesian` refuse a negative
+  eccentricity, and `ClassicalToEquinoctial` refuses an `A` whose sign does not
+  fit the eccentricity. 4.6.0 returned a result for all of these.
+- `ClassicalToCartesian`, `ClassicalToModifiedEquinoctial`,
+  `ModifiedEquinoctialToClassical` and `ModifiedEquinoctialToCartesian` refuse
+  an open orbit at or beyond the asymptote, where 4.6.0 returned a result. They,
+  `TrueToEccentricAnomaly`, `TrueToMeanAnomaly`, `PropagateKepler` and
+  `ClassicalToEquinoctial` also refuse an open orbit so close to the asymptote
+  that the radius is more than `1e9` times the semi-latus rectum.
+- `CartesianToClassical` returns an infinite `A` for an eccentricity within
+  `1e-10` of 1, where 4.6.0 decided by the orbital energy.
+  `RelativeMeanMotionFromState` therefore refuses such a nearly parabolic or
+  rectilinear state.
 - `InitialOrbitGibbs`, `InitialOrbitHerrickGibbs` and `InitialOrbitGaussAngles`
   return the double nearest to the exact value of the published formulas for
   the given inputs. On arcs of 20 seconds to 50 minutes between Earth orbits of
