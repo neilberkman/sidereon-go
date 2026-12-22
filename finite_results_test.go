@@ -3,6 +3,7 @@
 package sidereon
 
 import (
+	"errors"
 	"math"
 	"testing"
 )
@@ -88,5 +89,50 @@ func TestSBASIonoGridLongitudesOfManyTurnsAndDelayRange(t *testing.T) {
 	}
 	if value, ok := delay(near, receiver, 1e-150); ok {
 		t.Fatalf("delay beyond binary64: %v", value)
+	}
+	var points []SBASIGPV2
+	for _, position := range [][2]float64{{0, 0}, {0, 5}, {5, 0}, {5, 5}} {
+		points = append(points, SBASIGPV2{Base: SBASIGP{LatitudeDeg: position[0], LongitudeDeg: position[1]}})
+	}
+	zero := orbitalResource[*SBASIonoGrid](t)(NewSBASIonoGrid(0, points))
+	if value, ok := delay(zero, receiver, 4e-148); !ok || value != 0 {
+		t.Fatalf("zero delay at a low frequency: %v, %v", value, ok)
+	}
+}
+
+func TestSpreadsAndUpdatesNearTheLargestBinary64Value(t *testing.T) {
+	// The sum of the two central samples is beyond binary64. Their mean is
+	// 6 * 2^1021 and every deviation 2^1021.
+	unit := math.Ldexp(1, 1021)
+	if got, err := MADSpread([]float64{5 * unit, 5 * unit, 7 * unit, 7 * unit}, 0); err != nil || got != unit/0.6744897501960817 {
+		t.Fatalf("MADSpread: %v (%v)", got, err)
+	}
+	_, err := MADSpread([]float64{-1.5e308, 0, 1.5e308}, 0)
+	var status *StatusError
+	if !errors.As(err, &status) || status.Code != StatusInvalidArgument {
+		t.Fatalf("MADSpread beyond binary64: %v", err)
+	}
+	if got, err := EWMA(-1.5e308, 1.5e308, 0.5); err != nil || got != 0 {
+		t.Fatalf("EWMA: %v (%v)", got, err)
+	}
+	if got, err := EWMAPowerOfTwo(-1.5e308, 1.5e308, 1); err != nil || got != 0 {
+		t.Fatalf("EWMAPowerOfTwo: %v (%v)", got, err)
+	}
+
+	options, err := DefaultSiderealFilterOptions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	options.SampleIntervalS = 1
+	// The first sample has no earlier period and stays. The template of the third
+	// is the mean of the first two.
+	output, err := FilterSidereal([]float64{1.5e308, 1.5e308, 1.5e308}, 1, &options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = output.Close() }()
+	filtered, err := output.Filtered()
+	if err != nil || len(filtered) != 3 || filtered[0] != 1.5e308 || filtered[1] != 0 || filtered[2] != 0 {
+		t.Fatalf("FilterSidereal: %v (%v)", filtered, err)
 	}
 }

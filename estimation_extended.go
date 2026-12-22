@@ -103,7 +103,8 @@ func MADGaussianConsistency() (float64, error) {
 	return value, publicError(err)
 }
 
-// MADSpread computes a median-absolute-deviation spread with a scale floor.
+// MADSpread computes a median-absolute-deviation spread with a scale floor. A
+// spread beyond the range of binary64 returns StatusInvalidArgument.
 func MADSpread(values []float64, scaleFloor float64) (float64, error) {
 	value, err := native.MadSpread(values, scaleFloor)
 	return value, publicError(err)

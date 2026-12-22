@@ -874,20 +874,37 @@ All notable changes to this module are documented here.
   returned such a solution with an infinite cost.
 - `SiderealPeriodicityStrength` takes memory only for the phase bins that hold
   samples. 4.6.0 allocated every bin of a period, so a period of very many
-  sample intervals ended the process.
+  sample intervals ended the process. Where a sum, median, spread or residual of
+  samples near the largest binary64 value is beyond the range of binary64, the
+  whole score is computed with 53 bits and an unbounded exponent range; 4.6.0
+  could return NaN, a wrong score or an error there. All other scores are
+  unchanged.
 - `FilterSidereal` and `SiderealFilter` refuse a period of more than `2^32`
-  sample intervals, or with more phase bins than memory can be allocated for,
+  sample intervals, or one for whose phase bins the system refuses the memory,
   with `StatusInvalidArgument` and `EngineErrorFamilySidereal`
-  (`invalid_input`, field `period`), where 4.6.0 ended the process. They take
-  the mean of samples whose sum is beyond the range of binary64, and refuse a
-  series with a filtered sample beyond it (field `series`), where 4.6.0 returned
-  an infinite or NaN value.
+  (`invalid_input`, field `period`), where 4.6.0 ended the process. Where the
+  system grants more memory than it can provide, a long period below that limit
+  can still end the process. The mean of samples whose sum is beyond the range
+  of binary64 is the exact mean rounded once. `SiderealTemplateRobustMAD`
+  rejects outliers, and `SiderealTemplateEWMA` forms its template, also where a
+  difference of two samples is beyond that range. A series with a filtered
+  sample beyond it is refused (field `series`). 4.6.0 returned infinite, NaN or,
+  with `SiderealTemplateRobustMAD`, wrong finite values in such cases.
+- `MADSpread` gives the spread of samples of about `1e307` and more also where a
+  sum or a deviation is beyond the range of binary64, and refuses a spread that
+  is itself beyond it. 4.6.0 could return infinity in these cases. `EWMA` and
+  `EWMAPowerOfTwo` give the exact update rounded once where the difference of
+  their arguments is beyond the range, where 4.6.0 returned an infinite or NaN
+  value.
 - `NewSBASIonoGrid`, `(*SBASIonoGrid).SlantDelayM` and the solves that use an
   SBAS grid reduce grid longitudes of many turns in one step. 4.6.0 took off one
   turn at a time and did not return for a grid point at a longitude such as
   `1e160` degrees. `(*SBASIonoGrid).SlantDelayM` and
   `(*SBASCorrectionStore).IonosphereSlantDelay` report no delay (`false`) for
-  one beyond the range of binary64, where 4.6.0 returned an infinite one.
+  one beyond the range of binary64, where 4.6.0 returned an infinite one. A
+  delay within that range is returned also where a squared frequency ratio or a
+  sum is beyond it, such as a zero delay at `4e-148` Hz, where 4.6.0 gave a NaN
+  or infinite delay.
 - `EncodeCRINEX` and `NewestPublishedProduct` no longer fail with `StatusPanic`
   on text with characters of more than one byte.
 - `CollisionProbability` recovers small transverse spreads under high-aspect
