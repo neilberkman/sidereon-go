@@ -748,7 +748,7 @@ All notable changes to this module are documented here.
   zero, so `RelativeMeanMotionFromState` now accepts the ellipses among these
   states.
 - The pass searches (`(*TLE).FindPasses`, `(*TLE).FindPassesValues` and
-  `(*SatelliteConstellation).Passes`) and the exact pass searches
+  `(*SatelliteConstellation).Passes`) and the new exact pass searches
   (`(*TLE).FindExactPasses`, `(*TLE).FindExactPassesValues`,
   `(*TLE).FindExactPassesWithValidity`, `BatchTLEFindExactPasses` and
   `(*SatelliteConstellation).ExactPasses`) refuse a search of more than `1e8`
@@ -757,9 +757,10 @@ All notable changes to this module are documented here.
   `coarse_step_seconds`, `elevation_mask_deg`, `mean_motion_rev_per_day` or
   `end_time`. For such requests the searches of 4.6.0 overflowed, ran for a
   very long time or ran without end.
-- The same searches with a positive `TimeToleranceSeconds` no longer refuse some
-  searches of more than a million steps whose step is not a whole number of
-  seconds, such as 0.7 s over nine days.
+- `(*TLE).FindPasses`, `(*TLE).FindPassesValues` and
+  `(*SatelliteConstellation).Passes` with a positive `TimeToleranceSeconds` no
+  longer refuse some searches of more than a million steps whose step is not a
+  whole number of seconds, such as 0.7 s over nine days.
 - `InitialOrbitGibbs`, `InitialOrbitHerrickGibbs` and `InitialOrbitGaussAngles`
   return the double nearest to the exact value of the published formulas for
   the given inputs. On arcs of 20 seconds to 50 minutes between Earth orbits of
@@ -858,6 +859,9 @@ All notable changes to this module are documented here.
   sea-level height of a missing tile. Where several tiles of a terrain store
   build are damaged, the error can name another tile than in 4.6.0, because all
   headers are checked first.
+- `DTEDTerrain` requires the exact lowercase tile and block directory names on
+  case-insensitive file systems too, so lookups give the same result on every
+  file system.
 - The undulations and height conversions of `GeoidGrid`, and the package
   functions for the geoid and EGM96, reduce a longitude of `2^55` rad (about
   `3.6e16`) or more in magnitude as the exact value of the number given. 4.6.0
