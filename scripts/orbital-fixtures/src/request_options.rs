@@ -103,7 +103,7 @@ fn opt_b(value: Option<f64>) -> Value {
     value.map_or(Value::Null, |v| json!(b(v)))
 }
 
-fn sol_json(solution: &ReceiverSolution) -> Value {
+pub fn sol_json(solution: &ReceiverSolution) -> Value {
     let p = solution.position;
     json!({
         "position": [b(p.x_m), b(p.y_m), b(p.z_m)],
