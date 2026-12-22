@@ -194,7 +194,7 @@ func SolveSPPWithPlacementPseudoranges(src EphemerisSourceRef, input SppInputsV3
 	alloc := new(cRtkAlloc)
 	defer alloc.close()
 	var allocs []unsafe.Pointer
-	defer freeNativeAllocs(allocs)
+	defer func() { freeNativeAllocs(allocs) }()
 	var rowsPtr *C.SidereonSppPlacementPseudorange
 	if len(placement.Pseudoranges) != 0 {
 		size, sizeErr := checkedNativeAllocationSize(len(placement.Pseudoranges), unsafe.Sizeof(C.SidereonSppPlacementPseudorange{}))

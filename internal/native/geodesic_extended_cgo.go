@@ -270,7 +270,7 @@ func GeodesicPolygonWithHolesAreaPerimeter(ellipsoid *GeodesicEllipsoid, exterio
 		return GeodesicPolygonWithHolesResult{}, err
 	}
 	var allocs []unsafe.Pointer
-	defer freeNativeAllocs(allocs)
+	defer func() { freeNativeAllocs(allocs) }()
 	cExterior, err := allocCGeodesicRing(exterior, &allocs)
 	if err != nil {
 		return GeodesicPolygonWithHolesResult{}, err
