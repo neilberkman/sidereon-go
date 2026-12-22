@@ -72,7 +72,9 @@ type ARAIMAllocation struct {
 	// HMI probabilities; PFAVertical and PFAHorizontal are false-alarm probabilities;
 	// PThresholdUnmonitored and PEMT are the unmonitored and missed-event probabilities.
 	PHMITotal, PHMIVertical, PHMIHorizontal, PFAVertical, PFAHorizontal, PThresholdUnmonitored, PEMT float64
-	// MaxFaultOrder is the maximum simultaneous fault order used by the allocation.
+	// MaxFaultOrder is the maximum number of satellite and constellation faults in
+	// one mode. Zero keeps only the fault-free mode. ARAIMAlgorithmMAASTAutomatic
+	// determines its own maximum.
 	MaxFaultOrder int
 }
 
@@ -190,7 +192,9 @@ func ARAIMAllocationLPV200() (ARAIMAllocation, error) {
 //     allowed (disabled axis, zero unmonitored threshold, or zero PFA on an
 //     active axis when no fault modes are monitored; PEMT == 0 defaults to
 //     1e-5) or in [1e-100, 1). PHMITotal must be strictly positive, and
-//     PHMIVertical and PHMIHorizontal cannot both be zero. Violations return
+//     PHMIVertical and PHMIHorizontal cannot both be zero. Their sum must not
+//     exceed PHMITotal, PThresholdUnmonitored must be below PHMITotal, and an
+//     axis with a zero PHMI takes a zero PFA. Violations return
 //     StatusInvalidArgument with EngineErrorFamilyAraim
 //     (kind "invalid_allocation").
 func RunARAIM(geometry ARAIMGeometry, ism ARAIMISM, allocation ARAIMAllocation) (*ARAIMResult, error) {
