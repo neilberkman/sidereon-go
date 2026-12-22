@@ -502,6 +502,15 @@ unmonitored-risk threshold (Milestone 3 Report Annex A). `ARAIMDetailed`
 returns each mode's status in the same order as the report's fault modes. Close
 both the detailed result and any report obtained from it.
 
+ARAIM results are exact for the given doubles and rounded once: the protection
+levels of the two-pass algorithms up, all other numbers to the nearest double.
+If a fault mode leaves satellites that give no position, for example all at one
+elevation, the mode is `FaultModeStatusUnmonitorable`, and if its probability is
+too large for the allocation, the levels are `+Inf` and `Available` is false.
+Range sigmas go from 1e-30 to 1e30 m with a ratio of at most 1e15, nominal
+biases go up to 1e30 m, and probabilities are 0 or at least 1e-100; other inputs
+return `StatusInvalidArgument`.
+
 `ChiSquareInverse` and `ChiSquareInverseSurvival` use Cephes with a
 compensated fallback when the Cephes arithmetic becomes non-finite. Use `Chi2InvAccurate` and
 `Chi2IsfAccurate` to select the compensated calculation directly, or
