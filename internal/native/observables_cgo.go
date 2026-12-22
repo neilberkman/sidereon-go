@@ -210,12 +210,10 @@ func emissionBatchWith(primaryKey uintptr, withHandle func(func(unsafe.Pointer) 
 		if ionexKey != 0 {
 			ionexPtr = (*C.SidereonIonex)(resolved[ionexKey])
 		}
-		var optMemory unsafe.Pointer
 		var opp *C.SidereonEmissionMediaOptions
 		var oppV2 *C.SidereonEmissionMediaOptionsV2
 		if opt != nil && opt.V2 {
-			var allocationErr error
-			optMemory, allocationErr = checkedNativeMalloc(1, unsafe.Sizeof(C.SidereonEmissionMediaOptionsV2{}))
+			optMemory, allocationErr := checkedNativeMalloc(1, unsafe.Sizeof(C.SidereonEmissionMediaOptionsV2{}))
 			if allocationErr != nil {
 				return allocationErr
 			}
@@ -223,8 +221,7 @@ func emissionBatchWith(primaryKey uintptr, withHandle func(func(unsafe.Pointer) 
 			oppV2 = (*C.SidereonEmissionMediaOptionsV2)(optMemory)
 			*oppV2 = cEmissionV2(*opt, ionexPtr)
 		} else if opt != nil {
-			var allocationErr error
-			optMemory, allocationErr = checkedNativeMalloc(1, unsafe.Sizeof(C.SidereonEmissionMediaOptions{}))
+			optMemory, allocationErr := checkedNativeMalloc(1, unsafe.Sizeof(C.SidereonEmissionMediaOptions{}))
 			if allocationErr != nil {
 				return allocationErr
 			}
