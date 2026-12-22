@@ -763,6 +763,12 @@ All notable changes to this module are documented here.
   exactly zero. 4.6.0 returned it for every energy within `1e-10` km^2/s^2 of
   zero, so `RelativeMeanMotionFromState` now accepts the ellipses among these
   states.
+- Trust-region solves (`SolveTRLS`, `LocateSource` and others) that end because
+  a cost, the gradient, a sum of squared parameters or another number inside a
+  step is beyond the range of binary64 name it in `StatusError.Detail`.
+  Residuals or parameters above about `1e154` have squares beyond that range,
+  higher powers inside a step can leave it earlier, and such a solve can be
+  refused although its minimum is in range.
 - The pass searches (`(*TLE).FindPasses`, `(*TLE).FindPassesValues` and
   `(*SatelliteConstellation).Passes`) and the new exact pass searches
   (`(*TLE).FindExactPasses`, `(*TLE).FindExactPassesValues`,
@@ -921,12 +927,6 @@ All notable changes to this module are documented here.
   delay within that range is returned also where a squared frequency ratio or a
   sum is beyond it, such as a zero delay at `4e-148` Hz, where 4.6.0 gave a NaN
   or infinite delay.
-- Trust-region solves (`SolveTRLS`, `SolveTRLSDropOne` and the calls with
-  options) that end because a cost, the gradient, a sum of squared parameters or
-  another number inside a step is beyond the range of binary64 name the number
-  in `StatusError.Detail`. Residuals or parameters above about `1e154` have
-  squares beyond that range, higher powers inside a step can leave it earlier,
-  and such a solve can be refused although its minimum is in range.
 - `EncodeCRINEX` and `NewestPublishedProduct` no longer fail with `StatusPanic`
   on text with characters of more than one byte.
 - `CollisionProbability` recovers small transverse spreads under high-aspect

@@ -162,7 +162,8 @@ func validateTRLSProblem(problem TRLSProblem) error {
 	return nil
 }
 
-// SolveTRLS solves a checked TRLS problem.
+// SolveTRLS solves a checked TRLS problem. A final cost beyond the range of
+// binary64 is reported as +Inf; SolveTRLSWithOptions refuses it.
 func SolveTRLS(problem TRLSProblem) (*TRLSSolution, error) {
 	if err := validateTRLSProblem(problem); err != nil {
 		return nil, err

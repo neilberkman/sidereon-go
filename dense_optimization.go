@@ -775,7 +775,7 @@ func SolveTRLSWithOptions(problem TRLSProblem, options *TRLSSolveOptions) (*TRLS
 }
 
 // SolveTRLSDropOneWithOptions computes leave-one-out TRLS diagnostics using the same solver options for every solve.
-// Passing nil options uses the engine defaults.
+// Passing nil options uses the engine defaults. It returns finite numbers only, as SolveTRLSWithOptions.
 func SolveTRLSDropOneWithOptions(problem TRLSProblem, options *TRLSSolveOptions) (*TRLSDropOne, error) {
 	if err := validateTRLSProblem(problem); err != nil {
 		return nil, err
