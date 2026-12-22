@@ -260,7 +260,8 @@ def check(root, version, c_repo, references):
         shutil.copytree(root, copy, ignore=IGNORED, symlinks=True)
         (copy / MANIFEST).write_text(manifest.replace(
             f"# release_target={released}\n", f"# release_target={version}\n"))
-        run(copy, "scripts/check-release.sh", f"v{version}", SIDEREON_C_REPO=c_repo)
+        options = [] if references else ["--without-references"]
+        run(copy, "scripts/check-release.sh", *options, f"v{version}", SIDEREON_C_REPO=c_repo)
 
 
 def publish(stage, before):
