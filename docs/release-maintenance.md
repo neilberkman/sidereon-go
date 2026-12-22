@@ -43,13 +43,16 @@ reports success only after `check-release.sh` and its own check find no
 statement of an older release. After an interruption run the same command
 again. Read the new `CHANGELOG.md` section before the commit.
 
-Then, in this order:
+The archives need the pin and the header but not the reference values, so both
+can run at the same time:
 
-1. Commit, push the branch, and dispatch the Native archives workflow on it
-   with `verify_reproduction=false`.
-2. Copy the workflow's archives and `manifest.sha256` into
+1. Run the command with `--no-references`, commit, push the branch, and dispatch
+   the Native archives workflow on it with `verify_reproduction=false`.
+2. Meanwhile run it with `--only-references` on Linux arm64 and commit the
+   result.
+3. Copy the workflow's archives and `manifest.sha256` into
    `internal/native/lib/` and commit them.
-3. Run the release candidate checks below, then tag `vX.Y.Z`.
+4. Run the release candidate checks below, then tag `vX.Y.Z`.
 
 ## Module size
 

@@ -37,6 +37,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 
@@ -200,12 +201,20 @@ def write_references(root, version, c_repo):
         raise ValueError(f"{REF} is not at v{version}: run without --only-references first")
     commit = (root / FIXTURES / "C_REVISION").read_text().strip()
     orbital = root / "testdata/orbital"
-    products = run(root, sys.executable, f"{FIXTURES}/products.py", str(Path(c_repo) / "Cargo.toml"),
-                   "--tec-reference", str(root / "testdata/references/tec-sidereon-c.json"))
-    (orbital / "4.5/products.json").write_text(products)
-    # Keep the engine build for the next run, as a direct call of dynamics.py does.
+    c_manifest = str(Path(c_repo) / "Cargo.toml")
+    # The generators build offline, with the crates of the two lock files.
+    for manifest in (c_manifest, f"{FIXTURES}/Cargo.toml"):
+        run(root, "cargo", "fetch", "--locked", "--manifest-path", manifest)
+    # Keep the engine builds for the next run, as a direct call of dynamics.py does.
     target = os.environ.get("CARGO_TARGET_DIR", str(ROOT / FIXTURES / "target"))
-    run(root, sys.executable, f"{FIXTURES}/dynamics.py", "--write-all", str(orbital), CARGO_TARGET_DIR=target)
+    with ThreadPoolExecutor() as pool:
+        products = pool.submit(
+            run, root, sys.executable, f"{FIXTURES}/products.py", c_manifest,
+            "--tec-reference", str(root / "testdata/references/tec-sidereon-c.json"), CARGO_TARGET_DIR=target)
+        dynamics = pool.submit(
+            run, root, sys.executable, f"{FIXTURES}/dynamics.py", "--write-all", str(orbital), CARGO_TARGET_DIR=target)
+        (orbital / "4.5/products.json").write_text(products.result())
+        dynamics.result()
     print(f"prepare-release: reference values are from sidereon-c {commit}")
 
 

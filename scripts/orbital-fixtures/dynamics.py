@@ -6,6 +6,7 @@ import json
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from fixture_math import run_fixture
@@ -69,8 +70,10 @@ def main():
     options = parser.parse_args()
     binary = build()
     if options.write_all:
-        for section in (None, *SECTIONS):
-            (options.write_all / reference_file(section)).write_bytes(reference(binary, section))
+        sections = (None, *SECTIONS)
+        with ThreadPoolExecutor(4) as pool:
+            for section, output in zip(sections, pool.map(lambda section: reference(binary, section), sections)):
+                (options.write_all / reference_file(section)).write_bytes(output)
         return
     sys.stdout.buffer.write(reference(binary, options.section))
 

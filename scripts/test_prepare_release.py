@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -85,9 +86,12 @@ class PrepareReleaseTests(unittest.TestCase):
             self.assertFalse(self.old in read(path), path)
 
 
-# Stands for `cargo metadata`: resolves the engine that Cargo.toml asks for.
+# Stands for `cargo fetch`, and for `cargo metadata`: resolves the engine that
+# Cargo.toml asks for.
 CARGO = """#!{python}
 import json, pathlib, re, sys
+if sys.argv[1] == "fetch":
+    sys.exit(not pathlib.Path(sys.argv[-1]).with_name("Cargo.lock").exists())
 manifest = pathlib.Path(sys.argv[sys.argv.index("--manifest-path") + 1])
 version = re.search(r'sidereon-core = "=(.*)"', manifest.read_text())[1]
 manifest.with_name("Cargo.lock").write_text(
@@ -184,12 +188,14 @@ class InterruptedRunTests(unittest.TestCase):
         Returns the output and the kinds of the steps that were done.
         """
         steps = []
+        lock = threading.Lock()
 
         def step(kind, function):
             def call(*arguments, **keywords):
-                if len(steps) == stop_at:
-                    raise Interrupted
-                steps.append(kind)
+                with lock:
+                    if len(steps) == stop_at:
+                        raise Interrupted
+                    steps.append(kind)
                 return function(*arguments, **keywords)
             return call
 
