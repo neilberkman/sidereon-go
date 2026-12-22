@@ -696,10 +696,6 @@ All notable changes to this module are documented here.
   `TrueToEccentricAnomaly`, `TrueToMeanAnomaly`, `PropagateKepler` and
   `ClassicalToEquinoctial` also refuse an open orbit so close to the asymptote
   that the radius is more than `1e9` times the semi-latus rectum.
-- `CartesianToClassical` returns an infinite `A` for an eccentricity within
-  `1e-10` of 1, where 4.6.0 decided by the orbital energy.
-  `RelativeMeanMotionFromState` therefore refuses such a nearly parabolic or
-  rectilinear state.
 - `InitialOrbitGibbs`, `InitialOrbitHerrickGibbs` and `InitialOrbitGaussAngles`
   return the double nearest to the exact value of the published formulas for
   the given inputs. On arcs of 20 seconds to 50 minutes between Earth orbits of
