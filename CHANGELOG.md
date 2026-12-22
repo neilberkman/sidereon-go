@@ -114,10 +114,27 @@ All notable changes to this module are documented here.
   `DefaultNNLSOptions`, `SolveNNLS`, `DenseQPConstraintKind`,
   `DenseQPConstraint`, `DenseQPConstraintBlock`, `DenseQPProblem`,
   `DenseQPOptions`, `DenseQPSummary`, `DenseQPSolution`,
-  `DefaultDenseQPOptions`, `SolveDenseQP`, `TrustRegionSubproblem`,
+  `DenseQPStatus`, `(*DenseQPSolution).Status`, `DefaultDenseQPOptions`,
+  `SolveDenseQP`, `TrustRegionSubproblem`,
   `DiffStepKind`, `FiniteDiffScaling`, `TRLSSolveOptions`,
   `DefaultTRLSSolveOptions`, `SolveTRLSWithOptions`, and
   `SolveTRLSDropOneWithOptions`).
+  `SolveBVLS`, `SolveNNLS` and `SolveDenseQP` return the exact minimizer for the
+  given doubles, each number rounded once. Residuals, cost, residual norm,
+  objective and multipliers belong to the exact minimizer, not to the rounded
+  one. Dependent columns give the minimizer of least norm, and multipliers that
+  are not unique have the least norm. A start changes `Iterations` and
+  `Factorizations` and not the result, unless `MaxIterations` or the limit of
+  work ends the solve. Infeasible, unbounded and nonconvex problems are decided
+  exactly. A result beyond the range of binary64, or an
+  exact solve beyond a fixed limit of work, returns `StatusSolve`
+  (`numerical_failure`).
+  `SolveDenseQP` relaxes equalities and inequalities that contradict each other
+  or the bounds by rounding, such as `x = 0.1`, `y = 0.2` and `x + y = 0.3`, by
+  `DenseQPOptions.Tolerance`, and such a solution has the status
+  `DenseQPStatusRelaxed`.
+  `SolveTRLSWithOptions` and `SolveTRLSDropOneWithOptions` return finite numbers
+  only: a final cost beyond the range of binary64 is an error.
 - Add optional `ReceiverHeightM *float64` to `IONEXSlantRequest` and
   `IONEXInstantSlantRequest` (nil preserves existing sea-level behavior), and
   expose per-row slant-delay evaluations via `(*IONEX).SlantDelayResults`,
@@ -913,10 +930,6 @@ All notable changes to this module are documented here.
   under coarse tolerances; SP3 and broadcast satellite-event detectors order
   tied records deterministically; and exact SP3 validation accepts nonnegative
   decimal seconds with an omitted leading zero.
-- `SolveBVLS`, `SolveNNLS`, and `SolveDenseQP` recover finite constrained
-  optima under unconstrained overflow, use exact gradient signs for warm-start
-  active-set release, and resolve ambiguous working-set updates without
-  cycling.
 - Split-Julian-date to `RTKLIBEpoch` conversions step from the exact sum rather
   than a cancelling binary64 estimate, preventing unbounded loops on large
   opposite-sign split Julian dates across SP3 interpolation, troposphere

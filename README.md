@@ -832,6 +832,7 @@ with an explicit yaw rate.
   `DefaultLinearLeastSquaresOptions`, `SolveBVLS`, `NNLSOptions`,
   `DefaultNNLSOptions`, `SolveNNLS`, `LinearLeastSquaresSolution`,
   `DefaultDenseQPOptions`, `SolveDenseQP`, `DenseQPSolution`,
+  `DenseQPStatus`,
   `DefaultTRLSSolveOptions`, `SolveTRLSWithOptions`, and
   `SolveTRLSDropOneWithOptions`.
 - **Full-precision passes, instant look angles, and `RTKLIBEpoch` atmosphere**:

@@ -449,6 +449,36 @@ func (q *DenseQP) Summary() (DenseQPSummary, error) {
 	}, nil
 }
 
+// Status returns one of the DenseQPStatus values and refuses any other.
+func (q *DenseQP) Status() (uint32, error) {
+	if q == nil || q.handle == nil {
+		return 0, ErrClosed
+	}
+	var raw C.uint32_t
+	var opErr error
+	err := q.handle.read(func(p unsafe.Pointer) error {
+		withCThread(func() {
+			opErr = statusErrorLocked(uint32(C.sidereon_dense_qp_status((*C.SidereonDenseQp)(p), &raw)))
+		})
+		return opErr
+	})
+	if err != nil {
+		return 0, err
+	}
+	return checkedDenseQPStatus(uint32(raw))
+}
+
+func checkedDenseQPStatus(status uint32) (uint32, error) {
+	switch status {
+	case uint32(C.SIDEREON_DENSE_QP_STATUS_OPTIMAL):
+		return DenseQPStatusOptimalValue, nil
+	case uint32(C.SIDEREON_DENSE_QP_STATUS_RELAXED):
+		return DenseQPStatusRelaxedValue, nil
+	default:
+		return 0, invalidArgument(fmt.Sprintf("unknown dense QP status %d", status))
+	}
+}
+
 func (q *DenseQP) Values(field uint32) ([]float64, error) {
 	if q == nil || q.handle == nil {
 		return nil, ErrClosed

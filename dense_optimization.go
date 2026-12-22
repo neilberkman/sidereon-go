@@ -45,9 +45,13 @@ type DenseLinearProblem struct {
 
 // LinearLeastSquaresOptions configures tolerance, iteration budget, and optional warm start for SolveBVLS.
 type LinearLeastSquaresOptions struct {
-	// Tolerance sets the BVLS optimality and relative cost tolerance.
+	// Tolerance is the absolute optimality and relative cost tolerance of the steps
+	// in binary64. It does not change the minimum.
 	Tolerance float64
-	// MaxIterations limits solver iterations; zero selects the solver default budget.
+	// MaxIterations limits the steps in binary64. Zero sets no limit: steps with
+	// exact decisions follow where the default number does not suffice. A solve that
+	// reaches the limit returns BVLSStatusIterationLimit and the values of the last
+	// step, which are not the minimum.
 	MaxIterations uint64
 	// StartParameters supplies an optional warm-start parameter vector of length Columns.
 	StartParameters []float64
@@ -58,7 +62,9 @@ type LinearLeastSquaresOptions struct {
 
 // NNLSOptions configures iteration budget and optional warm start for SolveNNLS.
 type NNLSOptions struct {
-	// MaxIterations limits solver iterations; zero selects the solver default budget.
+	// MaxIterations limits the steps in binary64; a solve that reaches it returns
+	// StatusSolve (kind "iteration_limit"). Zero sets no limit: steps with exact
+	// decisions follow where the default number does not suffice.
 	MaxIterations uint64
 	// StartParameters supplies an optional warm-start parameter vector of length Columns.
 	StartParameters []float64
@@ -214,6 +220,21 @@ func validateLinearStart(operation string, columns int, startParameters []float6
 
 // SolveBVLS solves bounded-variable least squares with per-parameter lower and upper bounds.
 // Passing nil options uses the engine defaults. Infinite bounds omit that side; equal finite bounds fix a variable.
+//
+// The parameters, residuals and cost are those of the exact minimizer for the given doubles, each
+// rounded once to the nearest double. Residuals and cost are those at the exact minimizer,
+// not at the rounded one. If dependent columns give more than one minimizer, the one with the least
+// sum of squares is returned. Optimality is zero, and the status is BVLSStatusUnconstrained if no
+// parameter is at a bound and BVLSStatusOptimality if one is; only options.MaxIterations can end a
+// solve earlier. A start changes Iterations and Factorizations and not the result, except whether
+// options.MaxIterations or the limit of work is reached.
+//
+// StatusSolve with EngineErrorFamilyTrls (kind "numerical_failure") is returned where a parameter,
+// a residual or the cost is beyond the range of binary64, and where the exact solve exceeds a fixed
+// limit of work. Independent columns take about 0.02 s for 100 parameters and 1 to 3 s for 500. If
+// columns depend on others up to rounding errors and the bounds leave both free, 200 parameters can
+// take 2 s and 400 can take 30 s; such designs, and numbers that differ in size by hundreds of
+// orders of magnitude, can reach the limit. The solve needs up to 8 times the memory of a large design.
 func SolveBVLS(problem DenseLinearProblem, lowerBounds, upperBounds []float64, options *LinearLeastSquaresOptions) (*LinearLeastSquaresSolution, error) {
 	const op = "sidereon_lsq_linear_bvls"
 	nProblem, forwardOverflow, err := validateDenseLinearProblem(op, problem)
@@ -255,6 +276,11 @@ func SolveBVLS(problem DenseLinearProblem, lowerBounds, upperBounds []float64, o
 
 // SolveNNLS solves nonnegative least squares with optional warm-start and iteration-budget options.
 // Passing nil options uses the engine defaults.
+//
+// The parameters and the residual norm are those of the exact problem, each rounded once, as for
+// SolveBVLS. The time, memory and limit of work stated there apply here too. A start changes
+// Factorizations and not the result, except whether options.MaxIterations or the limit of work is
+// reached.
 func SolveNNLS(problem DenseLinearProblem, options *NNLSOptions) (*LinearLeastSquaresSolution, error) {
 	const op = "sidereon_nnls"
 	nProblem, forwardOverflow, err := validateDenseLinearProblem(op, problem)
@@ -342,6 +368,19 @@ func (s *LinearLeastSquaresSolution) ActiveMask() ([]int8, error) {
 	return append([]int8(nil), v...), publicError(err)
 }
 
+// DenseQPStatus reports which constraints a dense quadratic program solution is optimal for.
+type DenseQPStatus uint32
+
+const (
+	// DenseQPStatusNone is returned with every error. No solution has it.
+	DenseQPStatusNone DenseQPStatus = DenseQPStatus(native.DenseQPStatusNoneValue)
+	// DenseQPStatusOptimal reports the optimum of the problem as given.
+	DenseQPStatusOptimal DenseQPStatus = DenseQPStatus(native.DenseQPStatusOptimalValue)
+	// DenseQPStatusRelaxed reports that the constraints contradict each other or the bounds, and that the
+	// solution is optimal for the constraints relaxed by DenseQPOptions.Tolerance.
+	DenseQPStatusRelaxed DenseQPStatus = DenseQPStatus(native.DenseQPStatusRelaxedValue)
+)
+
 // DenseQPConstraintKind identifies which constraint family an active QP constraint belongs to.
 type DenseQPConstraintKind uint32
 
@@ -395,9 +434,11 @@ type DenseQPProblem struct {
 	Inequalities DenseQPConstraintBlock
 }
 
-// DenseQPOptions configures optimality tolerance and active-set step budget for SolveDenseQP.
+// DenseQPOptions configures the relaxation of contradicting constraints and the step budget for SolveDenseQP.
 type DenseQPOptions struct {
-	// Tolerance sets the feasibility and optimality tolerance.
+	// Tolerance relaxes equalities and inequalities that contradict each other or the bounds,
+	// relative to the size of their numbers. Zero refuses every contradiction. It must be below 1 and does
+	// not change the result of a feasible problem.
 	Tolerance float64
 	// MaxSteps sets the maximum number of active-set steps.
 	MaxSteps uint64
@@ -432,6 +473,26 @@ func DefaultDenseQPOptions() (DenseQPOptions, error) {
 
 // SolveDenseQP minimizes 0.5*x^T*H*x + c^T*x subject to the supplied bounds and linear constraints.
 // Passing nil options uses the engine defaults.
+//
+// The solution, the objective and the multipliers are those of the exact minimizer for the given
+// doubles, each rounded once to the nearest double. If the coefficients of the active constraints
+// depend on each other, the multipliers with the least sum of squares are returned. The errors of
+// kind "infeasible", "non_convex", "semidefinite_hessian" and "unbounded" are decisions on the exact
+// problem too. A product B^T*B with fewer rows than columns often gets a slightly negative
+// eigenvalue by rounding and is then "non_convex"; add a small multiple of the identity to it.
+// StatusSolve with kind "numerical_failure" is returned where a result is beyond the range of
+// binary64, and where the exact solve exceeds a fixed limit of work. The limit can be reached for
+// numbers that differ in size by hundreds of orders of magnitude, for hundreds of active constraints
+// that depend on each other, and for nearly singular matrices of more than 100 variables.
+//
+// Constraints can contradict each other or the bounds because their numbers are rounded: x = 0.1, y = 0.2 and
+// x + y = 0.3 have no common point. If the problem is infeasible and options.Tolerance is not
+// zero, each equality a*x = b becomes b - d <= a*x <= b + d and each inequality a*x >= b becomes
+// a*x >= b - d, with d = Tolerance * (|b| + max|a_j| + sum |a_j|*m_j), where m_j is the least size
+// that the bounds of x_j admit: zero if they admit zero, and the size of the value of a fixed
+// variable. Bounds stay as they are.
+// (*DenseQPSolution).Status then returns DenseQPStatusRelaxed. Constraints that still contradict
+// each other are infeasible.
 func SolveDenseQP(problem DenseQPProblem, options *DenseQPOptions) (*DenseQPSolution, error) {
 	const op = "sidereon_solve_dense_qp"
 	if problem.Variables < 0 {
@@ -536,6 +597,16 @@ func (q *DenseQPSolution) Summary() (DenseQPSummary, error) {
 		return DenseQPSummary{}, publicError(err)
 	}
 	return DenseQPSummary{Objective: v.Objective, Steps: v.Steps}, nil
+}
+
+// Status reports whether the solution is optimal for the problem as given or for relaxed constraints.
+// A status that this module does not know is an error.
+func (q *DenseQPSolution) Status() (DenseQPStatus, error) {
+	if q == nil || q.handle == nil {
+		return 0, ErrClosed
+	}
+	v, err := q.handle.Status()
+	return DenseQPStatus(v), publicError(err)
 }
 
 // Parameters returns the detached optimal parameter vector x.
@@ -673,6 +744,7 @@ func nativeTRLSSolveOptions(options *TRLSSolveOptions) *native.TRLSSolveOptions 
 }
 
 // SolveTRLSWithOptions solves a checked TRLS problem with configurable trust-region and finite-difference options.
+// It returns finite numbers only: a final cost beyond the range of binary64 is an error.
 // Passing nil options uses the engine defaults.
 func SolveTRLSWithOptions(problem TRLSProblem, options *TRLSSolveOptions) (*TRLSSolution, error) {
 	if err := validateTRLSProblem(problem); err != nil {

@@ -15,6 +15,10 @@ const (
 	DenseQPConstraintUpperBoundValue uint32 = 3
 	DenseQPConstraintFixedBoundValue uint32 = 4
 
+	DenseQPStatusNoneValue    uint32 = 0
+	DenseQPStatusOptimalValue uint32 = 1
+	DenseQPStatusRelaxedValue uint32 = 2
+
 	TrustRegionSubproblemSciPyValue        uint32 = 0
 	TrustRegionSubproblemMinpackLMParValue uint32 = 1
 
