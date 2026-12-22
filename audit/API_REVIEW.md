@@ -2,23 +2,59 @@
 
 Gate result: PASS
 
-The vendored C header tracks the unreleased 4.7.0 C interface on top of
-sidereon-c v4.6.0 (`internal/native/lib/sidereon-c.ref` and
-`internal/native/lib/manifest.sha256` remain pinned to v4.6.0 until the 4.7.0
-C release and native archive rebuild).
+The vendored C header, `internal/native/include/sidereon.h`, belongs to the
+sidereon-c version in `internal/native/lib/sidereon-c.ref`. Between releases it
+can be ahead of that version; `./scripts/check-release.sh` refuses to release
+until the two agree.
 
 ## C interface inventory
 
-The C header contains 3,530 unique function declarations (at `sidereon-c`
-`a457113ee26120803c2acf9057f5f1eac0ab4c43`). The
-`audit/ABI_IMPLEMENTATION_MAP.md` accounts for 3,487 direct
-calls, 43 composed operations, and no intentional exclusions.
+<!-- counts, written by scripts/check-abi-coverage.sh -->
+The C header declares 3553 functions. `audit/ABI_IMPLEMENTATION_MAP.md` lists
+each one: 3510 direct calls, 43 composed operations, and 0 intentional
+exclusions.
+<!-- end of counts -->
 
-The 199 declarations added for the engine at
-`4ffa8c41f4f44da4548cddd043e8d7d4dcff51f7` (125 for body-fixed frames and
-modern navigation, plus 74 versioned request-option declarations carried in
-`a457113ee26120803c2acf9057f5f1eac0ab4c43`) are all direct calls:
+The declarations added after 4.6.0 are all direct calls:
 
+- Terrain horizon masks (`sidereon_horizon_mask_*`,
+  `sidereon_terrain_horizon_from_*`) and DTED stores built in memory
+  (`sidereon_mmap_terrain_from_dted_*`).
+- Regional geoid grids and their reference data (`sidereon_geoid_grid_*`),
+  geodesics and polygons on any ellipsoid (`sidereon_geodesic_ellipsoid_*`,
+  `sidereon_geodesic_polygon_*`), and plate motion
+  (`sidereon_frame_catalog_plate_*`,
+  `sidereon_frame_catalog_propagate_position_on_plate`,
+  `sidereon_frame_catalog_transform_between_epochs`).
+- Earth orientation files (`sidereon_eop_*`), IGS ERP files
+  (`sidereon_igs_erp_*`), GNSS almanacs (`sidereon_gnss_almanac_*`), and NMEA
+  messages (`sidereon_nmea_parse_message`, `sidereon_nmea_rewrite_message`,
+  `sidereon_nmea_write_gst`, `sidereon_nmea_write_vtg`).
+- Split TT, GPS coordinate, and split MJD epochs, ISO 8601, and CCSDS CDS and
+  CUC time codes (`sidereon_timescales_from_*`, `sidereon_gps_coord_*`,
+  `sidereon_mjd_split_*`, `sidereon_instant_*`, `sidereon_iso8601_*`,
+  `sidereon_ccsds_*`).
+- Exact passes and look angles at instants (`sidereon_exact_pass_*`,
+  `sidereon_tle_*`, `sidereon_satellite_constellation_*`), delays and mapping
+  factors at RTKLIB epochs (`sidereon_*_at_rtklib_epoch`), split-date almanac
+  events (`sidereon_almanac_*_jd`), and the TEME to GCRS matrix.
+- Eckstein-Hechler zonal terms (`sidereon_eckstein_hechler_*_with_terms`),
+  catalog screening (`sidereon_screen_tca_catalog`,
+  `sidereon_tca_catalog_*`), and the TCA position covariance transform.
+- Dense quadratic programs, bounded and non-negative least squares, and solve
+  options (`sidereon_dense_qp_*`, `sidereon_linear_least_squares_*`,
+  `sidereon_lsq_linear_bvls`, `sidereon_nnls*`,
+  `sidereon_solve_data_problem*_with_options`).
+- Broadcast store options and transmission times, BeiDou group delays, SBAS
+  ionosphere variance models, Doppler velocity V2 solves, SPP with placement
+  pseudoranges, integer search options, and relative positioning V2
+  (`navigation_47.go`, `lambda_relpos_47.go`).
+- Observables batches with media (`sidereon_*_observables_batch*`) and IONEX
+  slant delay results (`sidereon_ionex_slant_delay_results*_v2`,
+  `sidereon_ionex_slant_delays_v2`).
+- The NeQuick-G arithmetic of the positioning solves
+  (`sidereon_*_with_nequick_g_arithmetic`), chosen with
+  `NequickGArithmetic`.
 - Non-Earth body-fixed frames (`sidereon_body_fixed_frame_*`,
   `sidereon_body_fixed_*_km_new`, `sidereon_body_inertial_*_km_new`),
   IAU WGCCRE 2015 orientations (`sidereon_iau_*`), body orientations
@@ -73,11 +109,6 @@ The new SPK segment types need no new declaration: `LoadSPK`, `SPK.State`, and
 `SPK.StateInFrame` read them. The error families `body_frame`, `pck`,
 `body_observe`, and `rinex_nav` map to `BodyFrameError`, `PCKError`,
 `BodyObserveError`, and `RINEXNavError`.
-
-Once the 4.7.0 C release is published and `native-archives.yml` rebuilds the
-prebuilt archives, `internal/native/lib/sidereon-c.ref` and
-`internal/native/lib/manifest.sha256` will record the matching source header
-and archive checksums.
 
 ## Historical Python 1.1.1 surface
 

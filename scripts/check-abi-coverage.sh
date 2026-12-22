@@ -10,6 +10,7 @@ export LC_ALL=C
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 HEADER="$ROOT/internal/native/include/sidereon.h"
 MAP="$ROOT/audit/ABI_IMPLEMENTATION_MAP.md"
+REVIEW="$ROOT/audit/API_REVIEW.md"
 MODE=${1:-check}
 
 if [[ "$MODE" != "check" && "$MODE" != "--write" ]]; then
@@ -114,11 +115,6 @@ composed_count=$(wc -l <"$work/composed" | tr -d ' ')
 excluded_count=$(wc -l <"$work/excluded" | tr -d ' ')
 
 # Each public header declaration has exactly one reviewed disposition.
-[[ "$header_count" == 3553 ]] || {
-	printf 'ABI coverage: expected 3553 pinned header declarations, found %s\n' "$header_count" >&2
-	exit 1
-}
-
 for left in direct composed excluded; do
 	for right in direct composed excluded; do
 		[[ "$left" < "$right" ]] || continue
@@ -156,14 +152,34 @@ pin=$(sed '/^[[:space:]]*#/d' internal/native/lib/sidereon-c.ref | tr -d '[:spac
 	awk -F '\t' '{ printf "| %d | `%s` | %s | %s |\n", NR, $1, $2, $3 }' "$work/dispositions"
 } >"$work/expected-map"
 
+# The review states the counts between two marker lines.
+{
+	printf 'The C header declares %s functions. `audit/ABI_IMPLEMENTATION_MAP.md` lists\n' "$header_count"
+	printf 'each one: %s direct calls, %s composed operations, and %s intentional\nexclusions.\n' "$direct_count" "$composed_count" "$excluded_count"
+} >"$work/counts"
+awk -v counts="$work/counts" '
+	/^<!-- end of counts -->$/ { inside = 0; ends++ }
+	!inside { print }
+	/^<!-- counts, written by scripts\/check-abi-coverage.sh -->$/ { inside = 1; starts++; while ((getline line <counts) > 0) print line }
+	END { if (starts != 1 || ends != 1) exit 1 }
+' "$REVIEW" >"$work/expected-review" || {
+	printf 'ABI coverage: %s needs one pair of count markers\n' "$REVIEW" >&2
+	exit 1
+}
+
 if [[ "$MODE" == "--write" ]]; then
 	cp "$work/expected-map" "$MAP"
+	cp "$work/expected-review" "$REVIEW"
 else
+	if ! cmp -s "$work/expected-review" "$REVIEW"; then
+		printf 'ABI coverage: the counts in %s are stale; run %s --write\n' "$REVIEW" "$0" >&2
+		exit 1
+	fi
 	if [[ ! -f "$MAP" ]] || ! cmp -s "$work/expected-map" "$MAP"; then
 		printf 'ABI coverage: %s is missing or stale; run %s --write\n' "$MAP" "$0" >&2
 		exit 1
 	fi
 fi
 
-printf 'ABI coverage: %s total; %s direct, %s composed, %s excluded; map exact\n' \
+printf 'ABI coverage: %s total; %s direct, %s composed, %s excluded; map and review exact\n' \
 	"$header_count" "$direct_count" "$composed_count" "$excluded_count"
