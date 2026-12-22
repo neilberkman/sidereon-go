@@ -44,6 +44,10 @@ func DefaultSiderealFilterOptions() (SiderealFilterOptions, error) {
 }
 
 // FilterSidereal phase-stacks a residual series over the requested period.
+// The output holds one template, count and flag per phase bin. A period of more
+// than 2^32 sample intervals, or with more bins than memory can be allocated
+// for, returns StatusInvalidArgument with EngineErrorFamilySidereal, as does a
+// series with a filtered sample beyond the range of binary64.
 func FilterSidereal(series []float64, periodSeconds float64, options *SiderealFilterOptions) (*SiderealFilterOutput, error) {
 	var nativeOptions *native.SiderealFilterOptions
 	if options != nil {
@@ -113,7 +117,9 @@ func (o *SiderealFilterOutput) UnderCovered() ([]bool, error) {
 // SiderealPeriodicityScore contains a candidate period in seconds and its strength.
 type SiderealPeriodicityScore struct{ PeriodS, Strength float64 }
 
-// SiderealPeriodicityStrength scores candidate repeat periods in seconds.
+// SiderealPeriodicityStrength scores candidate repeat periods in seconds. Only
+// phase bins that hold samples take memory, so a period may have any number of
+// sample intervals.
 func SiderealPeriodicityStrength(series, candidatePeriodsS []float64) ([]SiderealPeriodicityScore, error) {
 	values, err := native.SiderealPeriodicityStrength(append([]float64(nil), series...), append([]float64(nil), candidatePeriodsS...))
 	if err != nil {
