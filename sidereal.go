@@ -120,8 +120,8 @@ func (o *SiderealFilterOutput) UnderCovered() ([]bool, error) {
 type SiderealPeriodicityScore struct{ PeriodS, Strength float64 }
 
 // SiderealPeriodicityStrength scores candidate repeat periods in seconds. Only
-// phase bins that hold samples take memory, so a period may have any number of
-// sample intervals.
+// phase bins that hold samples take memory, so a period of up to about 1.8e19
+// sample intervals can be scored. A longer one returns StatusInvalidArgument.
 func SiderealPeriodicityStrength(series, candidatePeriodsS []float64) ([]SiderealPeriodicityScore, error) {
 	values, err := native.SiderealPeriodicityStrength(append([]float64(nil), series...), append([]float64(nil), candidatePeriodsS...))
 	if err != nil {
