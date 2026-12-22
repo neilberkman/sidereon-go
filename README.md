@@ -35,7 +35,7 @@ Install a released version with `go get` and cgo enabled (a branch or commit
 reference such as `@main` works the same way):
 
 ```sh
-CGO_ENABLED=1 go get sidereon.dev/go/v4@v4.6.0
+CGO_ENABLED=1 go get sidereon.dev/go/v4@v4.7.0
 ```
 
 On Linux, select the matching bundled libc explicitly. For the usual glibc
@@ -43,7 +43,7 @@ distribution:
 
 ```sh
 CGO_ENABLED=1 GOFLAGS='-tags=sidereon_linux_glibc' \
-  go get sidereon.dev/go/v4@v4.6.0
+  go get sidereon.dev/go/v4@v4.7.0
 ```
 
 Use `sidereon_linux_musl` instead when building with a musl C toolchain.
@@ -93,8 +93,8 @@ does not make an archive for a different libc usable.
 ### Using a system library
 
 The `sidereon_use_system_lib` build tag links against a separately installed
-`libsidereon`. Use the [sidereon-c v4.6.0 release](https://github.com/neilberkman/sidereon-c/releases/tag/v4.6.0),
-which uses the Sidereon engine 4.6.0. To build the library from that release's
+`libsidereon`. Use the [sidereon-c v4.7.0 release](https://github.com/neilberkman/sidereon-c/releases/tag/v4.7.0),
+which uses the Sidereon engine 4.7.0. To build the library from that release's
 source, run `cargo build --locked --release -p sidereon-c` in its checkout.
 Supply the library search and link flags through `CGO_LDFLAGS`.
 
@@ -106,7 +106,7 @@ CGO_ENABLED=1 \
 
 ### Native archive rebuilding
 
-The bundled archives use sidereon-c v4.6.0 and require Rust 1.98.1. They are
+The bundled archives use sidereon-c v4.7.0 and require Rust 1.98.1. They are
 compiled with one codegen unit per crate so the module stays within the Go
 module proxy's 500 MiB limit. To rebuild them from source with the matching C
 header, run
@@ -1011,8 +1011,8 @@ if errors.As(err, &statusErr) {
 ## Versioning
 
 Go, C, and the canonical Sidereon engine release in lockstep: a published
-`v4.6.0` Go module uses the matching C header macros and static library for
-`4.6.0`. Go semantic import versioning requires the module path to carry the
+`v4.7.0` Go module uses the matching C header macros and static library for
+`4.7.0`. Go semantic import versioning requires the module path to carry the
 major version from 2 onward, so the module path is
 `sidereon.dev/go/v4` and each later major version moves
 the suffix with it (`/v5`, ...), whether or not the Go API itself changed.

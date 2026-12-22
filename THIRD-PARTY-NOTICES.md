@@ -304,10 +304,10 @@ the supported conditional builds.
 
 ### C binding and engine crates
 
-- `sidereon-c` 4.6.0 — MIT; C ABI and static library.
-- `sidereon` 4.6.0 — MIT; ergonomic engine facade.
-- `sidereon-core` 4.6.0 — MIT; numerical engine.
-- `trust-region-least-squares` 0.13.1 — MIT; statically linked numerical
+- `sidereon-c` 4.7.0 — MIT; C ABI and static library.
+- `sidereon` 4.7.0 — MIT; ergonomic engine facade.
+- `sidereon-core` 4.7.0 — MIT; numerical engine.
+- `trust-region-least-squares` 0.14.0 — MIT; statically linked numerical
   dependency.
 
 ### Statically linked registry crates
