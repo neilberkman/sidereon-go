@@ -67,7 +67,9 @@ compare the module's files with that limit:
 ## Archives
 
 On macOS, run `./scripts/build-native-archives.sh` to produce the seven
-archives and `internal/native/lib/manifest.sha256`. The Native archives
+archives and `internal/native/lib/manifest.sha256`. The script also runs on
+Linux, for tests, but its archives differ there in their bytes, and the
+reproduction check on a release tag builds on macOS. The Native archives
 workflow's manual dispatch with `verify_reproduction=false` produces the
 same files in `sidereon-go-native-archives`. Use the release candidate's Go
 branch or commit as the checkout ref. The workflow resolves

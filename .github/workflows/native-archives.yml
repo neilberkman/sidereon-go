@@ -30,9 +30,9 @@ concurrency:
 jobs:
   archives:
     if: github.event_name == 'workflow_dispatch' && !inputs.verify_reproduction
-    # macOS host: build-native-archives.sh builds the two darwin targets via a
-    # plain `cargo build` (Apple's own toolchain cross-links arm64<->amd64
-    # natively); cargo-zigbuild handles the Linux/Windows targets regardless of
+    # macOS host: build-native-archives.sh builds the two darwin targets with
+    # `cargo rustc` as static libraries, which calls no linker;
+    # cargo-zigbuild handles the Linux/Windows targets regardless of
     # host OS, so the other five targets cross-compile the same way from here.
     # Trusted events use the self-hosted arm64 macOS runner; fork PRs stay on
     # GitHub's macos-15 runner.
@@ -253,9 +253,9 @@ jobs:
 
   reproduce:
     if: github.event_name != 'workflow_dispatch' || inputs.verify_reproduction
-    # macOS host: build-native-archives.sh builds the two darwin targets via a
-    # plain `cargo build` (Apple's own toolchain cross-links arm64<->amd64
-    # natively); cargo-zigbuild handles the Linux/Windows targets regardless of
+    # macOS host: build-native-archives.sh builds the two darwin targets with
+    # `cargo rustc` as static libraries, which calls no linker;
+    # cargo-zigbuild handles the Linux/Windows targets regardless of
     # host OS, so the other five targets cross-compile the same way from here.
     # Trusted events use the self-hosted arm64 macOS runner; fork PRs stay on
     # GitHub's macos-15 runner.
