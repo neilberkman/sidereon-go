@@ -635,3 +635,98 @@ func TestBuildNativeArchivesScriptOptions(t *testing.T) {
 		})
 	}
 }
+
+func TestCompareNativeArchives(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell script test requires bash")
+	}
+	script, err := os.ReadFile(filepath.Join("scripts", "compare-native-archives.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := []string{
+		"libsidereon_darwin_arm64.a", "libsidereon_darwin_amd64.a",
+		"libsidereon_linux_amd64_glibc.a", "libsidereon_linux_arm64_glibc.a",
+		"libsidereon_linux_amd64_musl.a", "libsidereon_linux_arm64_musl.a",
+		"libsidereon_windows_amd64_gnu.a", "manifest.sha256",
+	}
+	write := func(path string, content []byte, mode os.FileMode) {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, content, mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// compare runs the script on two equal sets after change.
+	compare := func(change func(lib, stage string)) (string, error) {
+		root := t.TempDir()
+		lib, stage := filepath.Join(root, "internal", "native", "lib"), filepath.Join(root, "stage")
+		write(filepath.Join(root, "scripts", "compare.sh"), script, 0o755)
+		for _, name := range files {
+			write(filepath.Join(lib, name), []byte("content of "+name), 0o644)
+			write(filepath.Join(stage, name), []byte("content of "+name), 0o644)
+		}
+		change(lib, stage)
+		out, err := exec.Command("bash", filepath.Join(root, "scripts", "compare.sh"), stage).CombinedOutput()
+		return string(out), err
+	}
+	if out, err := compare(func(_, _ string) {}); err != nil {
+		t.Fatalf("equal sets: %v\n%s", err, out)
+	}
+	refuse := func(label, name string, change func(lib, stage string)) {
+		t.Helper()
+		out, err := compare(change)
+		if err == nil || !strings.Contains(out, name) {
+			t.Fatalf("%s %s: error %v\n%s", label, name, err, out)
+		}
+	}
+	for _, name := range files {
+		altered := []byte("content of " + name)
+		altered[len(altered)-1] ^= 1
+		refuse("changed byte in checked-in", name, func(lib, _ string) { write(filepath.Join(lib, name), altered, 0o644) })
+		refuse("changed byte in rebuilt", name, func(_, stage string) { write(filepath.Join(stage, name), altered, 0o644) })
+		refuse("byte appended to", name, func(lib, _ string) {
+			write(filepath.Join(lib, name), []byte("content of "+name+"x"), 0o644)
+		})
+		for i, label := range []string{"not checked in", "not rebuilt"} {
+			refuse(label, name, func(lib, stage string) {
+				if err := os.Remove(filepath.Join([]string{lib, stage}[i], name)); err != nil {
+					t.Fatal(err)
+				}
+			})
+		}
+	}
+	refuse("unexpected", "libsidereon_other.a", func(lib, _ string) {
+		write(filepath.Join(lib, "libsidereon_other.a"), nil, 0o644)
+	})
+}
+
+func TestWorkflowTriggersAndReproduction(t *testing.T) {
+	read := func(name string) string {
+		raw, err := os.ReadFile(filepath.Join(".github", "workflows", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.ReplaceAll(string(raw), "\r\n", "\n")
+	}
+	if !strings.Contains(read("ci.yml"), "on:\n  push:\n    branches: [main]\n    tags: ['v*']\n  pull_request:\n") {
+		t.Fatal("ci.yml must run on pushes to main and release tags only, and on every pull request")
+	}
+	_, reproduce, found := strings.Cut(read("native-archives.yml"), "\n  reproduce:\n")
+	if !found || strings.Contains(reproduce, "matrix") {
+		t.Fatal("native-archives.yml must have one reproduce job for all archives")
+	}
+	position := 0
+	for _, command := range []string{
+		"run: ./scripts/build-native-archives.sh --verify\n",
+		"run: ./scripts/build-native-archives.sh --stage-dir \"$NATIVE_BUILD_ROOT/reproduced\"\n",
+		"run: ./scripts/compare-native-archives.sh \"$NATIVE_BUILD_ROOT/reproduced\"\n",
+	} {
+		next := strings.Index(reproduce[position:], command)
+		if next < 0 {
+			t.Fatalf("the reproduce job lacks, in this order: %s", command)
+		}
+		position += next
+	}
+}

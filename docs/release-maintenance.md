@@ -75,8 +75,15 @@ same files in `sidereon-go-native-archives`. Use the release candidate's Go
 branch or commit as the checkout ref. The workflow resolves
 `SIDEREON_RELEASE_VERSION` from the checked-out ref's pin and manifest and
 fails if the manifest, header, C source pin, and requested tag disagree. The
-header must already match the C tag. The workflow checks byte-for-byte
-reproduction on a Go release tag.
+header must already match the C tag. On pull requests and release tags the
+workflow rebuilds the seven archives in one job and compares them and
+`manifest.sha256` with the checked-in files byte for byte:
+
+```sh
+./scripts/build-native-archives.sh --verify
+./scripts/build-native-archives.sh --stage-dir DIR
+./scripts/compare-native-archives.sh DIR
+```
 
 For a release candidate, run the normal checks and the packed consumer check:
 

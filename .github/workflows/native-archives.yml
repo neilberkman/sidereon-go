@@ -260,17 +260,6 @@ jobs:
     # Trusted events use the self-hosted arm64 macOS runner; fork PRs stay on
     # GitHub's macos-15 runner.
     runs-on: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted", "sidereon-mini"]') || 'macos-15' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        archive:
-          - libsidereon_darwin_arm64.a
-          - libsidereon_darwin_amd64.a
-          - libsidereon_linux_amd64_glibc.a
-          - libsidereon_linux_arm64_glibc.a
-          - libsidereon_linux_amd64_musl.a
-          - libsidereon_linux_arm64_musl.a
-          - libsidereon_windows_amd64_gnu.a
     env:
       SIDEREON_GLIBC_FLOOR: 2.17
       CARGO_ZIGBUILD_VERSION: 0.23.3
@@ -441,13 +430,20 @@ jobs:
           ln -sf ../zig "$zig_root/bin/zig"
           test "$("$zig_root/bin/zig" version)" = 0.15.2
 
-      - name: Reproduce and verify archive
+      - name: Verify checked-in archives
+        shell: bash
+        run: ./scripts/build-native-archives.sh --verify
+
+      # One target compiles in up to 3 GB. GitHub's macos-15 runner has 7 GB.
+      - name: Rebuild archives
         shell: bash
         env:
-          ARCHIVE_NAME: ${{ matrix.archive }}
-        run: |
-          set -Eeuo pipefail
-          ./scripts/build-native-archives.sh --reproduce-archive "$ARCHIVE_NAME"
+          SIDEREON_ARCHIVE_JOBS: ${{ runner.environment == 'self-hosted' && '4' || '1' }}
+        run: ./scripts/build-native-archives.sh --stage-dir "$NATIVE_BUILD_ROOT/reproduced"
+
+      - name: Compare rebuilt archives
+        shell: bash
+        run: ./scripts/compare-native-archives.sh "$NATIVE_BUILD_ROOT/reproduced"
 
       - name: Clean up build directories
         if: always()
