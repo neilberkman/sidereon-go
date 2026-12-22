@@ -37,8 +37,11 @@ command writes every version, pin, count and reference value:
 The versions of the engine and of `trust-region-least-squares` come from the
 engine crate that Cargo resolves. On another machine run it with
 `--no-references`, and run it again with `--only-references` on Linux arm64.
-`python3 scripts/prepare_release.py --help` lists the files it writes. Read the
-new `CHANGELOG.md` section before the commit.
+`python3 scripts/prepare_release.py --help` lists the files it writes. It
+prepares them in a temporary copy, so a failure there changes nothing, and it
+reports success only after `check-release.sh` and its own check find no
+statement of an older release. After an interruption run the same command
+again. Read the new `CHANGELOG.md` section before the commit.
 
 Then, in this order:
 

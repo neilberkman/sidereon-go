@@ -1,7 +1,14 @@
+import contextlib
+import io
+import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import prepare_release as release
 
@@ -27,13 +34,16 @@ class PrepareReleaseTests(unittest.TestCase):
             release.header_version(re.sub(r"(VERSION_PATCH) \d+", r"\1 97", header))
 
     def test_readme(self):
-        text = release.readme(read("README.md"), self.old, "9.8.7")
+        text = release.readme(read("README.md"), "9.8.7")
         self.assertNotRegex(text, rf"(?<![\d.]){re.escape(self.old)}(?!\d)")
         self.assertIn("go get sidereon.dev/go/v4@v9.8.7", text)
         self.assertIn("releases/tag/v9.8.7", text)
         self.assertIn("`v9.8.7` Go module uses", text)
-        with self.assertRaisesRegex(ValueError, "no version"):
-            release.readme(text, self.old, "9.8.7")
+        self.assertEqual(release.readme(text, "9.8.7"), text)
+        mixed = read("README.md").replace(f"go/v4@v{self.old}", "go/v4@v4.0.1", 1)
+        self.assertEqual(release.readme(mixed, "9.8.7"), text)
+        with self.assertRaisesRegex(ValueError, "no text that matches"):
+            release.readme(text.replace("Go module uses", "module has"), "9.8.7")
 
     def test_notices(self):
         text = release.notices(read("THIRD-PARTY-NOTICES.md"), "9.8.7", "0.5.6")
@@ -73,6 +83,212 @@ class PrepareReleaseTests(unittest.TestCase):
                      ".github/workflows/ci.yml", ".github/workflows/native-archives.yml",
                      ".github/workflows/public-module.yml"):
             self.assertFalse(self.old in read(path), path)
+
+
+# Stands for `cargo metadata`: resolves the engine that Cargo.toml asks for.
+CARGO = """#!{python}
+import json, pathlib, re, sys
+manifest = pathlib.Path(sys.argv[sys.argv.index("--manifest-path") + 1])
+version = re.search(r'sidereon-core = "=(.*)"', manifest.read_text())[1]
+manifest.with_name("Cargo.lock").write_text(
+    f'version = 4\\n\\n[[package]]\\nname = "sidereon-core"\\nversion = "{{version}}"\\n')
+print(json.dumps({{"packages": [{{"name": "sidereon-core", "manifest_path": "{engine}/Cargo.toml",
+    "dependencies": [{{"name": "trust-region-least-squares", "req": "^0.98.7"}}]}}]}}))
+"""
+
+ABI = """#!/bin/sh
+printf 'declarations of `sidereon-c` `%s`\\n' "$(tail -n 1 internal/native/lib/sidereon-c.ref)" >audit/ABI_IMPLEMENTATION_MAP.md
+"""
+
+PRODUCTS = r"""import pathlib, sys
+revision = pathlib.Path(__file__).with_name("C_REVISION").read_text()
+version = pathlib.Path("internal/native/lib/sidereon-c.ref").read_text().split("v")[-1].strip()
+pathlib.Path(sys.argv[3]).write_text(f'{{\n"source": "sidereon-c {version}",\n"revision": "{revision.strip()}"\n}}\n')
+print(f'{{"core": "crates.io:sidereon-core@{version}"}}')
+"""
+
+DYNAMICS = """import pathlib, re, sys
+manifest = pathlib.Path(__file__).with_name("Cargo.toml").read_text()
+version = re.search(r'sidereon-core = "=(.*)"', manifest)[1]
+for name in ("dynamics", "precise_positioning", "reference_models"):
+    (pathlib.Path(sys.argv[2]) / f"4.5/{name}.json").write_text(
+        f'{{"core": "crates.io:sidereon-core@{version}"}}')
+"""
+
+
+class Interrupted(BaseException):
+    """Like KeyboardInterrupt, not an Exception."""
+
+
+class InterruptedRunTests(unittest.TestCase):
+    """Runs of the whole script on a copy, with stubs for the slow programs."""
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.directory = Path(directory.name).resolve()
+        self.old = release.current_version(read(release.REF))
+        self.new = f"{self.old.split('.')[0]}.987.6"
+
+        self.source = self.directory / "source"
+        # The Go sources and the large inputs of the tests take no part here.
+        shutil.copytree(ROOT, self.source, symlinks=True, ignore=lambda directory, names: (
+            release.IGNORED(directory, names) | shutil.ignore_patterns("*.go", "*.gz", "4.7")(directory, names)))
+        for path, text in (("scripts/check-abi-coverage.sh", ABI), (f"{release.FIXTURES}/products.py", PRODUCTS),
+                           (f"{release.FIXTURES}/dynamics.py", DYNAMICS)):
+            (self.source / path).write_text(text)
+        changelog = self.source / "CHANGELOG.md"
+        if "## [Unreleased]" not in changelog.read_text():
+            changelog.write_text("## [Unreleased]\n\n" + changelog.read_text())
+
+        engine = self.directory / "engine"
+        (engine / "LICENSES").mkdir(parents=True)
+        licenses = sorted(file.name for file in (ROOT / "LICENSES").iterdir())
+        (engine / "LICENSES" / licenses[0]).write_text("text of the new engine\n")
+        programs = self.directory / "bin"
+        programs.mkdir()
+        (programs / "cargo").write_text(CARGO.format(python=sys.executable, engine=engine))
+        (programs / "cargo").chmod(0o755)
+
+        self.c_repo = self.directory / "sidereon-c"
+        header = self.c_repo / "bindings/c/include/sidereon.h"
+        header.parent.mkdir(parents=True)
+        major, minor, patch = self.new.split(".")
+        text = "".join(re.findall(r"^#define SIDEREON_VERSION_.*\n", read(release.HEADER), re.M))
+        for name, value in (("MAJOR", major), ("MINOR", minor), ("PATCH", patch), ("STRING", f'"{self.new}"')):
+            text = re.sub(rf"(#define SIDEREON_VERSION_{name}) .*", lambda m: f"{m[1]} {value}", text)
+        header.write_text(text)
+        (self.c_repo / "Cargo.lock").write_text(f'[[package]]\nname = "sidereon-c"\nversion = "{self.new}"\n')
+        git = ["git", "-C", str(self.c_repo), "-c", "user.name=test", "-c", "user.email=test@example.com",
+               "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
+        for command in (["init", "-q"], ["add", "."], ["commit", "-q", "-m", "test"],
+                        ["update-ref", f"refs/tags/v{self.new}", "HEAD"]):
+            subprocess.run([*git, *command], check=True)
+
+        for patcher in (mock.patch.dict(os.environ, PATH=f"{programs}{os.pathsep}{os.environ['PATH']}"),
+                        mock.patch.object(release.platform, "system", lambda: "Linux"),
+                        mock.patch.object(release.platform, "machine", lambda: "aarch64")):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def module(self):
+        root = self.directory / "module"
+        shutil.rmtree(root, ignore_errors=True)
+        shutil.copytree(self.source, root)
+        return root
+
+    def prepare(self, root, *options, stop_at=None):
+        """Run the script, interrupted before the numbered step if one is given.
+
+        A step is one program that it starts or one file that it replaces.
+        Returns the output and the kinds of the steps that were done.
+        """
+        steps = []
+
+        def step(kind, function):
+            def call(*arguments, **keywords):
+                if len(steps) == stop_at:
+                    raise Interrupted
+                steps.append(kind)
+                return function(*arguments, **keywords)
+            return call
+
+        output = io.StringIO()
+        arguments = ["prepare_release.py", self.new, "--c-repo", str(self.c_repo), "--date", "2030-01-02", *options]
+        with (mock.patch.object(release, "ROOT", root), mock.patch.object(sys, "argv", arguments),
+              mock.patch.object(release.subprocess, "check_output", step("program", subprocess.check_output)),
+              mock.patch.object(release.os, "replace", step("file", os.replace)),
+              contextlib.redirect_stdout(output)):
+            try:
+                release.main()
+            except Interrupted:
+                pass
+        return output.getvalue(), steps
+
+    def test_interrupted_at_every_step(self):
+        ready = f"prepare-release: {self.new} is ready to commit"
+        root = self.module()
+        before = release.contents(root)
+        output, steps = self.prepare(root)
+        self.assertIn(ready, output)
+        complete = release.contents(root)
+        changed = {path for path in complete if complete[path] != before.get(path)}
+        self.assertEqual(len(changed), steps.count("file"))
+        self.assertLessEqual({
+            release.REF, release.HEADER, "README.md", "THIRD-PARTY-NOTICES.md", "CHANGELOG.md",
+            "audit/ABI_IMPLEMENTATION_MAP.md", f"{release.FIXTURES}/C_REVISION", f"{release.FIXTURES}/Cargo.toml",
+            f"{release.FIXTURES}/Cargo.lock", "testdata/references/tec-sidereon-c.json",
+            "testdata/orbital/4.5/products.json", "testdata/orbital/4.5/dynamics.json"}, changed)
+        self.assertEqual(complete[release.REF], before[release.REF].replace(self.old.encode(), self.new.encode()))
+        self.assertNotRegex(complete["README.md"].decode(), release.literal(self.old))
+
+        for stop in range(len(steps)):
+            with self.subTest(stop=stop, step=steps[stop]):
+                root = self.module()
+                output, done = self.prepare(root, stop_at=stop)
+                self.assertEqual(done, steps[:stop])
+                self.assertNotIn(ready, output)
+                if "file" not in done:
+                    self.assertEqual(release.contents(root), before)
+                output, _ = self.prepare(root)
+                self.assertIn(ready, output)
+                self.assertEqual(release.contents(root), complete)
+
+    def test_references_in_a_second_run(self):
+        root = self.module()
+        self.prepare(root)
+        complete = release.contents(root)
+        root = self.module()
+        with self.assertRaisesRegex(ValueError, "run without --only-references first"):
+            self.prepare(root, "--only-references")
+        output, _ = self.prepare(root, "--no-references")
+        self.assertIn("still needs its reference values", output)
+        self.assertNotIn("ready", output)
+        self.assertNotEqual(release.contents(root), complete)
+        output, _ = self.prepare(root, "--only-references")
+        self.assertIn(f"{self.new} is ready to commit", output)
+        self.assertEqual(release.contents(root), complete)
+
+    def test_old_version_is_refused(self):
+        root = self.module()
+        self.prepare(root)
+        c_repo = str(self.c_repo)
+        # The archives can still be those of the release before self.old.
+        archives = re.search(r"release_target=(.*)", read(release.MANIFEST))[1]
+        release.check(root, self.new, c_repo, True)
+        for path, new, old in (
+                ("README.md", f"go/v4@v{self.new}", f"go/v4@v{self.old}"),
+                ("README.md", "# ", f"Before {archives}\n\n# "),
+                ("THIRD-PARTY-NOTICES.md", f"`sidereon-core` {self.new}", f"`sidereon-core` {self.old}"),
+                ("CHANGELOG.md", f"## [{self.new}]", "## [Unreleased]"),
+                (f"{release.FIXTURES}/Cargo.toml", f"={self.new}", f"={self.old}"),
+                (f"{release.FIXTURES}/Cargo.lock", self.new, self.old),
+                ("audit/ABI_IMPLEMENTATION_MAP.md", self.new, self.old),
+                ("testdata/orbital/4.5/dynamics.json", self.new, self.old),
+                ("testdata/references/tec-sidereon-c.json", self.new, self.old)):
+            with self.subTest(path=path, old=old):
+                text = (root / path).read_text()
+                self.assertIn(new, text)
+                (root / path).write_text(text.replace(new, old, 1))
+                with self.assertRaisesRegex(ValueError, re.escape(f"not at version {self.new}: {path}")):
+                    release.check(root, self.new, c_repo, True)
+                (root / path).write_text(text)
+        shutil.copy(ROOT / release.REF, root / release.REF)
+        with self.assertRaises(subprocess.CalledProcessError):
+            release.check(root, self.new, c_repo, True)
+
+    def test_edit_during_the_run_is_kept(self):
+        root = self.module()
+        check = release.check
+
+        def edit(*arguments):
+            check(*arguments)
+            (root / "README.md").write_text("edited\n")
+
+        with mock.patch.object(release, "check", edit), self.assertRaisesRegex(ValueError, "README.md was edited"):
+            self.prepare(root)
+        self.assertEqual((root / "README.md").read_text(), "edited\n")
+        self.assertEqual((root / release.REF).read_text(), read(release.REF))
 
 
 if __name__ == "__main__":

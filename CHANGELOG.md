@@ -670,15 +670,19 @@ All notable changes to this module are documented here.
   `ModifiedEquinoctialToCartesian`, `ClassicalToEquinoctial`,
   `EquinoctialToClassical`, `ClassicalToModifiedEquinoctial`,
   `ModifiedEquinoctialToClassical`) return the double nearest to the exact
-  result as well. Realistic results change by up to `2e-10` rad in angles,
+  result as well. Realistic results change by up to `6e-10` rad in angles,
   `7e-9` in inclination components, and `2e-10` relative in positions and
   velocities. `EquinoctialToClassical` derives the argument of
   latitude and true longitude of circular orbits from the true longitude, and
   the mean longitude of a hyperbolic orbit no longer has an offset of `2*pi`
-  when the node and argument of perigee add to `2*pi` or more. Inputs at the
-  inclination pole of the retrograde factor are refused with `retrograde_pole`
-  by `EquinoctialToClassical`, `EquinoctialToCartesian`,
-  `ModifiedEquinoctialToClassical` and `ModifiedEquinoctialToCartesian` too.
+  when the node and argument of perigee add to `2*pi` or more. The singular
+  inclination of the retrograde factor is refused with `retrograde_pole` only
+  within `1e-10` rad of it, where 4.6.0 refused it within `1e-8` rad.
+- `ClassicalToCartesian`, `ClassicalToEquinoctial` and
+  `ClassicalToModifiedEquinoctial` refuse a circular orbit type with an
+  eccentricity of `1e-10` or more, which 4.6.0 accepted. The error kind is
+  `degenerate_orbit` for `ClassicalToCartesian` and `anomaly` with the cause
+  `inconsistent_elements` for the others.
 - `InitialOrbitGibbs`, `InitialOrbitHerrickGibbs` and `InitialOrbitGaussAngles`
   return the double nearest to the exact value of the published formulas for
   the given inputs. On arcs of 20 seconds to 50 minutes between Earth orbits of
