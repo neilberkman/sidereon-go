@@ -671,7 +671,7 @@ All notable changes to this module are documented here.
 - `TrueToEccentricAnomaly`, `TrueToMeanAnomaly`, `PropagateKepler` and
   `ClassicalToEquinoctial` take every true anomaly of an open orbit up to the
   last double before the asymptote. 4.6.0 refused the last few and lost digits
-  before them.
+  before them. The double nearest to pi counts as the asymptote of a parabola.
 - `CartesianToClassical` and `ClassicalToCartesian` return the double nearest to
   the exact result for every element and vector component over the whole
   supported input range. Realistic angles change by up to `2e-8` rad, the
@@ -702,10 +702,19 @@ All notable changes to this module are documented here.
   inclination that does not fit the orbit type or lies outside `[0, pi]`.
   `ClassicalToModifiedEquinoctial` and `ClassicalToCartesian` refuse a negative
   eccentricity, and `ClassicalToEquinoctial` refuses an `A` whose sign does not
-  fit the eccentricity. 4.6.0 returned a result for all of these.
+  fit the eccentricity. `PropagateKepler` refuses an inclination that lies
+  `1e-10` rad or more outside `[0, pi]`. 4.6.0 returned a result for all of
+  these.
+- `PropagateKepler` accepts circular and equatorial element sets of
+  `OrbitEllipticalInclined`, and circular ones of `OrbitEllipticalEquatorial`.
+  4.6.0 refused an eccentricity below `1e-10` for both types, and an equatorial
+  inclination for `OrbitEllipticalInclined`, with `inconsistent_elements`.
 - `ClassicalToCartesian`, `ClassicalToModifiedEquinoctial`,
   `ModifiedEquinoctialToClassical` and `ModifiedEquinoctialToCartesian` refuse
   an open orbit at or beyond the asymptote, where 4.6.0 returned a result.
+  `ClassicalToCartesian` and `ModifiedEquinoctialToCartesian` also refuse one
+  short of it with `1 + e cos(nu)` below `5e-31`, which is a parabola within
+  about `1e-15` rad of the asymptote. 4.6.0 returned NaN for these.
 - `CartesianToClassical` returns an infinite `A` only for an orbital energy of
   exactly zero. 4.6.0 returned it for every energy within `1e-10` km^2/s^2 of
   zero, so `RelativeMeanMotionFromState` now accepts the ellipses among these
