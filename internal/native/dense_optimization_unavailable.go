@@ -40,6 +40,8 @@ func (*DenseQP) Close() error { return nil }
 
 func (*DenseQP) Summary() (DenseQPSummary, error) { return DenseQPSummary{}, unavailable() }
 
+func (*DenseQP) Status() (uint32, error) { return 0, unavailable() }
+
 func (*DenseQP) Values(uint32) ([]float64, error) { return nil, unavailable() }
 
 func (*DenseQP) ActiveSet() ([]DenseQPConstraint, error) { return nil, unavailable() }
