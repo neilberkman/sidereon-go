@@ -73,7 +73,8 @@ All notable changes to this module are documented here.
 - Add split-Julian-Date almanac event queries (`AlmanacTimeScale`,
   `AlmanacJDWindow`, `SeasonEventJD`, `MoonPhaseEventJD`, `EclipseEventJD`,
   `AlmanacSeasonsJD`, `AlmanacMoonPhasesJD`, `AlmanacLunarSolarEclipsesJD`,
-  and `AlmanacMoonPhaseDegJD`).
+  and `AlmanacMoonPhaseDegJD`). Without an `SPK` they take only dates within two
+  centuries of J2000.0, TT Julian dates 2378495.0 to 2524595.0.
 - Add all-pairs TLE catalog conjunction screening (`TCACatalogEntry`,
   `TCACatalogScreeningOptions`, `DefaultTCACatalogScreeningOptions`,
   `TCACatalogHit`, `TCACatalogStageCounts`, `TCACatalogSatelliteError`,
@@ -692,10 +693,14 @@ All notable changes to this module are documented here.
   fit the eccentricity. 4.6.0 returned a result for all of these.
 - `ClassicalToCartesian`, `ClassicalToModifiedEquinoctial`,
   `ModifiedEquinoctialToClassical` and `ModifiedEquinoctialToCartesian` refuse
-  an open orbit at or beyond the asymptote, where 4.6.0 returned a result. They,
-  `TrueToEccentricAnomaly`, `TrueToMeanAnomaly`, `PropagateKepler` and
-  `ClassicalToEquinoctial` also refuse an open orbit so close to the asymptote
-  that the radius is more than `1e9` times the semi-latus rectum.
+  an open orbit at or beyond the asymptote, where 4.6.0 returned a result.
+- `CartesianToClassical` returns an infinite `A` only for an orbital energy of
+  exactly zero. 4.6.0 returned it for every energy within `1e-10` km^2/s^2 of
+  zero, so `RelativeMeanMotionFromState` now accepts the ellipses among these
+  states.
+- The pass searches (`(*TLE).FindPasses`, `(*TLE).FindPassesValues` and
+  `(*SatelliteConstellation).Passes`) refuse a request of more than `1e8`
+  sampling steps, where 4.6.0 overflowed or ran without end.
 - `InitialOrbitGibbs`, `InitialOrbitHerrickGibbs` and `InitialOrbitGaussAngles`
   return the double nearest to the exact value of the published formulas for
   the given inputs. On arcs of 20 seconds to 50 minutes between Earth orbits of

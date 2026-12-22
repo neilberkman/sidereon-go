@@ -79,7 +79,8 @@ func nativeOptionalSPK(spk *SPK) (*native.SPK, error) {
 }
 
 // AlmanacSeasonsJD finds equinoxes and solstices over a split TT or TDB Julian date interval.
-// Passing a nil SPK selects the built-in analytic ephemeris.
+// Passing a nil SPK selects the built-in analytic ephemeris. It covers TT Julian dates
+// 2378495.0 to 2524595.0; other dates return StatusInvalidArgument.
 func AlmanacSeasonsJD(spk *SPK, window AlmanacJDWindow) ([]SeasonEventJD, error) {
 	nSPK, err := nativeOptionalSPK(spk)
 	if err != nil {
@@ -100,7 +101,8 @@ func AlmanacSeasonsJD(spk *SPK, window AlmanacJDWindow) ([]SeasonEventJD, error)
 }
 
 // AlmanacMoonPhasesJD finds principal lunar phases over a split TT or TDB Julian date interval.
-// Passing a nil SPK selects the built-in analytic ephemeris.
+// Passing a nil SPK selects the built-in analytic ephemeris. It covers TT Julian dates
+// 2378495.0 to 2524595.0; other dates return StatusInvalidArgument.
 func AlmanacMoonPhasesJD(spk *SPK, window AlmanacJDWindow) ([]MoonPhaseEventJD, error) {
 	nSPK, err := nativeOptionalSPK(spk)
 	if err != nil {
@@ -121,7 +123,8 @@ func AlmanacMoonPhasesJD(spk *SPK, window AlmanacJDWindow) ([]MoonPhaseEventJD, 
 }
 
 // AlmanacLunarSolarEclipsesJD finds lunar and solar eclipses over a split TT or TDB Julian date interval.
-// Passing a nil SPK selects the built-in analytic ephemeris.
+// Passing a nil SPK selects the built-in analytic ephemeris. It covers TT Julian dates
+// 2378495.0 to 2524595.0; other dates return StatusInvalidArgument.
 func AlmanacLunarSolarEclipsesJD(spk *SPK, window AlmanacJDWindow) ([]EclipseEventJD, error) {
 	nSPK, err := nativeOptionalSPK(spk)
 	if err != nil {
@@ -146,7 +149,8 @@ func AlmanacLunarSolarEclipsesJD(spk *SPK, window AlmanacJDWindow) ([]EclipseEve
 }
 
 // AlmanacMoonPhaseDegJD evaluates the lunar phase angle in degrees at a split TT or TDB Julian date.
-// Passing a nil SPK selects the built-in analytic ephemeris.
+// Passing a nil SPK selects the built-in analytic ephemeris. It covers TT Julian dates
+// 2378495.0 to 2524595.0; other dates return StatusInvalidArgument.
 func AlmanacMoonPhaseDegJD(spk *SPK, at JulianDate, scale AlmanacTimeScale) (float64, error) {
 	nSPK, err := nativeOptionalSPK(spk)
 	if err != nil {
