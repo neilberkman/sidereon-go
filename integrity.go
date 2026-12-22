@@ -89,15 +89,18 @@ type ARAIMFaultMode struct {
 	// SigmaIntegrityENU, BiasENU, and ThresholdENU are three-component ENU
 	// integrity standard-deviation, bias, and threshold vectors in metres.
 	SigmaIntegrityENU, BiasENU, ThresholdENU [3]float64
-	// Monitorable reports whether this record is monitorable.
+	// Monitorable reports whether the remaining satellites give a position; see
+	// FaultModeStatusUnmonitorable.
 	Monitorable bool
 }
 
 // ARAIMSummary contains aggregate ARAIM protection levels and availability.
 type ARAIMSummary struct {
-	// HPLM and VPLM are horizontal and vertical protection levels in metres;
+	// HPLM and VPLM are horizontal and vertical protection levels in metres, +Inf
+	// where no level exists or the allocation of the axis is zero;
 	// SigmaAccuracyHorizontalM and SigmaAccuracyVerticalM are accuracy sigmas in
-	// metres; EMTM is the error bound in metres; PUnmonitored is a probability.
+	// metres; EMTM is the effective monitor threshold in metres; PUnmonitored is
+	// a probability.
 	HPLM, VPLM, SigmaAccuracyHorizontalM, SigmaAccuracyVerticalM, EMTM, PUnmonitored float64
 	// Available reports whether protection-level output is available; Availability
 	// is the resulting availability probability or fraction.
@@ -153,13 +156,33 @@ func ARAIMAllocationLPV200() (ARAIMAllocation, error) {
 // RunARAIM computes ARAIM protection levels using the default two-pass WG-C
 // Reference ADD v3.1 MHSS algorithm up to allocation.MaxFaultOrder.
 //
+// The input doubles are taken as exact numbers, and every result is the exact
+// one rounded once: HPLM and VPLM up, all other numbers to the nearest double.
+// Two different numbers of the geometry count as equal by chance once in about
+// 2^186. Two jumps of the risk whose separations and biases both differ, or the
+// risk and its target, count as equal if they agree to 3000 bits.
+//
+// If no level exists, for example because the satellites that remain without a
+// likely fault mode all lie on one cone, the levels are +Inf and
+// ARAIMSummary.Available is false. This is not an error.
+//
+// Time and memory grow with the number of fault modes: about 1 s and 0.1 GB for
+// 150,000; lists of millions take up to 4 kB for each mode. A list that no
+// memory can be reserved for returns StatusSolve with EngineErrorFamilyAraim
+// (kind "numerical_failure"). A system that promises more memory than it has
+// can still end the process. Levels at the jump of a fault mode, mirrored
+// satellites and jumps that nearly agree take up to about 50 ms with a few fault
+// modes, and line-of-sight components or nominal biases that are not zero but
+// below 1e-120 up to 0.5 s.
+//
 // Input limits:
 //   - Effective integrity and accuracy one-sigma range errors must lie in
 //     [1e-30, 1e30] m (SigmaURAM <= 1e30 m), with the largest-to-smallest
 //     integrity sigma ratio and largest-to-smallest accuracy sigma ratio
 //     across the geometry each at most 1e15, nominal biases NominalBiasM in
 //     [0, 1e30] m, and fault priors (SatelliteFaultProbability,
-//     ConstellationFaultProbability) equal to 0 or in [1e-100, 1). Violations
+//     ConstellationFaultProbability) equal to 0 or in [1e-100, 1). The accuracy
+//     sigma of a satellite must not exceed its integrity sigma. Violations
 //     return StatusInvalidArgument with EngineErrorFamilyAraim
 //     (kind "invalid_ism").
 //   - Allocation probabilities (PHMITotal, PHMIVertical, PHMIHorizontal,
@@ -541,15 +564,18 @@ type ARAIMAlgorithm uint32
 
 const (
 	// ARAIMAlgorithmConservative selects the two-pass WG-C Reference ADD v3.1
-	// MHSS algorithm up to the supplied maximum fault order (default).
+	// MHSS algorithm up to the supplied maximum fault order (default). VPLM is
+	// the smallest double at which the integrity equation holds, and HPLM the
+	// exact root of the sum of squares of both horizontal levels, rounded up.
 	ARAIMAlgorithmConservative ARAIMAlgorithm = iota
 	// ARAIMAlgorithmAddFirstPass selects the single-pass WG-C Reference ADD
-	// v3.1 / v3.0 equations with Brent bracketed search.
+	// v3.1 / v3.0 equations without the second-pass removal. HPLM and VPLM are
+	// the exact levels rounded to the nearest double.
 	ARAIMAlgorithmAddFirstPass
 	// ARAIMAlgorithmMAASTAutomatic selects the two-pass WG-C Reference ADD v3.1
 	// MHSS algorithm with automatic maximum fault order derived from event
 	// probabilities and the unmonitored-risk threshold (Milestone 3 Report
-	// Annex A).
+	// Annex A). Levels are rounded as for ARAIMAlgorithmConservative.
 	ARAIMAlgorithmMAASTAutomatic
 )
 
@@ -566,7 +592,10 @@ type FaultModeStatus uint32
 const (
 	// FaultModeStatusMonitored identifies a monitored fault mode.
 	FaultModeStatusMonitored FaultModeStatus = iota
-	// FaultModeStatusUnmonitorable identifies a mode with no usable subset solution.
+	// FaultModeStatusUnmonitorable identifies a mode whose remaining satellites
+	// give no position: along some direction, the line-of-sight components of the
+	// satellites of each clock deviate from their mean by at most 2^-46 (root sum
+	// of squares).
 	FaultModeStatusUnmonitorable
 	// FaultModeStatusRemovedInAllocation identifies a mode removed during integrity allocation.
 	FaultModeStatusRemovedInAllocation
@@ -579,7 +608,9 @@ type ARAIMDetailedResult struct {
 	handle *native.ARAIMDetailedResult
 }
 
-// ARAIMWithAlgorithm runs MHSS with the selected algorithm. Input limits match
+// ARAIMWithAlgorithm runs MHSS with the selected algorithm. Exactness, time and
+// memory are as for RunARAIM, except that ARAIMAlgorithmAddFirstPass rounds the
+// levels to the nearest double. Input limits match
 // RunARAIM: effective range sigmas in [1e-30, 1e30] m (SigmaURAM <= 1e30 m),
 // integrity and accuracy sigma ratios at most 1e15, NominalBiasM in
 // [0, 1e30] m, fault priors 0 or in [1e-100, 1) (kind "invalid_ism"), and
@@ -598,7 +629,8 @@ func ARAIMWithAlgorithm(geometry ARAIMGeometry, ism ARAIMISM, allocation ARAIMAl
 }
 
 // ARAIMDetailed runs MHSS with the selected algorithm and records the
-// disposition of every enumerated fault mode. Input limits match RunARAIM.
+// disposition of every enumerated fault mode. Results and input limits match
+// ARAIMWithAlgorithm.
 func ARAIMDetailed(geometry ARAIMGeometry, ism ARAIMISM, allocation ARAIMAllocation, algorithm ARAIMAlgorithm) (*ARAIMDetailedResult, error) {
 	if allocation.MaxFaultOrder < 0 {
 		return nil, errors.New("sidereon: ARAIM max fault order must not be negative")

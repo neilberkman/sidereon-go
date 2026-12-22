@@ -565,7 +565,7 @@ All notable changes to this module are documented here.
   (shifting `ARAIMAlgorithmAddFirstPass` levels by less than 0.0001 m), and
   zero `PFAVertical` or `PFAHorizontal` on an active axis is accepted when no
   fault modes are monitored. `RunARAIM`, `ARAIMWithAlgorithm`, and
-  `ARAIMDetailed` refuse out-of-range sigmas (`[1e-30, 1e30]` m and geometry
+  `ARAIMDetailed` now refuse out-of-range sigmas (`[1e-30, 1e30]` m and geometry
   sigma ratios `<= 1e15`), nominal biases (`[0, 1e30]` m), tiny nonzero
   probabilities (`< 1e-100`), or allocations with both `PHMIVertical` and
   `PHMIHorizontal` zero with `StatusInvalidArgument` and
@@ -573,6 +573,34 @@ All notable changes to this module are documented here.
   `ReliabilityFromARAIM` enforces only the `[1e-30, 1e30]` m resolved effective
   range-sigma bounds (`EffectiveAccuracyM <= EffectiveIntegrityM`) and positive
   finite row elevations (`invalid_ism`).
+- **ARAIM results are exact for the given doubles and rounded once.** With
+  `ARAIMAlgorithmConservative` and `ARAIMAlgorithmMAASTAutomatic`, `VPLM` is the
+  smallest double at which the integrity equation holds, and `HPLM` is the exact
+  root of the sum of squares of both horizontal levels, rounded up. The levels
+  of `ARAIMAlgorithmAddFirstPass` and all other numbers are rounded to the
+  nearest double. Budgets that the unmonitored probability or the fault priors
+  almost use up keep full accuracy; their levels could be too small. Fault
+  priors may take exactly a target, or leave far less of it than a double can
+  show; a level that exists is found then too. Two different numbers of the
+  geometry count as equal by chance once in about `2^186`. Two jumps of the risk
+  whose separations and biases both differ, or the risk and its target, count as
+  equal if they agree to 3000 bits.
+- One ARAIM solution takes about as long as in 4.6.0 for ordinary inputs: tens
+  of microseconds for ten satellites, a few milliseconds for several hundred
+  fault modes. Levels that lie exactly at the jump of a fault mode, jumps that
+  nearly agree, and satellites placed symmetrically take longer: up to about
+  50 ms with a few fault modes, and up to 0.5 s if line-of-sight components or
+  nominal biases are below `1e-120` but not zero. 4,300 fault modes of a
+  symmetric sky take about 75 ms (27 ms in 4.6.0), and 4,900 with very uneven
+  sigmas 130 ms (34 ms). 150,000 fault modes take about 1 s and 0.1 GB; lists of
+  millions of fault modes take up to 4 kB for each. A list that no memory can be
+  reserved for returns `StatusSolve` with `EngineErrorFamilyAraim`
+  (`numerical_failure`); a system that promises more memory than it has can
+  still end the process.
+- ARAIM has one rule for ties in the second pass. Where the level of an axis is
+  the point at which the tail of a fault mode jumps from 1 to 1/2, the mode
+  counts 1/2 there. A mode whose tails add up to exactly 1 is removed
+  (`FaultModeStatusRemovedInAllocation`).
 - `CWStateTransitionMatrix` and `CWPropagate` return the doubles nearest to the
   exact values of the closed-form Hill / Clohessy-Wiltshire solution, shifting
   realistic matrix norms by up to `7e-13` relative (`5e-8` relative on non-root
@@ -771,6 +799,18 @@ All notable changes to this module are documented here.
 
 ### Fixed
 
+- **ARAIM could use a set of satellites that gives no position.** When the
+  satellites that remain without one fault mode all lie on one cone, for example
+  at one elevation, they do not determine a position. Rounding decided whether
+  `RunARAIM`, `ARAIMWithAlgorithm` and `ARAIMDetailed` noticed this. With seven
+  satellites, six of them at the same elevation, they returned a horizontal
+  level of 18.4 m and a vertical level of 27.5 m as available, although no level
+  exists. The result is now unavailable with levels of `+Inf`. A fault mode is
+  monitorable when the line-of-sight components of the remaining satellites,
+  taken per receiver clock, differ from their mean by more than `2^-46` (root
+  sum of squares) along every direction. The test uses the exact numbers for the
+  given doubles, so rounding, satellite order and weights do not matter. Levels
+  for satellites close to one cone were too small as well.
 - Structures with pointers that a call passes to the C library are built in
   zeroed memory. In 4.6.0 and earlier the garbage collector could read old
   content of that memory as a pointer and end the program with `found bad

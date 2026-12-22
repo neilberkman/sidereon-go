@@ -4,6 +4,7 @@ package sidereon
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"testing"
 )
@@ -149,6 +150,56 @@ func TestARAIMRefusesOutOfRangeInputs(t *testing.T) {
 	summary := orbitalResult[ARAIMSummary](t)(okRes.Summary())
 	if math.IsNaN(summary.VPLM) || math.IsInf(summary.VPLM, 0) || math.IsNaN(summary.HPLM) || math.IsInf(summary.HPLM, 0) {
 		t.Fatalf("zero PFA summary has non-finite protection levels: %+v", summary)
+	}
+}
+
+// Without G07 the other six satellites lie on one cone around the zenith, which
+// does not determine a position, so no protection level exists.
+func TestARAIMSatellitesOnOneConeGiveNoLevel(t *testing.T) {
+	// Receiver on the equator at a longitude of 30 degrees, elevation 40 degrees.
+	receiver := Geodetic{LongitudeRad: math.Pi / 6}
+	sinLon, cosLon := math.Sincos(receiver.LongitudeRad)
+	look := func(azimuthDeg, elevationDeg float64) LineOfSight {
+		sinAz, cosAz := math.Sincos(azimuthDeg * math.Pi / 180)
+		sinEl, cosEl := math.Sincos(elevationDeg * math.Pi / 180)
+		east, north, up := cosEl*sinAz, cosEl*cosAz, sinEl
+		return LineOfSight{EX: up*cosLon - east*sinLon, EY: up*sinLon + east*cosLon, EZ: north}
+	}
+	geometry := ARAIMGeometry{Receiver: receiver, ClockSystems: []uint32{uint32(GNSSSystemGPS)}}
+	for i, azimuth := range []float64{10, 65, 130, 190, 250, 305} {
+		geometry.Rows = append(geometry.Rows, ARAIMRow{SatelliteID: fmt.Sprintf("G%02d", i+1),
+			LineOfSight: look(azimuth, 40), System: uint32(GNSSSystemGPS), ElevationRad: 40 * math.Pi / 180})
+	}
+	geometry.Rows = append(geometry.Rows, ARAIMRow{SatelliteID: "G07",
+		LineOfSight: look(100, 80), System: uint32(GNSSSystemGPS), ElevationRad: 80 * math.Pi / 180})
+	ism := ARAIMISM{Constellations: []ARAIMConstellationISM{{System: uint32(GNSSSystemGPS),
+		DefaultSatellite: ARAIMSatelliteModel{SigmaURAM: 1, SigmaUREM: 0.5, NominalBiasM: 0.5, SatelliteFaultProbability: 1e-5}}}}
+	allocation := orbitalResult[ARAIMAllocation](t)(ARAIMAllocationLPV200())
+
+	for _, algorithm := range []ARAIMAlgorithm{ARAIMAlgorithmConservative, ARAIMAlgorithmAddFirstPass, ARAIMAlgorithmMAASTAutomatic} {
+		detailed := orbitalResource[*ARAIMDetailedResult](t)(ARAIMDetailed(geometry, ism, allocation, algorithm))
+		result := orbitalResource[*ARAIMResult](t)(detailed.Result())
+		summary := orbitalResult[ARAIMSummary](t)(result.Summary())
+		if summary.Available || !math.IsInf(summary.HPLM, 1) || !math.IsInf(summary.VPLM, 1) {
+			t.Fatalf("algorithm %d: %+v", algorithm, summary)
+		}
+		statuses := orbitalResult[[]FaultModeStatus](t)(detailed.ModeStatuses())
+		modes := orbitalResult[[]ARAIMFaultMode](t)(result.FaultModes())
+		found := false
+		for i, mode := range modes {
+			excluded := orbitalResult[[]string](t)(result.ExcludedSatellites(i))
+			if len(excluded) != 1 {
+				continue
+			}
+			cone := excluded[0] == "G07"
+			found = found || cone
+			if mode.Monitorable == cone || (statuses[i] == FaultModeStatusUnmonitorable) != cone {
+				t.Fatalf("algorithm %d without %s: monitorable %v, status %d", algorithm, excluded[0], mode.Monitorable, statuses[i])
+			}
+		}
+		if !found {
+			t.Fatalf("algorithm %d: no fault mode of G07", algorithm)
+		}
 	}
 }
 
