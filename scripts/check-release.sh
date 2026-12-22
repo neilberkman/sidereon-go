@@ -19,6 +19,7 @@ TARGET_VERSION=$(awk -F= '$1 == "# release_target" { print $2; exit }' "$ARCHIVE
 	exit 2
 }
 ALLOW_PRERELEASE=0
+WITHOUT_REFERENCES=0
 REQUESTED_REF=
 
 while [ "$#" -gt 0 ]; do
@@ -26,8 +27,12 @@ while [ "$#" -gt 0 ]; do
 		--allow-prerelease)
 			ALLOW_PRERELEASE=1
 			;;
+		--without-references)
+			# prepare_release.py --no-references leaves the old values.
+			WITHOUT_REFERENCES=1
+			;;
 		--help)
-			echo "usage: $0 [--allow-prerelease] [vX.Y.Z|commit]"
+			echo "usage: $0 [--allow-prerelease] [--without-references] [vX.Y.Z|commit]"
 			exit 0
 			;;
 		-*)
@@ -240,6 +245,25 @@ done
 if ! grep -Fq "$EXPECTED_VERSION" "$ROOT/README.md"; then
 	echo "check-release: README.md does not state the expected version $EXPECTED_VERSION" >&2
 	exit 1
+fi
+
+# The reference values of a release name the engine and C release they are from.
+if [ "$RELEASE_MODE" -eq 1 ] && [ "$WITHOUT_REFERENCES" -eq 0 ]; then
+	for reference in dynamics precise_positioning products reference_models; do
+		path=testdata/orbital/4.5/$reference.json
+		found=$(sed -n 's/^.*"core": "\([^"]*\)".*$/\1/p' "$ROOT/$path")
+		if [ "$found" != "crates.io:sidereon-core@$EXPECTED_VERSION" ]; then
+			echo "check-release: $path is from ${found:-an unknown engine}, not sidereon-core $EXPECTED_VERSION; run prepare_release.py $EXPECTED_VERSION --only-references" >&2
+			exit 1
+		fi
+	done
+	path=testdata/references/tec-sidereon-c.json
+	found=$(sed -n 's/^.*"source": "\(sidereon-c [^"]*\)".*$/\1/p' "$ROOT/$path")
+	if [ "$found" != "sidereon-c $EXPECTED_VERSION" ]; then
+		echo "check-release: $path is from ${found:-an unknown release}, not sidereon-c $EXPECTED_VERSION; run prepare_release.py $EXPECTED_VERSION --only-references" >&2
+		exit 1
+	fi
+	echo "check-release: reference values are from $EXPECTED_VERSION"
 fi
 
 if [ "$RELEASE_MODE" -eq 0 ]; then

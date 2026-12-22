@@ -240,10 +240,33 @@ class InterruptedRunTests(unittest.TestCase):
                 self.assertIn(ready, output)
                 self.assertEqual(release.contents(root), complete)
 
+    def check_release(self, root):
+        """Run check-release.sh as if the archives of the new release were built."""
+        manifest = root / release.MANIFEST
+        text = manifest.read_text()
+        manifest.write_text(re.sub(r"(# release_target=).*", rf"\g<1>{self.new}", text))
+        try:
+            return subprocess.run(
+                [root / "scripts/check-release.sh", f"v{self.new}"], text=True, capture_output=True,
+                env={**os.environ, "SIDEREON_C_REPO": str(self.c_repo)})
+        finally:
+            manifest.write_text(text)
+
     def test_references_in_a_second_run(self):
         root = self.module()
         self.prepare(root)
         complete = release.contents(root)
+        self.assertEqual(self.check_release(root).returncode, 0)
+        for path in ("testdata/orbital/4.5/products.json", "testdata/orbital/4.5/dynamics.json",
+                     "testdata/orbital/4.5/precise_positioning.json", "testdata/orbital/4.5/reference_models.json",
+                     "testdata/references/tec-sidereon-c.json"):
+            with self.subTest(path=path):
+                text = (root / path).read_text()
+                (root / path).write_text(text.replace(self.new, self.old))
+                refused = self.check_release(root)
+                self.assertEqual(refused.returncode, 1)
+                self.assertIn(f"check-release: {path} is from", refused.stderr)
+                (root / path).write_text(text)
         root = self.module()
         with self.assertRaisesRegex(ValueError, "run without --only-references first"):
             self.prepare(root, "--only-references")
@@ -251,6 +274,9 @@ class InterruptedRunTests(unittest.TestCase):
         self.assertIn("still needs its reference values", output)
         self.assertNotIn("ready", output)
         self.assertNotEqual(release.contents(root), complete)
+        refused = self.check_release(root)
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("--only-references", refused.stderr)
         output, _ = self.prepare(root, "--only-references")
         self.assertIn(f"{self.new} is ready to commit", output)
         self.assertEqual(release.contents(root), complete)

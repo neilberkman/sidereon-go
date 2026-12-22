@@ -49,7 +49,7 @@ can run at the same time:
 1. Run the command with `--no-references`, commit, push the branch, and dispatch
    the Native archives workflow on it with `verify_reproduction=false`.
 2. Meanwhile run it with `--only-references` on Linux arm64 and commit the
-   result.
+   result. Until then `check-release.sh vX.Y.Z` refuses the old reference values.
 3. Copy the workflow's archives and `manifest.sha256` into
    `internal/native/lib/` and commit them.
 4. Run the release candidate checks below, then tag `vX.Y.Z`.
