@@ -52,7 +52,15 @@ use sidereon_core::{
 };
 use std::{error::Error, sync::Arc};
 
-const CORE_RELEASE: &str = "crates.io:sidereon-core@4.6.0";
+/// The engine release of Cargo.lock, as the reference files name it.
+fn core_release() -> String {
+    let version = include_str!("../Cargo.lock")
+        .split("[[package]]")
+        .find_map(|package| package.trim_start().strip_prefix("name = \"sidereon-core\"\nversion = \""))
+        .and_then(|rest| rest.split('"').next())
+        .expect("Cargo.lock names sidereon-core");
+    format!("crates.io:sidereon-core@{version}")
+}
 
 fn exact_float(value: f64) -> serde_json::Value {
     json!({"decimal": value.to_string(), "bits_hex": format!("{:016x}", value.to_bits())})
@@ -406,7 +414,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         "two_body": [two_body.position_km.as_slice(), two_body.velocity_km_s.as_slice()],
         "two_body_j2": [j2.position_km.as_slice(), j2.velocity_km_s.as_slice()]
     });
-    output["core"] = json!(CORE_RELEASE);
+    output["core"] = json!(core_release());
     println!("{}", serde_json::to_string_pretty(&output)?);
     Ok(())
 }

@@ -577,7 +577,7 @@ fn kinematic_section(fixtures: &Path) -> Value {
 
 pub fn section(fixtures: &Path) -> Value {
     json!({
-        "core": super::CORE_RELEASE,
+        "core": super::core_release(),
         "cycle_slip": cycle_slip_section(),
         "raim": raim_section(),
         "kinematic": kinematic_section(fixtures),

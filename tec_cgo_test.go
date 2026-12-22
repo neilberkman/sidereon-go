@@ -170,8 +170,8 @@ func loadTECReference(t *testing.T) tecReference {
 	if err := json.Unmarshal(data, &reference); err != nil {
 		t.Fatal(err)
 	}
-	if reference.Source != "sidereon-c 4.6.0" {
-		t.Fatalf("reference source = %q", reference.Source)
+	if want := "sidereon-c " + LibraryVersion().String; reference.Source != want {
+		t.Fatalf("reference source = %q, want %q", reference.Source, want)
 	}
 	return reference
 }

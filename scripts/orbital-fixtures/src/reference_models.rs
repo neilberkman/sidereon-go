@@ -2230,7 +2230,7 @@ fn api_45_section(fixtures: &Path) -> Value {
 
 pub fn section(fixtures: &Path) -> Value {
     json!({
-        "core": super::CORE_RELEASE,
+        "core": super::core_release(),
         "rtklib": rtklib_section(fixtures),
         "geodesic": geodesic_section(),
         "time": time_section(),

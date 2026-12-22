@@ -26,16 +26,18 @@ class ProductSourceTests(unittest.TestCase):
     def test_registry_releases(self):
         from products import REGISTRY, verify_sources
 
-        dependency = "=4.6.0"
+        dependency = "=1.2.3"
+        solver = {"name": "trust-region-least-squares", "req": "^0.5.6"}
         packages = [
-            {"name": "sidereon", "source": REGISTRY, "version": "4.6.0"},
-            {"name": "sidereon-core", "source": REGISTRY, "version": "4.6.0"},
-            {"name": "trust-region-least-squares", "source": REGISTRY, "version": "0.13.1"},
+            {"name": "sidereon", "source": REGISTRY, "version": "1.2.3"},
+            {"name": "sidereon-core", "source": REGISTRY, "version": "1.2.3",
+             "dependencies": [{"name": "libm", "req": "=0.2.16"}, solver]},
+            {"name": "trust-region-least-squares", "source": REGISTRY, "version": "0.5.6"},
         ]
-        self.assertEqual(verify_sources(packages, dependency), "4.6.0")
-        for name, field, value in [("sidereon-core", "version", "4.5.1"),
+        self.assertEqual(verify_sources(packages, dependency), "1.2.3")
+        for name, field, value in [("sidereon-core", "version", "1.2.2"),
                                    ("sidereon", "source", "git+https://example.org/core"),
-                                   ("trust-region-least-squares", "version", "0.13.0")]:
+                                   ("trust-region-least-squares", "version", "0.5.5")]:
             with self.subTest(name=name, field=field):
                 wrong = [dict(p, **{field: value}) if p["name"] == name else p for p in packages]
                 with self.assertRaisesRegex(ValueError, name):
@@ -44,16 +46,16 @@ class ProductSourceTests(unittest.TestCase):
     def test_pinned_git_revision(self):
         from products import verify_sources
 
-        rev = "4ffa8c41f4f44da4548cddd043e8d7d4dcff51f7"
+        rev = "0123456789abcdef0123456789abcdef01234567"
         git_url = "https://github.com/neilberkman/sidereon"
         dependency = {"git": git_url, "rev": rev}
         source = f"git+{git_url}?rev={rev}#{rev}"
         packages = [
-            {"name": "sidereon", "source": source, "version": "4.6.0"},
-            {"name": "sidereon-core", "source": source, "version": "4.6.0"},
-            {"name": "trust-region-least-squares", "source": source, "version": "0.13.1"},
+            {"name": "sidereon", "source": source, "version": "1.2.3"},
+            {"name": "sidereon-core", "source": source, "version": "1.2.3"},
+            {"name": "trust-region-least-squares", "source": source, "version": "0.5.6"},
         ]
-        self.assertEqual(verify_sources(packages, dependency), "4.6.0")
+        self.assertEqual(verify_sources(packages, dependency), "1.2.3")
         for name in ("sidereon", "sidereon-core", "trust-region-least-squares"):
             with self.subTest(name=name):
                 wrong = [dict(p, source="git+https://example.org/other") if p["name"] == name else p for p in packages]
