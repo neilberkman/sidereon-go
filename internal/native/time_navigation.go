@@ -618,19 +618,25 @@ func GalileoNequickGNative(ai0, ai1, ai2, latDeg, lonDeg, elDeg, tGalS, dayOfYea
 	return float64(output), err
 }
 
-func NequickGDelayM(ai0, ai1, ai2 float64, ray NequickGRay, frequencyHz float64) (float64, error) {
+func NequickGDelayM(ai0, ai1, ai2 float64, ray NequickGRay, frequencyHz float64, nequickGArithmetic uint32) (float64, error) {
 	input := cNequickGRay(ray)
 	var output C.double
 	err := callStatus(func() uint32 {
+		if nequickGArithmetic != NequickGArithmeticExact {
+			return uint32(C.sidereon_nequick_g_delay_m_with_arithmetic(C.double(ai0), C.double(ai1), C.double(ai2), &input, C.double(frequencyHz), C.uint32_t(nequickGArithmetic), &output))
+		}
 		return uint32(C.sidereon_nequick_g_delay_m(C.double(ai0), C.double(ai1), C.double(ai2), &input, C.double(frequencyHz), &output))
 	})
 	return float64(output), err
 }
 
-func NequickGStecTecu(ai0, ai1, ai2 float64, ray NequickGRay) (float64, error) {
+func NequickGStecTecu(ai0, ai1, ai2 float64, ray NequickGRay, nequickGArithmetic uint32) (float64, error) {
 	input := cNequickGRay(ray)
 	var output C.double
 	err := callStatus(func() uint32 {
+		if nequickGArithmetic != NequickGArithmeticExact {
+			return uint32(C.sidereon_nequick_g_stec_tecu_with_arithmetic(C.double(ai0), C.double(ai1), C.double(ai2), &input, C.uint32_t(nequickGArithmetic), &output))
+		}
 		return uint32(C.sidereon_nequick_g_stec_tecu(C.double(ai0), C.double(ai1), C.double(ai2), &input, &output))
 	})
 	return float64(output), err

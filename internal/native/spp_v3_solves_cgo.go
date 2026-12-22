@@ -68,7 +68,7 @@ func keepSppV3Alive(values []SppInputsV3) {
 // SolveSPPBatchV3 solves independent epochs with the complete V3 inputs. C
 // refuses a per-epoch solve policy other than the default; the batch policy
 // is the policy argument.
-func SolveSPPBatchV3(sp3 *SP3, inputs []SppInputsV3, withGeodetic, parallel bool, policy NativeSPPSolvePolicy) (*SPPBatch, error) {
+func SolveSPPBatchV3(sp3 *SP3, inputs []SppInputsV3, withGeodetic, parallel bool, policy NativeSPPSolvePolicy, nequickGArithmetic uint32) (*SPPBatch, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
 	}
@@ -92,7 +92,13 @@ func SolveSPPBatchV3(sp3 *SP3, inputs []SppInputsV3, withGeodetic, parallel bool
 		sp3Pointer := (*C.SidereonSp3)(resolved[uintptr(unsafe.Pointer(sp3.handle))])
 		return statusCall(func() C.enum_SidereonStatus {
 			if parallel {
+				if nequickGArithmetic != NequickGArithmeticExact {
+					return C.sidereon_solve_spp_batch_parallel_v3_with_nequick_g_arithmetic(sp3Pointer, rows, count, C.bool(withGeodetic), &cpolicy, C.uint32_t(nequickGArithmetic), &out)
+				}
 				return C.sidereon_solve_spp_batch_parallel_v3(sp3Pointer, rows, count, C.bool(withGeodetic), &cpolicy, &out)
+			}
+			if nequickGArithmetic != NequickGArithmeticExact {
+				return C.sidereon_solve_spp_batch_serial_v3_with_nequick_g_arithmetic(sp3Pointer, rows, count, C.bool(withGeodetic), &cpolicy, C.uint32_t(nequickGArithmetic), &out)
 			}
 			return C.sidereon_solve_spp_batch_serial_v3(sp3Pointer, rows, count, C.bool(withGeodetic), &cpolicy, &out)
 		})
@@ -137,7 +143,7 @@ func makeSppBatchInputV3Array(values []SppInputsV3, resolved map[uintptr]unsafe.
 // SolveSPPBatchV3Serial solves independent epochs serially, each with its
 // own complete V3 inputs, geodetic flag (Base.Base.WithGeodetic), and solve
 // policy (Base.Policy).
-func SolveSPPBatchV3Serial(sp3 *SP3, inputs []SppInputsV3) (*SPPBatch, error) {
+func SolveSPPBatchV3Serial(sp3 *SP3, inputs []SppInputsV3, nequickGArithmetic uint32) (*SPPBatch, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
 	}
@@ -156,6 +162,9 @@ func SolveSPPBatchV3Serial(sp3 *SP3, inputs []SppInputsV3) (*SPPBatch, error) {
 		}
 		sp3Pointer := (*C.SidereonSp3)(resolved[uintptr(unsafe.Pointer(sp3.handle))])
 		return statusCall(func() C.enum_SidereonStatus {
+			if nequickGArithmetic != NequickGArithmeticExact {
+				return C.sidereon_solve_spp_batch_v3_serial_with_nequick_g_arithmetic(sp3Pointer, rows, count, C.uint32_t(nequickGArithmetic), &out)
+			}
 			return C.sidereon_solve_spp_batch_v3_serial(sp3Pointer, rows, count, &out)
 		})
 	})
@@ -172,7 +181,7 @@ func SolveSPPBatchV3Serial(sp3 *SP3, inputs []SppInputsV3) (*SPPBatch, error) {
 
 // SolveSPPV3AtExactEpoch solves one epoch at an exact receive epoch against
 // any ephemeris source with the complete V3 inputs.
-func SolveSPPV3AtExactEpoch(src EphemerisSourceRef, input SppInputsV3, receiveEpoch *ExactEpoch) (*SppSolutionHandle, error) {
+func SolveSPPV3AtExactEpoch(src EphemerisSourceRef, input SppInputsV3, receiveEpoch *ExactEpoch, nequickGArithmetic uint32) (*SppSolutionHandle, error) {
 	if receiveEpoch == nil || receiveEpoch.handle == nil {
 		return nil, ErrClosed
 	}
@@ -191,6 +200,9 @@ func SolveSPPV3AtExactEpoch(src EphemerisSourceRef, input SppInputsV3, receiveEp
 			return buildErr
 		}
 		return statusCall(func() C.enum_SidereonStatus {
+			if nequickGArithmetic != NequickGArithmeticExact {
+				return C.sidereon_solve_spp_v3_at_exact_epoch_with_nequick_g_arithmetic(ref, cInput, (*C.SidereonExactEpoch)(resolved[epochKey]), C.uint32_t(nequickGArithmetic), &out)
+			}
 			return C.sidereon_solve_spp_v3_at_exact_epoch(ref, cInput, (*C.SidereonExactEpoch)(resolved[epochKey]), &out)
 		})
 	})
@@ -205,7 +217,7 @@ func SolveSPPV3AtExactEpoch(src EphemerisSourceRef, input SppInputsV3, receiveEp
 	return newSppHandle(out)
 }
 
-func solveDopplerV3(primaryKey uintptr, primaryLock func(func(unsafe.Pointer) error) error, broadcast bool, input SppInputsV3, observations []NativeSppDopplerObservation, options *DopplerVelocityOptions) (NativeSppDopplerResult, error) {
+func solveDopplerV3(primaryKey uintptr, primaryLock func(func(unsafe.Pointer) error) error, broadcast bool, input SppInputsV3, observations []NativeSppDopplerObservation, options *DopplerVelocityOptions, nequickGArithmetic uint32) (NativeSppDopplerResult, error) {
 	targets, err := sbasGridLockTargets([]SppInputsV3{input})
 	if err != nil {
 		return NativeSppDopplerResult{}, err
@@ -231,9 +243,17 @@ func solveDopplerV3(primaryKey uintptr, primaryLock func(func(unsafe.Pointer) er
 			var out *C.SidereonSppDopplerSolution
 			var status C.enum_SidereonStatus
 			if broadcast {
-				status = C.sidereon_solve_broadcast_with_doppler_velocity_v3((*C.SidereonBroadcastEphemeris)(resolved[primaryKey]), cInput, rows, count, cOptsPtr, &out)
+				if nequickGArithmetic != NequickGArithmeticExact {
+					status = C.sidereon_solve_broadcast_with_doppler_velocity_v3_with_nequick_g_arithmetic((*C.SidereonBroadcastEphemeris)(resolved[primaryKey]), cInput, rows, count, cOptsPtr, C.uint32_t(nequickGArithmetic), &out)
+				} else {
+					status = C.sidereon_solve_broadcast_with_doppler_velocity_v3((*C.SidereonBroadcastEphemeris)(resolved[primaryKey]), cInput, rows, count, cOptsPtr, &out)
+				}
 			} else {
-				status = C.sidereon_solve_spp_with_doppler_velocity_v3((*C.SidereonSp3)(resolved[primaryKey]), cInput, rows, count, cOptsPtr, &out)
+				if nequickGArithmetic != NequickGArithmeticExact {
+					status = C.sidereon_solve_spp_with_doppler_velocity_v3_with_nequick_g_arithmetic((*C.SidereonSp3)(resolved[primaryKey]), cInput, rows, count, cOptsPtr, C.uint32_t(nequickGArithmetic), &out)
+				} else {
+					status = C.sidereon_solve_spp_with_doppler_velocity_v3((*C.SidereonSp3)(resolved[primaryKey]), cInput, rows, count, cOptsPtr, &out)
+				}
 			}
 			if err := statusErrorLocked(uint32(status)); err != nil {
 				if out != nil {
@@ -259,22 +279,22 @@ func solveDopplerV3(primaryKey uintptr, primaryLock func(func(unsafe.Pointer) er
 
 // SolveSPPWithDopplerV3 solves SPP and Doppler velocity from an SP3 product
 // with the complete V3 inputs.
-func SolveSPPWithDopplerV3(sp3 *SP3, input SppInputsV3, observations []NativeSppDopplerObservation, options *DopplerVelocityOptions) (NativeSppDopplerResult, error) {
+func SolveSPPWithDopplerV3(sp3 *SP3, input SppInputsV3, observations []NativeSppDopplerObservation, options *DopplerVelocityOptions, nequickGArithmetic uint32) (NativeSppDopplerResult, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return NativeSppDopplerResult{}, ErrClosed
 	}
-	result, err := solveDopplerV3(uintptr(unsafe.Pointer(sp3.handle)), sp3.handle.with, false, input, observations, options)
+	result, err := solveDopplerV3(uintptr(unsafe.Pointer(sp3.handle)), sp3.handle.with, false, input, observations, options, nequickGArithmetic)
 	runtime.KeepAlive(sp3)
 	return result, err
 }
 
 // SolveBroadcastWithDopplerV3 solves SPP and Doppler velocity from broadcast
 // ephemerides with the complete V3 inputs.
-func SolveBroadcastWithDopplerV3(broadcast *BroadcastEphemeris, input SppInputsV3, observations []NativeSppDopplerObservation, options *DopplerVelocityOptions) (NativeSppDopplerResult, error) {
+func SolveBroadcastWithDopplerV3(broadcast *BroadcastEphemeris, input SppInputsV3, observations []NativeSppDopplerObservation, options *DopplerVelocityOptions, nequickGArithmetic uint32) (NativeSppDopplerResult, error) {
 	if broadcast == nil || broadcast.resource == nil {
 		return NativeSppDopplerResult{}, ErrClosed
 	}
-	result, err := solveDopplerV3(uintptr(unsafe.Pointer(broadcast.resource)), broadcast.resource.with, true, input, observations, options)
+	result, err := solveDopplerV3(uintptr(unsafe.Pointer(broadcast.resource)), broadcast.resource.with, true, input, observations, options, nequickGArithmetic)
 	runtime.KeepAlive(broadcast)
 	return result, err
 }
@@ -439,7 +459,7 @@ func makeStaticEpochsV3(values []StaticPositionEpochV3Input, resolved map[uintpt
 	return &rows[0], count, nil
 }
 
-func solveStaticPositionV3(primaryKey uintptr, primaryLock func(func(unsafe.Pointer) error) error, broadcast bool, epochs []StaticPositionEpochV3Input, options *StaticPositionOptionsInput) (*StaticPositionSolution, uint32, error) {
+func solveStaticPositionV3(primaryKey uintptr, primaryLock func(func(unsafe.Pointer) error) error, broadcast bool, epochs []StaticPositionEpochV3Input, options *StaticPositionOptionsInput, nequickGArithmetic uint32) (*StaticPositionSolution, uint32, error) {
 	inputs := make([]SppInputsV3, len(epochs))
 	for i := range epochs {
 		inputs[i] = epochs[i].Inputs
@@ -481,9 +501,17 @@ func solveStaticPositionV3(primaryKey uintptr, primaryLock func(func(unsafe.Poin
 		return withCThreadError(func() error {
 			var status C.enum_SidereonStatus
 			if broadcast {
-				status = C.sidereon_solve_static_position_broadcast_v3((*C.SidereonBroadcastEphemeris)(resolved[primaryKey]), epochPointer, epochCount, optionPointer, &kind, &pointer)
+				if nequickGArithmetic != NequickGArithmeticExact {
+					status = C.sidereon_solve_static_position_broadcast_v3_with_nequick_g_arithmetic((*C.SidereonBroadcastEphemeris)(resolved[primaryKey]), epochPointer, epochCount, optionPointer, C.uint32_t(nequickGArithmetic), &kind, &pointer)
+				} else {
+					status = C.sidereon_solve_static_position_broadcast_v3((*C.SidereonBroadcastEphemeris)(resolved[primaryKey]), epochPointer, epochCount, optionPointer, &kind, &pointer)
+				}
 			} else {
-				status = C.sidereon_solve_static_position_sp3_v3((*C.SidereonSp3)(resolved[primaryKey]), epochPointer, epochCount, optionPointer, &kind, &pointer)
+				if nequickGArithmetic != NequickGArithmeticExact {
+					status = C.sidereon_solve_static_position_sp3_v3_with_nequick_g_arithmetic((*C.SidereonSp3)(resolved[primaryKey]), epochPointer, epochCount, optionPointer, C.uint32_t(nequickGArithmetic), &kind, &pointer)
+				} else {
+					status = C.sidereon_solve_static_position_sp3_v3((*C.SidereonSp3)(resolved[primaryKey]), epochPointer, epochCount, optionPointer, &kind, &pointer)
+				}
 			}
 			if e := statusErrorLocked(uint32(status)); e != nil {
 				if pointer != nil {
@@ -518,11 +546,11 @@ func solveStaticPositionV3(primaryKey uintptr, primaryLock func(func(unsafe.Poin
 
 // SolveStaticPositionSP3V3 solves a static position from an SP3 product with
 // V3 epochs.
-func SolveStaticPositionSP3V3(source *SP3, epochs []StaticPositionEpochV3Input, options *StaticPositionOptionsInput) (*StaticPositionSolution, uint32, error) {
+func SolveStaticPositionSP3V3(source *SP3, epochs []StaticPositionEpochV3Input, options *StaticPositionOptionsInput, nequickGArithmetic uint32) (*StaticPositionSolution, uint32, error) {
 	if source == nil || source.handle == nil {
 		return nil, 0, ErrClosed
 	}
-	h, kind, err := solveStaticPositionV3(uintptr(unsafe.Pointer(source.handle)), source.handle.with, false, epochs, options)
+	h, kind, err := solveStaticPositionV3(uintptr(unsafe.Pointer(source.handle)), source.handle.with, false, epochs, options, nequickGArithmetic)
 	runtime.KeepAlive(source)
 	runtime.KeepAlive(epochs)
 	return h, kind, err
@@ -530,11 +558,11 @@ func SolveStaticPositionSP3V3(source *SP3, epochs []StaticPositionEpochV3Input, 
 
 // SolveStaticPositionBroadcastV3 solves a static position from broadcast
 // ephemerides with V3 epochs.
-func SolveStaticPositionBroadcastV3(source *BroadcastEphemeris, epochs []StaticPositionEpochV3Input, options *StaticPositionOptionsInput) (*StaticPositionSolution, uint32, error) {
+func SolveStaticPositionBroadcastV3(source *BroadcastEphemeris, epochs []StaticPositionEpochV3Input, options *StaticPositionOptionsInput, nequickGArithmetic uint32) (*StaticPositionSolution, uint32, error) {
 	if source == nil || source.resource == nil {
 		return nil, 0, ErrClosed
 	}
-	h, kind, err := solveStaticPositionV3(uintptr(unsafe.Pointer(source.resource)), source.resource.with, true, epochs, options)
+	h, kind, err := solveStaticPositionV3(uintptr(unsafe.Pointer(source.resource)), source.resource.with, true, epochs, options, nequickGArithmetic)
 	runtime.KeepAlive(source)
 	runtime.KeepAlive(epochs)
 	return h, kind, err

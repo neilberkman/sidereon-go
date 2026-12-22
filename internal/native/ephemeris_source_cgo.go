@@ -715,7 +715,7 @@ func withOptionalSBASIonoGrid(grid *SBASIonoGrid, fn func(*C.SidereonSbasIonoGri
 	return err
 }
 
-func SolveSPPV3(src EphemerisSourceRef, input SppInputsV3) (*SppSolutionHandle, error) {
+func SolveSPPV3(src EphemerisSourceRef, input SppInputsV3, nequickGArithmetic uint32) (*SppSolutionHandle, error) {
 	alloc := new(cRtkAlloc)
 	defer alloc.close()
 	var out *C.SidereonSppSolution
@@ -726,6 +726,9 @@ func SolveSPPV3(src EphemerisSourceRef, input SppInputsV3) (*SppSolutionHandle, 
 		}
 		return withEphemerisSourceRef(src, nil, func(ref *C.SidereonEphemerisSourceRef, _ map[uintptr]unsafe.Pointer) error {
 			return statusCall(func() C.enum_SidereonStatus {
+				if nequickGArithmetic != NequickGArithmeticExact {
+					return C.sidereon_solve_spp_v3_with_nequick_g_arithmetic(ref, cInput, C.uint32_t(nequickGArithmetic), &out)
+				}
 				return C.sidereon_solve_spp_v3(ref, cInput, &out)
 			})
 		})
@@ -740,7 +743,7 @@ func SolveSPPV3(src EphemerisSourceRef, input SppInputsV3) (*SppSolutionHandle, 
 	return newSppHandle(out)
 }
 
-func SolveFDESPPV2(sp3 *SP3, input SppInputsV3, options NativeFDEOptions) (*FDESolution, error) {
+func SolveFDESPPV2(sp3 *SP3, input SppInputsV3, options NativeFDEOptions, nequickGArithmetic uint32) (*FDESolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
 	}
@@ -761,7 +764,11 @@ func SolveFDESPPV2(sp3 *SP3, input SppInputsV3, options NativeFDEOptions) (*FDES
 		return sp3.handle.with(func(pointer unsafe.Pointer) error {
 			var opErr error
 			withCThread(func() {
-				opErr = fdeStatusErrorLocked(uint32(C.sidereon_fde_solve_spp_v2((*C.SidereonSp3)(pointer), cInput, &cOptions, &out)))
+				if nequickGArithmetic != NequickGArithmeticExact {
+					opErr = fdeStatusErrorLocked(uint32(C.sidereon_fde_solve_spp_v2_with_nequick_g_arithmetic((*C.SidereonSp3)(pointer), cInput, &cOptions, C.uint32_t(nequickGArithmetic), &out)))
+				} else {
+					opErr = fdeStatusErrorLocked(uint32(C.sidereon_fde_solve_spp_v2((*C.SidereonSp3)(pointer), cInput, &cOptions, &out)))
+				}
 				if opErr != nil && out != nil {
 					C.sidereon_fde_solution_free(out)
 					out = nil
@@ -777,7 +784,7 @@ func SolveFDESPPV2(sp3 *SP3, input SppInputsV3, options NativeFDEOptions) (*FDES
 	return newFDESolution(out)
 }
 
-func SolveFDEBroadcastV2(b *BroadcastEphemeris, input SppInputsV3, options NativeFDEOptions) (*FDESolution, error) {
+func SolveFDEBroadcastV2(b *BroadcastEphemeris, input SppInputsV3, options NativeFDEOptions, nequickGArithmetic uint32) (*FDESolution, error) {
 	if b == nil || b.resource == nil {
 		return nil, ErrClosed
 	}
@@ -798,7 +805,11 @@ func SolveFDEBroadcastV2(b *BroadcastEphemeris, input SppInputsV3, options Nativ
 		return b.resource.with(func(pointer unsafe.Pointer) error {
 			var opErr error
 			withCThread(func() {
-				opErr = fdeStatusErrorLocked(uint32(C.sidereon_fde_solve_broadcast_v2((*C.SidereonBroadcastEphemeris)(pointer), cInput, &cOptions, &out)))
+				if nequickGArithmetic != NequickGArithmeticExact {
+					opErr = fdeStatusErrorLocked(uint32(C.sidereon_fde_solve_broadcast_v2_with_nequick_g_arithmetic((*C.SidereonBroadcastEphemeris)(pointer), cInput, &cOptions, C.uint32_t(nequickGArithmetic), &out)))
+				} else {
+					opErr = fdeStatusErrorLocked(uint32(C.sidereon_fde_solve_broadcast_v2((*C.SidereonBroadcastEphemeris)(pointer), cInput, &cOptions, &out)))
+				}
 				if opErr != nil && out != nil {
 					C.sidereon_fde_solution_free(out)
 					out = nil
@@ -814,7 +825,7 @@ func SolveFDEBroadcastV2(b *BroadcastEphemeris, input SppInputsV3, options Nativ
 	return newFDESolution(out)
 }
 
-func SolveFDEWithSource(src EphemerisSourceRef, input SppInputsV3, options NativeFDEOptions) (*FDESolution, error) {
+func SolveFDEWithSource(src EphemerisSourceRef, input SppInputsV3, options NativeFDEOptions, nequickGArithmetic uint32) (*FDESolution, error) {
 	alloc := new(cRtkAlloc)
 	defer alloc.close()
 	cOptions, weightMemory, weightIDs, err := nativeFDEOptions(options)
@@ -832,7 +843,11 @@ func SolveFDEWithSource(src EphemerisSourceRef, input SppInputsV3, options Nativ
 		return withEphemerisSourceRef(src, nil, func(ref *C.SidereonEphemerisSourceRef, _ map[uintptr]unsafe.Pointer) error {
 			var opErr error
 			withCThread(func() {
-				opErr = fdeStatusErrorLocked(uint32(C.sidereon_fde_solve_with_source(ref, cInput, &cOptions, &out)))
+				if nequickGArithmetic != NequickGArithmeticExact {
+					opErr = fdeStatusErrorLocked(uint32(C.sidereon_fde_solve_with_source_with_nequick_g_arithmetic(ref, cInput, &cOptions, C.uint32_t(nequickGArithmetic), &out)))
+				} else {
+					opErr = fdeStatusErrorLocked(uint32(C.sidereon_fde_solve_with_source(ref, cInput, &cOptions, &out)))
+				}
 				if opErr != nil && out != nil {
 					C.sidereon_fde_solution_free(out)
 					out = nil
@@ -847,7 +862,7 @@ func SolveFDEWithSource(src EphemerisSourceRef, input SppInputsV3, options Nativ
 	return newFDESolution(out)
 }
 
-func SolveRobustFDESPPV2(sp3 *SP3, input SppInputsV3, robust NativeSPPRobustConfig, options NativeFDEOptions) (*FDESolution, error) {
+func SolveRobustFDESPPV2(sp3 *SP3, input SppInputsV3, robust NativeSPPRobustConfig, options NativeFDEOptions, nequickGArithmetic uint32) (*FDESolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
 	}
@@ -872,7 +887,11 @@ func SolveRobustFDESPPV2(sp3 *SP3, input SppInputsV3, robust NativeSPPRobustConf
 		return sp3.handle.with(func(pointer unsafe.Pointer) error {
 			var opErr error
 			withCThread(func() {
-				opErr = fdeStatusErrorLocked(uint32(C.sidereon_robust_fde_solve_spp_v2((*C.SidereonSp3)(pointer), cInput, &cRobust, &cOptions, &out)))
+				if nequickGArithmetic != NequickGArithmeticExact {
+					opErr = fdeStatusErrorLocked(uint32(C.sidereon_robust_fde_solve_spp_v2_with_nequick_g_arithmetic((*C.SidereonSp3)(pointer), cInput, &cRobust, &cOptions, C.uint32_t(nequickGArithmetic), &out)))
+				} else {
+					opErr = fdeStatusErrorLocked(uint32(C.sidereon_robust_fde_solve_spp_v2((*C.SidereonSp3)(pointer), cInput, &cRobust, &cOptions, &out)))
+				}
 				if opErr != nil && out != nil {
 					C.sidereon_fde_solution_free(out)
 					out = nil
@@ -888,7 +907,7 @@ func SolveRobustFDESPPV2(sp3 *SP3, input SppInputsV3, robust NativeSPPRobustConf
 	return newFDESolution(out)
 }
 
-func SolveRobustFDEBroadcastV2(b *BroadcastEphemeris, input SppInputsV3, robust NativeSPPRobustConfig, options NativeFDEOptions) (*FDESolution, error) {
+func SolveRobustFDEBroadcastV2(b *BroadcastEphemeris, input SppInputsV3, robust NativeSPPRobustConfig, options NativeFDEOptions, nequickGArithmetic uint32) (*FDESolution, error) {
 	if b == nil || b.resource == nil {
 		return nil, ErrClosed
 	}
@@ -913,7 +932,11 @@ func SolveRobustFDEBroadcastV2(b *BroadcastEphemeris, input SppInputsV3, robust 
 		return b.resource.with(func(pointer unsafe.Pointer) error {
 			var opErr error
 			withCThread(func() {
-				opErr = fdeStatusErrorLocked(uint32(C.sidereon_robust_fde_solve_broadcast_v2((*C.SidereonBroadcastEphemeris)(pointer), cInput, &cRobust, &cOptions, &out)))
+				if nequickGArithmetic != NequickGArithmeticExact {
+					opErr = fdeStatusErrorLocked(uint32(C.sidereon_robust_fde_solve_broadcast_v2_with_nequick_g_arithmetic((*C.SidereonBroadcastEphemeris)(pointer), cInput, &cRobust, &cOptions, C.uint32_t(nequickGArithmetic), &out)))
+				} else {
+					opErr = fdeStatusErrorLocked(uint32(C.sidereon_robust_fde_solve_broadcast_v2((*C.SidereonBroadcastEphemeris)(pointer), cInput, &cRobust, &cOptions, &out)))
+				}
 				if opErr != nil && out != nil {
 					C.sidereon_fde_solution_free(out)
 					out = nil
@@ -929,7 +952,7 @@ func SolveRobustFDEBroadcastV2(b *BroadcastEphemeris, input SppInputsV3, robust 
 	return newFDESolution(out)
 }
 
-func SolveRobustFDEWithSource(src EphemerisSourceRef, input SppInputsV3, robust NativeSPPRobustConfig, options NativeFDEOptions) (*FDESolution, error) {
+func SolveRobustFDEWithSource(src EphemerisSourceRef, input SppInputsV3, robust NativeSPPRobustConfig, options NativeFDEOptions, nequickGArithmetic uint32) (*FDESolution, error) {
 	alloc := new(cRtkAlloc)
 	defer alloc.close()
 	var cRobust C.SidereonSppRobustConfig
@@ -951,7 +974,11 @@ func SolveRobustFDEWithSource(src EphemerisSourceRef, input SppInputsV3, robust 
 		return withEphemerisSourceRef(src, nil, func(ref *C.SidereonEphemerisSourceRef, _ map[uintptr]unsafe.Pointer) error {
 			var opErr error
 			withCThread(func() {
-				opErr = fdeStatusErrorLocked(uint32(C.sidereon_robust_fde_solve_with_source(ref, cInput, &cRobust, &cOptions, &out)))
+				if nequickGArithmetic != NequickGArithmeticExact {
+					opErr = fdeStatusErrorLocked(uint32(C.sidereon_robust_fde_solve_with_source_with_nequick_g_arithmetic(ref, cInput, &cRobust, &cOptions, C.uint32_t(nequickGArithmetic), &out)))
+				} else {
+					opErr = fdeStatusErrorLocked(uint32(C.sidereon_robust_fde_solve_with_source(ref, cInput, &cRobust, &cOptions, &out)))
+				}
 				if opErr != nil && out != nil {
 					C.sidereon_fde_solution_free(out)
 					out = nil
@@ -1255,7 +1282,7 @@ func SPPInputsFromRINEXObsWithSourceV2(obs *RinexObs, src EphemerisSourceRef, op
 	return newRinexSPPInputs(out)
 }
 
-func SolveSPPFromRINEXObsWithSourceV2(src EphemerisSourceRef, obs *RinexObs, options *NativeRinexSPPOptions, model *uint32, withGeodetic bool, policy *NativeSPPSolvePolicy) (*RinexSPPSolutions, error) {
+func SolveSPPFromRINEXObsWithSourceV2(src EphemerisSourceRef, obs *RinexObs, options *NativeRinexSPPOptions, model *uint32, withGeodetic bool, policy *NativeSPPSolvePolicy, nequickGArithmetic uint32) (*RinexSPPSolutions, error) {
 	if obs == nil || obs.resource == nil {
 		return nil, ErrClosed
 	}
@@ -1286,6 +1313,9 @@ func SolveSPPFromRINEXObsWithSourceV2(src EphemerisSourceRef, obs *RinexObs, opt
 	err := withEphemerisSourceRef(src, []lockTarget{obsTarget}, func(ref *C.SidereonEphemerisSourceRef, resolved map[uintptr]unsafe.Pointer) error {
 		obsPtr := (*C.SidereonRinexObs)(resolved[obsTarget.key])
 		return statusCall(func() C.enum_SidereonStatus {
+			if nequickGArithmetic != NequickGArithmeticExact {
+				return C.sidereon_solve_spp_from_rinex_obs_with_source_v2_with_nequick_g_arithmetic(ref, obsPtr, cOpts, C.bool(withGeodetic), cPolicy, C.uint32_t(nequickGArithmetic), &out)
+			}
 			return C.sidereon_solve_spp_from_rinex_obs_with_source_v2(ref, obsPtr, cOpts, C.bool(withGeodetic), cPolicy, &out)
 		})
 	})

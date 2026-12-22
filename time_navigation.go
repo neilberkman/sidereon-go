@@ -252,6 +252,37 @@ type NequickGRay struct {
 	SatelliteHeightM                             float64
 }
 
+// NequickGArithmetic selects the arithmetic of NeQuick-G. The zero value is
+// NequickGArithmeticExact.
+type NequickGArithmetic uint32
+
+const (
+	// NequickGArithmeticExact gives the exact value of the equations of
+	// European Commission Issue 1.2 for the given doubles, rounded once to the
+	// nearest double. It is the default. One ray takes about 0.6 ms on an
+	// Apple M4 core.
+	NequickGArithmeticExact NequickGArithmetic = NequickGArithmetic(native.NequickGArithmeticExact)
+	// NequickGArithmeticFast evaluates the same equations in double arithmetic,
+	// about 0.1 ms per ray. These are the largest errors found, by kind of ray.
+	// They show the order of magnitude and are not bounds:
+	//
+	//   - random, from the ground to navigation satellites, ordinary activity:
+	//     2e-12 relative, 3e-11 TECU
+	//   - with a point just above a row of the MODIP grid: 4e-7 relative,
+	//     4e-6 TECU
+	//   - with an effective ionization level that cancels to nearly 0: 1e-7 to
+	//     1e-4 relative, 3e-7 to 5e-5 TECU
+	//   - touching a height of 1000 km or 2000 km: 3e-10 relative, 5e-7 TECU
+	//   - next to the acceptance limit of an integration panel, where rounding
+	//     makes the adaptive integration choose other panels: 7e-3 relative,
+	//     0.52 TECU
+	//
+	// None of the million random rays met one of the other cases. A ray that
+	// touches the reference sphere can be refused by one arithmetic and
+	// accepted by the other.
+	NequickGArithmeticFast NequickGArithmetic = NequickGArithmetic(native.NequickGArithmeticFast)
+)
+
 func nativeNequickGRay(value NequickGRay) native.NequickGRay {
 	return native.NequickGRay{Month: value.Month, UTCHours: value.UTCHours, StationLonDeg: value.StationLonDeg, StationLatDeg: value.StationLatDeg, StationHeightM: value.StationHeightM, SatelliteLonDeg: value.SatelliteLonDeg, SatelliteLatDeg: value.SatelliteLatDeg, SatelliteHeightM: value.SatelliteHeightM}
 }
@@ -263,16 +294,31 @@ func GalileoNequickGNative(ai0, ai1, ai2, latDeg, lonDeg, elDeg, tGalS, dayOfYea
 }
 
 // NequickGDelayM evaluates Galileo NeQuick-G slant group delay in metres
-// (European Commission OS SIS ICD, Issue 1.2, September 2016).
+// (European Commission OS SIS ICD, Issue 1.2, September 2016). The result is
+// exact, see NequickGArithmeticExact.
 func NequickGDelayM(ai0, ai1, ai2 float64, ray NequickGRay, frequencyHz float64) (float64, error) {
-	value, err := native.NequickGDelayM(ai0, ai1, ai2, nativeNequickGRay(ray), frequencyHz)
+	return NequickGDelayMWithArithmetic(ai0, ai1, ai2, ray, frequencyHz, NequickGArithmeticExact)
+}
+
+// NequickGDelayMWithArithmetic is NequickGDelayM with the NeQuick-G arithmetic
+// given by nequickGArithmetic. An unknown value returns StatusInvalidArgument.
+func NequickGDelayMWithArithmetic(ai0, ai1, ai2 float64, ray NequickGRay, frequencyHz float64, nequickGArithmetic NequickGArithmetic) (float64, error) {
+	value, err := native.NequickGDelayM(ai0, ai1, ai2, nativeNequickGRay(ray), frequencyHz, uint32(nequickGArithmetic))
 	return value, publicError(err)
 }
 
 // NequickGStecTecu evaluates Galileo NeQuick-G slant total electron content in
-// TECU (European Commission OS SIS ICD, Issue 1.2, September 2016).
+// TECU (European Commission OS SIS ICD, Issue 1.2, September 2016). The result
+// is exact, see NequickGArithmeticExact.
 func NequickGStecTecu(ai0, ai1, ai2 float64, ray NequickGRay) (float64, error) {
-	value, err := native.NequickGStecTecu(ai0, ai1, ai2, nativeNequickGRay(ray))
+	return NequickGStecTecuWithArithmetic(ai0, ai1, ai2, ray, NequickGArithmeticExact)
+}
+
+// NequickGStecTecuWithArithmetic is NequickGStecTecu with the NeQuick-G
+// arithmetic given by nequickGArithmetic. An unknown value returns
+// StatusInvalidArgument.
+func NequickGStecTecuWithArithmetic(ai0, ai1, ai2 float64, ray NequickGRay, nequickGArithmetic NequickGArithmetic) (float64, error) {
+	value, err := native.NequickGStecTecu(ai0, ai1, ai2, nativeNequickGRay(ray), uint32(nequickGArithmetic))
 	return value, publicError(err)
 }
 

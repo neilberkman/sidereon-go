@@ -4,7 +4,7 @@ package sidereon
 
 import "sidereon.dev/go/v4/internal/native"
 
-func solveRINEXSPP(b *native.BroadcastEphemeris, obs *native.RinexObs, options *native.NativeRinexSPPOptions, model *GalileoIonosphereModel, geodetic bool, policy *native.NativeSPPSolvePolicy) (*native.RinexSPPSolutions, error) {
+func solveRINEXSPP(b *native.BroadcastEphemeris, obs *native.RinexObs, options *native.NativeRinexSPPOptions, model *GalileoIonosphereModel, geodetic bool, policy *native.NativeSPPSolvePolicy, nequickGArithmetic uint32) (*native.RinexSPPSolutions, error) {
 	if model != nil {
 		return nil, &UnsupportedGalileoIonosphereError{Model: *model}
 	}

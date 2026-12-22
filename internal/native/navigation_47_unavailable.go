@@ -18,7 +18,7 @@ func (*BroadcastEphemeris) TransmissionTimes() ([]BroadcastTransmissionTime, err
 func RINEXNavFrameTransmissionTimes([]byte) ([]BroadcastTransmissionTime, error) {
 	return nil, unavailable()
 }
-func SolveSPPWithPlacementPseudoranges(EphemerisSourceRef, SppInputsV3, SPPPlacementOptions) (*SppSolutionHandle, error) {
+func SolveSPPWithPlacementPseudoranges(EphemerisSourceRef, SppInputsV3, SPPPlacementOptions, uint32) (*SppSolutionHandle, error) {
 	return nil, unavailable()
 }
 func SolveSPPWithDopplerV2(*SP3, SppInputsV2, []NativeSppDopplerObservation, *DopplerVelocityOptions) (NativeSppDopplerResult, error) {

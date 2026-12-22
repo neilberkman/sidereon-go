@@ -717,16 +717,25 @@ func SolveSPPWithDopplerVelocity(sp3 *SP3, input SPPInputsV2, rows []SPPDopplerO
 
 // SolveSPPFromRINEXObs assembles and solves native RINEX SPP epochs.
 func SolveSPPFromRINEXObs(broadcast *BroadcastEphemeris, obs *RINEXObservation, options *RINEXSPPOptions, withGeodetic bool, policy *SPPSolvePolicy) (*RINEXSPPSolutions, error) {
-	return solveSPPFromRINEXObs(broadcast, obs, options, nil, withGeodetic, policy)
+	return solveSPPFromRINEXObs(broadcast, obs, options, nil, withGeodetic, policy, NequickGArithmeticExact)
 }
 
 // SolveSPPFromRINEXObsV2 assembles and solves epochs with the selected Galileo model.
 func SolveSPPFromRINEXObsV2(broadcast *BroadcastEphemeris, obs *RINEXObservation, options *RINEXSPPOptionsV2, withGeodetic bool, policy *SPPSolvePolicy) (*RINEXSPPSolutions, error) {
-	base, model := options.split()
-	return solveSPPFromRINEXObs(broadcast, obs, base, model, withGeodetic, policy)
+	return SolveSPPFromRINEXObsV2WithNequickGArithmetic(broadcast, obs, options, withGeodetic, policy, NequickGArithmeticExact)
 }
 
-func solveSPPFromRINEXObs(broadcast *BroadcastEphemeris, obs *RINEXObservation, options *RINEXSPPOptions, model *GalileoIonosphereModel, withGeodetic bool, policy *SPPSolvePolicy) (*RINEXSPPSolutions, error) {
+// SolveSPPFromRINEXObsV2WithNequickGArithmetic is SolveSPPFromRINEXObsV2 with
+// the NeQuick-G arithmetic given by nequickGArithmetic. The choice applies
+// where the solve evaluates NeQuick-G: with GalileoIonosphere set to
+// GalileoNeQuickG and Ionosphere set. Otherwise both values give the same
+// result. An unknown value returns StatusInvalidArgument.
+func SolveSPPFromRINEXObsV2WithNequickGArithmetic(broadcast *BroadcastEphemeris, obs *RINEXObservation, options *RINEXSPPOptionsV2, withGeodetic bool, policy *SPPSolvePolicy, nequickGArithmetic NequickGArithmetic) (*RINEXSPPSolutions, error) {
+	base, model := options.split()
+	return solveSPPFromRINEXObs(broadcast, obs, base, model, withGeodetic, policy, nequickGArithmetic)
+}
+
+func solveSPPFromRINEXObs(broadcast *BroadcastEphemeris, obs *RINEXObservation, options *RINEXSPPOptions, model *GalileoIonosphereModel, withGeodetic bool, policy *SPPSolvePolicy, nequickGArithmetic NequickGArithmetic) (*RINEXSPPSolutions, error) {
 	if broadcast == nil || broadcast.handle == nil || obs == nil || obs.handle == nil {
 		return nil, ErrClosed
 	}
@@ -742,7 +751,7 @@ func solveSPPFromRINEXObs(broadcast *BroadcastEphemeris, obs *RINEXObservation, 
 		}
 		np = &v
 	}
-	v, e := solveRINEXSPP(broadcast.handle, obs.handle, no, model, withGeodetic, np)
+	v, e := solveRINEXSPP(broadcast.handle, obs.handle, no, model, withGeodetic, np, uint32(nequickGArithmetic))
 	if e != nil {
 		return nil, publicError(e)
 	}

@@ -357,6 +357,37 @@ All notable changes to this module are documented here.
   `(*SpaceWeatherTable).Policy`, `NewSourcedDragForceWithPolicy`,
   `EstimateDecayWithSpaceWeatherTableAndPolicy`, and
   `EstimateDecayWithSourcePolicyAndContext`).
+- Add a choice of the NeQuick-G arithmetic (`NequickGArithmetic`:
+  `NequickGArithmeticExact`, the default, and `NequickGArithmeticFast`) to the
+  direct calls (`NequickGStecTecuWithArithmetic`,
+  `NequickGDelayMWithArithmetic`) and to every solve that can evaluate
+  NeQuick-G: single point (`SolveSPPV3WithNequickGArithmetic`,
+  `SolveSPPV3AtExactEpochWithNequickGArithmetic`,
+  `SolveSPPWithPlacementPseudorangesWithNequickGArithmetic`), batch
+  (`SolveSPPBatchSerialV3WithNequickGArithmetic`,
+  `SolveSPPBatchParallelV3WithNequickGArithmetic`,
+  `SolveSPPBatchV3SerialWithNequickGArithmetic`), Doppler
+  (`SolveSPPWithDopplerVelocityV3WithNequickGArithmetic`,
+  `SolveBroadcastWithDopplerVelocityV3WithNequickGArithmetic`), fault exclusion
+  (`SolveFDEV2WithNequickGArithmetic`,
+  `SolveFDEBroadcastV2WithNequickGArithmetic`,
+  `SolveFDEWithSourceWithNequickGArithmetic`,
+  `SolveRobustFDEV2WithNequickGArithmetic`,
+  `SolveRobustFDEBroadcastV2WithNequickGArithmetic`,
+  `SolveRobustFDEWithSourceWithNequickGArithmetic`), static
+  (`SolveStaticPositionSP3V3WithNequickGArithmetic`,
+  `SolveStaticPositionBroadcastV3WithNequickGArithmetic`), and RINEX or RTCM
+  (`SolveSPPFromRINEXObsV2WithNequickGArithmetic`,
+  `SolveSPPFromRINEXObsV3WithNequickGArithmetic`,
+  `SolveSPPFromRINEXObsWithSourceV2WithNequickGArithmetic`,
+  `SolveSPPFromRINEXObsWithSourceV3WithNequickGArithmetic`,
+  `(*RINEXSPPInputs).SolveWithNequickGArithmetic`). An unknown value returns
+  `StatusInvalidArgument`. Assembled RINEX and RTCM inputs do not carry the
+  choice; without it in the solve, the solve is exact. Fast takes about a fifth
+  of the time. Its largest error found in a million random rays from the ground
+  to navigation satellites is about `2e-12` relative and `3e-11` TECU; rare
+  special rays have larger errors, up to `7e-3` relative and `0.5` TECU. These
+  are not bounds.
 
 ### Changed
 
@@ -581,12 +612,16 @@ All notable changes to this module are documented here.
   `SolveRobustFDEBroadcastV2`, `SolveRobustFDEWithSource`,
   `SolveSPPFromRINEXObsV2`, `SolveSPPFromRINEXObsWithSourceV2`,
   `SolveSPPFromRINEXObsV3`, `SolveSPPFromRINEXObsWithSourceV3`, and
-  `(*RINEXSPPInputs).Solve`, plus loosely coupled fusion of those fixes) follow
-  European Commission Issue 1.2 directly with an orthonormal half-angle ray
-  frame, fixing wrong delays of up to `500` TECU (`80` m on E1) for a receiver
-  at a pole and shifting realistic non-polar rays by up to `6e-12` TECU
-  (`9e-13` m on E1). Large longitudes wrap without precision loss, unobstructed
-  limb rays are accepted, and sub-surface chords return an error.
+  `(*RINEXSPPInputs).Solve`, plus loosely coupled fusion of those fixes) return the
+  exact value of the equations of European Commission Issue 1.2 for the given
+  doubles, rounded once to the nearest double. This fixes wrong delays of up to
+  `500` TECU (`80` m on E1) for a receiver at a pole and changes the slant TEC
+  of 12,000 rays from the ground by up to `4e-7` TECU, 99 % of them by less
+  than `7e-12` TECU. One ray takes about 0.6 ms on an Apple M4 core instead of
+  0.1 ms; `NequickGArithmeticFast` keeps the speed. Large longitudes wrap
+  without precision loss, unobstructed limb rays are accepted, and sub-surface
+  chords return an error. A ray from height 0 to a satellite that is below the
+  horizon only by rounding is now refused.
 - `NRLMSISE00` and NRLMSISE-00 drag and decay calls (`DragForceAcceleration`,
   `NewDragForce`, `NewSourcedDragForce`, `NewSourcedDragForceWithPolicy`,
   `EstimateDecay`, `EstimateDecayWithContext`,

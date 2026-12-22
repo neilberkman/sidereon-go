@@ -117,10 +117,10 @@ func LnavTOW([]byte) (uint64, error) {
 func GalileoNequickGNative(float64, float64, float64, float64, float64, float64, float64, float64, float64) (float64, error) {
 	return 0, unavailable()
 }
-func NequickGDelayM(float64, float64, float64, NequickGRay, float64) (float64, error) {
+func NequickGDelayM(float64, float64, float64, NequickGRay, float64, uint32) (float64, error) {
 	return 0, unavailable()
 }
-func NequickGStecTecu(float64, float64, float64, NequickGRay) (float64, error) {
+func NequickGStecTecu(float64, float64, float64, NequickGRay, uint32) (float64, error) {
 	return 0, unavailable()
 }
 func KlobucharNative([4]float64, [4]float64, float64, float64, float64, float64, float64, float64) (float64, error) {

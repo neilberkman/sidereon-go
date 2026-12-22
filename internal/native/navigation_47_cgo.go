@@ -186,7 +186,7 @@ func RINEXNavFrameTransmissionTimes(data []byte) ([]BroadcastTransmissionTime, e
 	return out, err
 }
 
-func SolveSPPWithPlacementPseudoranges(src EphemerisSourceRef, input SppInputsV3, placement SPPPlacementOptions) (*SppSolutionHandle, error) {
+func SolveSPPWithPlacementPseudoranges(src EphemerisSourceRef, input SppInputsV3, placement SPPPlacementOptions, nequickGArithmetic uint32) (*SppSolutionHandle, error) {
 	placementCount, err := checkedNativeSize(len(placement.Pseudoranges))
 	if err != nil {
 		return nil, err
@@ -237,6 +237,9 @@ func SolveSPPWithPlacementPseudoranges(src EphemerisSourceRef, input SppInputsV3
 		}
 		return withEphemerisSourceRef(src, nil, func(ref *C.SidereonEphemerisSourceRef, _ map[uintptr]unsafe.Pointer) error {
 			return statusCall(func() C.enum_SidereonStatus {
+				if nequickGArithmetic != NequickGArithmeticExact {
+					return C.sidereon_solve_spp_with_placement_pseudoranges_with_nequick_g_arithmetic(ref, cInput, &cPlacement, C.uint32_t(nequickGArithmetic), &out)
+				}
 				return C.sidereon_solve_spp_with_placement_pseudoranges(ref, cInput, &cPlacement, &out)
 			})
 		})

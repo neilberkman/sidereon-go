@@ -170,7 +170,7 @@ func SPPInputsFromRINEXObsV3(obs *RinexObs, broadcast *BroadcastEphemeris, optio
 
 // SolveSPPFromRINEXObsV3 assembles and solves RINEX observation epochs against
 // broadcast ephemerides using V3 options.
-func SolveSPPFromRINEXObsV3(broadcast *BroadcastEphemeris, obs *RinexObs, options *NativeRinexSPPOptionsV3, withGeodetic bool, policy *NativeSPPSolvePolicy) (*RinexSPPSolutions, error) {
+func SolveSPPFromRINEXObsV3(broadcast *BroadcastEphemeris, obs *RinexObs, options *NativeRinexSPPOptionsV3, withGeodetic bool, policy *NativeSPPSolvePolicy, nequickGArithmetic uint32) (*RinexSPPSolutions, error) {
 	if broadcast == nil || broadcast.resource == nil || obs == nil || obs.resource == nil {
 		return nil, ErrClosed
 	}
@@ -187,6 +187,9 @@ func SolveSPPFromRINEXObsV3(broadcast *BroadcastEphemeris, obs *RinexObs, option
 	var out *C.SidereonRinexSppSolutions
 	err = withNativeHandles([]nativeHandleInput{{resource: broadcast.resource}, {resource: obs.resource}}, func(p []unsafe.Pointer) error {
 		return callStatus(func() uint32 {
+			if nequickGArithmetic != NequickGArithmeticExact {
+				return uint32(C.sidereon_solve_spp_from_rinex_obs_v3_with_nequick_g_arithmetic((*C.SidereonBroadcastEphemeris)(p[0]), (*C.SidereonRinexObs)(p[1]), cOpts, C.bool(withGeodetic), cp, C.uint32_t(nequickGArithmetic), &out))
+			}
 			return uint32(C.sidereon_solve_spp_from_rinex_obs_v3((*C.SidereonBroadcastEphemeris)(p[0]), (*C.SidereonRinexObs)(p[1]), cOpts, C.bool(withGeodetic), cp, &out))
 		})
 	})
@@ -231,7 +234,7 @@ func SPPInputsFromRINEXObsWithSourceV3(obs *RinexObs, src EphemerisSourceRef, op
 
 // SolveSPPFromRINEXObsWithSourceV3 assembles and solves RINEX observation
 // epochs against any ephemeris source using V3 options.
-func SolveSPPFromRINEXObsWithSourceV3(src EphemerisSourceRef, obs *RinexObs, options *NativeRinexSPPOptionsV3, withGeodetic bool, policy *NativeSPPSolvePolicy) (*RinexSPPSolutions, error) {
+func SolveSPPFromRINEXObsWithSourceV3(src EphemerisSourceRef, obs *RinexObs, options *NativeRinexSPPOptionsV3, withGeodetic bool, policy *NativeSPPSolvePolicy, nequickGArithmetic uint32) (*RinexSPPSolutions, error) {
 	if obs == nil || obs.resource == nil {
 		return nil, ErrClosed
 	}
@@ -250,6 +253,9 @@ func SolveSPPFromRINEXObsWithSourceV3(src EphemerisSourceRef, obs *RinexObs, opt
 	err = withEphemerisSourceRef(src, []lockTarget{obsTarget}, func(ref *C.SidereonEphemerisSourceRef, resolved map[uintptr]unsafe.Pointer) error {
 		obsPtr := (*C.SidereonRinexObs)(resolved[obsTarget.key])
 		return statusCall(func() C.enum_SidereonStatus {
+			if nequickGArithmetic != NequickGArithmeticExact {
+				return C.sidereon_solve_spp_from_rinex_obs_with_source_v3_with_nequick_g_arithmetic(ref, obsPtr, cOpts, C.bool(withGeodetic), cp, C.uint32_t(nequickGArithmetic), &out)
+			}
 			return C.sidereon_solve_spp_from_rinex_obs_with_source_v3(ref, obsPtr, cOpts, C.bool(withGeodetic), cp, &out)
 		})
 	})

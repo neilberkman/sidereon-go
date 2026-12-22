@@ -70,8 +70,18 @@ func (inputs *RINEXSPPInputs) GalileoNeQuick(index int) (GalileoNeQuickCoeffs, b
 }
 
 // Solve evaluates all assembled epochs with their retained corrections.
+// NeQuick-G is exact, see SolveWithNequickGArithmetic.
 // Close the returned solutions after use.
 func (inputs *RINEXSPPInputs) Solve(broadcast *BroadcastEphemeris, withGeodetic bool, policy *SPPSolvePolicy) (*RINEXSPPSolutions, error) {
+	return inputs.SolveWithNequickGArithmetic(broadcast, withGeodetic, policy, NequickGArithmeticExact)
+}
+
+// SolveWithNequickGArithmetic is Solve with a choice of the NeQuick-G
+// arithmetic, which assembled inputs do not carry. The choice changes nothing
+// unless the epochs were assembled with GalileoNeQuickG and the ionosphere
+// correction. An unknown one returns StatusInvalidArgument.
+// Close the returned solutions after use.
+func (inputs *RINEXSPPInputs) SolveWithNequickGArithmetic(broadcast *BroadcastEphemeris, withGeodetic bool, policy *SPPSolvePolicy, nequickGArithmetic NequickGArithmetic) (*RINEXSPPSolutions, error) {
 	if inputs == nil || inputs.handle == nil || broadcast == nil || broadcast.handle == nil {
 		return nil, ErrClosed
 	}
@@ -83,7 +93,7 @@ func (inputs *RINEXSPPInputs) Solve(broadcast *BroadcastEphemeris, withGeodetic 
 		}
 		np = &p
 	}
-	h, err := inputs.handle.Solve(broadcast.handle, withGeodetic, np)
+	h, err := inputs.handle.Solve(broadcast.handle, withGeodetic, np, uint32(nequickGArithmetic))
 	if err != nil {
 		return nil, publicError(err)
 	}

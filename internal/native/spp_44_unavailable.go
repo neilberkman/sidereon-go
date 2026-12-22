@@ -14,6 +14,6 @@ func SPPInputsFromRTCMMSM(*RtcmMessages, *BroadcastEphemeris, *NativeRinexSPPOpt
 func (*RinexSPPInputs) GalileoNeQuick(int) ([3]float64, bool, error) {
 	return [3]float64{}, false, unavailable()
 }
-func (*RinexSPPInputs) Solve(*BroadcastEphemeris, bool, *NativeSPPSolvePolicy) (*RinexSPPSolutions, error) {
+func (*RinexSPPInputs) Solve(*BroadcastEphemeris, bool, *NativeSPPSolvePolicy, uint32) (*RinexSPPSolutions, error) {
 	return nil, unavailable()
 }
