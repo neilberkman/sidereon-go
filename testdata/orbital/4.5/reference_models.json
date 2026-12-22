@@ -1,6 +1,6 @@
 {
   "math_library": "linux-aarch64:glibc-libm@sha256:9f289abe6574516159267b261ee619a1952320c3b6a8fd152c3edc874c4c929a",
-  "core": "crates.io:sidereon-core@4.6.0",
+  "core": "crates.io:sidereon-core@4.7.0",
   "rtklib": {
     "epoch": {
       "e0_parts": [
@@ -1703,10 +1703,10 @@
   },
   "araim": {
     "conservative": {
-      "hpl_m": "0x4057f7e84972a139",
-      "vpl_m": "0x405607e56742d5d0",
-      "emt_m": "0x403f0dd2e2d27400",
-      "p_unmonitored": "0x3e628516b31fefb8",
+      "hpl_m": "0x4057f7e84972a13f",
+      "vpl_m": "0x405607e56742d5d4",
+      "emt_m": "0x403f0dd2e2d27406",
+      "p_unmonitored": "0x3e628516b31fefb6",
       "available": true,
       "mode_statuses": [
         "monitored",
@@ -1725,10 +1725,10 @@
       ]
     },
     "add_first_pass": {
-      "hpl_m": "0x4057f7e84972a138",
-      "vpl_m": "0x405607e56742d5d1",
-      "emt_m": "0x403f0dd2e2d27400",
-      "p_unmonitored": "0x3e628516b31fefb8",
+      "hpl_m": "0x4057f7e84972a13e",
+      "vpl_m": "0x405607e56742d5d4",
+      "emt_m": "0x403f0dd2e2d27406",
+      "p_unmonitored": "0x3e628516b31fefb6",
       "available": true,
       "mode_statuses": [
         "monitored",
@@ -1747,10 +1747,10 @@
       ]
     },
     "maast_automatic": {
-      "hpl_m": "0x40582c3eed26a24e",
-      "vpl_m": "0x405640c31d833f99",
-      "emt_m": "0x40407654848408b6",
-      "p_unmonitored": "0x3e4e10acbf7f403b",
+      "hpl_m": "0x40582c3eed26a255",
+      "vpl_m": "0x405640c31d833f9c",
+      "emt_m": "0x40407654848408b8",
+      "p_unmonitored": "0x3e4e10acbf7f4037",
       "available": true,
       "mode_statuses": [
         "monitored",
@@ -1826,10 +1826,10 @@
       ]
     },
     "conservative_order_one": {
-      "hpl_m": "0x4057f7e84972a139",
-      "vpl_m": "0x405607e56742d5d0",
-      "emt_m": "0x403f0dd2e2d27400",
-      "p_unmonitored": "0x3e628516b31fefb8",
+      "hpl_m": "0x4057f7e84972a13f",
+      "vpl_m": "0x405607e56742d5d4",
+      "emt_m": "0x403f0dd2e2d27406",
+      "p_unmonitored": "0x3e628516b31fefb6",
       "available": true,
       "mode_statuses": [
         "monitored",

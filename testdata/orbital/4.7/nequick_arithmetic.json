@@ -1,0 +1,806 @@
+{
+  "math_library": "linux-aarch64:glibc-libm@sha256:9f289abe6574516159267b261ee619a1952320c3b6a8fd152c3edc874c4c929a",
+  "direct": {
+    "stec_tecu": {
+      "exact": "4045989cece81d61",
+      "fast": "4045989cece81d5f"
+    },
+    "delay_m": {
+      "exact": "401c0d8e2d64a9b7",
+      "fast": "401c0d8e2d64a9b5"
+    }
+  },
+  "broadcast": {
+    "ai0": "404f700303c07ee1",
+    "solves": {
+      "spp": {
+        "exact": {
+          "position": [
+            "414b544ba2cc097d",
+            "412040db32b9a569",
+            "4153f61c96c280ec"
+          ],
+          "clock": "3f3f84913103d894",
+          "residuals": [
+            "3f79d3cf00000000",
+            "bf87d77080000000",
+            "bf53e1c400000000",
+            "3f78ac4300000000",
+            "3f91818c1cb2f640",
+            "bf90b11f234d09c0"
+          ]
+        },
+        "fast": {
+          "position": [
+            "414b544ba2cc097d",
+            "412040db32b9a569",
+            "4153f61c96c280ec"
+          ],
+          "clock": "3f3f84913103d894",
+          "residuals": [
+            "3f79d3cf00000000",
+            "bf87d77080000000",
+            "bf53e1c400000000",
+            "3f78ac4300000000",
+            "3f91818c1cb2f600",
+            "bf90b11f234d0a00"
+          ]
+        }
+      },
+      "exact_epoch": {
+        "exact": {
+          "position": [
+            "414b544ba2cc097d",
+            "412040db32b9a569",
+            "4153f61c96c280ec"
+          ],
+          "clock": "3f3f84913103d894",
+          "residuals": [
+            "3f79d3cf00000000",
+            "bf87d77080000000",
+            "bf53e1c400000000",
+            "3f78ac4300000000",
+            "3f91818c1cb2f640",
+            "bf90b11f234d09c0"
+          ]
+        },
+        "fast": {
+          "position": [
+            "414b544ba2cc097d",
+            "412040db32b9a569",
+            "4153f61c96c280ec"
+          ],
+          "clock": "3f3f84913103d894",
+          "residuals": [
+            "3f79d3cf00000000",
+            "bf87d77080000000",
+            "bf53e1c400000000",
+            "3f78ac4300000000",
+            "3f91818c1cb2f600",
+            "bf90b11f234d0a00"
+          ]
+        }
+      },
+      "placement": {
+        "exact": {
+          "position": [
+            "414b544ba2cc097d",
+            "412040db32b9a569",
+            "4153f61c96c280ec"
+          ],
+          "clock": "3f3f84913103d894",
+          "residuals": [
+            "3f79d3cf00000000",
+            "bf87d77080000000",
+            "bf53e1c400000000",
+            "3f78ac4300000000",
+            "3f91818c1cb2f640",
+            "bf90b11f234d09c0"
+          ]
+        },
+        "fast": {
+          "position": [
+            "414b544ba2cc097d",
+            "412040db32b9a569",
+            "4153f61c96c280ec"
+          ],
+          "clock": "3f3f84913103d894",
+          "residuals": [
+            "3f79d3cf00000000",
+            "bf87d77080000000",
+            "bf53e1c400000000",
+            "3f78ac4300000000",
+            "3f91818c1cb2f600",
+            "bf90b11f234d0a00"
+          ]
+        }
+      },
+      "batch_serial": {
+        "exact": {
+          "position": [
+            "414b544ba2cc097d",
+            "412040db32b9a569",
+            "4153f61c96c280ec"
+          ],
+          "clock": "3f3f84913103d894",
+          "residuals": [
+            "3f79d3cf00000000",
+            "bf87d77080000000",
+            "bf53e1c400000000",
+            "3f78ac4300000000",
+            "3f91818c1cb2f640",
+            "bf90b11f234d09c0"
+          ]
+        },
+        "fast": {
+          "position": [
+            "414b544ba2cc097d",
+            "412040db32b9a569",
+            "4153f61c96c280ec"
+          ],
+          "clock": "3f3f84913103d894",
+          "residuals": [
+            "3f79d3cf00000000",
+            "bf87d77080000000",
+            "bf53e1c400000000",
+            "3f78ac4300000000",
+            "3f91818c1cb2f600",
+            "bf90b11f234d0a00"
+          ]
+        }
+      },
+      "batch_parallel": {
+        "exact": {
+          "position": [
+            "414b544ba2cc097d",
+            "412040db32b9a569",
+            "4153f61c96c280ec"
+          ],
+          "clock": "3f3f84913103d894",
+          "residuals": [
+            "3f79d3cf00000000",
+            "bf87d77080000000",
+            "bf53e1c400000000",
+            "3f78ac4300000000",
+            "3f91818c1cb2f640",
+            "bf90b11f234d09c0"
+          ]
+        },
+        "fast": {
+          "position": [
+            "414b544ba2cc097d",
+            "412040db32b9a569",
+            "4153f61c96c280ec"
+          ],
+          "clock": "3f3f84913103d894",
+          "residuals": [
+            "3f79d3cf00000000",
+            "bf87d77080000000",
+            "bf53e1c400000000",
+            "3f78ac4300000000",
+            "3f91818c1cb2f600",
+            "bf90b11f234d0a00"
+          ]
+        }
+      },
+      "doppler": {
+        "exact": {
+          "position": [
+            "414b544ba2cc097d",
+            "412040db32b9a569",
+            "4153f61c96c280ec"
+          ],
+          "clock": "3f3f84913103d894",
+          "residuals": [
+            "3f79d3cf00000000",
+            "bf87d77080000000",
+            "bf53e1c400000000",
+            "3f78ac4300000000",
+            "3f91818c1cb2f640",
+            "bf90b11f234d09c0"
+          ]
+        },
+        "fast": {
+          "position": [
+            "414b544ba2cc097d",
+            "412040db32b9a569",
+            "4153f61c96c280ec"
+          ],
+          "clock": "3f3f84913103d894",
+          "residuals": [
+            "3f79d3cf00000000",
+            "bf87d77080000000",
+            "bf53e1c400000000",
+            "3f78ac4300000000",
+            "3f91818c1cb2f600",
+            "bf90b11f234d0a00"
+          ]
+        }
+      },
+      "fde": {
+        "exact": {
+          "position": [
+            "414b544ba2cc097d",
+            "412040db32b9a569",
+            "4153f61c96c280ec"
+          ],
+          "clock": "3f3f84913103d894",
+          "residuals": [
+            "3f79d3cf00000000",
+            "bf87d77080000000",
+            "bf53e1c400000000",
+            "3f78ac4300000000",
+            "3f91818c1cb2f640",
+            "bf90b11f234d09c0"
+          ]
+        },
+        "fast": {
+          "position": [
+            "414b544ba2cc097d",
+            "412040db32b9a569",
+            "4153f61c96c280ec"
+          ],
+          "clock": "3f3f84913103d894",
+          "residuals": [
+            "3f79d3cf00000000",
+            "bf87d77080000000",
+            "bf53e1c400000000",
+            "3f78ac4300000000",
+            "3f91818c1cb2f600",
+            "bf90b11f234d0a00"
+          ]
+        }
+      },
+      "robust_fde": {
+        "exact": {
+          "position": [
+            "414b544ba0cc1350",
+            "412040db3ea02954",
+            "4153f61c999b62a8"
+          ],
+          "clock": "3f3f8491793626f0",
+          "residuals": [
+            "bf8023f000000000",
+            "3f8dcf5d80000000",
+            "3f58cddc00000000",
+            "bf7eda9300000000",
+            "bf95e2b9c0000000",
+            "3f94de25c0000000"
+          ]
+        },
+        "fast": {
+          "position": [
+            "414b544ba0cbde2c",
+            "412040db3e9fd49d",
+            "4153f61c999b4b3b"
+          ],
+          "clock": "3f3f849179306e52",
+          "residuals": [
+            "bf8024ac00000000",
+            "3f8dceef00000000",
+            "3f58d6bc00000000",
+            "bf7ed91000000000",
+            "bf95e2cd00000000",
+            "3f94de4540000000"
+          ]
+        }
+      },
+      "static": {
+        "exact": [
+          "414b544ba2cc097d",
+          "412040db32b9a53d",
+          "4153f61c96c280fb"
+        ],
+        "fast": [
+          "414b544ba2cc0988",
+          "412040db32b9a555",
+          "4153f61c96c280fd"
+        ]
+      }
+    }
+  },
+  "sp3": {
+    "ai0": "404e040008637bd0",
+    "solves": {
+      "spp": {
+        "exact": {
+          "position": [
+            "414b544c5caddae1",
+            "412040db8170b19a",
+            "4153f61dbc107447"
+          ],
+          "clock": "3f3f848e996a80ea",
+          "residuals": [
+            "bfc02e35c8000000",
+            "3fd0150ab4000000",
+            "3fa80c3da0000000",
+            "bfc1adc8e8000000",
+            "bfd980a4ab723d38",
+            "3fd63cf7888dc2c8"
+          ]
+        },
+        "fast": {
+          "position": [
+            "414b544c5caddae1",
+            "412040db8170b19a",
+            "4153f61dbc107447"
+          ],
+          "clock": "3f3f848e996a80ea",
+          "residuals": [
+            "bfc02e35c8000000",
+            "3fd0150ab4000000",
+            "3fa80c3da0000000",
+            "bfc1adc8e8000000",
+            "bfd980a4ab723d30",
+            "3fd63cf7888dc2d0"
+          ]
+        }
+      },
+      "exact_epoch": {
+        "exact": {
+          "position": [
+            "414b544c5caddae1",
+            "412040db8170b19a",
+            "4153f61dbc107447"
+          ],
+          "clock": "3f3f848e996a80ea",
+          "residuals": [
+            "bfc02e35c8000000",
+            "3fd0150ab4000000",
+            "3fa80c3da0000000",
+            "bfc1adc8e8000000",
+            "bfd980a4ab723d38",
+            "3fd63cf7888dc2c8"
+          ]
+        },
+        "fast": {
+          "position": [
+            "414b544c5caddae1",
+            "412040db8170b19a",
+            "4153f61dbc107447"
+          ],
+          "clock": "3f3f848e996a80ea",
+          "residuals": [
+            "bfc02e35c8000000",
+            "3fd0150ab4000000",
+            "3fa80c3da0000000",
+            "bfc1adc8e8000000",
+            "bfd980a4ab723d30",
+            "3fd63cf7888dc2d0"
+          ]
+        }
+      },
+      "placement": {
+        "exact": {
+          "position": [
+            "414b544c5caddae1",
+            "412040db8170b19a",
+            "4153f61dbc107447"
+          ],
+          "clock": "3f3f848e996a80ea",
+          "residuals": [
+            "bfc02e35c8000000",
+            "3fd0150ab4000000",
+            "3fa80c3da0000000",
+            "bfc1adc8e8000000",
+            "bfd980a4ab723d38",
+            "3fd63cf7888dc2c8"
+          ]
+        },
+        "fast": {
+          "position": [
+            "414b544c5caddae1",
+            "412040db8170b19a",
+            "4153f61dbc107447"
+          ],
+          "clock": "3f3f848e996a80ea",
+          "residuals": [
+            "bfc02e35c8000000",
+            "3fd0150ab4000000",
+            "3fa80c3da0000000",
+            "bfc1adc8e8000000",
+            "bfd980a4ab723d30",
+            "3fd63cf7888dc2d0"
+          ]
+        }
+      },
+      "batch_serial": {
+        "exact": {
+          "position": [
+            "414b544c5caddae1",
+            "412040db8170b19a",
+            "4153f61dbc107447"
+          ],
+          "clock": "3f3f848e996a80ea",
+          "residuals": [
+            "bfc02e35c8000000",
+            "3fd0150ab4000000",
+            "3fa80c3da0000000",
+            "bfc1adc8e8000000",
+            "bfd980a4ab723d38",
+            "3fd63cf7888dc2c8"
+          ]
+        },
+        "fast": {
+          "position": [
+            "414b544c5caddae1",
+            "412040db8170b19a",
+            "4153f61dbc107447"
+          ],
+          "clock": "3f3f848e996a80ea",
+          "residuals": [
+            "bfc02e35c8000000",
+            "3fd0150ab4000000",
+            "3fa80c3da0000000",
+            "bfc1adc8e8000000",
+            "bfd980a4ab723d30",
+            "3fd63cf7888dc2d0"
+          ]
+        }
+      },
+      "batch_parallel": {
+        "exact": {
+          "position": [
+            "414b544c5caddae1",
+            "412040db8170b19a",
+            "4153f61dbc107447"
+          ],
+          "clock": "3f3f848e996a80ea",
+          "residuals": [
+            "bfc02e35c8000000",
+            "3fd0150ab4000000",
+            "3fa80c3da0000000",
+            "bfc1adc8e8000000",
+            "bfd980a4ab723d38",
+            "3fd63cf7888dc2c8"
+          ]
+        },
+        "fast": {
+          "position": [
+            "414b544c5caddae1",
+            "412040db8170b19a",
+            "4153f61dbc107447"
+          ],
+          "clock": "3f3f848e996a80ea",
+          "residuals": [
+            "bfc02e35c8000000",
+            "3fd0150ab4000000",
+            "3fa80c3da0000000",
+            "bfc1adc8e8000000",
+            "bfd980a4ab723d30",
+            "3fd63cf7888dc2d0"
+          ]
+        }
+      },
+      "doppler": {
+        "exact": {
+          "position": [
+            "414b544c5caddae1",
+            "412040db8170b19a",
+            "4153f61dbc107447"
+          ],
+          "clock": "3f3f848e996a80ea",
+          "residuals": [
+            "bfc02e35c8000000",
+            "3fd0150ab4000000",
+            "3fa80c3da0000000",
+            "bfc1adc8e8000000",
+            "bfd980a4ab723d38",
+            "3fd63cf7888dc2c8"
+          ]
+        },
+        "fast": {
+          "position": [
+            "414b544c5caddae1",
+            "412040db8170b19a",
+            "4153f61dbc107447"
+          ],
+          "clock": "3f3f848e996a80ea",
+          "residuals": [
+            "bfc02e35c8000000",
+            "3fd0150ab4000000",
+            "3fa80c3da0000000",
+            "bfc1adc8e8000000",
+            "bfd980a4ab723d30",
+            "3fd63cf7888dc2d0"
+          ]
+        }
+      },
+      "fde": {
+        "exact": {
+          "position": [
+            "414b544c5caddabb",
+            "412040db8170b1a0",
+            "4153f61dbc10741e"
+          ],
+          "clock": "3f3f848e996a7663",
+          "residuals": [
+            "bfc02e35b8000000",
+            "3fd0150ac0000000",
+            "3fa80c3ee0000000",
+            "bfc1adc8c8000000",
+            "bfd980a48c000000",
+            "3fd63cf7a8000000"
+          ]
+        },
+        "fast": {
+          "position": [
+            "414b544c5caddace",
+            "412040db8170b1c0",
+            "4153f61dbc107421"
+          ],
+          "clock": "3f3f848e996a77dd",
+          "residuals": [
+            "bfc02e35b0000000",
+            "3fd0150ac0000000",
+            "3fa80c3ee0000000",
+            "bfc1adc8d0000000",
+            "bfd980a488000000",
+            "3fd63cf7a8000000"
+          ]
+        }
+      },
+      "robust_fde": {
+        "exact": {
+          "position": [
+            "414b544c5cb4dff3",
+            "412040db817aab09",
+            "4153f61dbc14944a"
+          ],
+          "clock": "3f3f848e9a519f04",
+          "residuals": [
+            "bfc02cca38000000",
+            "3fd01589cc000000",
+            "3fa7fce140000000",
+            "bfc1af3478000000",
+            "bfd9806d58000000",
+            "3fd63cc790000000"
+          ]
+        },
+        "fast": {
+          "position": [
+            "414b544c5cb4df7c",
+            "412040db817aa938",
+            "4153f61dbc149457"
+          ],
+          "clock": "3f3f848e9a519b4d",
+          "residuals": [
+            "bfc02cca48000000",
+            "3fd01589bc000000",
+            "3fa7fcdfc0000000",
+            "bfc1af3430000000",
+            "bfd9806d68000000",
+            "3fd63cc7ac000000"
+          ]
+        }
+      },
+      "static": {
+        "exact": [
+          "414b544c5caddac1",
+          "412040db8170b1ac",
+          "4153f61dbc10741f"
+        ],
+        "fast": [
+          "414b544c5caddad9",
+          "412040db8170b1c8",
+          "4153f61dbc107427"
+        ]
+      }
+    }
+  },
+  "rinex": {
+    "nav_ai0": "2.0002e+01",
+    "nequick": {
+      "exact": [
+        {
+          "position": [
+            "414b544c159a7e9c",
+            "412040dbd7092ac3",
+            "4153f61cd67da569"
+          ],
+          "clock": "3f3f84a02afc3b82",
+          "residuals": [
+            "3fc212e930000000",
+            "3fad44f600000000",
+            "bfe03ef0b6000000",
+            "bfcd39a5b8000000",
+            "bfd0676bac000000",
+            "bfdbfba774000000",
+            "bfe7d1ec6c000000",
+            "3ffc5c3c93000000",
+            "bfc040a578000000",
+            "3fe515c1895a59f4",
+            "3fe0c39b615a59f4",
+            "3fb663f22ad2cfa0",
+            "3fc153d19d6967d0",
+            "3fdce4634ab4b3e8",
+            "bffbf35e0652d306",
+            "3fbce4894ad2cfa0",
+            "bfddc342a9caab7c",
+            "3fd1d4e81e355484",
+            "3fc05a9d3c6aa908",
+            "bfc16246a39556f8",
+            "bfb67d67f72aadf0",
+            "bfc0cd7ca39556f8",
+            "bfd0eb59f1caab7c",
+            "3fddfe6b6a355484"
+          ]
+        },
+        {
+          "position": [
+            "414b544c2adb5715",
+            "412040dbba31f9c2",
+            "4153f61cef8e9db6"
+          ],
+          "clock": "3f3f84a3f5884621",
+          "residuals": [
+            "bf7bcadb00000000",
+            "3fb0108260000000",
+            "bfea94c528000000",
+            "bfb2e6efa0000000",
+            "bfd84be46c000000",
+            "bfe1d7cf20000000",
+            "bfc90ca9f0000000",
+            "3ffb6ccf53000000",
+            "bfa387a800000000",
+            "3fe05a324219c8be",
+            "3fe6097fae19c8be",
+            "3fce2217306722f8",
+            "3fc2f549406722f8",
+            "3fd27444a833917c",
+            "bffd4b0121f31ba1",
+            "3fc2d514c86722f8",
+            "3fdecf0546d0b89c",
+            "3fe022aa87685c4e",
+            "bfd969d3812f4764",
+            "bfd7620f6d2f4764",
+            "3fd59f6b5ed0b89c",
+            "bfc6d9b0aa5e8ec8",
+            "bfe3fe3ec897a3b2",
+            "3fd75df192d0b89c"
+          ]
+        }
+      ],
+      "fast": [
+        {
+          "position": [
+            "414b544c159a7e9c",
+            "412040dbd7092ac3",
+            "4153f61cd67da569"
+          ],
+          "clock": "3f3f84a02afc3b82",
+          "residuals": [
+            "3fc212e930000000",
+            "3fad44f600000000",
+            "bfe03ef0b6000000",
+            "bfcd39a5b8000000",
+            "bfd0676bac000000",
+            "bfdbfba774000000",
+            "bfe7d1ec6c000000",
+            "3ffc5c3c93000000",
+            "bfc040a578000000",
+            "3fe515c1895a59f2",
+            "3fe0c39b615a59f2",
+            "3fb663f22ad2cf90",
+            "3fc153d19d6967c8",
+            "3fdce4634ab4b3e4",
+            "bffbf35e0652d307",
+            "3fbce4894ad2cf90",
+            "bfddc342a9caab7c",
+            "3fd1d4e81e355484",
+            "3fc05a9d3c6aa908",
+            "bfc16246a39556f8",
+            "bfb67d67f72aadf0",
+            "bfc0cd7ca39556f8",
+            "bfd0eb59f1caab7c",
+            "3fddfe6b6a355484"
+          ]
+        },
+        {
+          "position": [
+            "414b544c2adb5715",
+            "412040dbba31f9c2",
+            "4153f61cef8e9db6"
+          ],
+          "clock": "3f3f84a3f5884621",
+          "residuals": [
+            "bf7bcadb00000000",
+            "3fb0108260000000",
+            "bfea94c528000000",
+            "bfb2e6efa0000000",
+            "bfd84be46c000000",
+            "bfe1d7cf20000000",
+            "bfc90ca9f0000000",
+            "3ffb6ccf53000000",
+            "bfa387a800000000",
+            "3fe05a324219c8bc",
+            "3fe6097fae19c8bc",
+            "3fce2217306722f0",
+            "3fc2f549406722f0",
+            "3fd27444a8339178",
+            "bffd4b0121f31ba2",
+            "3fc2d514c86722f0",
+            "3fdecf0546d0b89c",
+            "3fe022aa87685c4e",
+            "bfd969d3812f4764",
+            "bfd7620f6d2f4764",
+            "3fd59f6b5ed0b89c",
+            "bfc6d9b0aa5e8ec8",
+            "bfe3fe3ec897a3b2",
+            "3fd75df192d0b89c"
+          ]
+        }
+      ]
+    },
+    "klobuchar": [
+      {
+        "position": [
+          "414b544bf22a6934",
+          "412040db9e50714a",
+          "4153f61cc7d31913"
+        ],
+        "clock": "3f3f849d3b0d3029",
+        "residuals": [
+          "3f9b479dc0000000",
+          "bf9db0ca00000000",
+          "bfde77e0c8000000",
+          "bfcbc5c568000000",
+          "bfab4bf380000000",
+          "bfca9daac8000000",
+          "bfe166b300000000",
+          "3ffbad8378000000",
+          "bfd2d7a27c000000",
+          "3fc06a2093ca6256",
+          "3fd3fc8865e5312b",
+          "3fe049575cf29896",
+          "3fd3f958f9e5312b",
+          "3fc2f2a1fbca6256",
+          "bffb6326a886b3b5",
+          "3fd579d9ede5312b",
+          "bfd9c04d67f85798",
+          "3fda8ad4d007a868",
+          "3fc1a75f600f50d0",
+          "3f7a936e01ea1a00",
+          "bfc8302407f0af30",
+          "bfc1674acff0af30",
+          "bfd394fa23f85798",
+          "3fd62f4ffc07a868"
+        ]
+      },
+      {
+        "position": [
+          "414b544c07d04e97",
+          "412040db80a0bd3b",
+          "4153f61ce0f1950b"
+        ],
+        "clock": "3f3f84a10a50a997",
+        "residuals": [
+          "bfbe9249b0000000",
+          "bf984bc140000000",
+          "bfe99cefd2000000",
+          "bfafb2a720000000",
+          "bfc6a7e7d0000000",
+          "bfd51a7bec000000",
+          "3f5a858000000000",
+          "3ffaba84da000000",
+          "bfca2ff820000000",
+          "bf9e88cad66ca3d0",
+          "3fde93349e9935c3",
+          "3fe4fcde854c9ae2",
+          "3fd47a63029935c3",
+          "bf946e41166ca3d0",
+          "bffcb20b9459b28f",
+          "3fd77b402a9935c3",
+          "3fe15f5a31fee9ac",
+          "3fe46a79fdfee9ac",
+          "bfd8dcc6fc022ca8",
+          "bfcc93eba8045950",
+          "3fce814987fba6b0",
+          "bfc781f290045950",
+          "bfe548510e011654",
+          "3fcf4afa87fba6b0"
+        ]
+      }
+    ]
+  }
+}
