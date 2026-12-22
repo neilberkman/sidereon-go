@@ -83,7 +83,7 @@ func TestDenseOptimizationFixture(t *testing.T) {
 		sum.Iterations != 1 ||
 		sum.Status != BVLSStatusOptimality ||
 		math.Float64bits(sum.Cost) != 0x4004000000000000 ||
-		math.Float64bits(sum.Optimality) != 0xbff0000000000000 {
+		math.Float64bits(sum.Optimality) != 0x0000000000000000 {
 		t.Fatalf("BVLS summary mismatch: %+v", sum)
 	}
 	x, err := bvls.Parameters()
@@ -122,7 +122,7 @@ func TestDenseOptimizationFixture(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = bvlsParamWarm.Close() })
 	pwSum, err := bvlsParamWarm.Summary()
-	if err != nil || pwSum.Iterations != 1 || math.Float64bits(pwSum.Cost) != 0x4004000000000000 {
+	if err != nil || pwSum.Iterations != 2 || math.Float64bits(pwSum.Cost) != 0x4004000000000000 {
 		t.Fatalf("BVLS StartParameters summary = (%+v, %v)", pwSum, err)
 	}
 	pwX, err := bvlsParamWarm.Parameters()
@@ -184,11 +184,11 @@ func TestDenseOptimizationFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if nSum.Kind != LinearLeastSquaresKindNNLS || nSum.Factorizations != 1 || math.Float64bits(nSum.ResidualNorm) != 0x3ffbb67ae8584cab {
+	if nSum.Kind != LinearLeastSquaresKindNNLS || nSum.Factorizations != 1 || math.Float64bits(nSum.ResidualNorm) != 0x3ffbb67ae8584caa {
 		t.Fatalf("NNLS summary mismatch: %+v", nSum)
 	}
 	nX, err := nnls.Parameters()
-	if err != nil || len(nX) != 2 || math.Float64bits(nX[0]) != 0x4007ffffffffffff || math.Float64bits(nX[1]) != 0x0000000000000000 {
+	if err != nil || len(nX) != 2 || math.Float64bits(nX[0]) != 0x4008000000000000 || math.Float64bits(nX[1]) != 0x0000000000000000 {
 		t.Fatalf("NNLS parameters = (%v, %v)", nX, err)
 	}
 	nMask, err := nnls.ActiveMask()
@@ -225,7 +225,7 @@ func TestDenseOptimizationFixture(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = nnlsAM.Close() })
 	amSum, err := nnlsAM.Summary()
-	if err != nil || amSum.Factorizations != 3 || math.Float64bits(amSum.ResidualNorm) != 0x3ffbb67ae8584caa {
+	if err != nil || amSum.Factorizations != 2 || math.Float64bits(amSum.ResidualNorm) != 0x3ffbb67ae8584caa {
 		t.Fatalf("NNLS StartActiveMask summary = (%+v, %v)", amSum, err)
 	}
 	amX, err := nnlsAM.Parameters()
@@ -281,11 +281,11 @@ func TestDenseOptimizationFixture(t *testing.T) {
 		t.Fatalf("DenseQP parameters = (%v, %v)", qX, err)
 	}
 	eqM, err := qp.EqualityMultipliers()
-	if err != nil || len(eqM) != 1 || math.Float64bits(eqM[0]) != 0xbfdffffffffffff2 {
+	if err != nil || len(eqM) != 1 || math.Float64bits(eqM[0]) != 0xbfe0000000000000 {
 		t.Fatalf("DenseQP equality multipliers = (%v, %v)", eqM, err)
 	}
 	ineqM, err := qp.InequalityMultipliers()
-	if err != nil || len(ineqM) != 1 || math.Float64bits(ineqM[0]) != 0x3ff7ffffffffffff {
+	if err != nil || len(ineqM) != 1 || math.Float64bits(ineqM[0]) != 0x3ff8000000000000 {
 		t.Fatalf("DenseQP inequality multipliers = (%v, %v)", ineqM, err)
 	}
 	lM, err := qp.LowerMultipliers()
@@ -318,18 +318,18 @@ func TestDenseOptimizationFixture(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = qp3.Close() })
 	q3Sum, err := qp3.Summary()
-	if err != nil || q3Sum.Steps != 3 || math.Float64bits(q3Sum.Objective) != 0xc013ffffffffffff {
+	if err != nil || q3Sum.Steps != 3 || math.Float64bits(q3Sum.Objective) != 0xc014000000000000 {
 		t.Fatalf("DenseQP(3-var) summary = (%+v, %v)", q3Sum, err)
 	}
 	q3X, err := qp3.Parameters()
 	if err != nil || len(q3X) != 3 ||
 		math.Float64bits(q3X[0]) != 0x3ff0000000000000 ||
 		math.Float64bits(q3X[1]) != 0x0000000000000000 ||
-		math.Float64bits(q3X[2]) != 0x4000000000000001 {
+		math.Float64bits(q3X[2]) != 0x4000000000000000 {
 		t.Fatalf("DenseQP(3-var) x = (%v, %v)", q3X, err)
 	}
 	q3Eq, err := qp3.EqualityMultipliers()
-	if err != nil || len(q3Eq) != 1 || math.Float64bits(q3Eq[0]) != 0x4000000000000002 {
+	if err != nil || len(q3Eq) != 1 || math.Float64bits(q3Eq[0]) != 0x4000000000000000 {
 		t.Fatalf("DenseQP(3-var) eqM = (%v, %v)", q3Eq, err)
 	}
 	q3Ineq, err := qp3.InequalityMultipliers()
@@ -339,7 +339,7 @@ func TestDenseOptimizationFixture(t *testing.T) {
 	q3LB, err := qp3.LowerMultipliers()
 	if err != nil || len(q3LB) != 3 ||
 		math.Float64bits(q3LB[0]) != 0x0000000000000000 ||
-		math.Float64bits(q3LB[1]) != 0x3ffffffffffffff8 ||
+		math.Float64bits(q3LB[1]) != 0x4000000000000000 ||
 		math.Float64bits(q3LB[2]) != 0x0000000000000000 {
 		t.Fatalf("DenseQP(3-var) lM = (%v, %v)", q3LB, err)
 	}
@@ -571,5 +571,83 @@ func TestDenseOptimizationFixture(t *testing.T) {
 	_ = qp.Close()
 	if _, err := qp.Summary(); !errors.Is(err, ErrClosed) {
 		t.Fatalf("closed DenseQP Summary err = %v, want ErrClosed", err)
+	}
+}
+
+func TestDenseQPRelaxesContradictionsByRounding(t *testing.T) {
+	// 0.1 + 0.2 is not 0.3 for the exact values of the three doubles.
+	problem := func(sum float64) DenseQPProblem {
+		unbounded := []float64{math.Inf(1), math.Inf(1)}
+		return DenseQPProblem{
+			Hessian: []float64{2, 0, 0, 2}, Linear: []float64{0, 0}, Variables: 2,
+			LowerBounds: []float64{math.Inf(-1), math.Inf(-1)}, UpperBounds: unbounded,
+			Equalities: DenseQPConstraintBlock{Matrix: []float64{1, 0, 0, 1, 1, 1}, RHS: []float64{0.1, 0.2, sum}, Rows: 3},
+		}
+	}
+	options, err := DefaultDenseQPOptions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	relaxed, err := SolveDenseQP(problem(0.3), &options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = relaxed.Close() }()
+	summary, err := relaxed.Summary()
+	if err != nil || math.Abs(summary.Objective-0.05) > 1e-13 {
+		t.Fatalf("relaxed: %+v (%v)", summary, err)
+	}
+	if status, err := relaxed.Status(); err != nil || status != DenseQPStatusRelaxed {
+		t.Fatalf("relaxed: status %v (%v)", status, err)
+	}
+	x, err := relaxed.Parameters()
+	if err != nil || len(x) != 2 || math.Abs(x[0]-0.1) > 1e-13 || math.Abs(x[1]-0.2) > 1e-13 {
+		t.Fatalf("relaxed solution: %v (%v)", x, err)
+	}
+
+	infeasible := func(label string, sum, tolerance float64) {
+		t.Helper()
+		strict := options
+		strict.Tolerance = tolerance
+		_, err := SolveDenseQP(problem(sum), &strict)
+		var status *StatusError
+		if !errors.As(err, &status) || status.Engine == nil || status.Engine.Kind != "infeasible" {
+			t.Fatalf("%s: %v", label, err)
+		}
+	}
+	infeasible("tolerance 0", 0.3, 0)
+	infeasible("a contradiction above the tolerance", 0.31, options.Tolerance)
+
+	feasible := problem(0.3)
+	feasible.Equalities = DenseQPConstraintBlock{Matrix: []float64{1, 1}, RHS: []float64{0.3}, Rows: 1}
+	optimal, err := SolveDenseQP(feasible, &options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = optimal.Close() }()
+	if status, err := optimal.Status(); err != nil || status != DenseQPStatusOptimal {
+		t.Fatalf("feasible: status %v (%v)", status, err)
+	}
+	if err := optimal.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if status, err := optimal.Status(); !errors.Is(err, ErrClosed) || status != DenseQPStatusNone {
+		t.Fatalf("closed: status %v (%v)", status, err)
+	}
+
+	// Rounding leaves 1000.1 + 2000.2 - 3000.3 at 1.1e-13, which contradicts the
+	// bounds of the fixed variables.
+	fixed := []float64{1000.1, 2000.2, 3000.3}
+	bounds, err := SolveDenseQP(DenseQPProblem{
+		Hessian: []float64{2, 0, 0, 0, 2, 0, 0, 0, 2}, Linear: []float64{0, 0, 0}, Variables: 3,
+		LowerBounds: fixed, UpperBounds: fixed,
+		Equalities: DenseQPConstraintBlock{Matrix: []float64{1, 1, -1}, RHS: []float64{0}, Rows: 1},
+	}, &options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = bounds.Close() }()
+	if status, err := bounds.Status(); err != nil || status != DenseQPStatusRelaxed {
+		t.Fatalf("fixed variables: status %v (%v)", status, err)
 	}
 }
