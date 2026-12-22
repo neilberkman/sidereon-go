@@ -100,6 +100,8 @@ func DefaultPassFinderOptions() (PassFinderOptions, error) {
 
 // FindPasses returns a C-owned pass list for the half-open UTC interval
 // [start, end). C receives the input times as Unix microseconds.
+// A search of more than 1e8 sampling steps returns StatusInvalidArgument, for
+// instance because of a very long interval or a very small StepSeconds.
 func (t *TLE) FindPasses(station PassStation, start, end time.Time, options *PassFinderOptions) (*PassList, error) {
 	if t == nil || t.handle == nil {
 		return nil, ErrClosed

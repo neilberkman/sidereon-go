@@ -208,7 +208,7 @@ func ClassicalToEquinoctial(elements ClassicalElements, factor RetrogradeFactor)
 //
 // Input range: semi-major axis of magnitude [1e-21, 1e25] km, eccentricity up
 // to 1e6 and not parabolic, and mean longitude up to 1e9 rad for an ellipse or
-// 1e24 for a hyperbola. Parabolic orbits are refused with the error kind
+// 1e60 for a hyperbola. Parabolic orbits are refused with the error kind
 // "parabolic_equinoctial", and the inclination pole of the retrograde factor
 // with "retrograde_pole". Refusals return StatusInvalidArgument.
 func EquinoctialToClassical(elements EquinoctialElements) (ClassicalElements, error) {
@@ -258,7 +258,7 @@ func CartesianToEquinoctial(state CartesianState, mu float64, factor RetrogradeF
 //
 // Input range: semi-major axis of magnitude [1e-21, 1e25] km, eccentricity up
 // to 1e6 and not parabolic, and mean longitude up to 1e9 rad for an ellipse or
-// 1e24 for a hyperbola, with mu in [1e-9, 1e15] km^3/s^2. Parabolic orbits are
+// 1e60 for a hyperbola, with mu in [1e-9, 1e15] km^3/s^2. Parabolic orbits are
 // refused with the error kind "parabolic_equinoctial", and the inclination
 // pole of the retrograde factor with "retrograde_pole". Refusals return
 // StatusInvalidArgument.
@@ -297,7 +297,7 @@ func ModifiedEquinoctialToCartesian(elements ModifiedEquinoctialElements, mu flo
 // dimensionless.
 //
 // Input range: eccentricity in [0, 1e6], elliptic mean anomaly up to 1e9 rad,
-// and parabolic or hyperbolic mean anomaly up to 1e24 in magnitude. Anything
+// and parabolic or hyperbolic mean anomaly up to 1e60 in magnitude. Anything
 // else returns StatusInvalidArgument with EngineErrorFamilyAnomaly.
 func MeanToEccentricAnomaly(mean, eccentricity float64) (float64, error) {
 	value, err := native.MeanToEccentricAnomaly(mean, eccentricity)
@@ -309,8 +309,8 @@ func MeanToEccentricAnomaly(mean, eccentricity float64) (float64, error) {
 // dimensionless.
 //
 // Input range: eccentricity in [0, 1e6] and, in magnitude, eccentric anomaly
-// up to 1e9 rad, parabolic (Barker) anomaly up to 1e12, and hyperbolic anomaly
-// up to 56. Anything else returns StatusInvalidArgument with
+// up to 1e9 rad, parabolic (Barker) anomaly up to 1e20, and hyperbolic anomaly
+// up to 140. Anything else returns StatusInvalidArgument with
 // EngineErrorFamilyAnomaly.
 func EccentricToMeanAnomaly(eccentric, eccentricity float64) (float64, error) {
 	value, err := native.EccentricToMeanAnomaly(eccentric, eccentricity)
@@ -322,8 +322,8 @@ func EccentricToMeanAnomaly(eccentric, eccentricity float64) (float64, error) {
 // dimensionless.
 //
 // Input range: eccentricity in [0, 1e6] and, in magnitude, eccentric anomaly
-// up to 1e9 rad, parabolic (Barker) anomaly up to 1e12, and hyperbolic anomaly
-// up to 56. Anything else returns StatusInvalidArgument with
+// up to 1e9 rad, parabolic (Barker) anomaly up to 1e20, and hyperbolic anomaly
+// up to 140. Anything else returns StatusInvalidArgument with
 // EngineErrorFamilyAnomaly.
 func EccentricToTrueAnomaly(eccentric, eccentricity float64) (float64, error) {
 	value, err := native.EccentricToTrueAnomaly(eccentric, eccentricity)
@@ -347,7 +347,7 @@ func TrueToEccentricAnomaly(trueAnomaly, eccentricity float64) (float64, error) 
 // are radians and eccentricity is dimensionless.
 //
 // Input range: eccentricity in [0, 1e6], elliptic mean anomaly up to 1e9 rad,
-// and parabolic or hyperbolic mean anomaly up to 1e24 in magnitude. Anything
+// and parabolic or hyperbolic mean anomaly up to 1e60 in magnitude. Anything
 // else returns StatusInvalidArgument with EngineErrorFamilyAnomaly.
 func MeanToTrueAnomaly(mean, eccentricity float64) (float64, error) {
 	value, err := native.MeanToTrueAnomaly(mean, eccentricity)
@@ -370,7 +370,7 @@ func TrueToMeanAnomaly(trueAnomaly, eccentricity float64) (float64, error) {
 // The anomaly is the double nearest to the exact solution.
 //
 // Input range: eccentricity in [0, 1e6], elliptic mean anomaly up to 1e9 rad,
-// and parabolic or hyperbolic mean anomaly up to 1e24 in magnitude. Anything
+// and parabolic or hyperbolic mean anomaly up to 1e60 in magnitude. Anything
 // else returns StatusInvalidArgument with EngineErrorFamilyAnomaly.
 func SolveKepler(mean, eccentricity float64) (KeplerSolution, error) {
 	value, err := native.SolveKepler(mean, eccentricity)
@@ -387,8 +387,7 @@ func SolveKepler(mean, eccentricity float64) (KeplerSolution, error) {
 // up to 1e9 rad. The true anomaly of a parabolic or hyperbolic orbit must lie
 // inside the asymptote. The semi-major axis of a parabolic orbit is not read
 // and is returned as given. The mean anomaly swept by an ellipse must not exceed
-// 1e9 rad, and that reached on an open orbit must not exceed 1e24. Anything else
-// returns StatusInvalidArgument.
+// 1e9 rad. Anything else returns StatusInvalidArgument.
 func PropagateKepler(elements ClassicalElements, mu, dt float64) (ClassicalElements, error) {
 	value, err := native.PropagateKepler(nativeClassical(elements), mu, dt)
 	return publicClassical(value), publicError(err)

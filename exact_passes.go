@@ -151,6 +151,8 @@ func DefaultLookAngleOptions() (LookAngleOptions, error) {
 
 // FindExactPasses returns a full-precision pass list for the half-open UTC
 // interval [start, end) under strict UT1 validity.
+// A search of more than 1e8 sampling steps returns StatusInvalidArgument, for
+// instance because of a very long interval or a very small StepSeconds.
 func (t *TLE) FindExactPasses(station PassStation, start, end time.Time, options *PassFinderOptions) (*ExactPassList, error) {
 	if t == nil || t.handle == nil {
 		return nil, ErrClosed
@@ -183,7 +185,8 @@ func (t *TLE) FindExactPassesValues(station PassStation, start, end time.Time, o
 }
 
 // FindExactPassesWithValidity returns a full-precision pass list for [start, end)
-// under an explicit UT1 validity mode.
+// under an explicit UT1 validity mode. The number of sampling steps is limited as
+// in FindExactPasses.
 func (t *TLE) FindExactPassesWithValidity(station PassStation, start, end time.Time, options *ExactPassOptions) (*ExactPassList, error) {
 	if t == nil || t.handle == nil {
 		return nil, ErrClosed
@@ -257,6 +260,8 @@ func (p *ExactPassList) UT1Degraded() (UT1DegradeReason, error) {
 
 // BatchTLEFindExactPasses finds full-precision passes over [start, end) for a
 // fleet of TLE pairs. Passing nil options selects strict UT1 defaults.
+// The call returns StatusInvalidArgument if the search for one of the satellites
+// takes more than 1e8 sampling steps.
 func BatchTLEFindExactPasses(pairs []TLEPair, station PassStation, start, end time.Time, mode OpsMode, parallel bool, options *ExactPassOptions) (*TLEBatchExactPasses, error) {
 	value, err := native.BatchTLEFindExactPasses(
 		nativeTLEPairs(append([]TLEPair(nil), pairs...)),
@@ -345,6 +350,8 @@ func (b *TLEBatchExactPasses) UT1Degraded(satelliteIndex int) (UT1DegradeReason,
 // ExactPasses finds full-precision passes over [start, end) for every satellite
 // in the constellation, flattened in fleet order. Passing nil options selects
 // strict UT1 defaults.
+// A satellite whose search takes more than 1e8 sampling steps fails with
+// StatusInvalidArgument, and the others keep their results.
 func (s *SatelliteConstellation) ExactPasses(station PassStation, start, end time.Time, options *ExactPassOptions) (*ConstellationExactPasses, error) {
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed

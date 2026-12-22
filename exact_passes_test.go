@@ -782,7 +782,7 @@ func TestTropoMappingFactorsCheckedAtRTKLIBEpochErrorPaths(t *testing.T) {
 }
 
 func TestPassSearchesRefuseTooManySteps(t *testing.T) {
-	_, _, tle := loadISSTLEForExactPasses(t)
+	line1, line2, tle := loadISSTLEForExactPasses(t)
 	station := PassStation{LatitudeDeg: 37.7749, LongitudeDeg: -122.4194, AltitudeM: 50.0}
 	start := time.UnixMicro(1_530_662_400_000_000).UTC()
 	end := start.Add(24 * time.Hour)
@@ -792,10 +792,15 @@ func TestPassSearchesRefuseTooManySteps(t *testing.T) {
 	}
 	// A step of a microsecond divides a day into 8.64e10.
 	options.StepSeconds = 1e-6
+	exact, err := DefaultExactPassOptions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	exact.StepSeconds = options.StepSeconds
 	refuse := func(label string, err error) {
 		t.Helper()
 		st := requireStatusCode(t, label, err, StatusInvalidArgument)
-		if !strings.Contains(st.Detail, "too many samples") {
+		if !strings.Contains(st.Detail, "coarse_step_seconds") || !strings.Contains(st.Detail, "too many samples") {
 			t.Fatalf("%s: %q", label, st.Detail)
 		}
 	}
@@ -803,6 +808,10 @@ func TestPassSearchesRefuseTooManySteps(t *testing.T) {
 	refuse("passes", err)
 	_, err = tle.FindExactPassesValues(station, start, end, &options)
 	refuse("exact passes", err)
+	_, err = tle.FindExactPassesWithValidity(station, start, end, &exact)
+	refuse("exact passes with validity", err)
+	_, err = BatchTLEFindExactPasses([]TLEPair{{Line1: line1, Line2: line2}}, station, start, end, OpsModeImproved, false, &exact)
+	refuse("batch of exact passes", err)
 
 	fleet, err := NewSatelliteConstellation([]*TLE{tle})
 	if err != nil {
@@ -814,7 +823,47 @@ func TestPassSearchesRefuseTooManySteps(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = passes.Close() }()
-	if detail, err := passes.ErrorDetail(0); err != nil || detail.Fields.Field != "step_seconds" || detail.Fields.Reason != "too many samples" {
+	if detail, err := passes.ErrorDetail(0); err != nil || detail.Fields.Field != "coarse_step_seconds" || detail.Fields.Reason != "too many samples" {
 		t.Fatalf("constellation passes: %+v (%v)", detail, err)
+	}
+	exactPasses, err := fleet.ExactPasses(station, start, end, &exact)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = exactPasses.Close() }()
+	if detail, err := exactPasses.ErrorDetail(0); err != nil || detail.Fields.Field != "coarse_step_seconds" || detail.Fields.Reason != "too many samples" {
+		t.Fatalf("exact constellation passes: %+v (%v)", detail, err)
+	}
+
+	// With an hour between steps the interval is the cause.
+	exact.StepSeconds, exact.PermissiveUT1 = 3600, true
+	_, err = tle.FindExactPassesWithValidity(station, start, start.AddDate(1000, 0, 0), &exact)
+	st := requireStatusCode(t, "1000 years", err, StatusInvalidArgument)
+	if !strings.Contains(st.Detail, "end_time") || !strings.Contains(st.Detail, "too many samples") {
+		t.Fatalf("1000 years: %q", st.Detail)
+	}
+}
+
+func TestPassSearchWithFractionalStep(t *testing.T) {
+	_, _, tle := loadISSTLEForExactPasses(t)
+	station := PassStation{LatitudeDeg: 37.7749, LongitudeDeg: -122.4194, AltitudeM: 50.0}
+	start := time.UnixMicro(1_530_662_400_000_000).UTC()
+	options := PassFinderOptions{ElevationMaskDeg: 10, StepSeconds: 0.7, TimeToleranceSeconds: 0.01}
+	fine, err := tle.FindPassesValues(station, start, start.Add(9*24*time.Hour), &options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	options.StepSeconds = 7
+	coarse, err := tle.FindPassesValues(station, start, start.Add(9*24*time.Hour), &options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fine) == 0 || len(fine) != len(coarse) {
+		t.Fatalf("%d passes at a step of 0.7 s, %d at 7 s", len(fine), len(coarse))
+	}
+	for i := range fine {
+		if d := fine[i].AOS.Sub(coarse[i].AOS).Abs(); d > 50*time.Millisecond {
+			t.Fatalf("pass %d: AOS differs by %v", i, d)
+		}
 	}
 }
