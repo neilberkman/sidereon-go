@@ -44,10 +44,12 @@ func DefaultSiderealFilterOptions() (SiderealFilterOptions, error) {
 }
 
 // FilterSidereal phase-stacks a residual series over the requested period.
-// The output holds one template, count and flag per phase bin. A period of more
-// than 2^32 sample intervals, or with more bins than memory can be allocated
-// for, returns StatusInvalidArgument with EngineErrorFamilySidereal, as does a
-// series with a filtered sample beyond the range of binary64.
+// The output holds one template, count and flag per phase bin, 17 bytes on a
+// 64-bit system. A period of more than 2^32 sample intervals, or one for whose
+// bins the system refuses the memory, returns StatusInvalidArgument with
+// EngineErrorFamilySidereal, as does a series with a filtered sample beyond the
+// range of binary64. A system can grant more memory than it can provide; a long
+// period below the limit can then still end the process.
 func FilterSidereal(series []float64, periodSeconds float64, options *SiderealFilterOptions) (*SiderealFilterOutput, error) {
 	var nativeOptions *native.SiderealFilterOptions
 	if options != nil {
