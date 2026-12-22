@@ -227,8 +227,9 @@ type SourceSolution struct {
 
 // LocateSource solves a source position with the native default influence
 // behavior. Inputs are copied before entering C. A solution whose cost,
-// optimality, condition number or GDOP is beyond the range of binary64, such as
-// residuals above about 1e154 s, returns StatusInvalidArgument.
+// optimality, condition number or GDOP is beyond the range of binary64 returns
+// StatusInvalidArgument. Residuals above about 1e154 s have squares beyond that
+// range; the solver itself mostly refuses them, with StatusSolve.
 func LocateSource(sensors []SourceSensor, arrivalsS []float64, speedMS float64, options *SourceLocateOptions) (*SourceSolution, error) {
 	var nativeOptions *native.NativeSourceLocateOptions
 	if options != nil {

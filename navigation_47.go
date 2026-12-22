@@ -362,9 +362,10 @@ func (g *SBASIonoGrid) SetVarianceModel(model SBASIonoVarianceModel) error {
 }
 
 // SlantVarianceM2WithModel evaluates the SBAS slant ionospheric delay variance in square metres
-// using the selected variance model. The boolean is false when the grid supplies no variance, where
-// SlantDelayM gives no delay for another reason than its size, for an epoch that is not finite, and
-// where the variance is beyond the range of binary64.
+// using the selected variance model. The boolean is false when a covering grid point has no GIVE
+// variance under SBASIonoVarianceDO229 (under SBASIonoVarianceRTKLIBAgeScaled such a point contributes
+// zero), where SlantDelayM gives no delay for another reason than its size, for an epoch that is not
+// finite, and where the variance is beyond the range of binary64.
 func (g *SBASIonoGrid) SlantVarianceM2WithModel(receiver Geodetic, elevationRad, azimuthRad, frequencyHz, tJ2000S float64, model SBASIonoVarianceModel) (float64, bool, error) {
 	if g == nil || g.handle == nil {
 		return 0, false, ErrClosed

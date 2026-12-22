@@ -746,9 +746,10 @@ All notable changes to this module are documented here.
   inclination that does not fit the orbit type or lies outside `[0, pi]`.
   `ClassicalToModifiedEquinoctial` and `ClassicalToCartesian` refuse a negative
   eccentricity, and `ClassicalToEquinoctial` refuses an `A` whose sign does not
-  fit the eccentricity. `PropagateKepler` refuses an inclination that lies
-  `1e-10` rad or more outside `[0, pi]`. 4.6.0 returned a result for all of
-  these.
+  fit the eccentricity. 4.6.0 returned a result for all of these.
+- `PropagateKepler` refuses an inclination that lies `1e-10` rad or more outside
+  `[0, pi]` for every orbit type. 4.6.0 accepted one above `pi` for the inclined
+  types and one below 0 for the equatorial types.
 - `PropagateKepler` accepts circular and equatorial element sets of
   `OrbitEllipticalInclined`, and circular ones of `OrbitEllipticalEquatorial`.
   4.6.0 refused an eccentricity below `1e-10` for both types, and an equatorial
@@ -892,8 +893,7 @@ All notable changes to this module are documented here.
   their bits.
 - `LocateSource` and `LocateSourceWith` refuse a solution whose cost,
   optimality, condition number or GDOP is beyond the range of binary64 with
-  `StatusInvalidArgument`, such as residuals above about `1e154` s. 4.6.0
-  returned such a solution with an infinite cost.
+  `StatusInvalidArgument`. 4.6.0 could return an infinite cost.
 - `SiderealPeriodicityStrength` takes memory only for the phase bins that hold
   samples. 4.6.0 allocated every bin of a period, so a period of very many
   sample intervals ended the process. Where a sum, median, spread or residual of
