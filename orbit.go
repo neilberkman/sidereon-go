@@ -161,8 +161,7 @@ func publicCartesian(value native.CartesianState) CartesianState {
 
 // CartesianToClassical converts an inertial Cartesian state to classical
 // orbital elements. Each element is exact for the given inputs and rounded
-// once to the nearest double. mu is in km^3/s^2. A is infinite for an
-// eccentricity within 1e-10 of 1.
+// once to the nearest double. mu is in km^3/s^2.
 //
 // Input range: the position length must be in [1e-9, 1e15] km, the velocity
 // length in [1e-9, 1e9] km/s, and mu in [1e-9, 1e15] km^3/s^2. Position and

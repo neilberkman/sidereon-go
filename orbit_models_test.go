@@ -307,14 +307,8 @@ func TestTwoBodyCallsRefuseInputsOutsideTheirRange(t *testing.T) {
 	_, err = ModifiedEquinoctialToCartesian(beyond, mu)
 	refuse("asymptote, modified equinoctial to state", err, EngineErrorFamilyEquinoctial)
 
-	// 1 - 1e-12 of the escape speed: the eccentricity is within 1e-10 of 1.
-	nearParabolic := CartesianState{PositionKm: [3]float64{7000, 0, 0}, VelocityKmPerS: [3]float64{0, math.Sqrt(2*mu/7000) * (1 - 1e-12), 0}}
-	parabola, err := CartesianToClassical(nearParabolic, mu)
-	if err != nil || !math.IsInf(parabola.A, 0) {
-		t.Fatalf("semi-major axis of a parabola: %v (%v)", parabola.A, err)
-	}
-	_, err = RelativeMeanMotionFromState(nearParabolic)
-	refuse("mean motion of a parabola", err, EngineErrorFamilyRtnFrame)
+	parabola := valid
+	parabola.Ecc, parabola.Nu = 1, 0.5
 	parabola.A = math.NaN()
 	if parabola, err = PropagateKepler(parabola, mu, 60); err != nil || !math.IsNaN(parabola.A) {
 		t.Fatalf("semi-major axis of a propagated parabola: %v (%v)", parabola.A, err)
