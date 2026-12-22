@@ -126,13 +126,12 @@ All notable changes to this module are documented here.
   are not unique have the least norm. A start changes `Iterations` and
   `Factorizations` and not the result, unless `MaxIterations` or the limit of
   work ends the solve. Infeasible, unbounded and nonconvex problems are decided
-  exactly. A result beyond the range of binary64, or an
-  exact solve beyond a fixed limit of work, returns `StatusSolve`
-  (`numerical_failure`).
-  `SolveDenseQP` relaxes equalities and inequalities that contradict each other
-  or the bounds by rounding, such as `x = 0.1`, `y = 0.2` and `x + y = 0.3`, by
-  `DenseQPOptions.Tolerance`, and such a solution has the status
-  `DenseQPStatusRelaxed`.
+  exactly. A result beyond the range of binary64, or an exact solve beyond a
+  fixed limit of work, returns `StatusSolve` (`numerical_failure`).
+  If the constraints of `SolveDenseQP` have no common point, often by rounding
+  as with `x = 0.1`, `y = 0.2` and `x + y = 0.3`, all equalities and
+  inequalities are relaxed by `DenseQPOptions.Tolerance`, and the solution has
+  the status `DenseQPStatusRelaxed`.
   `SolveTRLSWithOptions` and `SolveTRLSDropOneWithOptions` return finite numbers
   only: a final cost beyond the range of binary64 is an error.
 - Add optional `ReceiverHeightM *float64` to `IONEXSlantRequest` and
@@ -922,6 +921,12 @@ All notable changes to this module are documented here.
   delay within that range is returned also where a squared frequency ratio or a
   sum is beyond it, such as a zero delay at `4e-148` Hz, where 4.6.0 gave a NaN
   or infinite delay.
+- Trust-region solves (`SolveTRLS`, `SolveTRLSDropOne` and the calls with
+  options) that end because a cost, the gradient, a sum of squared parameters or
+  another number inside a step is beyond the range of binary64 name the number
+  in `StatusError.Detail`. Residuals or parameters above about `1e154` have
+  squares beyond that range, higher powers inside a step can leave it earlier,
+  and such a solve can be refused although its minimum is in range.
 - `EncodeCRINEX` and `NewestPublishedProduct` no longer fail with `StatusPanic`
   on text with characters of more than one byte.
 - `CollisionProbability` recovers small transverse spreads under high-aspect

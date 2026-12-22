@@ -5,6 +5,7 @@ package sidereon
 import (
 	"errors"
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -650,4 +651,41 @@ func TestDenseQPRelaxesContradictionsByRounding(t *testing.T) {
 	if status, err := bounds.Status(); err != nil || status != DenseQPStatusRelaxed {
 		t.Fatalf("fixed variables: status %v (%v)", status, err)
 	}
+}
+
+func TestTRLSNamesTheNumberBeyondBinary64(t *testing.T) {
+	// The minimum has the cost zero, but the square of 1e160 is beyond binary64.
+	problem, err := DefaultTRLSProblem(TRLSLinear)
+	if err != nil {
+		t.Fatal(err)
+	}
+	problem.M, problem.N = 3, 2
+	problem.A, problem.B = []float64{1, 0, 0, 1, 1, 1}, []float64{1e160, 1e160, 2e160}
+	problem.X0 = []float64{0, 0}
+	// SolveTRLS reports the cost as it is, the calls with options refuse it.
+	solution, err := SolveTRLS(problem)
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary, err := solution.Summary()
+	if closeErr := solution.Close(); err != nil || closeErr != nil || !math.IsInf(summary.Cost, 1) {
+		t.Fatalf("SolveTRLS: cost %v (%v, %v), want +Inf", summary.Cost, err, closeErr)
+	}
+	refused := func(name string, err error) {
+		t.Helper()
+		status := requireStatusEngineError(t, name, err, StatusSolve, EngineErrorFamilyTrls, "backend")
+		if !strings.Contains(status.Detail, "the cost at the initial parameters is beyond the range of f64") {
+			t.Fatalf("%s: detail %q", name, status.Detail)
+		}
+	}
+	solution, err = SolveTRLSWithOptions(problem, nil)
+	if solution != nil {
+		_ = solution.Close()
+	}
+	refused("SolveTRLSWithOptions", err)
+	dropOne, err := SolveTRLSDropOneWithOptions(problem, nil)
+	if dropOne != nil {
+		_ = dropOne.Close()
+	}
+	refused("SolveTRLSDropOneWithOptions", err)
 }
