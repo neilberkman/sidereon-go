@@ -741,7 +741,9 @@ func (s *SSRCorrectionStore) SetVTECMaxAge(maxAgeS float64) error {
 
 // EvaluateVTEC evaluates the stored RTCM 1264 / IGS SSR 4076 subtype 201 VTEC
 // model (IGS SSR Format Version 1.00 Section 4.5.1) for an ECEF
-// receiver/satellite pair and GNSS query epoch.
+// receiver/satellite pair and GNSS query epoch. Every output is the exact value
+// of the published equations for the given inputs, rounded once to the nearest
+// double.
 func (s *SSRCorrectionStore) EvaluateVTEC(receiverECEFM, satelliteTransmitECEFM [3]float64, epoch GNSSWeekTow, frequencyHz float64) (SSRVTECQueryResult, []SSRVTECLayerEvaluation, error) {
 	if s == nil || s.handle == nil {
 		return SSRVTECQueryResult{}, nil, ErrClosed
