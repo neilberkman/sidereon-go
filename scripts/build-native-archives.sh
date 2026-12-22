@@ -513,7 +513,8 @@ build_one() {
       "$STD_SYSROOT/bin/cargo" zigbuild -Z build-std=std,panic_unwind \
         --manifest-path "$SOURCE_DIR/bindings/c/Cargo.toml" --package sidereon-c --locked --release --target "$zig_target"
     else
-      "$STD_SYSROOT/bin/cargo" build -Z build-std=std,panic_unwind \
+      # Without the shared library this needs no Apple linker, so it also runs on Linux.
+      "$STD_SYSROOT/bin/cargo" rustc -Z build-std=std,panic_unwind --crate-type staticlib \
         --manifest-path "$SOURCE_DIR/bindings/c/Cargo.toml" --package sidereon-c --locked --release --target "$target"
     fi
   )
