@@ -432,6 +432,24 @@ if err != nil {
 defer solutions.Close()
 ```
 
+NeQuick-G is exact by default: the exact value of the published equations for
+the given inputs, rounded once to the nearest double. One ray takes about 0.6
+ms on an Apple M4 core. `NequickGArithmeticFast` is double arithmetic, about
+0.1 ms per ray. In a million random rays from the ground to navigation
+satellites its largest error found was about 2e-12 relative and 3e-11 TECU.
+Rare special rays have larger errors, up to 7e-3 relative and 0.5 TECU, where
+rounding makes the adaptive integration choose other panels. These are the
+largest errors found, not bounds.
+
+Pass the choice to `NequickGStecTecuWithArithmetic`,
+`NequickGDelayMWithArithmetic`, or the `WithNequickGArithmetic` form of a
+solve, such as `SolveSPPV3WithNequickGArithmetic` or
+`SolveSPPFromRINEXObsV2WithNequickGArithmetic`. It changes nothing where a
+solve does not evaluate NeQuick-G: without its coefficients, without the
+ionosphere correction, or with an SBAS grid. Assembled inputs do not carry it.
+State it again in `(*RINEXSPPInputs).SolveWithNequickGArithmetic`; otherwise
+the solve is exact.
+
 `GLONASSBroadcastRecord` converts an RTCM 1020 message to a GLONASS state
 vector using its GPST reception time. Use `ToBroadcastRecord` for detached
 ephemeris fields.

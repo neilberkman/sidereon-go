@@ -56,31 +56,31 @@ func (*SBASIonoGrid) SlantDelayM(Geodetic, float64, float64, float64) (float64, 
 
 func SPPInputsV3Init() (SppInputsV3, error) { return SppInputsV3{}, ErrUnavailable }
 
-func SolveSPPV3(EphemerisSourceRef, SppInputsV3) (*SppSolutionHandle, error) {
+func SolveSPPV3(EphemerisSourceRef, SppInputsV3, uint32) (*SppSolutionHandle, error) {
 	return nil, ErrUnavailable
 }
 
-func SolveFDESPPV2(*SP3, SppInputsV3, NativeFDEOptions) (*FDESolution, error) {
+func SolveFDESPPV2(*SP3, SppInputsV3, NativeFDEOptions, uint32) (*FDESolution, error) {
 	return nil, ErrUnavailable
 }
 
-func SolveFDEBroadcastV2(*BroadcastEphemeris, SppInputsV3, NativeFDEOptions) (*FDESolution, error) {
+func SolveFDEBroadcastV2(*BroadcastEphemeris, SppInputsV3, NativeFDEOptions, uint32) (*FDESolution, error) {
 	return nil, ErrUnavailable
 }
 
-func SolveFDEWithSource(EphemerisSourceRef, SppInputsV3, NativeFDEOptions) (*FDESolution, error) {
+func SolveFDEWithSource(EphemerisSourceRef, SppInputsV3, NativeFDEOptions, uint32) (*FDESolution, error) {
 	return nil, ErrUnavailable
 }
 
-func SolveRobustFDESPPV2(*SP3, SppInputsV3, NativeSPPRobustConfig, NativeFDEOptions) (*FDESolution, error) {
+func SolveRobustFDESPPV2(*SP3, SppInputsV3, NativeSPPRobustConfig, NativeFDEOptions, uint32) (*FDESolution, error) {
 	return nil, ErrUnavailable
 }
 
-func SolveRobustFDEBroadcastV2(*BroadcastEphemeris, SppInputsV3, NativeSPPRobustConfig, NativeFDEOptions) (*FDESolution, error) {
+func SolveRobustFDEBroadcastV2(*BroadcastEphemeris, SppInputsV3, NativeSPPRobustConfig, NativeFDEOptions, uint32) (*FDESolution, error) {
 	return nil, ErrUnavailable
 }
 
-func SolveRobustFDEWithSource(EphemerisSourceRef, SppInputsV3, NativeSPPRobustConfig, NativeFDEOptions) (*FDESolution, error) {
+func SolveRobustFDEWithSource(EphemerisSourceRef, SppInputsV3, NativeSPPRobustConfig, NativeFDEOptions, uint32) (*FDESolution, error) {
 	return nil, ErrUnavailable
 }
 
@@ -114,7 +114,7 @@ func SPPInputsFromRINEXObsWithSourceV2(*RinexObs, EphemerisSourceRef, *NativeRin
 	return nil, ErrUnavailable
 }
 
-func SolveSPPFromRINEXObsWithSourceV2(EphemerisSourceRef, *RinexObs, *NativeRinexSPPOptions, *uint32, bool, *NativeSPPSolvePolicy) (*RinexSPPSolutions, error) {
+func SolveSPPFromRINEXObsWithSourceV2(EphemerisSourceRef, *RinexObs, *NativeRinexSPPOptions, *uint32, bool, *NativeSPPSolvePolicy, uint32) (*RinexSPPSolutions, error) {
 	return nil, ErrUnavailable
 }
 

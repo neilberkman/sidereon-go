@@ -231,6 +231,16 @@ type SPPPlacementOptions struct {
 // SolveSPPWithPlacementPseudoranges solves SPP using placement.Pseudoranges for transmit-epoch placement
 // and input observations for fitting.
 func SolveSPPWithPlacementPseudoranges(source EphemerisSourceRef, input SPPInputsV3, placement SPPPlacementOptions) (*SPPSolutionHandle, error) {
+	return SolveSPPWithPlacementPseudorangesWithNequickGArithmetic(source, input, placement, NequickGArithmeticExact)
+}
+
+// SolveSPPWithPlacementPseudorangesWithNequickGArithmetic is
+// SolveSPPWithPlacementPseudoranges with the NeQuick-G arithmetic given by
+// nequickGArithmetic. The choice applies where the solve evaluates NeQuick-G:
+// with GalileoNeQuickEnabled and Base.Base.Ionosphere set and SBASIono nil.
+// Otherwise both values give the same result. An unknown value returns
+// StatusInvalidArgument.
+func SolveSPPWithPlacementPseudorangesWithNequickGArithmetic(source EphemerisSourceRef, input SPPInputsV3, placement SPPPlacementOptions, nequickGArithmetic NequickGArithmetic) (*SPPSolutionHandle, error) {
 	src, err := nativeEphemerisSourceRef(source)
 	if err != nil {
 		return nil, err
@@ -246,7 +256,7 @@ func SolveSPPWithPlacementPseudoranges(source EphemerisSourceRef, input SPPInput
 	h, err := native.SolveSPPWithPlacementPseudoranges(src, ni, native.SPPPlacementOptions{
 		Pseudoranges:          nRows,
 		BeiDouIFBiasCorrected: placement.BeiDouIFBiasCorrected,
-	})
+	}, uint32(nequickGArithmetic))
 	if err != nil {
 		return nil, publicError(err)
 	}

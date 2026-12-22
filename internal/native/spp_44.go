@@ -95,7 +95,7 @@ func assemblyPolicy(policy *NativeSPPSolvePolicy) (*C.SidereonSppSolvePolicy, er
 	return c, nativePolicy(*policy, c)
 }
 
-func SolveSPPFromRINEXObsV2(broadcast *BroadcastEphemeris, obs *RinexObs, options *NativeRinexSPPOptions, model uint32, withGeodetic bool, policy *NativeSPPSolvePolicy) (*RinexSPPSolutions, error) {
+func SolveSPPFromRINEXObsV2(broadcast *BroadcastEphemeris, obs *RinexObs, options *NativeRinexSPPOptions, model uint32, withGeodetic bool, policy *NativeSPPSolvePolicy, nequickGArithmetic uint32) (*RinexSPPSolutions, error) {
 	alloc := new(cRtkAlloc)
 	defer alloc.close()
 	c, err := assemblyOptions(options, model, alloc)
@@ -109,6 +109,9 @@ func SolveSPPFromRINEXObsV2(broadcast *BroadcastEphemeris, obs *RinexObs, option
 	var out *C.SidereonRinexSppSolutions
 	err = withNativeHandles([]nativeHandleInput{{resource: broadcast.resource}, {resource: obs.resource}}, func(p []unsafe.Pointer) error {
 		return callStatus(func() uint32 {
+			if nequickGArithmetic != NequickGArithmeticExact {
+				return uint32(C.sidereon_solve_spp_from_rinex_obs_v2_with_nequick_g_arithmetic((*C.SidereonBroadcastEphemeris)(p[0]), (*C.SidereonRinexObs)(p[1]), &c, C.bool(withGeodetic), cp, C.uint32_t(nequickGArithmetic), &out))
+			}
 			return uint32(C.sidereon_solve_spp_from_rinex_obs_v2((*C.SidereonBroadcastEphemeris)(p[0]), (*C.SidereonRinexObs)(p[1]), &c, C.bool(withGeodetic), cp, &out))
 		})
 	})
@@ -118,7 +121,7 @@ func SolveSPPFromRINEXObsV2(broadcast *BroadcastEphemeris, obs *RinexObs, option
 	return newRinexSPPSolutions(out)
 }
 
-func (inputs *RinexSPPInputs) Solve(broadcast *BroadcastEphemeris, withGeodetic bool, policy *NativeSPPSolvePolicy) (*RinexSPPSolutions, error) {
+func (inputs *RinexSPPInputs) Solve(broadcast *BroadcastEphemeris, withGeodetic bool, policy *NativeSPPSolvePolicy, nequickGArithmetic uint32) (*RinexSPPSolutions, error) {
 	cp, err := assemblyPolicy(policy)
 	if err != nil {
 		return nil, err
@@ -126,6 +129,9 @@ func (inputs *RinexSPPInputs) Solve(broadcast *BroadcastEphemeris, withGeodetic 
 	var out *C.SidereonRinexSppSolutions
 	err = withNativeHandles([]nativeHandleInput{{positioning: (*positioningHandle)(inputs.handle)}, {resource: broadcast.resource}}, func(p []unsafe.Pointer) error {
 		return callStatus(func() uint32 {
+			if nequickGArithmetic != NequickGArithmeticExact {
+				return uint32(C.sidereon_rinex_spp_inputs_solve_with_nequick_g_arithmetic((*C.SidereonRinexSppInputs)(p[0]), (*C.SidereonBroadcastEphemeris)(p[1]), C.bool(withGeodetic), cp, C.uint32_t(nequickGArithmetic), &out))
+			}
 			return uint32(C.sidereon_rinex_spp_inputs_solve((*C.SidereonRinexSppInputs)(p[0]), (*C.SidereonBroadcastEphemeris)(p[1]), C.bool(withGeodetic), cp, &out))
 		})
 	})
