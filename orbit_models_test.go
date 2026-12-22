@@ -861,3 +861,71 @@ func TestOpenAnomalyLimits(t *testing.T) {
 		t.Fatalf("hyperbola after 1e12 s: %v (%v)", later.Nu, err)
 	}
 }
+
+func TestParabolasNextToTheAsymptote(t *testing.T) {
+	const mu = EarthMuKm3PerS2
+	parabola := ClassicalElements{P: 7000, A: math.Inf(1), Ecc: 1, Incl: 0.5, RAAN: 1, ArgP: 2, Nu: math.Pi, OrbitType: OrbitEllipticalInclined}
+
+	// The double nearest to pi lies 1.2e-16 rad short of it. It counts as the
+	// asymptote where an anomaly is computed, and not between element sets.
+	_, eccErr := TrueToEccentricAnomaly(parabola.Nu, 1)
+	_, meanErr := TrueToMeanAnomaly(parabola.Nu, 1)
+	_, keplerErr := PropagateKepler(parabola, mu, 60)
+	for _, err := range []error{eccErr, meanErr, keplerErr} {
+		st := requireStatusCode(t, "anomaly at pi", err, StatusInvalidArgument)
+		if st.Engine == nil || st.Engine.Kind != "beyond_asymptote" {
+			t.Fatalf("anomaly at pi: engine error %+v", st.Engine)
+		}
+	}
+	for _, nu := range []float64{math.Pi, math.Nextafter(math.Pi, 0)} {
+		parabola.Nu = nu
+		mee, err := ClassicalToModifiedEquinoctial(parabola, RetrogradeFactorPrograde)
+		if err != nil {
+			t.Fatalf("modified equinoctial elements at %v: %v", nu, err)
+		}
+		mee = ModifiedEquinoctialElements{P: 7000, F: 1, H: mee.H, K: mee.K, L: nu, Retrograde: RetrogradeFactorPrograde}
+		if back, err := ModifiedEquinoctialToClassical(mee); err != nil || back.Ecc != 1 {
+			t.Fatalf("classical elements at %v: %+v (%v)", nu, back, err)
+		}
+		_, err = ClassicalToCartesian(parabola, mu)
+		requireStatusCode(t, "state from classical elements", err, StatusInvalidArgument)
+		_, err = ModifiedEquinoctialToCartesian(mee, mu)
+		requireStatusCode(t, "state from modified equinoctial elements", err, StatusInvalidArgument)
+	}
+	parabola.Nu = math.Nextafter(math.Pi, 0)
+	if _, err := TrueToMeanAnomaly(parabola.Nu, 1); err != nil {
+		t.Fatalf("mean anomaly next to pi: %v", err)
+	}
+	parabola.Nu = math.Pi - 1e-14
+	if _, err := ClassicalToCartesian(parabola, mu); err != nil {
+		t.Fatalf("state 1e-14 rad before the asymptote: %v", err)
+	}
+}
+
+func TestPropagateKeplerOrbitTypeAndInclination(t *testing.T) {
+	const mu = EarthMuKm3PerS2
+	for _, tc := range []struct {
+		label     string
+		ecc, incl float64
+		orbitType OrbitType
+		ok        bool
+	}{
+		{"circular", 0, 0.5, OrbitEllipticalInclined, true},
+		{"nearly circular", 1e-12, 0.5, OrbitEllipticalInclined, true},
+		{"equatorial", 0.1, 0, OrbitEllipticalInclined, true},
+		{"circular and equatorial", 0, 0, OrbitEllipticalInclined, true},
+		{"circular, equatorial type", 0, 0, OrbitEllipticalEquatorial, true},
+		{"just below 0", 0.1, -0.9e-10, OrbitEllipticalInclined, true},
+		{"just above pi", 0.1, math.Pi + 0.9e-10, OrbitEllipticalInclined, true},
+		{"below 0", 0.1, -1.1e-10, OrbitEllipticalInclined, false},
+		{"above pi", 0.1, math.Pi + 1.1e-10, OrbitEllipticalInclined, false},
+	} {
+		elements := ClassicalElements{P: 7000, A: 7000 / (1 - tc.ecc*tc.ecc), Ecc: tc.ecc, Incl: tc.incl, Nu: 0.3, OrbitType: tc.orbitType}
+		later, err := PropagateKepler(elements, mu, 60)
+		if !tc.ok {
+			requireStatusCode(t, tc.label, err, StatusInvalidArgument)
+		} else if err != nil || later.Incl != tc.incl || later.Nu <= 0.3 {
+			t.Fatalf("%s: %+v (%v)", tc.label, later, err)
+		}
+	}
+}
