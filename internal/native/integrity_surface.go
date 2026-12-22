@@ -95,7 +95,7 @@ func buildARAIM(v NativeARAIMGeometry, ism NativeARAIMISM, allocation NativeARAI
 	}
 	var rows unsafe.Pointer
 	if len(v.Rows) > 0 {
-		rows = C.malloc(C.size_t(rowsSize))
+		rows = C.calloc(1, C.size_t(rowsSize))
 		if rows == nil {
 			return geometry, cism, ca, nil, nil, errors.New("sidereon: unable to allocate ARAIM rows")
 		}
@@ -130,7 +130,7 @@ func buildARAIM(v NativeARAIMGeometry, ism NativeARAIMISM, allocation NativeARAI
 		if err != nil {
 			return geometry, cism, ca, allocated, ids, err
 		}
-		mem := C.malloc(C.size_t(clockSize))
+		mem := C.calloc(1, C.size_t(clockSize))
 		if mem == nil {
 			return geometry, cism, ca, allocated, ids, errors.New("sidereon: unable to allocate ARAIM clock systems")
 		}
@@ -152,7 +152,7 @@ func buildARAIM(v NativeARAIMGeometry, ism NativeARAIMISM, allocation NativeARAI
 	}
 	var cmem unsafe.Pointer
 	if len(ism.Constellations) > 0 {
-		cmem = C.malloc(C.size_t(csize))
+		cmem = C.calloc(1, C.size_t(csize))
 		if cmem == nil {
 			return geometry, cism, ca, allocated, ids, errors.New("sidereon: unable to allocate ARAIM constellations")
 		}
@@ -176,7 +176,7 @@ func buildARAIM(v NativeARAIMGeometry, ism NativeARAIMISM, allocation NativeARAI
 	}
 	var smem unsafe.Pointer
 	if len(ism.Satellites) > 0 {
-		smem = C.malloc(C.size_t(size))
+		smem = C.calloc(1, C.size_t(size))
 		if smem == nil {
 			return geometry, cism, ca, allocated, ids, errors.New("sidereon: unable to allocate ARAIM satellites")
 		}
@@ -479,7 +479,7 @@ func ReliabilityDesign(rows []NativeReliabilityRow, options NativeReliabilityOpt
 	}
 	var mem unsafe.Pointer
 	if len(rows) > 0 {
-		mem = C.malloc(C.size_t(size))
+		mem = C.calloc(1, C.size_t(size))
 		if mem == nil {
 			return nil, errors.New("sidereon: unable to allocate reliability rows")
 		}
@@ -666,7 +666,7 @@ func RangeFDE(rows []NativeRangeFDERow, options NativeRangeFDEOptions) (*RangeFD
 	}
 	var memory unsafe.Pointer
 	if len(rows) > 0 {
-		memory = C.malloc(C.size_t(size))
+		memory = C.calloc(1, C.size_t(size))
 		if memory == nil {
 			return nil, errors.New("sidereon: unable to allocate range FDE rows")
 		}

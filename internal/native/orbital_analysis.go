@@ -785,7 +785,7 @@ func cTLECatalog(primaryLine1, primaryLine2 string, secondaries []TCATLEPair) (*
 	var pairMemory unsafe.Pointer
 	var pairPointer *C.SidereonTcaTlePair
 	if pairSize > 0 {
-		pairMemory = C.malloc(C.size_t(pairSize))
+		pairMemory = C.calloc(1, C.size_t(pairSize))
 		if pairMemory == nil {
 			releaseStrings()
 			return nil, nil, nil, func() {}, invalidArgument("unable to allocate native TLE catalog")
@@ -817,7 +817,7 @@ func cStrings(lines []string, label string) ([]*C.char, func(), error) {
 	}
 	var memory unsafe.Pointer
 	if len(lines) > 0 {
-		memory = C.malloc(C.size_t(len(lines)) * C.size_t(unsafe.Sizeof(uintptr(0))))
+		memory = C.calloc(C.size_t(len(lines)), C.size_t(unsafe.Sizeof(uintptr(0))))
 		if memory == nil {
 			return nil, func() {}, invalidArgument("unable to allocate native string pointer array")
 		}

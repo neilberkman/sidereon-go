@@ -248,7 +248,7 @@ func (f *TLEFile) Name(index int) (string, error) {
 		if _, err := checkedNativeAllocationSize(n, 1); err != nil {
 			return err
 		}
-		buffer := C.malloc(C.size_t(n))
+		buffer := C.calloc(1, C.size_t(n))
 		if buffer == nil {
 			return errors.New("sidereon: unable to allocate native TLE file name")
 		}
@@ -310,7 +310,7 @@ func (f *TLEFile) Rejected(index int) (NativeTLERejectedRecord, error) {
 				}
 				var buffer unsafe.Pointer
 				if count > 0 {
-					buffer = C.malloc(C.size_t(count))
+					buffer = C.calloc(1, C.size_t(count))
 					if buffer == nil {
 						return "", errors.New("sidereon: unable to allocate TLE rejected-record text")
 					}
@@ -391,7 +391,7 @@ func cTLEPairs(pairs []TLEPair) (unsafe.Pointer, []unsafe.Pointer, error) {
 	if _, err := checkedNativeAllocationSize(len(pairs)*2, unsafe.Sizeof(unsafe.Pointer(nil))); err != nil {
 		return nil, nil, err
 	}
-	memory := C.malloc(C.size_t(len(pairs)) * C.size_t(unsafe.Sizeof(C.SidereonTlePair{})))
+	memory := C.calloc(C.size_t(len(pairs)), C.size_t(unsafe.Sizeof(C.SidereonTlePair{})))
 	if memory == nil {
 		return nil, nil, errors.New("sidereon: unable to allocate native TLE pairs")
 	}
@@ -954,12 +954,12 @@ func VisibleFromSatellites(tles []*TLE, ids []string, station GroundStation, epo
 	if err != nil {
 		return nil, err
 	}
-	tleMemory := C.malloc(C.size_t(tleBytes))
+	tleMemory := C.calloc(1, C.size_t(tleBytes))
 	if tleMemory == nil {
 		return nil, errors.New("sidereon: unable to allocate visible TLE pointers")
 	}
 	defer C.free(tleMemory)
-	idMemory := C.malloc(C.size_t(idBytes))
+	idMemory := C.calloc(1, C.size_t(idBytes))
 	if idMemory == nil {
 		return nil, errors.New("sidereon: unable to allocate visible ID pointers")
 	}

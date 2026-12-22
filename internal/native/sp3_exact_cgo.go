@@ -354,7 +354,7 @@ func readPreciseSamplesV2(handle *positioningHandle, sampleRead, accuracyRead pr
 			if allocationErr != nil {
 				return allocationErr
 			}
-			output = C.malloc(C.size_t(allocation))
+			output = C.calloc(1, C.size_t(allocation))
 			if output == nil {
 				return errors.New("sidereon: unable to allocate lossless SP3 sample output")
 			}
@@ -515,7 +515,7 @@ func buildPreciseSamplesV2(samples []PreciseEphemerisSampleV2, accuracies []Prec
 	}
 	var sampleMemory unsafe.Pointer
 	if sampleSize != 0 {
-		sampleMemory = C.malloc(C.size_t(sampleSize))
+		sampleMemory = C.calloc(1, C.size_t(sampleSize))
 		if sampleMemory == nil {
 			return nil, nil, PreciseSamplesError{}, errors.New("sidereon: unable to allocate lossless precise samples")
 		}
@@ -536,7 +536,7 @@ func buildPreciseSamplesV2(samples []PreciseEphemerisSampleV2, accuracies []Prec
 			return nil, nil, PreciseSamplesError{}, sizeErr
 		}
 		if accuracySize != 0 {
-			accuracyMemory = C.malloc(C.size_t(accuracySize))
+			accuracyMemory = C.calloc(1, C.size_t(accuracySize))
 			if accuracyMemory == nil {
 				return nil, nil, PreciseSamplesError{}, errors.New("sidereon: unable to allocate lossless precise accuracy samples")
 			}
@@ -648,7 +648,7 @@ func cAccuracies(values []PreciseEphemerisAccuracySample, count int) (unsafe.Poi
 	if allocation == 0 {
 		return nil, 0, nil
 	}
-	pointer := C.malloc(C.size_t(allocation))
+	pointer := C.calloc(1, C.size_t(allocation))
 	if pointer == nil {
 		return nil, 0, errors.New("sidereon: unable to allocate native precise accuracy samples")
 	}
@@ -680,7 +680,7 @@ func buildPreciseWithAccuracy(samples []PreciseEphemerisSample, accuracy []Preci
 	}
 	var samplePointer unsafe.Pointer
 	if allocation != 0 {
-		samplePointer = C.malloc(C.size_t(allocation))
+		samplePointer = C.calloc(1, C.size_t(allocation))
 		if samplePointer == nil {
 			return nil, nil, PreciseSamplesError{}, errors.New("sidereon: unable to allocate native precise samples")
 		}

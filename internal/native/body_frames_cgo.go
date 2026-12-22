@@ -1402,7 +1402,7 @@ func ObserveFromBodySurfaceSPKKernels(observer BodySurfaceObserver, orientation 
 			if sizeErr != nil {
 				return sizeErr
 			}
-			memory := C.malloc(C.size_t(size))
+			memory := C.calloc(1, C.size_t(size))
 			if memory == nil {
 				return errors.New("sidereon: unable to allocate native SPK kernel list")
 			}

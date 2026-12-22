@@ -163,7 +163,7 @@ func cSourceSensors(values []NativeSourceSensor) (unsafe.Pointer, C.size_t, erro
 	if err != nil {
 		return nil, 0, err
 	}
-	memory := C.malloc(C.size_t(size))
+	memory := C.calloc(1, C.size_t(size))
 	if memory == nil {
 		return nil, 0, errors.New("sidereon: unable to allocate native source sensors")
 	}

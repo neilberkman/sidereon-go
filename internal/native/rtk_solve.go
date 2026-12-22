@@ -79,7 +79,7 @@ func (a *cRtkAlloc) malloc(bytes uintptr, label string) (unsafe.Pointer, error) 
 	if bytes == 0 {
 		return nil, nil
 	}
-	p := C.malloc(C.size_t(bytes))
+	p := C.calloc(1, C.size_t(bytes))
 	if p == nil {
 		return nil, fmt.Errorf("sidereon: unable to allocate native %s", label)
 	}

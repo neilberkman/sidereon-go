@@ -119,6 +119,8 @@ jobs:
           python3 -m unittest discover -s scripts -p "test_*.py"
       - name: deferred calls
         run: ./scripts/check-deferred-calls.sh
+      - name: native allocations
+        run: ./scripts/check-native-allocations.sh
       - name: race tests
         run: go test ./... -race
       - name: deterministic fixture smokes

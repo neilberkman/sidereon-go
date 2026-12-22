@@ -122,7 +122,7 @@ func nativeIONEXRequests(values []IonexInstantSlantRequest) (unsafe.Pointer, *C.
 	if err != nil {
 		return nil, nil, err
 	}
-	p := C.malloc(C.size_t(size))
+	p := C.calloc(1, C.size_t(size))
 	if p == nil {
 		return nil, nil, errors.New("sidereon: unable to allocate IONEX instant requests")
 	}

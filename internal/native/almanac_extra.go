@@ -138,7 +138,7 @@ func queryAlmanacOutput(label string, elementSize uintptr, invoke func(unsafe.Po
 	}
 	var ptr unsafe.Pointer
 	if size != 0 {
-		ptr = C.malloc(C.size_t(size))
+		ptr = C.calloc(1, C.size_t(size))
 		if ptr == nil {
 			return nil, errors.New("sidereon: unable to allocate native almanac output")
 		}

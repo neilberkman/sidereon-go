@@ -352,7 +352,7 @@ func cClockValues(values []float64) (unsafe.Pointer, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := C.malloc(C.size_t(size))
+	p := C.calloc(1, C.size_t(size))
 	if p == nil {
 		return nil, errors.New("sidereon: unable to allocate clock record values")
 	}

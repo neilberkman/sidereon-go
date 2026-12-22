@@ -299,7 +299,7 @@ func FitSGP4TLE(samples []SGP4FitSample, config SGP4FitConfig) (*SGP4TLEFit, err
 	}
 	var weightsMemory, xScaleMemory unsafe.Pointer
 	if len(config.Weights) != 0 {
-		weightsMemory = C.malloc(C.size_t(len(config.Weights)) * C.size_t(unsafe.Sizeof(C.double(0))))
+		weightsMemory = C.calloc(C.size_t(len(config.Weights)), C.size_t(unsafe.Sizeof(C.double(0))))
 		if weightsMemory == nil {
 			return nil, errors.New("sidereon: unable to allocate SGP4 fit weights")
 		}
@@ -310,7 +310,7 @@ func FitSGP4TLE(samples []SGP4FitSample, config SGP4FitConfig) (*SGP4TLEFit, err
 		}
 	}
 	if len(config.XScaleValues) != 0 {
-		xScaleMemory = C.malloc(C.size_t(len(config.XScaleValues)) * C.size_t(unsafe.Sizeof(C.double(0))))
+		xScaleMemory = C.calloc(C.size_t(len(config.XScaleValues)), C.size_t(unsafe.Sizeof(C.double(0))))
 		if xScaleMemory == nil {
 			return nil, errors.New("sidereon: unable to allocate SGP4 fit x-scale")
 		}

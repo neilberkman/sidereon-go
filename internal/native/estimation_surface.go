@@ -111,7 +111,7 @@ func cFloats(values []float64, label string) (unsafe.Pointer, C.size_t, error) {
 	if err != nil {
 		return nil, 0, fmt.Errorf("sidereon: %s: %w", label, err)
 	}
-	pointer := C.malloc(C.size_t(size))
+	pointer := C.calloc(1, C.size_t(size))
 	if pointer == nil {
 		return nil, 0, errors.New("sidereon: unable to allocate native float buffer")
 	}
@@ -612,7 +612,7 @@ func weightVectorOrSigmas(entries []NativeWeightEntry, options NativePseudorange
 	}
 	var memory unsafe.Pointer
 	if len(entries) != 0 {
-		memory = C.malloc(C.size_t(memorySize))
+		memory = C.calloc(1, C.size_t(memorySize))
 		if memory == nil {
 			return nil, nil, errors.New("sidereon: unable to allocate native weight entries")
 		}
@@ -721,7 +721,7 @@ func CovarianceTransport(covariance [6][6]float64, segments []NativeCovarianceTr
 	}
 	var memory unsafe.Pointer
 	if len(segments) != 0 {
-		memory = C.malloc(C.size_t(size))
+		memory = C.calloc(1, C.size_t(size))
 		if memory == nil {
 			return nil, errors.New("sidereon: unable to allocate covariance segments")
 		}
@@ -947,7 +947,7 @@ func makeFDERaimWeights(values []NativeFDERaimWeight) (unsafe.Pointer, C.size_t,
 	}
 	var memory unsafe.Pointer
 	if len(values) != 0 {
-		memory = C.malloc(C.size_t(size))
+		memory = C.calloc(1, C.size_t(size))
 		if memory == nil {
 			return nil, 0, nil, errors.New("sidereon: unable to allocate RAIM weights")
 		}

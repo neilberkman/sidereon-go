@@ -176,7 +176,7 @@ func cPositionSeries(s GeodeticPositionSeries) (*C.SidereonGeodeticPositionSerie
 	if size > ^uintptr(0)-outerSize {
 		return nil, nil, invalidArgument("position series allocation overflows")
 	}
-	p := C.malloc(C.size_t(outerSize + size))
+	p := C.calloc(1, C.size_t(outerSize+size))
 	if p == nil {
 		return nil, nil, errors.New("sidereon: unable to allocate position series")
 	}
@@ -238,7 +238,7 @@ func cTrajectoryModel(v TrajectoryModel) (*C.SidereonGeodeticTrajectoryModel, un
 	if size > ^uintptr(0)-outerSize {
 		return nil, nil, invalidArgument("trajectory model allocation overflows")
 	}
-	p := C.malloc(C.size_t(outerSize + size))
+	p := C.calloc(1, C.size_t(outerSize+size))
 	if p == nil {
 		return nil, nil, errors.New("sidereon: unable to allocate trajectory model")
 	}
@@ -676,7 +676,7 @@ func NetworkField(stations []GeodeticNetworkStation, frame GeodeticNetworkFrame)
 	if e != nil {
 		return nil, e
 	}
-	mem := C.malloc(C.size_t(size))
+	mem := C.calloc(1, C.size_t(size))
 	if mem == nil {
 		return nil, errors.New("sidereon: unable to allocate network stations")
 	}

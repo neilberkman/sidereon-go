@@ -390,7 +390,7 @@ func staticOutputMemory(n int, size uintptr, label string) (unsafe.Pointer, erro
 	if n == 0 {
 		return nil, nil
 	}
-	memory := C.malloc(C.size_t(bytes))
+	memory := C.calloc(1, C.size_t(bytes))
 	if memory == nil {
 		return nil, fmt.Errorf("sidereon: unable to allocate native %s", label)
 	}

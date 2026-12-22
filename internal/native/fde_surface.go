@@ -250,7 +250,7 @@ func nativeFDEOptions(value NativeFDEOptions) (C.SidereonFdeOptions, unsafe.Poin
 	if err != nil {
 		return options, nil, nil, err
 	}
-	memory := C.malloc(C.size_t(size))
+	memory := C.calloc(1, C.size_t(size))
 	if memory == nil {
 		return options, nil, nil, errors.New("sidereon: unable to allocate FDE weights")
 	}
@@ -282,7 +282,7 @@ func fdeInputs(value SPPConfig) (C.SidereonSppInputs, unsafe.Pointer, []*C.char,
 	}
 	var memory unsafe.Pointer
 	if len(value.Observations) > 0 {
-		memory = C.malloc(C.size_t(size))
+		memory = C.calloc(1, C.size_t(size))
 		if memory == nil {
 			return inputs, nil, nil, errors.New("sidereon: unable to allocate FDE observations")
 		}

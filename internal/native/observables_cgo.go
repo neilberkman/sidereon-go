@@ -240,7 +240,7 @@ func emissionBatchWith(primaryKey uintptr, withHandle func(func(unsafe.Pointer) 
 			if err != nil {
 				return err
 			}
-			satMem = C.malloc(C.size_t(satSize))
+			satMem = C.calloc(1, C.size_t(satSize))
 			if satMem == nil {
 				return errors.New("sidereon: unable to allocate native satellite pointers")
 			}
@@ -249,7 +249,7 @@ func emissionBatchWith(primaryKey uintptr, withHandle func(func(unsafe.Pointer) 
 			if err != nil {
 				return err
 			}
-			epochMem = C.malloc(C.size_t(epochSize))
+			epochMem = C.calloc(1, C.size_t(epochSize))
 			if epochMem == nil {
 				return errors.New("sidereon: unable to allocate native epochs")
 			}
@@ -408,7 +408,7 @@ func checkedNativeMalloc(count int, elementSize uintptr) (unsafe.Pointer, error)
 	if size == 0 {
 		return nil, nil
 	}
-	pointer := C.malloc(C.size_t(size))
+	pointer := C.calloc(1, C.size_t(size))
 	if pointer == nil {
 		return nil, errors.New("sidereon: unable to allocate native emission output")
 	}

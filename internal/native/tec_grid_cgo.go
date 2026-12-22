@@ -43,7 +43,7 @@ func cTecGridDoubles(values []float64) (unsafe.Pointer, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := C.malloc(C.size_t(size))
+	p := C.calloc(1, C.size_t(size))
 	if p == nil {
 		return nil, invalidArgument("unable to allocate TEC grid input values")
 	}
@@ -142,7 +142,7 @@ func NewTecGrid(input TecGridInput) (*TecGrid, *NativeTecGridError, error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		presence = C.malloc(C.size_t(size))
+		presence = C.calloc(1, C.size_t(size))
 		if presence == nil {
 			return nil, nil, invalidArgument("unable to allocate TEC grid presence flags")
 		}

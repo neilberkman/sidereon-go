@@ -152,7 +152,7 @@ func codeDCBOptions(value *CodeDCBOptions) (*C.SidereonCodeDcbOptions, func(), e
 		C.free(unsafe.Pointer(obs2))
 		return nil, nil, err
 	}
-	allocation := C.malloc(C.size_t(optionBytes))
+	allocation := C.calloc(1, C.size_t(optionBytes))
 	if allocation == nil {
 		C.free(unsafe.Pointer(obs1))
 		C.free(unsafe.Pointer(obs2))
@@ -638,7 +638,7 @@ func nativeSamples(series AllanSeries) (unsafe.Pointer, C.size_t, func(), error)
 	if bytes == 0 {
 		return nil, 0, func() {}, nil
 	}
-	pointer := C.malloc(C.size_t(bytes))
+	pointer := C.calloc(1, C.size_t(bytes))
 	if pointer == nil {
 		return nil, 0, func() {}, errors.New("sidereon: unable to allocate Allan samples")
 	}
@@ -668,7 +668,7 @@ func nativeFactors(factors []int) (unsafe.Pointer, C.size_t, func(), error) {
 	if err != nil {
 		return nil, 0, func() {}, err
 	}
-	pointer := C.malloc(C.size_t(bytes))
+	pointer := C.calloc(1, C.size_t(bytes))
 	if pointer == nil {
 		return nil, 0, func() {}, errors.New("sidereon: unable to allocate Allan averaging factors")
 	}
@@ -689,7 +689,7 @@ func allanOptionsToC(value AllanOptions) (*C.SidereonAllanOptions, func(), error
 		cleanup()
 		return nil, func() {}, err
 	}
-	allocation := C.malloc(C.size_t(optionBytes))
+	allocation := C.calloc(1, C.size_t(optionBytes))
 	if allocation == nil {
 		cleanup()
 		return nil, func() {}, errors.New("sidereon: unable to allocate Allan options")
@@ -978,7 +978,7 @@ func nativePoints(points []AllanPoint) (unsafe.Pointer, C.size_t, func(), error)
 	if bytes == 0 {
 		return nil, 0, func() {}, nil
 	}
-	pointer := C.malloc(C.size_t(bytes))
+	pointer := C.calloc(1, C.size_t(bytes))
 	if pointer == nil {
 		return nil, 0, func() {}, errors.New("sidereon: unable to allocate Allan points")
 	}
@@ -1015,7 +1015,7 @@ func FitPowerLawNoise(adev, mdev []AllanPoint, options *PowerLawNoiseOptions) (*
 		if sizeErr != nil {
 			return nil, sizeErr
 		}
-		allocation := C.malloc(C.size_t(optionBytes))
+		allocation := C.calloc(1, C.size_t(optionBytes))
 		if allocation == nil {
 			return nil, errors.New("sidereon: unable to allocate power-law options")
 		}
