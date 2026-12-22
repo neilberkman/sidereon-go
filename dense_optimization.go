@@ -376,8 +376,8 @@ const (
 	DenseQPStatusNone DenseQPStatus = DenseQPStatus(native.DenseQPStatusNoneValue)
 	// DenseQPStatusOptimal reports the optimum of the problem as given.
 	DenseQPStatusOptimal DenseQPStatus = DenseQPStatus(native.DenseQPStatusOptimalValue)
-	// DenseQPStatusRelaxed reports that the constraints contradict each other or the bounds, and that the
-	// solution is optimal for the constraints relaxed by DenseQPOptions.Tolerance.
+	// DenseQPStatusRelaxed reports that the constraints have no common point, and that the solution is
+	// optimal with all equalities and inequalities relaxed by DenseQPOptions.Tolerance.
 	DenseQPStatusRelaxed DenseQPStatus = DenseQPStatus(native.DenseQPStatusRelaxedValue)
 )
 
@@ -436,11 +436,13 @@ type DenseQPProblem struct {
 
 // DenseQPOptions configures the relaxation of contradicting constraints and the step budget for SolveDenseQP.
 type DenseQPOptions struct {
-	// Tolerance relaxes equalities and inequalities that contradict each other or the bounds,
-	// relative to the size of their numbers. Zero refuses every contradiction. It must be below 1 and does
-	// not change the result of a feasible problem.
+	// Tolerance relaxes the right-hand sides of all equalities and inequalities, relative to the size of
+	// their numbers, if these and the bounds have no common point. Bounds stay as they are. It is at
+	// least 0 and below 1, and 2^-46 by default. Zero refuses every contradiction. It does not change
+	// the result of a feasible problem.
 	Tolerance float64
-	// MaxSteps sets the maximum number of active-set steps.
+	// MaxSteps limits the active-set changes of a solve, 10000 by default. Nearly singular Hessians with
+	// hundreds of variables can take more, which returns StatusSolve (kind "step_limit").
 	MaxSteps uint64
 }
 
@@ -448,7 +450,8 @@ type DenseQPOptions struct {
 type DenseQPSummary struct {
 	// Objective is the optimal objective value 0.5*x^T*H*x + c^T*x.
 	Objective float64
-	// Steps is the number of active-set steps executed.
+	// Steps counts the active-set changes, including those of attempts in binary64 or with fewer bits
+	// that had to be continued with exact decisions.
 	Steps uint64
 }
 
@@ -478,12 +481,19 @@ func DefaultDenseQPOptions() (DenseQPOptions, error) {
 // doubles, each rounded once to the nearest double. If the coefficients of the active constraints
 // depend on each other, the multipliers with the least sum of squares are returned. The errors of
 // kind "infeasible", "non_convex", "semidefinite_hessian" and "unbounded" are decisions on the exact
-// problem too. A product B^T*B with fewer rows than columns often gets a slightly negative
+// problem too, or on the relaxed one if the constraints contradict each other. A product B^T*B with fewer rows than columns often gets a slightly negative
 // eigenvalue by rounding and is then "non_convex"; add a small multiple of the identity to it.
 // StatusSolve with kind "numerical_failure" is returned where a result is beyond the range of
 // binary64, and where the exact solve exceeds a fixed limit of work. The limit can be reached for
 // numbers that differ in size by hundreds of orders of magnitude, for hundreds of active constraints
-// that depend on each other, and for nearly singular matrices of more than 100 variables.
+// that nearly depend on each other, for nearly singular matrices, and for programs with hundreds of
+// variables and thousands of rows whose equalities depend on each other or whose constraints are
+// relaxed.
+//
+// On one core, a program with 100 variables and 200 rows takes about 0.02 s, and one with 500 variables
+// and 1000 rows about 2 s. Exact steps take longer: with one equality that follows from others up to
+// rounding, about 5 s for 300 variables and 40 s for 500. The limit of work ends a solve after one to
+// two minutes.
 //
 // Constraints can contradict each other or the bounds because their numbers are rounded: x = 0.1, y = 0.2 and
 // x + y = 0.3 have no common point. If the problem is infeasible and options.Tolerance is not
@@ -491,7 +501,8 @@ func DefaultDenseQPOptions() (DenseQPOptions, error) {
 // a*x >= b - d, with d = Tolerance * (|b| + max|a_j| + sum |a_j|*m_j), where m_j is the least size
 // that the bounds of x_j admit: zero if they admit zero, and the size of the value of a fixed
 // variable. Bounds stay as they are.
-// (*DenseQPSolution).Status then returns DenseQPStatusRelaxed. Constraints that still contradict
+// (*DenseQPSolution).Status then returns DenseQPStatusRelaxed, and each side of a relaxed equality
+// counts as that equality in the active set and the multipliers. Constraints that still contradict
 // each other are infeasible.
 func SolveDenseQP(problem DenseQPProblem, options *DenseQPOptions) (*DenseQPSolution, error) {
 	const op = "sidereon_solve_dense_qp"
@@ -654,7 +665,9 @@ func (q *DenseQPSolution) UpperMultipliers() ([]float64, error) {
 	return append([]float64(nil), v...), publicError(err)
 }
 
-// ActiveSet returns the detached active constraint list at the optimum.
+// ActiveSet returns the detached list of the constraints that hold as equations at the exact minimizer:
+// equalities and fixed bounds first, then inequalities and bounds. Rows without a nonzero coefficient
+// are left out.
 func (q *DenseQPSolution) ActiveSet() ([]DenseQPConstraint, error) {
 	if q == nil || q.handle == nil {
 		return nil, ErrClosed
@@ -744,7 +757,11 @@ func nativeTRLSSolveOptions(options *TRLSSolveOptions) *native.TRLSSolveOptions 
 }
 
 // SolveTRLSWithOptions solves a checked TRLS problem with configurable trust-region and finite-difference options.
-// It returns finite numbers only: a final cost beyond the range of binary64 is an error.
+// It returns finite numbers only: a cost, a gradient, a sum of squares or another number of a step that
+// ends the solve beyond the range of binary64 is StatusSolve with EngineErrorFamilyTrls (kind "backend"),
+// and StatusError.Detail names the number. Residuals or parameters above about 1e154 have squares beyond
+// that range, and higher powers inside a step can leave it earlier, so a solve can be refused although its
+// minimum is in range. Scale the residuals and the parameters of such a problem to ordinary sizes.
 // Passing nil options uses the engine defaults.
 func SolveTRLSWithOptions(problem TRLSProblem, options *TRLSSolveOptions) (*TRLSSolution, error) {
 	if err := validateTRLSProblem(problem); err != nil {
