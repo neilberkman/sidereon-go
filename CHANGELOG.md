@@ -864,6 +864,26 @@ All notable changes to this module are documented here.
   read an unrelated meridian there, and a regional grid gave NaN above about
   `3e306` rad. Smaller longitudes and `(*GeoidGrid).UndulationPROJRad` keep
   their bits.
+- `LocateSource` and `LocateSourceWith` refuse a solution whose cost,
+  optimality, condition number or GDOP is beyond the range of binary64 with
+  `StatusInvalidArgument`, such as residuals above about `1e154` s. 4.6.0
+  returned such a solution with an infinite cost.
+- `SiderealPeriodicityStrength` takes memory only for the phase bins that hold
+  samples. 4.6.0 allocated every bin of a period, so a period of very many
+  sample intervals ended the process.
+- `FilterSidereal` and `SiderealFilter` refuse a period of more than `2^32`
+  sample intervals, or with more phase bins than memory can be allocated for,
+  with `StatusInvalidArgument` and `EngineErrorFamilySidereal`
+  (`invalid_input`, field `period`), where 4.6.0 ended the process. They take
+  the mean of samples whose sum is beyond the range of binary64, and refuse a
+  series with a filtered sample beyond it (field `series`), where 4.6.0 returned
+  an infinite or NaN value.
+- `NewSBASIonoGrid`, `(*SBASIonoGrid).SlantDelayM` and the solves that use an
+  SBAS grid reduce grid longitudes of many turns in one step. 4.6.0 took off one
+  turn at a time and did not return for a grid point at a longitude such as
+  `1e160` degrees. `(*SBASIonoGrid).SlantDelayM` and
+  `(*SBASCorrectionStore).IonosphereSlantDelay` report no delay (`false`) for
+  one beyond the range of binary64, where 4.6.0 returned an infinite one.
 - `EncodeCRINEX` and `NewestPublishedProduct` no longer fail with `StatusPanic`
   on text with characters of more than one byte.
 - `CollisionProbability` recovers small transverse spreads under high-aspect

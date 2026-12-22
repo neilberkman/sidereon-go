@@ -379,7 +379,8 @@ func (g *SBASIonoGrid) IGPs() ([]SBASIGPV2, error) {
 
 // SlantDelayM evaluates the SBAS slant ionospheric delay in metres at the given
 // receiver geodetic coordinates, elevation and azimuth in radians, and carrier
-// frequency in hertz.
+// frequency in hertz. The boolean is false where the grid gives no delay, and
+// where the delay is beyond the range of binary64.
 func (g *SBASIonoGrid) SlantDelayM(receiver Geodetic, elevationRad, azimuthRad, frequencyHz float64) (float64, bool, error) {
 	if g == nil || g.handle == nil {
 		return 0, false, ErrClosed

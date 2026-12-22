@@ -417,7 +417,9 @@ func (s *SBASCorrectionStore) IonosphereGrid(geo string) ([]SBASIGP, error) {
 }
 
 // IonosphereSlantDelay returns an optional slant delay in metres. Angles are
-// radians, frequency is hertz, and receiver coordinates are geodetic.
+// radians, frequency is hertz, and receiver coordinates are geodetic. The
+// boolean is false where the grid gives no delay, and where the delay is beyond
+// the range of binary64.
 func (s *SBASCorrectionStore) IonosphereSlantDelay(geo string, receiver Geodetic, elevationRad, azimuthRad, frequencyHz float64) (float64, bool, error) {
 	if s == nil || s.handle == nil {
 		return 0, false, ErrClosed

@@ -226,7 +226,9 @@ type SourceSolution struct {
 }
 
 // LocateSource solves a source position with the native default influence
-// behavior. Inputs are copied before entering C.
+// behavior. Inputs are copied before entering C. A solution whose cost,
+// optimality, condition number or GDOP is beyond the range of binary64, such as
+// residuals above about 1e154 s, returns StatusInvalidArgument.
 func LocateSource(sensors []SourceSensor, arrivalsS []float64, speedMS float64, options *SourceLocateOptions) (*SourceSolution, error) {
 	var nativeOptions *native.NativeSourceLocateOptions
 	if options != nil {
@@ -241,6 +243,7 @@ func LocateSource(sensors []SourceSensor, arrivalsS []float64, speedMS float64, 
 }
 
 // LocateSourceWith solves a source position and controls influence diagnostics.
+// It refuses the same solutions as LocateSource.
 func LocateSourceWith(sensors []SourceSensor, arrivalsS []float64, speedMS float64, options *SourceLocateOptions, includeInfluence bool) (*SourceSolution, error) {
 	var nativeOptions *native.NativeSourceLocateOptions
 	if options != nil {
