@@ -49,7 +49,7 @@ func ScreenTCACatalog(catalog []TCACatalogEntry, startJDWhole, startJDFraction, 
 		return nil, err
 	}
 	var allocs []unsafe.Pointer
-	defer freeNativeAllocs(allocs)
+	defer func() { freeNativeAllocs(allocs) }()
 	var rowsPtr *C.SidereonTcaCatalogEntry
 	if len(catalog) != 0 {
 		size, sizeErr := checkedNativeAllocationSize(len(catalog), unsafe.Sizeof(C.SidereonTcaCatalogEntry{}))

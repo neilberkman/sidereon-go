@@ -99,7 +99,7 @@ func GeoidGridFromPROJGTX(data []byte, unit uint32) (*GeoidGrid, error) {
 
 func GeoidGridFromNGSBin(data []byte, reference *GeoidReference) (*GeoidGrid, error) {
 	var allocs []unsafe.Pointer
-	defer freeNativeAllocs(allocs)
+	defer func() { freeNativeAllocs(allocs) }()
 	cRef, err := buildCGeoidReference(reference, &allocs)
 	if err != nil {
 		return nil, err
@@ -121,7 +121,7 @@ func GeoidGridFromSamples(spec GeoidGridSpec, values []float64) (*GeoidGrid, err
 		return nil, err
 	}
 	var allocs []unsafe.Pointer
-	defer freeNativeAllocs(allocs)
+	defer func() { freeNativeAllocs(allocs) }()
 	cRef, err := buildCGeoidReference(spec.Reference, &allocs)
 	if err != nil {
 		return nil, err
@@ -187,7 +187,7 @@ func (g *GeoidGrid) SetReference(reference *GeoidReference) error {
 		return ErrClosed
 	}
 	var allocs []unsafe.Pointer
-	defer freeNativeAllocs(allocs)
+	defer func() { freeNativeAllocs(allocs) }()
 	cRef, err := buildCGeoidReference(reference, &allocs)
 	if err != nil {
 		return err
@@ -206,7 +206,7 @@ func (g *GeoidGrid) CheckFrameCompatibility(coordinateFrame string) error {
 		return ErrClosed
 	}
 	var allocs []unsafe.Pointer
-	defer freeNativeAllocs(allocs)
+	defer func() { freeNativeAllocs(allocs) }()
 	frame, err := optionalNativeCString(coordinateFrame, "geoid coordinate frame", &allocs)
 	if err != nil {
 		return err
@@ -315,7 +315,7 @@ func (g *GeoidGrid) Query(query GeoidQuery) (GeoidQueryResult, error) {
 		return GeoidQueryResult{}, ErrClosed
 	}
 	var allocs []unsafe.Pointer
-	defer freeNativeAllocs(allocs)
+	defer func() { freeNativeAllocs(allocs) }()
 	frame, err := optionalNativeCString(query.CoordinateFrame, "geoid coordinate frame", &allocs)
 	if err != nil {
 		return GeoidQueryResult{}, err
