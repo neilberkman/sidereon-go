@@ -986,3 +986,39 @@ func TestEnvironmentRejectsInvalidInputsBeforeC(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestGeoidReducesVeryLargeLongitudes(t *testing.T) {
+	// The undulation of this grid is the longitude in degrees.
+	var row []float64
+	for lon := -180.0; lon <= 180; lon += 10 {
+		row = append(row, lon)
+	}
+	grid, err := NewGeoidGrid(40, -180, 10, 10, 2, len(row), append(append([]float64(nil), row...), row...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = grid.Close() }()
+	const lat = math.Pi / 4
+	for _, lon := range []float64{1e17, -1e17, 1e200, 1e308, -1e308} {
+		// The sine and cosine reduce their argument exactly.
+		want := math.Atan2(math.Sin(lon), math.Cos(lon)) * 180 / math.Pi
+		one, err := grid.UndulationRad(lat, lon)
+		if err != nil || math.Abs(one-want) > 1e-9 {
+			t.Fatalf("undulation at %g rad: %v (%v), want %v", lon, one, err, want)
+		}
+		batch, err := grid.UndulationsRad([]GeoidPointRad{{LatitudeRad: lat, LongitudeRad: lon}})
+		if err != nil || len(batch) != 1 || batch[0] != one {
+			t.Fatalf("undulations at %g rad: %v (%v), want %v", lon, batch, err, one)
+		}
+		height, err := grid.EllipsoidalHeightRad(0, lat, lon)
+		if err != nil || math.Abs(height-want) > 1e-9 {
+			t.Fatalf("height at %g rad: %v (%v), want %v", lon, height, err, want)
+		}
+	}
+	for _, lon := range []float64{1e19, -1e300} {
+		want := math.Remainder(lon, 360)
+		if got, err := grid.UndulationDeg(45, lon); err != nil || math.Abs(got-want) > 1e-9 {
+			t.Fatalf("undulation at %g degrees: %v (%v), want %v", lon, got, err, want)
+		}
+	}
+}

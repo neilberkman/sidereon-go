@@ -809,9 +809,12 @@ All notable changes to this module are documented here.
   sea-level height of a missing tile. Where several tiles of a terrain store
   build are damaged, the error can name another tile than in 4.6.0, because all
   headers are checked first.
-- `(*GeoidGrid).UndulationRad` and `(*GeoidGrid).UndulationsRad` on a regional
-  grid return a finite value for finite longitudes above about `3e306` rad
-  instead of NaN.
+- The undulations and height conversions of `GeoidGrid`, and the package
+  functions for the geoid and EGM96, reduce a longitude of `2^55` rad (about
+  `3.6e16`) or more in magnitude as the exact value of the number given. 4.6.0
+  read an unrelated meridian there, and a regional grid gave NaN above about
+  `3e306` rad. Smaller longitudes and `(*GeoidGrid).UndulationPROJRad` keep
+  their bits.
 - `EncodeCRINEX` and `NewestPublishedProduct` no longer fail with `StatusPanic`
   on text with characters of more than one byte.
 - `CollisionProbability` recovers small transverse spreads under high-aspect

@@ -174,6 +174,7 @@ func (e *IGSERP) Records() (IGSERPDocument, error) {
 }
 
 // ToIERS2010Provider converts the IGS ERP table into an IERS2010EarthOrientationProvider for frame and propagation APIs.
+// A table with adjacent records out of order or more than 37 days apart is refused.
 func (e *IGSERP) ToIERS2010Provider(restoreZonalTides bool) (*IERS2010EarthOrientationProvider, error) {
 	if e == nil || e.native == nil {
 		return nil, ErrClosed

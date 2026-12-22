@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -218,5 +219,35 @@ func TestIGSERPFixture(t *testing.T) {
 	}
 	if _, err := erp.ToIERS2010Provider(false); !errors.Is(err, ErrClosed) {
 		t.Fatalf("closed ToIERS2010Provider err = %v, want ErrClosed", err)
+	}
+}
+
+func TestIGSERPProviderRefusesWideGaps(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "igs_erp", "IGS0OPSFIN_20240350000_07D_01D_ERP.ERP"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The table has a record for each day from 60344.50 to 60350.50.
+	if strings.Count(string(data), "\n60350.50") != 1 {
+		t.Fatal("the fixture has no record for 60350.50")
+	}
+	for _, tc := range []struct {
+		last string
+		ok   bool
+	}{{"60386.50", true}, {"60386.51", false}} {
+		erp, err := ParseIGSERP([]byte(strings.Replace(string(data), "\n60350.50", "\n"+tc.last, 1)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		provider, err := erp.ToIERS2010Provider(false)
+		if tc.ok {
+			if err != nil {
+				t.Fatalf("records 37 days apart: %v", err)
+			}
+			_ = provider.Close()
+		} else {
+			requireStatusCode(t, "records more than 37 days apart", err, StatusInvalidArgument)
+		}
+		_ = erp.Close()
 	}
 }
