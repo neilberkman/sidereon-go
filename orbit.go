@@ -181,8 +181,8 @@ func CartesianToClassical(state CartesianState, mu float64) (ClassicalElements, 
 // Input range: P in [1e-9, 1e15] km, mu in [1e-9, 1e15] km^3/s^2, eccentricity
 // in [0, 1e6], and angles up to 1e9 rad. A parabolic or hyperbolic true
 // anomaly must keep 1 + e cos(nu) at 1e-9 or more, which excludes the
-// asymptote. Anything else returns StatusInvalidArgument with
-// EngineErrorFamilyElements.
+// asymptote. A circular OrbitType needs an eccentricity below 1e-10. Anything
+// else returns StatusInvalidArgument with EngineErrorFamilyElements.
 func ClassicalToCartesian(elements ClassicalElements, mu float64) (CartesianState, error) {
 	value, err := native.ClassicalToCartesian(nativeClassical(elements), mu)
 	return publicCartesian(value), publicError(err)
@@ -193,7 +193,8 @@ func ClassicalToCartesian(elements ClassicalElements, mu float64) (CartesianStat
 //
 // Input range: P in [1e-9, 1e15] km, eccentricity in [0, 1e6], inclination in
 // [0, pi], angles up to 1e9 rad, and an open-orbit true anomaly as in
-// TrueToEccentricAnomaly. Parabolic orbits are refused with the error kind
+// TrueToEccentricAnomaly. A circular OrbitType needs an eccentricity below
+// 1e-10. Parabolic orbits are refused with the error kind
 // "parabolic_equinoctial", and the inclination pole of the retrograde factor
 // with "retrograde_pole". Refusals return StatusInvalidArgument.
 func ClassicalToEquinoctial(elements ClassicalElements, factor RetrogradeFactor) (EquinoctialElements, error) {
@@ -218,9 +219,9 @@ func EquinoctialToClassical(elements EquinoctialElements) (ClassicalElements, er
 //
 // Input range: P in [1e-9, 1e15] km, eccentricity in [0, 1e6], inclination in
 // [0, pi], angles up to 1e9 rad, and an open-orbit true anomaly as in
-// TrueToEccentricAnomaly. The inclination pole of the retrograde factor is
-// refused with the error kind "retrograde_pole". Refusals return
-// StatusInvalidArgument.
+// TrueToEccentricAnomaly. A circular OrbitType needs an eccentricity below
+// 1e-10. The inclination pole of the retrograde factor is refused with the
+// error kind "retrograde_pole". Refusals return StatusInvalidArgument.
 func ClassicalToModifiedEquinoctial(elements ClassicalElements, factor RetrogradeFactor) (ModifiedEquinoctialElements, error) {
 	value, err := native.ClassicalToModifiedEquinoctial(nativeClassical(elements), uint32(factor))
 	return publicModifiedEquinoctial(value), publicError(err)

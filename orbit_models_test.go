@@ -3,6 +3,7 @@
 package sidereon
 
 import (
+	"math"
 	"reflect"
 	"testing"
 )
@@ -265,10 +266,11 @@ func TestTwoBodyCallsRefuseInputsOutsideTheirRange(t *testing.T) {
 	_, err = RelativeMeanMotionFromState(CartesianState{PositionKm: scaled(r, 1e12), VelocityKmPerS: v})
 	refuse("mean motion", err, EngineErrorFamilyRtnFrame)
 
-	hyperbola, wide := valid, valid
+	hyperbola, wide, circular := valid, valid, valid
 	hyperbola.Ecc, hyperbola.A, hyperbola.Nu = 1.5, valid.P/(1-1.5*1.5), 3
 	wide.Nu = 1e10
-	for label, coe := range map[string]ClassicalElements{"asymptote": hyperbola, "angle": wide} {
+	circular.OrbitType, circular.Ecc, circular.ArgLat = OrbitCircularInclined, 1e-10, 0.5
+	for label, coe := range map[string]ClassicalElements{"asymptote": hyperbola, "angle": wide, "circular type": circular} {
 		_, err := ClassicalToCartesian(coe, mu)
 		refuse(label, err, EngineErrorFamilyElements)
 		_, err = ClassicalToEquinoctial(coe, RetrogradeFactorPrograde)
@@ -297,6 +299,15 @@ func TestTwoBodyCallsRefuseInputsOutsideTheirRange(t *testing.T) {
 		if (tc.anomaly == 3) != (kind == "beyond_asymptote") {
 			t.Fatalf("%s: kind %q", tc.label, kind)
 		}
+	}
+	// A true anomaly inside the asymptote can include full turns.
+	turned, err := TrueToEccentricAnomaly(8, 1.5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reduced, err := TrueToEccentricAnomaly(8-2*math.Pi, 1.5)
+	if err != nil || math.Abs(turned-reduced) > 1e-14 {
+		t.Fatalf("hyperbolic anomaly at 8 rad: %v, want %v (%v)", turned, reduced, err)
 	}
 	_, err = SolveKepler(1e10, 0.1)
 	refuse("SolveKepler", err, EngineErrorFamilyAnomaly)
