@@ -160,8 +160,8 @@ func publicCartesian(value native.CartesianState) CartesianState {
 }
 
 // CartesianToClassical converts an inertial Cartesian state to classical
-// orbital elements, evaluated from the published two-body equations and
-// compared with Orekit and high-precision arithmetic. mu is in km^3/s^2.
+// orbital elements. Each element is exact for the given inputs and rounded
+// once to the nearest double. mu is in km^3/s^2.
 //
 // Input range: the position length must be in [1e-9, 1e15] km, the velocity
 // length in [1e-9, 1e9] km/s, and mu in [1e-9, 1e15] km^3/s^2. Position and
@@ -174,9 +174,9 @@ func CartesianToClassical(state CartesianState, mu float64) (ClassicalElements, 
 }
 
 // ClassicalToCartesian converts classical orbital elements to an inertial
-// Cartesian state, evaluated from the published two-body equations and
-// compared with Orekit and high-precision arithmetic. mu is in km^3/s^2; the
-// returned EpochTDBSeconds is zero because the route is epoch-free.
+// Cartesian state. Each component is exact for the given inputs and rounded once
+// to the nearest double. mu is in km^3/s^2; the returned
+// EpochTDBSeconds is zero because the route is epoch-free.
 //
 // Input range: P in [1e-9, 1e15] km, mu in [1e-9, 1e15] km^3/s^2, eccentricity
 // in [0, 1e6], and angles up to 1e9 rad. A parabolic or hyperbolic true
@@ -364,6 +364,7 @@ func TrueToMeanAnomaly(trueAnomaly, eccentricity float64) (float64, error) {
 }
 
 // SolveKepler solves Kepler's equation and returns the C solver diagnostics.
+// The anomaly is the double nearest to the exact solution.
 //
 // Input range: eccentricity in [0, 1e6], elliptic mean anomaly up to 1e9 rad,
 // and parabolic or hyperbolic mean anomaly up to 1e24 in magnitude. Anything
@@ -374,7 +375,8 @@ func SolveKepler(mean, eccentricity float64) (KeplerSolution, error) {
 }
 
 // PropagateKepler advances the mean anomaly in classical elements by dt
-// seconds. mu is in km^3/s^2.
+// seconds. The new true anomaly is the double nearest to the exact one. mu is
+// in km^3/s^2.
 //
 // Input range: P and the magnitude of the semi-major axis in [1e-9, 1e15] km,
 // mu in [1e-9, 1e15] km^3/s^2, dt zero or of magnitude [1e-9, 1e15] s,
@@ -407,11 +409,13 @@ const (
 	LambertHighEnergy LambertEnergy = 1
 )
 
-// LambertBattin solves the Battin Lambert boundary-value problem (Battin
-// 1987), evaluated from the published equations and compared with Orekit and
-// high-precision arithmetic. Positions are km, the supplied initial velocity
-// and returned transfer velocities are km/s, and dt is seconds. revolutions
-// must fit the native signed 32-bit parameter.
+// LambertBattin solves the Lambert boundary-value problem (Battin 1987). Each
+// velocity component is the exact solution for the given inputs, rounded once
+// to the nearest double, and whether a transfer exists for a revolution count is
+// decided on exact values. The gravitational parameter is 398600.4415 km^3/s^2.
+// Positions are km, the supplied initial velocity and returned transfer
+// velocities are km/s, and dt is seconds. revolutions must fit the native signed
+// 32-bit parameter.
 //
 // Input range: r1 and r2 lengths in [1e-9, 1e15] km with a ratio of at most
 // 1e9, dt in [1e-9, 1e15] s, v1 zero or of length [1e-9, 1e9] km/s, and
@@ -465,7 +469,8 @@ func CWStateTransitionMatrix(meanMotion, dt float64) ([6][6]float64, error) {
 }
 
 // CWPropagate propagates a rotating-frame relative Cartesian state using the
-// closed-form Hill (1878) / Clohessy-Wiltshire (1960) equations. Position and
+// closed-form Hill (1878) / Clohessy-Wiltshire (1960) equations. Each component
+// is the double nearest to the exact value of that solution. Position and
 // velocity are km and km/s; mean motion is rad/s and dt is seconds. At zero
 // elapsed time it returns the exact input state; extreme-scale states whose
 // propagated coordinates overflow binary64 return StatusInvalidArgument with

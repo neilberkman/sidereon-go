@@ -28,8 +28,8 @@ func publicGibbs(value native.GibbsResult) GibbsResult {
 }
 
 // InitialOrbitGibbs computes the Gibbs three-position initial-orbit solution
-// (Gibbs 1889), evaluated from the published equations and compared with
-// Orekit and high-precision arithmetic.
+// (Gibbs 1889). Each output is exact for the given inputs and rounded once to
+// the nearest double.
 //
 // Input range: position lengths in [1e-9, 1e15] km with a ratio of at most
 // 1e9, and positions within 5 degrees of one plane. Directions closer than
@@ -43,9 +43,8 @@ func InitialOrbitGibbs(r1Km, r2Km, r3Km [3]float64) (GibbsResult, error) {
 }
 
 // InitialOrbitHerrickGibbs computes the Herrick-Gibbs three-position
-// initial-orbit solution (Herrick 1971) for closely spaced epochs, evaluated
-// from the published equations and compared with Orekit and high-precision
-// arithmetic.
+// initial-orbit solution (Herrick 1971) for closely spaced epochs. Each output
+// is exact for the given inputs and rounded once to the nearest double.
 //
 // Input range: positions as in InitialOrbitGibbs, and differences between the
 // epochs of [1e-9, 1e15] s with a ratio of at most 1e9. Refusals return
@@ -56,10 +55,9 @@ func InitialOrbitHerrickGibbs(r1Km, r2Km, r3Km [3]float64, jd1, jd2, jd3 float64
 }
 
 // InitialOrbitGaussAngles computes the Gauss angles-only initial-orbit
-// solution (Gauss 1809), evaluated from the published equations and compared
-// with Orekit and high-precision arithmetic. It takes three
-// right-ascension/declination pairs in radians, split Julian dates, and ECI
-// site positions in km.
+// solution (Gauss 1809). Each output is exact for the given inputs and rounded
+// once to the nearest double. It takes three right-ascension/declination
+// pairs in radians, split Julian dates, and ECI site positions in km.
 //
 // Input range: angles up to 1e9 rad in magnitude, differences between the
 // epochs of [1e-9, 1e15] s with a ratio of at most 1e9 (in any order), and

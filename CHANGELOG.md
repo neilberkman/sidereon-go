@@ -391,9 +391,7 @@ All notable changes to this module are documented here.
 
 ### Changed
 
-- The engine is `sidereon-core` `4ffa8c41f4f44da4548cddd043e8d7d4dcff51f7`
-  and the C interface `sidereon-c` `a457113ee26120803c2acf9057f5f1eac0ab4c43`.
-  These engine changes reach calls that existed in 4.6.0:
+- Engine changes reach these calls that existed in 4.6.0:
   - `LoadSPK`, `(*SPK).State`, `(*SPK).StateInFrame`, and the calls that read
     an `SPK` (`ObserveBody`, `ObserveSPKBody`, `AlmanacSeasons`,
     `AlmanacMoonPhases`, `AlmanacPlanetaryEvents`, `AlmanacEclipses`,
@@ -568,14 +566,14 @@ All notable changes to this module are documented here.
   `ReliabilityFromARAIM` enforces only the `[1e-30, 1e30]` m resolved effective
   range-sigma bounds (`EffectiveAccuracyM <= EffectiveIntegrityM`) and positive
   finite row elevations (`invalid_ism`).
-- `CWStateTransitionMatrix` and `CWPropagate` evaluate the closed-form Hill /
-  Clohessy-Wiltshire equations without small-angle, near-root, or large-phase
-  cancellation, shifting realistic matrix norms by up to `7e-13` relative
-  (`5e-8` relative on non-root entries), propagated positions by up to `2e-11`
-  relative, and velocities by up to `4e-12` relative. At zero elapsed time
-  `CWPropagate` returns the exact input state, and extreme-scale states whose
-  propagated coordinates overflow binary64 return `StatusInvalidArgument` with
-  `EngineErrorFamilyRtnFrame` (`invalid_input`).
+- `CWStateTransitionMatrix` and `CWPropagate` return the doubles nearest to the
+  exact values of the closed-form Hill / Clohessy-Wiltshire solution, shifting
+  realistic matrix norms by up to `7e-13` relative (`5e-8` relative on non-root
+  entries), propagated positions by up to `2e-11` relative, and velocities by up
+  to `4e-12` relative. At zero elapsed time `CWPropagate` returns the exact
+  input state, and extreme-scale states whose propagated coordinates overflow
+  binary64 return `StatusInvalidArgument` with `EngineErrorFamilyRtnFrame`
+  (`invalid_input`).
 - Site-wise VMF1 mapping (`TropoMappingFactorsWithOptions`,
   `TropoMappingFactorsCheckedWithOptions`,
   `TropoMappingFactorsAtRTKLIBEpoch`,
@@ -584,23 +582,32 @@ All notable changes to this module are documented here.
   `(*SP3).PredictObservablesBatchWithMedia`,
   `(*BroadcastEphemeris).PredictObservablesBatchWithMedia`,
   `(EphemerisSourceRef).PredictObservablesBatchWithMedia`, and PPP troposphere
-  paths selecting `PPPTropoMappingVMF1`) evaluates the published VMF1
-  continued-fraction and seasonal equations directly in binary64, changing
-  realistic hydrostatic mapping factors by up to `6e-10` relative and wet
-  mapping factors by up to `2e-9` relative, while extreme coefficients no
-  longer overflow the denominator to `0.0`.
-- `ResidualShapiroWilk` evaluates the published Shapiro-Wilk (1965) and Royston
-  (1992) equations directly in binary64 with power-of-two scaling and a
-  cancellation-free `1 - W` form, shifting realistic `W` values by up to
-  `8e-10` and `PValue` by up to `9e-7` while keeping heavily tied,
-  extreme-scale, and three-sample boundary inputs accurate.
-- `(*SSRCorrectionStore).EvaluateVTEC` computes RTCM 1264 and IGS SSR 4076
-  subtype 201 ionospheric delays by exact ray-sphere intersection on the
-  6370 km spherical Earth model and forward-column associated Legendre
-  recursion, changing realistic pierce latitudes by up to `6e-12` rad, pierce
-  longitudes by up to `2e-8` rad, and VTEC, STEC, and delays by up to `3e-12`
-  relative, without grazing, near-pole, or high-frequency cancellation or
-  spurious range errors.
+  paths selecting `PPPTropoMappingVMF1`) returns the exact value of the
+  published VMF1 equations for the given doubles and epoch, rounded once.
+  Realistic hydrostatic mapping factors change by up to `6e-10` relative and
+  wet mapping factors by up to `2e-9` relative. Coefficients near the end of
+  the binary64 range give the finite value instead of `0.0`. One evaluation
+  takes about 0.4 microseconds instead of 0.05.
+- `ResidualShapiroWilk` returns the exact `W` and `PValue` of the published
+  Shapiro-Wilk (1965) and Royston (1992) equations for the given sample, each
+  rounded once. For ordinary samples of 3 to 6000 values `W` changes by up to
+  `7e-9` and `PValue` by up to `2e-6`. Scaling a sample by a power of two,
+  reversing it, or changing its sign does not change a bit. A call takes about
+  3.3 times as long as before for three to five values, 1.7 times for 100, and
+  1.1 times from 500 on.
+- `(*SSRCorrectionStore).EvaluateVTEC` returns the exact value of the equations
+  of IGS SSR Format Version 1.00, section 4.5.1, for the given doubles, rounded
+  once, for every output of RTCM 1264 and IGS SSR 4076 subtype 201 corrections.
+  Whether the satellite is above the horizon and a layer above the receiver is
+  decided on exact values too. For receivers on the ground, satellites above 5
+  degrees of elevation, and one layer of degree 4 to 16, 99.9 % of the angles
+  change by less than `2e-13` rad; with coefficients other than `C_00` up to
+  5 TECU, 99.9 % of the changes are below `4e-10` TECU for VTEC, `7e-10` TECU
+  for STEC, and `2e-10` m for the delay. Single cases change by up to `1e-10`
+  rad, `4e-7` TECU, and `1e-7` m, and results next to the poles, the horizon, or
+  a layer by more. With positive STEC, a frequency whose square overflows
+  returns a delay of `+0.0` m and a phase advance of `-0.0` m instead of an
+  error.
 - `NequickGStecTecu`, `NequickGDelayM`, and positioning, FDE, Doppler, static,
   and RINEX calls enabling `GalileoNeQuickG` or setting
   `SPPInputsV3.GalileoNeQuickEnabled` (`SolveSPPV3`,
@@ -644,40 +651,56 @@ All notable changes to this module are documented here.
   refused now give a result.
 - The anomaly conversions (`SolveKepler`, `MeanToEccentricAnomaly`,
   `MeanToTrueAnomaly`, `EccentricToMeanAnomaly`, `EccentricToTrueAnomaly`,
-  `TrueToEccentricAnomaly`, `TrueToMeanAnomaly`) and `PropagateKepler` are more
-  accurate near parabolic orbits and for large angles. Realistic results change
-  by up to `2e-10` rad for ellipses and `2e-7` relative for open orbits, and
-  `PropagateKepler` by up to `2e-13` rad. `KeplerSolution.Iterations` is the
-  count to convergence, zero for parabolic and circular orbits.
-- `CartesianToClassical`, `ClassicalToCartesian` and
-  `RelativeMeanMotionFromState` are more accurate for near-circular,
-  near-equatorial and near-parabolic orbits. Realistic angles change by up to
-  `2e-8` rad, the semi-major axis by up to `3e-14` relative, and positions and
-  velocities by up to `4e-15` relative.
+  `TrueToEccentricAnomaly`, `TrueToMeanAnomaly`) and `PropagateKepler` return
+  the double nearest to the exact result over the whole supported input range.
+  Realistic results change by up to `2e-10` rad for ellipses and `2e-7` relative
+  for open orbits, and `PropagateKepler` by up to `2e-13` rad.
+  `KeplerSolution.Iterations` can differ, because the starting values and steps
+  differ; it is zero for parabolic and exactly circular orbits, and an orbit
+  with an eccentricity above zero and up to `1e-10`, which gave 0, now has a
+  count.
+- `CartesianToClassical` and `ClassicalToCartesian` return the double nearest to
+  the exact result for every element and vector component over the whole
+  supported input range. Realistic angles change by up to `2e-8` rad, the
+  semi-major axis by up to `3e-14` relative, and positions and velocities by up
+  to `4e-15` relative. `RelativeMeanMotionFromState` changes in the last bits
+  with the semi-major axis.
 - The equinoctial conversions (`CartesianToEquinoctial`,
   `EquinoctialToCartesian`, `CartesianToModifiedEquinoctial`,
   `ModifiedEquinoctialToCartesian`, `ClassicalToEquinoctial`,
   `EquinoctialToClassical`, `ClassicalToModifiedEquinoctial`,
-  `ModifiedEquinoctialToClassical`) change realistic angles by up to `2e-10`
-  rad, inclination components by up to `7e-9`, and positions and velocities by
-  up to `2e-10` relative. `EquinoctialToClassical` derives the argument of
+  `ModifiedEquinoctialToClassical`) return the double nearest to the exact
+  result as well. Realistic results change by up to `2e-10` rad in angles,
+  `7e-9` in inclination components, and `2e-10` relative in positions and
+  velocities. `EquinoctialToClassical` derives the argument of
   latitude and true longitude of circular orbits from the true longitude, and
   the mean longitude of a hyperbolic orbit no longer has an offset of `2*pi`
   when the node and argument of perigee add to `2*pi` or more. Inputs at the
   inclination pole of the retrograde factor are refused with `retrograde_pole`
   by `EquinoctialToClassical`, `EquinoctialToCartesian`,
   `ModifiedEquinoctialToClassical` and `ModifiedEquinoctialToCartesian` too.
-- `InitialOrbitGibbs` velocities change by up to `2e-15` relative, and
-  `InitialOrbitGaussAngles` by up to `5e-11` relative on ordinary arcs and
-  `2e-5` on short ones. `InitialOrbitHerrickGibbs` keeps its velocities; its
-  angles change by up to `1e-14` rad. `InitialOrbitGaussAngles` now accepts
+- `InitialOrbitGibbs`, `InitialOrbitHerrickGibbs` and `InitialOrbitGaussAngles`
+  return the double nearest to the exact value of the published formulas for
+  the given inputs. On arcs of 20 seconds to 50 minutes between Earth orbits of
+  6,600 to 50,000 km, the median velocity change is `6e-14` relative for
+  `InitialOrbitGibbs`, `8e-15` for `InitialOrbitHerrickGibbs`, and `3e-11` for
+  `InitialOrbitGaussAngles`, whose positions change by `3e-13` in the median.
+  Short arcs change more. The 5 degree limit and the limit of the line-of-sight
+  determinant are decided on exact values, so an input within rounding of them
+  can change between accepted and refused. `InitialOrbitGaussAngles` now accepts
   orbits beyond the geostationary altitude and epochs in any order.
   `InitialOrbitGibbs` refuses collinear pairs on the same side and positions
   that no conic section joins (`orbit_not_possible`).
-- `LambertBattin` solves every transfer with one universal time-of-flight
-  equation. End velocities without a full revolution change by up to `2e-4`
-  relative on elliptical and `4e-3` on strongly hyperbolic long-way transfers,
-  closer to high-precision solutions in every measured case.
+- `LambertBattin` returns the exact solution: every velocity component is
+  rounded once to the nearest double, for all revolution counts, both energy
+  branches, both directions, and 180-degree transfers. On random transfers
+  between radii of 6,600 and 45,000 km, velocities change by up to 4 % without
+  revolutions (`2e-5` relative in the median) and by up to `3e-8` relative with
+  one to five. Fast hyperbolic transfers, which 4.6.0 could get entirely wrong,
+  change by more. Next to the least time for a revolution count, some transfers
+  that were refused are now solved, and some that do not exist are refused. A
+  finite `v1` is checked only for a 180-degree transfer, the only one that uses
+  it.
 - The two-body conversions, initial orbit determination and `LambertBattin`
   refuse inputs far beyond any orbit with their existing errors, for example
   lengths outside `[1e-9, 1e15]` km or angles above `1e9` rad, and position and
