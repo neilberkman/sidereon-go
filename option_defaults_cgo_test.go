@@ -217,6 +217,7 @@ func TestOptionDefaults(t *testing.T) {
 	testDefault(t, "DefaultDenseQPOptions", DefaultDenseQPOptions)
 	testDefault(t, "DefaultDTEDLookupOptions", DefaultDTEDLookupOptions)
 	testDefault(t, "DefaultEOPConversionOptions", DefaultEOPConversionOptions)
+	testDefault(t, "DefaultExactCachePruneOptions", DefaultExactCachePruneOptions)
 	testDefault(t, "DefaultExactCacheSingleFlightOptions", DefaultExactCacheSingleFlightOptions)
 	testDefault(t, "DefaultExactPassOptions", DefaultExactPassOptions)
 	testDefault(t, "DefaultFallbackOptions", DefaultFallbackOptions)

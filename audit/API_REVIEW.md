@@ -11,7 +11,7 @@ until the two agree.
 
 <!-- counts, written by scripts/check-abi-coverage.sh -->
 The C header declares 3673 functions. `audit/ABI_IMPLEMENTATION_MAP.md` lists
-each one: 3574 direct calls, 42 composed operations, and 57 intentional
+each one: 3606 direct calls, 42 composed operations, and 25 intentional
 exclusions.
 <!-- end of counts -->
 

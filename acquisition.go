@@ -18,6 +18,9 @@ const (
 	defaultMaxArchiveBytes = 64 << 20
 	defaultMaxProductBytes = 500 << 20
 	maxHTTPRetries         = 32
+	defaultHTTPAttempts    = 3
+	defaultHTTPBackoff     = 500 * time.Millisecond
+	defaultHTTPTimeout     = 30 * time.Second
 )
 
 // AcquireRequest combines an exact catalog query with an HTTP-supported
@@ -40,7 +43,7 @@ type AcquisitionProvenance struct {
 	OfficialFilename string
 	// OriginalURL is the URL requested from the provider.
 	OriginalURL string
-	// FinalURL is the final URL after redirects.
+	// FinalURL is the final URL after redirects, without its query.
 	FinalURL string
 	// RetrievedAt is the UTC time at which the product bytes were retrieved.
 	RetrievedAt time.Time
@@ -76,25 +79,41 @@ type HTTPAcquirer struct {
 	MaxArchiveBytes int64
 	// MaxProductBytes is the maximum extracted product size in bytes.
 	MaxProductBytes int64
-	// Retries is capped at maxHTTPRetries (32) to keep exponential backoff
-	// configuration bounded and predictable.
+	// Retries is the number of attempts for each address, at most 32; zero
+	// selects 3 and 1 makes a single attempt. A failed or timed-out connection
+	// and the HTTP statuses 408, 429 and 5xx lead to another attempt.
 	Retries int
-	// Backoff is the base delay between retry attempts.
+	// Backoff is the delay before the second attempt, doubled before each later
+	// one; zero selects 0.5 s unless HasBackoff is set.
 	Backoff time.Duration
+	// HasBackoff states Backoff when it is zero, for attempts without a delay.
+	HasBackoff bool
+	// Timeout is the longest time to wait for the answer to a request and for
+	// each further part of its body; zero selects 30 s unless HasTimeout is set.
+	Timeout time.Duration
+	// HasTimeout states Timeout when it is zero, for no limit.
+	HasTimeout bool
+	// Earthdata, when non-nil, follows the login of NASA CDDIS downloads: each
+	// request goes over https to cddis.nasa.gov or urs.earthdata.nasa.gov, with
+	// the stated credential and cookies that live for one attempt. The Jar and
+	// CheckRedirect of Client are not used for them. With nil such a download
+	// may be redirected only within the host of the catalog address.
+	Earthdata *EarthdataAuth
 	// Now supplies the retry/retrieval clock; nil defaults to time.Now.
 	Now func() time.Time
 }
 
-// NewHTTPAcquirer creates an acquirer with bounded archive/product reads and
-// no retry delay. A nil client uses http.DefaultClient's transport settings.
+// NewHTTPAcquirer creates an acquirer with bounded archive/product reads, 3
+// attempts, a delay of 0.5 s before the second one and a timeout of 30 s. A nil
+// client uses http.DefaultClient's transport settings.
 func NewHTTPAcquirer(client *http.Client) *HTTPAcquirer {
-	return &HTTPAcquirer{Client: client, MaxArchiveBytes: defaultMaxArchiveBytes, MaxProductBytes: defaultMaxProductBytes, Retries: 1, Now: time.Now}
+	return &HTTPAcquirer{Client: client, MaxArchiveBytes: defaultMaxArchiveBytes, MaxProductBytes: defaultMaxProductBytes, Retries: defaultHTTPAttempts, Backoff: defaultHTTPBackoff, Timeout: defaultHTTPTimeout, Now: time.Now}
 }
 
 // HTTPStatusError reports a non-success HTTP status.
 type HTTPStatusError struct {
 	Status int
-	// URL is the URL whose HTTP status caused the error.
+	// URL is the URL whose HTTP status caused the error, without its query.
 	URL string
 }
 
@@ -117,13 +136,24 @@ func (e *SizeLimitError) Error() string {
 }
 
 // RedirectPolicyError reports a redirect to a host not returned by the C
-// catalog for this operation.
-type RedirectPolicyError struct{ URL string }
+// catalog for this operation, or one the engine's rule for NASA CDDIS refuses.
+type RedirectPolicyError struct {
+	// URL is the refused address without its query, user name and password.
+	URL string
+	// Err is the ProductRequestError of a refused CDDIS address, nil otherwise.
+	Err error
+}
 
 // Error returns the redirect URL rejected by the catalog allowlist.
 func (e *RedirectPolicyError) Error() string {
+	if e.Err != nil {
+		return fmt.Sprintf("sidereon: refused redirect target %q: %v", e.URL, e.Err)
+	}
 	return fmt.Sprintf("sidereon: redirect target is not catalog-allowlisted: %s", e.URL)
 }
+
+// Unwrap returns the reason of a refused CDDIS address.
+func (e *RedirectPolicyError) Unwrap() error { return e.Err }
 
 // UnsupportedHTTPSourceError reports a C-approved source that this net/http
 // acquirer cannot serve, such as a local-file or non-HTTP endpoint.
@@ -158,7 +188,7 @@ func (a *HTTPAcquirer) normalized() (*HTTPAcquirer, error) {
 		return nil, errors.New("sidereon: byte bounds must not be negative")
 	}
 	if copy.Retries == 0 {
-		copy.Retries = 1
+		copy.Retries = defaultHTTPAttempts
 	}
 	if copy.Retries < 0 {
 		return nil, errors.New("sidereon: retries must not be negative")
@@ -168,6 +198,22 @@ func (a *HTTPAcquirer) normalized() (*HTTPAcquirer, error) {
 	}
 	if copy.Backoff < 0 {
 		return nil, errors.New("sidereon: backoff must not be negative")
+	}
+	if copy.Backoff == 0 && !copy.HasBackoff {
+		copy.Backoff = defaultHTTPBackoff
+	}
+	if copy.Timeout < 0 {
+		return nil, errors.New("sidereon: timeout must not be negative")
+	}
+	if copy.Timeout == 0 && !copy.HasTimeout {
+		copy.Timeout = defaultHTTPTimeout
+	}
+	if copy.Earthdata != nil {
+		auth := *copy.Earthdata
+		if err := auth.validate(); err != nil {
+			return nil, err
+		}
+		copy.Earthdata = &auth
 	}
 	if copy.Now == nil {
 		copy.Now = time.Now
@@ -234,7 +280,7 @@ func (a *HTTPAcquirer) AcquireLatest(ctx context.Context, request CatalogRequest
 	}
 	var lastErr error
 	for _, listingURL := range urls {
-		body, _, fetchErr := acquirer.fetch(ctx, listingURL, allowed, 1)
+		body, _, fetchErr := acquirer.fetch(ctx, listingURL, allowed, false)
 		if fetchErr != nil {
 			lastErr = fetchErr
 			continue
@@ -284,14 +330,10 @@ func (a *HTTPAcquirer) acquireAt(ctx context.Context, source DistributionSource,
 	if allowed == nil {
 		allowed = map[string]bool{parsed.Scheme + "://" + parsed.Host: true}
 	}
-	var body []byte
-	finalURL := parsed.String()
-	body, response, err := a.fetch(ctx, location.OriginalURL, allowed, a.Retries)
+	login := a.Earthdata != nil && source == DistributionSourceNASACDDIS
+	body, finalURL, err := a.fetch(ctx, location.OriginalURL, allowed, login)
 	if err != nil {
 		return AcquiredProduct{}, err
-	}
-	if response != nil && response.Request != nil {
-		finalURL = response.Request.URL.String()
 	}
 	content, err := decompressArchive(body, location.Compression, a.MaxProductBytes)
 	if err != nil {
@@ -316,10 +358,12 @@ func (a *HTTPAcquirer) acquireAt(ctx context.Context, source DistributionSource,
 	}}, nil
 }
 
-func (a *HTTPAcquirer) fetch(ctx context.Context, rawURL string, allowed map[string]bool, retries int) ([]byte, *http.Response, error) {
+// fetch returns the body and the last address without its query. login selects
+// the CDDIS rule; every other download follows only the allowed hosts.
+func (a *HTTPAcquirer) fetch(ctx context.Context, rawURL string, allowed map[string]bool, login bool) ([]byte, string, error) {
 	parsed, err := catalogHTTPURL(rawURL)
 	if err != nil {
-		return nil, nil, err
+		return nil, "", err
 	}
 	client := *a.Client
 	if a.OnTransportDiagnostic != nil {
@@ -331,71 +375,117 @@ func (a *HTTPAcquirer) fetch(ctx context.Context, rawURL string, allowed map[str
 			next: transport, observer: a.OnTransportDiagnostic,
 		}
 	}
-	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-		if len(via) >= 8 {
-			return &RedirectPolicyError{URL: req.URL.String()}
-		}
-		host := req.URL.Scheme + "://" + req.URL.Host
-		if !allowed[host] {
-			return &RedirectPolicyError{URL: req.URL.String()}
-		}
-		return nil
-	}
-	if retries <= 0 {
-		retries = 1
-	}
-	for attempt := 0; attempt < retries; attempt++ {
+	for attempt := 0; ; attempt++ {
 		if err := ctx.Err(); err != nil {
-			return nil, nil, err
+			return nil, "", err
 		}
-		req, requestErr := http.NewRequestWithContext(ctx, http.MethodGet, parsed.String(), nil)
-		if requestErr != nil {
-			return nil, nil, requestErr
+		body, finalURL, err := a.fetchOnce(ctx, client, parsed.String(), allowed, login)
+		if err == nil {
+			return body, finalURL, nil
 		}
-		response, requestErr := client.Do(req)
-		if requestErr != nil {
-			closeErr := closeResponseBody(response)
-			if ctx.Err() != nil {
-				return nil, nil, errors.Join(ctx.Err(), closeErr)
-			}
-			if attempt+1 < retries {
-				if closeErr != nil {
-					return nil, nil, errors.Join(requestErr, closeErr)
-				}
-				if waitErr := waitContext(ctx, a.Backoff, attempt); waitErr != nil {
-					return nil, nil, errors.Join(requestErr, waitErr)
-				}
-				continue
-			}
-			return nil, nil, errors.Join(requestErr, closeErr)
+		if ctx.Err() != nil {
+			return nil, "", errors.Join(ctx.Err(), err)
 		}
-		if response.StatusCode < 200 || response.StatusCode >= 300 {
-			statusURL := parsed.String()
-			if response.Request != nil {
-				statusURL = response.Request.URL.String()
-			}
-			statusErr := &HTTPStatusError{Status: response.StatusCode, URL: statusURL}
-			if closeErr := closeResponseBody(response); closeErr != nil {
-				return nil, nil, errors.Join(statusErr, closeErr)
-			}
-			if response.StatusCode >= 500 && attempt+1 < retries {
-				if waitErr := waitContext(ctx, a.Backoff, attempt); waitErr != nil {
-					return nil, nil, waitErr
-				}
-				continue
-			}
-			return nil, nil, statusErr
+		if attempt+1 >= a.Retries || !anotherAttemptMayHelp(err) {
+			return nil, "", err
 		}
-		body, readErr := readBounded(response.Body, a.MaxArchiveBytes, "archive")
-		if closeErr := closeResponseBody(response); closeErr != nil {
-			readErr = errors.Join(readErr, closeErr)
+		if waitErr := waitContext(ctx, a.Backoff, attempt); waitErr != nil {
+			return nil, "", errors.Join(err, waitErr)
 		}
-		if readErr != nil {
-			return nil, nil, readErr
-		}
-		return body, response, nil
 	}
-	return nil, nil, errors.New("sidereon: HTTP retry loop exhausted")
+}
+
+// anotherAttemptMayHelp reports whether err is a transport failure or an HTTP
+// status that can pass.
+func anotherAttemptMayHelp(err error) bool {
+	var status *HTTPStatusError
+	if errors.As(err, &status) {
+		return status.Status == http.StatusRequestTimeout || status.Status == http.StatusTooManyRequests || status.Status >= 500
+	}
+	var redirect *RedirectPolicyError
+	var credential *EarthdataAuthError
+	var size *SizeLimitError
+	return !errors.As(err, &redirect) && !errors.As(err, &credential) && !errors.As(err, &size)
+}
+
+func (a *HTTPAcquirer) fetchOnce(ctx context.Context, client http.Client, address string, allowed map[string]bool, login bool) (body []byte, finalURL string, err error) {
+	attempt, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	progress := func() {}
+	if a.Timeout > 0 {
+		timeout := &HTTPTimeoutError{URL: addressWithoutSecrets(address), Limit: a.Timeout}
+		timer := time.AfterFunc(a.Timeout, func() { cancel(timeout) })
+		defer timer.Stop()
+		progress = func() { timer.Reset(a.Timeout) }
+		defer func() {
+			if err != nil && ctx.Err() == nil && context.Cause(attempt) == error(timeout) {
+				body, finalURL, err = nil, "", timeout
+			}
+		}()
+	}
+	var response *http.Response
+	if login {
+		response, err = a.fetchEarthdata(attempt, client, address, progress)
+	} else {
+		client.Transport = locationTransport{next: client.Transport}
+		client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
+			progress()
+			if len(via) > MaxProductRedirects || !allowed[request.URL.Scheme+"://"+request.URL.Host] {
+				return &RedirectPolicyError{URL: urlWithoutSecrets(request.URL)}
+			}
+			return nil
+		}
+		request, requestErr := http.NewRequestWithContext(attempt, http.MethodGet, address, nil)
+		if requestErr != nil {
+			return nil, "", requestErr
+		}
+		response, err = client.Do(request)
+	}
+	if err != nil {
+		if closeErr := closeResponseBody(response); closeErr != nil {
+			err = errors.Join(err, closeErr)
+		}
+		return nil, "", errorWithoutSecrets(err)
+	}
+	progress()
+	finalURL = addressWithoutSecrets(address)
+	if response.Request != nil {
+		finalURL = urlWithoutSecrets(response.Request.URL)
+	}
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		statusErr := &HTTPStatusError{Status: response.StatusCode, URL: finalURL}
+		if closeErr := closeResponseBody(response); closeErr != nil {
+			return nil, "", errors.Join(statusErr, closeErr)
+		}
+		return nil, "", statusErr
+	}
+	var reader io.Reader
+	if response.Body != nil {
+		reader = progressReader{reader: response.Body, progress: progress}
+	}
+	body, err = readBounded(reader, a.MaxArchiveBytes, "archive")
+	if closeErr := closeResponseBody(response); closeErr != nil {
+		err = errors.Join(err, closeErr)
+	}
+	if err != nil {
+		return nil, "", errorWithoutSecrets(err)
+	}
+	return body, finalURL, nil
+}
+
+// progressReader restarts the timeout with every part of a body that arrives.
+type progressReader struct {
+	reader   io.Reader
+	progress func()
+}
+
+// Read forwards to the body.
+func (r progressReader) Read(buffer []byte) (int, error) {
+	n, err := r.reader.Read(buffer)
+	if n > 0 {
+		r.progress()
+	}
+	return n, err
 }
 
 func closeResponseBody(response *http.Response) error {

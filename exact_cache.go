@@ -1,6 +1,7 @@
 package sidereon
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
@@ -386,3 +387,100 @@ func exactCacheSingleFlightError(err error) error {
 
 // EntryID is the verified cache entry identifier.
 // ProductBytes, ArchiveBytes, and ProvenanceBytes are detached byte copies.
+
+// ExactCacheFlightRequest says which committed entry a flight does not take as a hit.
+type ExactCacheFlightRequest struct {
+	// ReplaceEntryID counts a hit with this entry id as a miss, for an entry the
+	// caller has refused. An entry with another id is a hit.
+	ReplaceEntryID string
+	// ReplaceUnreadable counts a committed entry that cannot be read as a miss instead of an error.
+	ReplaceUnreadable bool
+}
+
+// ExactCacheFlight opens a cache entry like OpenExactCacheSingleFlight, one step
+// per call and without waiting itself. Close releases it; an entry or owner it
+// returned stays valid.
+type ExactCacheFlight struct {
+	native *native.ExactCacheFlight
+}
+
+// ExactCacheFlightStep is the result of one ExactCacheFlight.Poll. Files is set
+// for a hit and Owner for the ownership of a miss; with neither, another owner is
+// downloading and Wait is the time until the next call.
+type ExactCacheFlightStep struct {
+	// Files is the verified entry of a hit.
+	Files *CacheFiles
+	// Owner is the exclusive right to download and publish the product.
+	Owner *ExactCacheOwner
+	// Wait is the time to wait before the next Poll when Files and Owner are nil.
+	Wait time.Duration
+}
+
+// BeginExactCacheFlight starts a flight. A nil options pointer selects engine
+// defaults. The total wait counts from this call.
+func BeginExactCacheFlight(stablePath string, identity ProductIdentity, source DistributionSource, options *ExactCacheSingleFlightOptions, request ExactCacheFlightRequest) (*ExactCacheFlight, error) {
+	var nativeOptions *native.ExactCacheSingleFlightOptions
+	if options != nil {
+		converted, err := nativeExactCacheSingleFlightOptions(*options)
+		if err != nil {
+			return nil, err
+		}
+		nativeOptions = &converted
+	}
+	nativeIdentity, err := nativeProductIdentity(identity)
+	if err != nil {
+		return nil, err
+	}
+	flight, err := native.ExactCacheFlightBegin(stablePath, nativeIdentity, native.DistributionSource(source), nativeOptions, request.ReplaceEntryID, request.ReplaceUnreadable)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return &ExactCacheFlight{native: flight}, nil
+}
+
+// Poll takes one step and does not wait for a lock. When the total wait is over
+// it returns a CacheSingleFlightTimeoutError.
+func (flight *ExactCacheFlight) Poll() (ExactCacheFlightStep, error) {
+	if flight == nil || flight.native == nil {
+		return ExactCacheFlightStep{}, ErrClosed
+	}
+	entry, owner, wait, err := flight.native.Poll()
+	if err != nil {
+		return ExactCacheFlightStep{}, exactCacheSingleFlightError(err)
+	}
+	if entry != nil {
+		files, err := copyAndCloseExactCacheEntry(entry)
+		return ExactCacheFlightStep{Files: files}, err
+	}
+	if owner != nil {
+		return ExactCacheFlightStep{Owner: &ExactCacheOwner{native: owner}}, nil
+	}
+	return ExactCacheFlightStep{Wait: time.Duration(min(wait, uint64(maxDuration)))}, nil
+}
+
+// Wait polls until the entry is a hit, the caller owns the miss, or ctx ends.
+func (flight *ExactCacheFlight) Wait(ctx context.Context) (ExactCacheOpenResult, error) {
+	if ctx == nil {
+		return ExactCacheOpenResult{}, errors.New("sidereon: nil context")
+	}
+	for {
+		if err := ctx.Err(); err != nil {
+			return ExactCacheOpenResult{}, err
+		}
+		step, err := flight.Poll()
+		if err != nil || step.Files != nil || step.Owner != nil {
+			return ExactCacheOpenResult{Files: step.Files, Owner: step.Owner}, err
+		}
+		if err := waitContext(ctx, max(step.Wait, time.Millisecond), 0); err != nil {
+			return ExactCacheOpenResult{}, err
+		}
+	}
+}
+
+// Close releases the flight. It is idempotent.
+func (flight *ExactCacheFlight) Close() error {
+	if flight == nil || flight.native == nil {
+		return nil
+	}
+	return publicError(flight.native.Close())
+}
