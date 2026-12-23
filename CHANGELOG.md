@@ -252,6 +252,8 @@ All notable changes to this module are documented here.
   download.
 
 
+- Versions 4.4.0 to 4.6.0 are retracted in `go.mod`. Use 4.7.0 or later.
+
 ### Deprecated
 
 - `WithGeodetic` of `SPPConfig`, `StaticPositionOptions` and
