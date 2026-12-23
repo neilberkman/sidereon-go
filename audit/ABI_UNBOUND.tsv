@@ -1,29 +1,4 @@
-sidereon_catalog_source_action	No Go function calls it yet.
-sidereon_center_absence_reason_code	No Go function calls it yet.
-sidereon_center_absence_reason_is_failure	No Go function calls it yet.
-sidereon_center_failure_policy_default	No Go function calls it yet.
-sidereon_common_issue_plan_available_centers	No Go function calls it yet.
-sidereon_common_issue_plan_free	No Go function calls it yet.
-sidereon_common_issue_plan_new	No Go function calls it yet.
-sidereon_common_issue_plan_record	No Go function calls it yet.
-sidereon_common_issue_plan_step	No Go function calls it yet.
 sidereon_covariance_propagation_options_init	Every default is the zero value of the Go type or its nil process noise.
-sidereon_data_product_cache_layout_root	No Go function calls it yet.
-sidereon_data_product_cache_lookup_alternatives	No Go function calls it yet.
-sidereon_data_product_cache_relpath	No Go function calls it yet.
-sidereon_data_product_identity_is_satisfied_by	No Go function calls it yet.
-sidereon_data_product_identity_is_served_by_cached	No Go function calls it yet.
-sidereon_data_product_identity_without_format_version	No Go function calls it yet.
-sidereon_exact_cache_flight_begin	No Go function calls it yet.
-sidereon_exact_cache_flight_free	No Go function calls it yet.
-sidereon_exact_cache_flight_poll	No Go function calls it yet.
-sidereon_exact_cache_prune	No Go function calls it yet.
-sidereon_exact_cache_prune_options_init	No Go function calls it yet.
-sidereon_exact_cache_prune_report_free	No Go function calls it yet.
-sidereon_exact_cache_prune_report_item	No Go function calls it yet.
-sidereon_exact_cache_prune_report_item_text	No Go function calls it yet.
-sidereon_exact_cache_prune_report_summary	No Go function calls it yet.
-sidereon_exact_cache_prune_report_untouched_text	No Go function calls it yet.
 sidereon_force_model_components_init	DefaultPropagationConfig returns the same force components from sidereon_state_propagation_config_init.
 sidereon_fusion_mechanization_config_init	Every default is the zero value of the Go type FusionMechanizationConfig.
 sidereon_inertial_imu_model_init	Every default is the zero value of the Go type InertialIMUModel.
@@ -33,13 +8,7 @@ sidereon_ppp_fixed_config_v2_init	The Go calls complete the configuration from t
 sidereon_ppp_float_config_init	The Go calls complete the configuration from the functions for its weights, troposphere, options and ambiguities.
 sidereon_ppp_float_config_v2_init	The Go calls complete the configuration from the functions for its weights, troposphere, options and ambiguities.
 sidereon_ppp_kinematic_motion_model_init	Every default is the zero value of the Go type PPPKinematicMotionModel.
-sidereon_product_request_target	No Go function calls it yet.
-sidereon_product_request_target_free	No Go function calls it yet.
-sidereon_product_request_target_host	No Go function calls it yet.
-sidereon_product_request_target_info	No Go function calls it yet.
-sidereon_product_request_target_url	No Go function calls it yet.
 sidereon_reduced_orbit_trust_region_options_init	Every default is the zero value of the Go type ReducedOrbitTrustRegionOptions.
-sidereon_resolve_product_redirect	No Go function calls it yet.
 sidereon_rtk_arc_config_init	DefaultRTKWideLaneFixedArcConfig returns the same values from sidereon_rtk_wide_lane_fixed_arc_config_init.
 sidereon_rtk_arc_preprocessing_init	Every default is the zero value of the Go type RTKArcPreprocessing.
 sidereon_rtk_dual_cycle_slip_config_init	DefaultRTKWideLaneFixedArcConfig returns the same values from sidereon_rtk_wide_lane_fixed_arc_config_init.
@@ -52,6 +21,5 @@ sidereon_rtk_wide_lane_options_init	DefaultRTKWideLaneFixedArcConfig returns the
 sidereon_rtklib_spp_inputs_init	RTKLIBSPPInputs has observations and an initial guess, no defaults.
 sidereon_sp3_frame_reconciliation_options_init	Every default is the zero value of the Go type for frame reconciliation.
 sidereon_spp_inputs_init	SPPInputsV2Init returns the same values from sidereon_spp_inputs_v2_init.
-sidereon_summarize_catalog_sources	No Go function calls it yet.
 sidereon_tca_force_options_init	DefaultPropagationConfig returns the same force components from sidereon_state_propagation_config_init.
 sidereon_tca_propagated_covariance_pc_options_init	DefaultTCAPropagatedCovariancePCOptionsV2 returns the options from sidereon_tca_propagated_covariance_pc_options_v2_init.

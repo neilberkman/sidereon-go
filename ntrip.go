@@ -20,6 +20,11 @@ import (
 type NTRIPVersion uint32
 
 const (
+	// NTRIPVersionAuto leaves the revision open. An NTRIPClient sends revision 2
+	// and repeats the request with revision 1 if the caster answers with neither
+	// an NTRIP nor an HTTP response; NTRIPRequestBytes and NewNTRIPMachine, which
+	// see no answer, use revision 2.
+	NTRIPVersionAuto NTRIPVersion = 0
 	// NTRIPVersionRev1 selects NTRIP protocol revision 1.
 	NTRIPVersionRev1 NTRIPVersion = NTRIPVersion(native.NTRIPVersionRev1)
 	// NTRIPVersionRev2 selects NTRIP protocol revision 2.
@@ -107,7 +112,7 @@ type NTRIPConfig struct {
 	Port uint16
 	// Mountpoint is the caster mountpoint requested by the client.
 	Mountpoint string
-	// Version selects the NTRIP protocol revision; zero selects revision 2.
+	// Version selects the NTRIP protocol revision; zero is NTRIPVersionAuto.
 	Version NTRIPVersion
 	// Username is the username sent when HasCredentials is true.
 	Username string
@@ -536,6 +541,11 @@ type ntripConnectionState struct {
 	closeDone chan struct{}
 	timeout   time.Duration
 	readSize  int
+	// revision1 opens the connection again with revision 1. It is nil when the
+	// revision is stated and after the caster has answered.
+	revision1 func(context.Context) (net.Conn, ntripMachine, error)
+	// cancelOpen ends a running revision1.
+	cancelOpen context.CancelFunc
 }
 
 // NTRIPConnection owns a network connection and mutable C machine. Read and
@@ -587,7 +597,8 @@ func (c *NTRIPClient) validate() (int, error) {
 }
 
 // Connect dials, optionally performs TLS, creates the C machine, and writes
-// its exact connection request before returning.
+// its exact connection request before returning. With NTRIPVersionAuto the first
+// Read may connect a second time to repeat the request with revision 1.
 func (c *NTRIPClient) Connect(ctx context.Context) (*NTRIPConnection, error) {
 	if ctx == nil {
 		return nil, errors.New("sidereon: nil context")
@@ -599,15 +610,35 @@ func (c *NTRIPClient) Connect(ctx context.Context) (*NTRIPConnection, error) {
 	if err := validateNTRIPConfig(c.Config); err != nil {
 		return nil, err
 	}
+	conn, machine, err := c.open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	connection := newNTRIPConnection(conn, machine, c.Timeout, readSize)
+	if c.Config.Version == NTRIPVersionAuto {
+		again := *c
+		again.Config.Version = NTRIPVersionRev1
+		if again.TLSConfig != nil {
+			again.TLSConfig = again.TLSConfig.Clone()
+		}
+		connection.state.revision1 = func(ctx context.Context) (net.Conn, ntripMachine, error) {
+			conn, machine, err := again.open(ctx)
+			if err != nil {
+				return nil, nil, err
+			}
+			return conn, machine, nil
+		}
+	}
+	return connection, nil
+}
+
+func (c *NTRIPClient) open(ctx context.Context) (net.Conn, *NTRIPMachine, error) {
 	dialer := c.Dialer
 	if dialer == nil {
 		d := &net.Dialer{}
 		dialer = d.DialContext
 	}
-	port := c.Config.Port
-	if port == 0 {
-		port = 2101
-	}
+	port := ntripConfigDefaults.complete(c.Config).Port
 	dialCtx := ctx
 	var cancel context.CancelFunc
 	if c.Timeout > 0 {
@@ -617,12 +648,12 @@ func (c *NTRIPClient) Connect(ctx context.Context) (*NTRIPConnection, error) {
 	conn, err := dialer(dialCtx, "tcp", net.JoinHostPort(c.Config.Host, fmt.Sprint(port)))
 	if err != nil {
 		if ctx.Err() != nil {
-			return nil, errors.Join(ctx.Err(), err, closeConn(conn))
+			return nil, nil, errors.Join(ctx.Err(), err, closeConn(conn))
 		}
-		return nil, errors.Join(err, closeConn(conn))
+		return nil, nil, errors.Join(err, closeConn(conn))
 	}
 	if conn == nil {
-		return nil, errors.New("sidereon: NTRIP dialer returned a nil connection")
+		return nil, nil, errors.New("sidereon: NTRIP dialer returned a nil connection")
 	}
 	if c.TLS {
 		config := c.TLSConfig
@@ -641,24 +672,24 @@ func (c *NTRIPClient) Connect(ctx context.Context) (*NTRIPConnection, error) {
 		if err := tlsConn.HandshakeContext(dialCtx); err != nil {
 			closeErr := conn.Close()
 			if ctx.Err() != nil {
-				return nil, errors.Join(ctx.Err(), closeErr)
+				return nil, nil, errors.Join(ctx.Err(), closeErr)
 			}
-			return nil, errors.Join(err, closeErr)
+			return nil, nil, errors.Join(err, closeErr)
 		}
 		conn = tlsConn
 	}
 	machine, err := NewNTRIPMachine(c.Config)
 	if err != nil {
-		return nil, errors.Join(err, conn.Close())
+		return nil, nil, errors.Join(err, conn.Close())
 	}
 	request, err := machine.ConnectionRequest()
 	if err != nil {
-		return nil, errors.Join(err, machine.Close(), conn.Close())
+		return nil, nil, errors.Join(err, machine.Close(), conn.Close())
 	}
 	if err := writeWithContext(ctx, conn, request, c.Timeout); err != nil {
-		return nil, errors.Join(err, machine.Close(), conn.Close())
+		return nil, nil, errors.Join(err, machine.Close(), conn.Close())
 	}
-	return newNTRIPConnection(conn, machine, c.Timeout, readSize), nil
+	return conn, machine, nil
 }
 
 // Read reads one network chunk, feeds it to C, and returns detached parser events. EOF
@@ -689,6 +720,106 @@ func (c *NTRIPConnection) Read(ctx context.Context) ([]NTRIPEvent, error) {
 	if machine == nil {
 		return nil, ErrClosed
 	}
+	events, err := readNTRIPEvents(ctx, state, conn, machine, timeout, readSize)
+	if state.revision1 == nil {
+		return events, err
+	}
+	switch revision2Answer(machine, events, err) {
+	case ntripAnswerIncomplete:
+		return events, err
+	case ntripAnswerUnderstood:
+		state.revision1 = nil
+		return events, err
+	}
+	if err := state.openRevision1(ctx); err != nil {
+		return nil, err
+	}
+	state.mu.Lock()
+	conn, machine = state.conn, state.machine
+	state.mu.Unlock()
+	if conn == nil || machine == nil {
+		return nil, ErrClosed
+	}
+	return readNTRIPEvents(ctx, state, conn, machine, timeout, readSize)
+}
+
+type ntripAnswer int
+
+const (
+	ntripAnswerIncomplete ntripAnswer = iota
+	ntripAnswerUnderstood
+	ntripAnswerForeign
+)
+
+// revision2Answer says whether the caster has answered a revision 2 request with
+// a response the machine knows. A connection that ends before a complete response
+// and a first line that is no NTRIP or HTTP status are foreign.
+func revision2Answer(machine ntripMachine, events []NTRIPEvent, err error) ntripAnswer {
+	for _, event := range events {
+		if event.Kind == NTRIPEventRejected && event.Rejection == NTRIPRejectionMalformedHandshake {
+			return ntripAnswerForeign
+		}
+	}
+	if len(events) != 0 {
+		return ntripAnswerUnderstood
+	}
+	reader, ok := machine.(interface{ State() (NTRIPState, error) })
+	if !ok {
+		return ntripAnswerUnderstood
+	}
+	state, stateErr := reader.State()
+	if stateErr != nil {
+		return ntripAnswerUnderstood
+	}
+	switch state {
+	case NTRIPStateIdle, NTRIPStateAwaitingStatus, NTRIPStateAwaitingHeaders:
+		if err == io.EOF {
+			return ntripAnswerForeign
+		}
+		return ntripAnswerIncomplete
+	default:
+		return ntripAnswerUnderstood
+	}
+}
+
+// openRevision1 replaces the connection with one that asked with revision 1.
+func (c *ntripConnectionState) openRevision1(ctx context.Context) error {
+	open := c.revision1
+	c.revision1 = nil
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	c.mu.Lock()
+	if c.closed {
+		c.mu.Unlock()
+		return ErrClosed
+	}
+	c.cancelOpen = cancel
+	c.mu.Unlock()
+	conn, machine, err := open(ctx)
+	c.mu.Lock()
+	c.cancelOpen = nil
+	if c.closed {
+		c.mu.Unlock()
+		if err == nil {
+			err = errors.Join(machine.Close(), conn.Close())
+		} else {
+			err = nil
+		}
+		return errors.Join(ErrClosed, err)
+	}
+	if err != nil {
+		c.mu.Unlock()
+		return err
+	}
+	oldConn, oldMachine := c.conn, c.machine
+	c.conn, c.machine = conn, machine
+	c.mu.Unlock()
+	// The caster has already ended or left the first connection.
+	_ = oldConn.Close()
+	return oldMachine.Close()
+}
+
+func readNTRIPEvents(ctx context.Context, state *ntripConnectionState, conn net.Conn, machine ntripMachine, timeout time.Duration, readSize int) ([]NTRIPEvent, error) {
 	buffer := make([]byte, readSize)
 	n, err := readWithContext(ctx, conn, buffer, timeout)
 	transportErr := withoutEOF(err)
@@ -851,6 +982,9 @@ func (c *ntripConnectionState) close() error {
 	c.closed = true
 	conn := c.conn
 	c.conn = nil
+	if c.cancelOpen != nil {
+		c.cancelOpen()
+	}
 	done := c.closeDone
 	c.mu.Unlock()
 	var closeErr error

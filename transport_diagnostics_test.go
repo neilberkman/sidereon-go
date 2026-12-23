@@ -186,6 +186,7 @@ func TestHTTPAcquirerTransportDiagnosticsDoNotObserveHTTPStatus(t *testing.T) {
 	})
 	var events []HTTPTransportDiagnostic
 	acquirer := NewHTTPAcquirer(&http.Client{Transport: transport})
+	acquirer.Retries = 1
 	acquirer.OnTransportDiagnostic = func(event HTTPTransportDiagnostic) { events = append(events, event) }
 	_, err := acquirer.Acquire(context.Background(), AcquireRequest{
 		CatalogRequest: gfzUltraRequest(), Source: DistributionSourceDirect,

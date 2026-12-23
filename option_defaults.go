@@ -187,6 +187,7 @@ var (
 		return config.Drag, err
 	})
 	eopConversionOptionsDefaults          = engineDefaults(DefaultEOPConversionOptions)
+	exactCachePruneOptionsDefaults        = engineDefaults(DefaultExactCachePruneOptions)
 	exactCacheSingleFlightOptionsDefaults = engineDefaults(DefaultExactCacheSingleFlightOptions)
 	exactPassOptionsDefaults              = engineDefaults(DefaultExactPassOptions)
 	forceModelComponentsDefaults          = engineDefaults(func() (ForceModelComponents, error) {

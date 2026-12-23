@@ -75,6 +75,32 @@ All notable changes to this module are documented here.
   `DefaultGNSSAlmanacParseOptions`, `DefaultIGSERPEvalOptions`,
   `DefaultNMEAParseOptions`, `DefaultGeodeticTrajectoryModel`,
   `DefaultInertialSimulationOptions` and `DefaultMovingBaselineConfig`.
+- Add `HTTPAcquirer.Earthdata` and `EarthdataAuth` for downloads from NASA
+  CDDIS with an Earthdata login. Each request goes over https to
+  `cddis.nasa.gov` or `urs.earthdata.nasa.gov`; a redirect of these hosts to
+  http is requested over https, and every other one is refused. A bearer token
+  goes to both hosts, the user name and password of a netrc file only to the
+  login host. `EarthdataAuthError` reports an unusable credential.
+- Add `Timeout`, `HasTimeout` and `HasBackoff` to `HTTPAcquirer`,
+  `HTTPTimeoutError` and `RedirectPolicyError.Err`.
+- Add the engine's download rules: `ProductRequestTargetFor`,
+  `ResolveProductRedirect`, `MaxProductRedirects`,
+  `(ProductSourceOutcome).Action`, `SummarizeProductSources`,
+  `DefaultCenterFailurePolicy`, `CenterAbsenceReason` with `Code` and
+  `IsFailure`, and `CommonIssuePlan`, which finds the newest issue that several
+  analysis centers have.
+- Add the path of a product in the cache, `ProductCacheLayoutRoot` and
+  `ProductCacheRelativePath`, and the `ProductIdentity` methods
+  `WithoutFormatVersion`, `IsSatisfiedBy`, `IsServedByCached` and
+  `CacheLookupAlternatives`, which find a product cached with or without its
+  format version.
+- Add `PruneExactCache`, `ExactCachePruneOptions` and
+  `DefaultExactCachePruneOptions`: remove cached products by age and total
+  size, with a dry run and a report.
+- Add `BeginExactCacheFlight` and `ExactCacheFlight`: open a cache entry step by
+  step or with a context, and replace an entry that the caller refused or that
+  cannot be read.
+- Add `NTRIPVersionAuto`, the zero value of `NTRIPVersion`.
 
 ### Changed
 
@@ -192,6 +218,26 @@ All notable changes to this module are documented here.
 - The conversion to Eckstein-Hechler mean elements with an empty
   `MeanConversionOptions` uses the engine's tolerance and iteration limit for
   that theory.
+- `HTTPAcquirer` makes 3 attempts with a delay of 0.5 s before the second one
+  and twice that before the third, and gives up on an answer or a further part
+  of the body after 30 s; it made 1 attempt without a time limit. This holds for
+  `NewHTTPAcquirer`, for fields left at zero and for the listings of
+  `AcquireLatest`, which had a single attempt whatever `Retries` was. HTTP status
+  408 and 429 and a body that breaks off lead to another attempt too; before,
+  only 5xx and failed requests did. A refused redirect is not repeated. State
+  `Retries: 1` and `HasTimeout` for the old behavior.
+- `HTTPAcquirer` follows 8 redirects; it followed 7.
+- The addresses in `HTTPStatusError`, `RedirectPolicyError`, in transport errors
+  and in `AcquisitionProvenance.FinalURL` have no query, user name or password.
+- `NTRIPClient` with `Version` 0 repeats its request with revision 1 if the
+  caster ends the connection before a complete response or answers with neither
+  an NTRIP nor an HTTP status. It asked with revision 2 only; state
+  `NTRIPVersionRev2` for that. `NTRIPRequestBytes` and `NewNTRIPMachine` use
+  revision 2 as before.
+- `ValidateExactProductSet` accepts, for an expected identity without a format
+  version, the one available identity that is equal in every other field. Such a
+  set was refused, so a product requested from the catalog did not match its own
+  download.
 
 ### Deprecated
 

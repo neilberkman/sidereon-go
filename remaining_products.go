@@ -620,6 +620,9 @@ func CatalogIdentityCacheKey(identity ProductIdentity) ([]byte, error) {
 }
 
 // ValidateExactProductSet checks that available identities exactly match expected.
+// An expected identity without a format version accepts the one available identity
+// that is equal in every other field. A stated version must match, and an available
+// identity without a version does not satisfy it. The order has no influence.
 func ValidateExactProductSet(expected, available []ProductIdentity) error {
 	a, b := make([]native.ProductIdentity, len(expected)), make([]native.ProductIdentity, len(available))
 	for i := range expected {

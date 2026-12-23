@@ -2,7 +2,7 @@
 
 This map records the disposition of each C declaration in `sidereon-c` `v4.7.0`. Run `./scripts/check-abi-coverage.sh` to verify the inventory.
 
-Summary: **3673 total = 3574 direct + 42 composed + 57 excluded**. Direct rows name production cgo calls. Composed rows describe manually reviewed Go recipes and native replacements; this checker verifies declared entries and replacement call sites, not semantic equivalence. Private inline thread helpers are accounted for separately. This is C-symbol coverage; canonical Rust API coverage is a separate audit.
+Summary: **3673 total = 3606 direct + 42 composed + 25 excluded**. Direct rows name production cgo calls. Composed rows describe manually reviewed Go recipes and native replacements; this checker verifies declared entries and replacement call sites, not semantic equivalence. Private inline thread helpers are accounted for separately. This is C-symbol coverage; canonical Rust API coverage is a separate audit.
 
 | # | C symbol | Disposition | Implementation proof |
 |---:|---|---|---|
@@ -278,7 +278,7 @@ Summary: **3673 total = 3574 direct + 42 composed + 57 excluded**. Direct rows n
 | 270 | `sidereon_carrier_phase_meters` | direct | `internal/native/values.go` contains the production cgo call. |
 | 271 | `sidereon_carrier_wide_lane_cycles` | direct | `internal/native/values.go` contains the production cgo call. |
 | 272 | `sidereon_carrier_wide_lane_wavelength` | direct | `internal/native/values.go` contains the production cgo call. |
-| 273 | `sidereon_catalog_source_action` | excluded | No Go function calls it yet. |
+| 273 | `sidereon_catalog_source_action` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
 | 274 | `sidereon_ccsds_cds_decode` | direct | `internal/native/time_formats_cgo.go` contains the production cgo call. |
 | 275 | `sidereon_ccsds_cds_decode_options_v1_default` | direct | `internal/native/time_formats_cgo.go` contains the production cgo call. |
 | 276 | `sidereon_ccsds_cds_encode` | direct | `internal/native/time_formats_cgo.go` contains the production cgo call. |
@@ -320,9 +320,9 @@ Summary: **3673 total = 3574 direct + 42 composed + 57 excluded**. Direct rows n
 | 312 | `sidereon_celestrak_gp_url` | direct | `internal/native/celestrak_cgo.go` contains the production cgo call. |
 | 313 | `sidereon_celestrak_group` | direct | `internal/native/celestrak_cgo.go` contains the production cgo call. |
 | 314 | `sidereon_celestrak_tle_record_equal` | direct | `internal/native/celestrak_cgo.go` contains the production cgo call. |
-| 315 | `sidereon_center_absence_reason_code` | excluded | No Go function calls it yet. |
-| 316 | `sidereon_center_absence_reason_is_failure` | excluded | No Go function calls it yet. |
-| 317 | `sidereon_center_failure_policy_default` | excluded | No Go function calls it yet. |
+| 315 | `sidereon_center_absence_reason_code` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 316 | `sidereon_center_absence_reason_is_failure` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 317 | `sidereon_center_failure_policy_default` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
 | 318 | `sidereon_cfar_ca_false_alarm_probability` | direct | `internal/native/estimation_surface.go` contains the production cgo call. |
 | 319 | `sidereon_cfar_ca_multiplier_from_pfa` | direct | `internal/native/estimation_surface.go` contains the production cgo call. |
 | 320 | `sidereon_cfar_ca_pfa_from_multiplier` | direct | `internal/native/estimation_surface.go` contains the production cgo call. |
@@ -392,11 +392,11 @@ Summary: **3673 total = 3574 direct + 42 composed + 57 excluded**. Direct rows n
 | 384 | `sidereon_combination_ionosphere_free_phase_m` | direct | `internal/native/values.go` contains the production cgo call. |
 | 385 | `sidereon_combination_ionosphere_free_pseudoranges` | direct | `internal/native/rtk_surface.go` contains the production cgo call. |
 | 386 | `sidereon_combination_noise_amplification` | direct | `internal/native/values.go` contains the production cgo call. |
-| 387 | `sidereon_common_issue_plan_available_centers` | excluded | No Go function calls it yet. |
-| 388 | `sidereon_common_issue_plan_free` | excluded | No Go function calls it yet. |
-| 389 | `sidereon_common_issue_plan_new` | excluded | No Go function calls it yet. |
-| 390 | `sidereon_common_issue_plan_record` | excluded | No Go function calls it yet. |
-| 391 | `sidereon_common_issue_plan_step` | excluded | No Go function calls it yet. |
+| 387 | `sidereon_common_issue_plan_available_centers` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 388 | `sidereon_common_issue_plan_free` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 389 | `sidereon_common_issue_plan_new` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 390 | `sidereon_common_issue_plan_record` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 391 | `sidereon_common_issue_plan_step` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
 | 392 | `sidereon_composite_force_model_new` | direct | `internal/native/estimates_cgo.go` contains the production cgo call. |
 | 393 | `sidereon_constellation_build` | direct | `internal/native/constellation_metadata.go` contains the production cgo call. |
 | 394 | `sidereon_constellation_build_at` | direct | `internal/native/constellation_metadata.go` contains the production cgo call. |
@@ -481,14 +481,14 @@ Summary: **3673 total = 3574 direct + 42 composed + 57 excluded**. Direct rows n
 | 473 | `sidereon_data_next_issue_due_json` | direct | `internal/native/distribution.go` contains the production cgo call. |
 | 474 | `sidereon_data_predicted_ionex_line_candidates_json` | direct | `internal/native/distribution.go` contains the production cgo call. |
 | 475 | `sidereon_data_problem_init` | direct | `internal/native/trls_surface.go` contains the production cgo call. |
-| 476 | `sidereon_data_product_cache_layout_root` | excluded | No Go function calls it yet. |
-| 477 | `sidereon_data_product_cache_lookup_alternatives` | excluded | No Go function calls it yet. |
-| 478 | `sidereon_data_product_cache_relpath` | excluded | No Go function calls it yet. |
+| 476 | `sidereon_data_product_cache_layout_root` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 477 | `sidereon_data_product_cache_lookup_alternatives` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 478 | `sidereon_data_product_cache_relpath` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
 | 479 | `sidereon_data_product_identity` | direct | `internal/native/distribution.go` contains the production cgo call. |
 | 480 | `sidereon_data_product_identity_cache_key` | direct | `internal/native/remaining_data_cgo.go` contains the production cgo call. |
-| 481 | `sidereon_data_product_identity_is_satisfied_by` | excluded | No Go function calls it yet. |
-| 482 | `sidereon_data_product_identity_is_served_by_cached` | excluded | No Go function calls it yet. |
-| 483 | `sidereon_data_product_identity_without_format_version` | excluded | No Go function calls it yet. |
+| 481 | `sidereon_data_product_identity_is_satisfied_by` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 482 | `sidereon_data_product_identity_is_served_by_cached` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 483 | `sidereon_data_product_identity_without_format_version` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
 | 484 | `sidereon_data_product_solution_class` | direct | `internal/native/distribution.go` contains the production cgo call. |
 | 485 | `sidereon_data_publication_listing_urls_json` | direct | `internal/native/distribution.go` contains the production cgo call. |
 | 486 | `sidereon_data_sp3_content_start_convention` | direct | `internal/native/remaining_data_cgo.go` contains the production cgo call. |
@@ -744,27 +744,27 @@ Summary: **3673 total = 3574 direct + 42 composed + 57 excluded**. Direct rows n
 | 736 | `sidereon_exact_cache_entry_copy_bytes` | direct | `internal/native/exact_cache_cgo.go` contains the production cgo call. |
 | 737 | `sidereon_exact_cache_entry_copy_id` | direct | `internal/native/exact_cache_cgo.go` contains the production cgo call. |
 | 738 | `sidereon_exact_cache_entry_copy_path` | direct | `internal/native/exact_cache_cgo.go` contains the production cgo call. |
-| 739 | `sidereon_exact_cache_entry_free` | direct | `internal/native/exact_cache_cgo.go` contains the production cgo call. |
-| 740 | `sidereon_exact_cache_flight_begin` | excluded | No Go function calls it yet. |
-| 741 | `sidereon_exact_cache_flight_free` | excluded | No Go function calls it yet. |
-| 742 | `sidereon_exact_cache_flight_poll` | excluded | No Go function calls it yet. |
+| 739 | `sidereon_exact_cache_entry_free` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 740 | `sidereon_exact_cache_flight_begin` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 741 | `sidereon_exact_cache_flight_free` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 742 | `sidereon_exact_cache_flight_poll` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
 | 743 | `sidereon_exact_cache_free` | direct | `internal/native/exact_cache_cgo.go` contains the production cgo call. |
 | 744 | `sidereon_exact_cache_open` | direct | `internal/native/exact_cache_cgo.go` contains the production cgo call. |
 | 745 | `sidereon_exact_cache_open_single_flight` | direct | `internal/native/exact_cache_cgo.go` contains the production cgo call. |
-| 746 | `sidereon_exact_cache_owner_free` | direct | `internal/native/exact_cache_cgo.go` contains the production cgo call. |
+| 746 | `sidereon_exact_cache_owner_free` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
 | 747 | `sidereon_exact_cache_owner_heartbeat` | direct | `internal/native/exact_cache_cgo.go` contains the production cgo call. |
 | 748 | `sidereon_exact_cache_owner_publish` | direct | `internal/native/exact_cache_cgo.go` contains the production cgo call. |
-| 749 | `sidereon_exact_cache_prune` | excluded | No Go function calls it yet. |
-| 750 | `sidereon_exact_cache_prune_options_init` | excluded | No Go function calls it yet. |
-| 751 | `sidereon_exact_cache_prune_report_free` | excluded | No Go function calls it yet. |
-| 752 | `sidereon_exact_cache_prune_report_item` | excluded | No Go function calls it yet. |
-| 753 | `sidereon_exact_cache_prune_report_item_text` | excluded | No Go function calls it yet. |
-| 754 | `sidereon_exact_cache_prune_report_summary` | excluded | No Go function calls it yet. |
-| 755 | `sidereon_exact_cache_prune_report_untouched_text` | excluded | No Go function calls it yet. |
+| 749 | `sidereon_exact_cache_prune` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 750 | `sidereon_exact_cache_prune_options_init` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 751 | `sidereon_exact_cache_prune_report_free` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 752 | `sidereon_exact_cache_prune_report_item` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 753 | `sidereon_exact_cache_prune_report_item_text` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 754 | `sidereon_exact_cache_prune_report_summary` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 755 | `sidereon_exact_cache_prune_report_untouched_text` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
 | 756 | `sidereon_exact_cache_publish` | direct | `internal/native/exact_cache_cgo.go` contains the production cgo call. |
 | 757 | `sidereon_exact_cache_read` | direct | `internal/native/exact_cache_cgo.go` contains the production cgo call. |
 | 758 | `sidereon_exact_cache_read_unlocked` | direct | `internal/native/exact_cache_cgo.go` contains the production cgo call. |
-| 759 | `sidereon_exact_cache_single_flight_options_init` | direct | `internal/native/exact_cache_cgo.go` contains the production cgo call. |
+| 759 | `sidereon_exact_cache_single_flight_options_init` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
 | 760 | `sidereon_exact_epoch_attoseconds_per_second` | direct | `internal/native/exact_time_cgo.go` contains the production cgo call. |
 | 761 | `sidereon_exact_epoch_checked_add_seconds` | direct | `internal/native/exact_time_cgo.go` contains the production cgo call. |
 | 762 | `sidereon_exact_epoch_checked_sub_seconds` | direct | `internal/native/exact_time_cgo.go` contains the production cgo call. |
@@ -2174,11 +2174,11 @@ Summary: **3673 total = 3574 direct + 42 composed + 57 excluded**. Direct rows n
 | 2166 | `sidereon_prediction_span_new` | direct | `internal/native/prediction_quality_cgo.go` contains the production cgo call. |
 | 2167 | `sidereon_prepare_ionosphere_free_rtk_arc` | direct | `internal/native/rtk_arc_solution.go` contains the production cgo call. |
 | 2168 | `sidereon_prepare_ionosphere_free_rtk_arc_v2` | direct | `internal/native/rtk_exact_cgo.go` contains the production cgo call. |
-| 2169 | `sidereon_product_request_target` | excluded | No Go function calls it yet. |
-| 2170 | `sidereon_product_request_target_free` | excluded | No Go function calls it yet. |
-| 2171 | `sidereon_product_request_target_host` | excluded | No Go function calls it yet. |
-| 2172 | `sidereon_product_request_target_info` | excluded | No Go function calls it yet. |
-| 2173 | `sidereon_product_request_target_url` | excluded | No Go function calls it yet. |
+| 2169 | `sidereon_product_request_target` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 2170 | `sidereon_product_request_target_free` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 2171 | `sidereon_product_request_target_host` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 2172 | `sidereon_product_request_target_info` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
+| 2173 | `sidereon_product_request_target_url` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
 | 2174 | `sidereon_propagate_covariance` | direct | `internal/native/covariance_surface.go` contains the production cgo call. |
 | 2175 | `sidereon_propagate_covariance_with_context` | direct | `internal/native/propagation_environment_cgo.go` contains the production cgo call. |
 | 2176 | `sidereon_propagate_covariance_with_tide_system` | direct | `internal/native/covariance_surface.go` contains the production cgo call. |
@@ -2261,7 +2261,7 @@ Summary: **3673 total = 3574 direct + 42 composed + 57 excluded**. Direct rows n
 | 2253 | `sidereon_residual_moments` | direct | `internal/native/estimation_surface.go` contains the production cgo call. |
 | 2254 | `sidereon_residual_shapiro_wilk` | direct | `internal/native/estimation_surface.go` contains the production cgo call. |
 | 2255 | `sidereon_residual_skewness` | direct | `internal/native/estimation_surface.go` contains the production cgo call. |
-| 2256 | `sidereon_resolve_product_redirect` | excluded | No Go function calls it yet. |
+| 2256 | `sidereon_resolve_product_redirect` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
 | 2257 | `sidereon_rf_cn0` | direct | `internal/native/tropo_rf.go` contains the production cgo call. |
 | 2258 | `sidereon_rf_dish_gain` | direct | `internal/native/tropo_rf.go` contains the production cgo call. |
 | 2259 | `sidereon_rf_eirp` | direct | `internal/native/tropo_rf.go` contains the production cgo call. |
@@ -3374,7 +3374,7 @@ Summary: **3673 total = 3574 direct + 42 composed + 57 excluded**. Direct rows n
 | 3366 | `sidereon_sub_observer_point` | direct | `internal/native/almanac_extra.go` contains the production cgo call. |
 | 3367 | `sidereon_sub_observer_point_on_body` | direct | `internal/native/body_frames_cgo.go` contains the production cgo call. |
 | 3368 | `sidereon_sub_solar_point` | direct | `internal/native/almanac_extra.go` contains the production cgo call. |
-| 3369 | `sidereon_summarize_catalog_sources` | excluded | No Go function calls it yet. |
+| 3369 | `sidereon_summarize_catalog_sources` | direct | `internal/native/acquisition_cgo.go` contains the production cgo call. |
 | 3370 | `sidereon_sun_angle_deg` | direct | `internal/native/almanac_extra.go` contains the production cgo call. |
 | 3371 | `sidereon_sun_az_el` | direct | `internal/native/almanac_extra.go` contains the production cgo call. |
 | 3372 | `sidereon_sun_elevation_deg` | direct | `internal/native/almanac_extra.go` contains the production cgo call. |
