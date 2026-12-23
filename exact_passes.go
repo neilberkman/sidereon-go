@@ -104,6 +104,7 @@ func publicExactPass(value native.ExactSatellitePass) ExactSatellitePass {
 }
 
 func nativeExactPassOptions(options *ExactPassOptions) *native.ExactPassOptions {
+	options = exactPassOptionsDefaults.completePointer(options)
 	if options == nil {
 		return nil
 	}
@@ -154,6 +155,7 @@ func DefaultLookAngleOptions() (LookAngleOptions, error) {
 // A search of more than 1e8 sampling steps returns StatusInvalidArgument, for
 // instance because of a very long interval or a very small StepSeconds.
 func (t *TLE) FindExactPasses(station PassStation, start, end time.Time, options *PassFinderOptions) (*ExactPassList, error) {
+	options = passFinderOptionsDefaults.completePointer(options)
 	if t == nil || t.handle == nil {
 		return nil, ErrClosed
 	}
@@ -267,7 +269,7 @@ func BatchTLEFindExactPasses(pairs []TLEPair, station PassStation, start, end ti
 		nativeTLEPairs(append([]TLEPair(nil), pairs...)),
 		nativePassStation(station),
 		start, end,
-		uint32(mode), parallel,
+		nativeOpsMode(mode), parallel,
 		nativeExactPassOptions(options),
 	)
 	if err != nil {
@@ -539,7 +541,7 @@ func BatchTLELookAnglesAtInstants(pairs []TLEPair, station PassStation, instants
 		nativeTLEPairs(append([]TLEPair(nil), pairs...)),
 		nativePassStation(station),
 		nativeClockEpochs(instants),
-		uint32(mode), parallel,
+		nativeOpsMode(mode), parallel,
 	)
 	if err != nil {
 		return nil, publicError(err)
@@ -558,7 +560,7 @@ func BatchTLELookAnglesAtInstantsWithValidity(pairs []TLEPair, station PassStati
 		nativeTLEPairs(append([]TLEPair(nil), pairs...)),
 		nativePassStation(station),
 		nativeClockEpochs(instants),
-		uint32(mode), parallel,
+		nativeOpsMode(mode), parallel,
 		nativeLookAngleOptions(options),
 	)
 	if err != nil {
@@ -632,6 +634,7 @@ func TropoMappingFactorsCheckedAtRTKLIBEpoch(elevationRad float64, receiver Geod
 // TropoSlantDelayAtRTKLIBEpoch returns the total Saastamoinen/Niell slant
 // troposphere delay in meters at a UTC RTKLIBEpoch.
 func TropoSlantDelayAtRTKLIBEpoch(elevationRad float64, receiver Geodetic, met Met, epoch RTKLIBEpoch) (float64, error) {
+	met = metDefaults.complete(met)
 	v, err := native.TropoSlantDelayAtRTKLIBEpoch(
 		elevationRad,
 		native.Geodetic{LatitudeRad: receiver.LatitudeRad, LongitudeRad: receiver.LongitudeRad, HeightM: receiver.HeightM},

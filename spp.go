@@ -68,7 +68,10 @@ type SPPConfig struct {
 	Ionosphere bool
 	// Troposphere requests the configured troposphere correction.
 	Troposphere bool
-	// WithGeodetic requests latitude, longitude, and height alongside the ECEF result.
+	// WithGeodetic has no effect: the solution always has its latitude,
+	// longitude and height.
+	//
+	// Deprecated: the field is not read.
 	WithGeodetic bool
 	// KlobucharAlpha contains the four Klobuchar alpha coefficients [a0, a1, a2, a3].
 	KlobucharAlpha [4]float64
@@ -226,34 +229,7 @@ func SolveSPP(sp3 *SP3, config SPPConfig) (SPPSolution, error) {
 		closeErr := handle.Close()
 		return solution, errors.Join(solveErr, closeErr)
 	}
-	nativeConfig := native.SPPConfig{
-		TRxJ2000S:        config.TRxJ2000S,
-		TRxSecondOfDayS:  config.TRxSecondOfDayS,
-		DayOfYear:        config.DayOfYear,
-		InitialGuess:     config.InitialGuess,
-		Ionosphere:       config.Ionosphere,
-		Troposphere:      config.Troposphere,
-		WithGeodetic:     config.WithGeodetic,
-		KlobucharAlpha:   config.KlobucharAlpha,
-		KlobucharBeta:    config.KlobucharBeta,
-		PressureHPA:      config.PressureHPA,
-		TemperatureK:     config.TemperatureK,
-		RelativeHumidity: config.RelativeHumidity,
-		Models:           native.NativeSPPModelOptions{QZSSClock: uint32(config.Models.QZSSClock), TroposphereModel: uint32(config.Models.TroposphereModel)},
-		PseudorangeCode:  uint32(config.PseudorangeCode),
-	}
-	if config.Validation != nil {
-		value := native.NativeSolutionValidationOptions{HasMaxGDOP: config.Validation.HasMaxGDOP, MaxGDOP: config.Validation.MaxGDOP, HasMaxPDOP: config.Validation.HasMaxPDOP, MaxPDOP: config.Validation.MaxPDOP, MinPlausibleRadiusM: config.Validation.MinPlausibleRadiusM, MaxPlausibleRadiusM: config.Validation.MaxPlausibleRadiusM, MaxConvergedResidualRMSM: config.Validation.MaxConvergedResidualRMSM}
-		nativeConfig.Validation = &value
-	}
-	nativeConfig.Observations = make([]native.SPPObservation, len(config.Observations))
-	for i, observation := range config.Observations {
-		nativeConfig.Observations[i] = native.SPPObservation{
-			SatelliteID:  observation.SatelliteID,
-			PseudorangeM: observation.PseudorangeM,
-		}
-	}
-	result, err := sp3.handle.Solve(nativeConfig)
+	result, err := sp3.handle.Solve(nativeSPPConfig(config))
 	if err != nil {
 		return SPPSolution{}, publicError(err)
 	}
@@ -261,6 +237,7 @@ func SolveSPP(sp3 *SP3, config SPPConfig) (SPPSolution, error) {
 }
 
 func nativeSPPConfig(config SPPConfig) native.SPPConfig {
+	config = sppConfigDefaults.complete(config)
 	out := native.SPPConfig{
 		TRxJ2000S:        config.TRxJ2000S,
 		TRxSecondOfDayS:  config.TRxSecondOfDayS,
@@ -268,7 +245,7 @@ func nativeSPPConfig(config SPPConfig) native.SPPConfig {
 		InitialGuess:     config.InitialGuess,
 		Ionosphere:       config.Ionosphere,
 		Troposphere:      config.Troposphere,
-		WithGeodetic:     config.WithGeodetic,
+		WithGeodetic:     true,
 		KlobucharAlpha:   config.KlobucharAlpha,
 		KlobucharBeta:    config.KlobucharBeta,
 		PressureHPA:      config.PressureHPA,
@@ -278,6 +255,7 @@ func nativeSPPConfig(config SPPConfig) native.SPPConfig {
 		PseudorangeCode:  uint32(config.PseudorangeCode),
 	}
 	if config.Validation != nil {
+		config.Validation = solutionValidationOptionsDefaults.completePointer(config.Validation)
 		value := native.NativeSolutionValidationOptions{HasMaxGDOP: config.Validation.HasMaxGDOP, MaxGDOP: config.Validation.MaxGDOP, HasMaxPDOP: config.Validation.HasMaxPDOP, MaxPDOP: config.Validation.MaxPDOP, MinPlausibleRadiusM: config.Validation.MinPlausibleRadiusM, MaxPlausibleRadiusM: config.Validation.MaxPlausibleRadiusM, MaxConvergedResidualRMSM: config.Validation.MaxConvergedResidualRMSM}
 		out.Validation = &value
 	}

@@ -217,7 +217,7 @@ func TestDGNSSRefusesInputsItDoesNotApply(t *testing.T) {
 		field  string
 	}{
 		{"max plausible radius", policy(func(v *SolutionValidationOptions) { v.MaxPlausibleRadiusM = 1 }), "MaxPlausibleRadiusM"},
-		{"min plausible radius", policy(func(v *SolutionValidationOptions) { v.MinPlausibleRadiusM = 0 }), "MinPlausibleRadiusM"},
+		{"min plausible radius", policy(func(v *SolutionValidationOptions) { v.MinPlausibleRadiusM = 1 }), "MinPlausibleRadiusM"},
 		{"max residual RMS", policy(func(v *SolutionValidationOptions) { v.MaxConvergedResidualRMSM = 1e-9 }), "MaxConvergedResidualRMSM"},
 		{"max PDOP", policy(func(v *SolutionValidationOptions) { v.HasMaxPDOP, v.MaxPDOP = true, 1e-6 }), "MaxPDOP"},
 		{"coarse search", SPPSolvePolicy{CoarseSearchEnabled: true, CoarseSearchSeeds: 3}, "CoarseSearchEnabled"},

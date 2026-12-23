@@ -195,6 +195,7 @@ func DefaultAllanOptions() (AllanOptions, error) {
 }
 
 func nativeAllanOptions(value AllanOptions) native.AllanOptions {
+	value = allanOptionsDefaults.complete(value)
 	return native.AllanOptions{Estimators: native.AllanEstimatorSet{ADEV: value.Estimators.ADEV, OverlappingADEV: value.Estimators.OverlappingADEV, MDEV: value.Estimators.MDEV, HDEV: value.Estimators.HDEV, TDEV: value.Estimators.TDEV}, TauGrid: uint32(value.TauGrid.Kind), GapPolicy: uint32(value.GapPolicy), AveragingFactors: append([]int(nil), value.TauGrid.AveragingFactors...)}
 }
 
@@ -486,6 +487,11 @@ func FitPowerLawNoise(adev, mdev AllanResult, options *PowerLawNoiseOptions) (*P
 	}
 	var nativeOptions *native.PowerLawNoiseOptions
 	if options != nil {
+		stated := *options
+		completed := completeWith(stated, func() (PowerLawNoiseOptions, error) {
+			return DefaultPowerLawNoiseOptions(stated.BasicTauS, stated.MeasurementBandwidthHz)
+		})
+		options = &completed
 		nativeOptions = &native.PowerLawNoiseOptions{MinPointsPerOctave: options.MinPointsPerOctave, SlopeTolerance: options.SlopeTolerance, ScatterTolerance: options.ScatterTolerance, BasicTauS: options.BasicTauS, MeasurementBandwidthHz: options.MeasurementBandwidthHz}
 	}
 	a := make([]native.AllanPoint, len(adev.TauS))

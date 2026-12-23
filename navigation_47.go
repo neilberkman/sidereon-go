@@ -52,6 +52,7 @@ func DefaultBroadcastOptions() (BroadcastOptions, error) {
 // SetOptions applies a record selection policy and BeiDou carrier pair to this broadcast store.
 // Existing source handles sharing the prior store retain their original configuration.
 func (b *BroadcastEphemeris) SetOptions(options BroadcastOptions) error {
+	options = broadcastOptionsDefaults.complete(options)
 	if b == nil || b.handle == nil {
 		return ErrClosed
 	}
@@ -226,6 +227,9 @@ type SPPPlacementOptions struct {
 	Pseudoranges []SPPPlacementPseudorange
 	// BeiDouIFBiasCorrected indicates that fitted BeiDou ionosphere-free codes already include broadcast group-delay corrections.
 	BeiDouIFBiasCorrected bool
+	// HasBeiDouIFBiasCorrected reports that BeiDouIFBiasCorrected is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasBeiDouIFBiasCorrected bool
 }
 
 // SolveSPPWithPlacementPseudoranges solves SPP using placement.Pseudoranges for transmit-epoch placement
@@ -249,6 +253,7 @@ func SolveSPPWithPlacementPseudorangesWithNequickGArithmetic(source EphemerisSou
 	if err != nil {
 		return nil, publicError(err)
 	}
+	placement = sppPlacementOptionsDefaults.complete(placement)
 	nRows := make([]native.SPPPlacementPseudorange, len(placement.Pseudoranges))
 	for i, row := range placement.Pseudoranges {
 		nRows[i] = native.SPPPlacementPseudorange{Satellite: row.Satellite, PseudorangeM: row.PseudorangeM}
@@ -288,7 +293,7 @@ func nativeDopplerVelocityOptions(options *DopplerVelocityOptions) *native.Doppl
 	if options == nil {
 		return nil
 	}
-	return &native.DopplerVelocityOptions{EarthRotation: uint32(options.EarthRotation)}
+	return &native.DopplerVelocityOptions{EarthRotation: nativeDopplerEarthRotation(options.EarthRotation)}
 }
 
 // SolveSPPWithDopplerVelocityV2 solves SPP and Doppler velocity against an SP3 product with an explicit Earth-rotation convention.
@@ -372,7 +377,7 @@ func (g *SBASIonoGrid) SetVarianceModel(model SBASIonoVarianceModel) error {
 	if g == nil || g.handle == nil {
 		return ErrClosed
 	}
-	return publicError(g.handle.SetVarianceModel(uint32(model)))
+	return publicError(g.handle.SetVarianceModel(nativeSBASIonoVarianceModel(model)))
 }
 
 // SlantVarianceM2WithModel evaluates the SBAS slant ionospheric delay variance in square metres
@@ -388,6 +393,6 @@ func (g *SBASIonoGrid) SlantVarianceM2WithModel(receiver Geodetic, elevationRad,
 		LatitudeRad:  receiver.LatitudeRad,
 		LongitudeRad: receiver.LongitudeRad,
 		HeightM:      receiver.HeightM,
-	}, elevationRad, azimuthRad, frequencyHz, tJ2000S, uint32(model))
+	}, elevationRad, azimuthRad, frequencyHz, tJ2000S, nativeSBASIonoVarianceModel(model))
 	return v, ok, publicError(err)
 }

@@ -106,7 +106,7 @@ func TestGeodesicExtendedFixture(t *testing.T) {
 		t.Fatalf("grs80 Compute(default) = %+v", pc)
 	}
 
-	revOpts := &GeodesicPolygonOptions{Reverse: true, SignedArea: false}
+	revOpts := &GeodesicPolygonOptions{Reverse: true, HasSignedArea: true}
 	pr, err := poly.Compute(revOpts)
 	if err != nil {
 		t.Fatal(err)

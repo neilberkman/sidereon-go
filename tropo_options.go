@@ -19,8 +19,17 @@ const (
 type ZWDProfile struct {
 	// AltitudeClampMinM and AltitudeClampMaxM bound the evaluated height in metres.
 	AltitudeClampMinM, AltitudeClampMaxM float64
+	// HasAltitudeClampMaxM reports that AltitudeClampMaxM is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero AltitudeClampMaxM.
+	HasAltitudeClampMaxM bool
+	// HasAltitudeClampMinM reports that AltitudeClampMinM is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero AltitudeClampMinM.
+	HasAltitudeClampMinM bool
 	// SeaLevelZenithWetDelayM is the sea-level zenith wet delay in metres.
 	SeaLevelZenithWetDelayM float64
+	// HasSeaLevelZenithWetDelayM reports that SeaLevelZenithWetDelayM is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero SeaLevelZenithWetDelayM.
+	HasSeaLevelZenithWetDelayM bool
 	// WetScaleHeightM is the exponential scale height in metres.
 	WetScaleHeightM float64
 }
@@ -46,10 +55,11 @@ type ZWDSlantOptions struct {
 }
 
 func publicZWDProfile(v native.ZwdProfile) ZWDProfile {
-	return ZWDProfile{AltitudeClampMinM: v.AltitudeClampMinM, AltitudeClampMaxM: v.AltitudeClampMaxM, SeaLevelZenithWetDelayM: v.SeaLevelZenithWetDelayM, WetScaleHeightM: v.WetScaleHeightM}
+	return ZWDProfile{HasAltitudeClampMinM: true, AltitudeClampMinM: v.AltitudeClampMinM, HasAltitudeClampMaxM: true, AltitudeClampMaxM: v.AltitudeClampMaxM, HasSeaLevelZenithWetDelayM: true, SeaLevelZenithWetDelayM: v.SeaLevelZenithWetDelayM, WetScaleHeightM: v.WetScaleHeightM}
 }
 
 func nativeZWDProfile(v ZWDProfile) native.ZwdProfile {
+	v = zwdProfileDefaults.complete(v)
 	return native.ZwdProfile{AltitudeClampMinM: v.AltitudeClampMinM, AltitudeClampMaxM: v.AltitudeClampMaxM, SeaLevelZenithWetDelayM: v.SeaLevelZenithWetDelayM, WetScaleHeightM: v.WetScaleHeightM}
 }
 
@@ -81,6 +91,7 @@ func nativeGeodetic(receiver Geodetic) native.Geodetic {
 // in metres under the zenith model of options; nil options select
 // Saastamoinen, as TropoZenithDelay does.
 func TropoZenithDelayWithOptions(receiver Geodetic, met Met, options *TropoZenithOptions) (ZenithDelay, error) {
+	met = metDefaults.complete(met)
 	var nativeOptions *native.TropoZenithOptions
 	if options != nil {
 		value := native.TropoZenithOptions{Model: uint32(options.Model)}
@@ -119,6 +130,7 @@ func ZWDZenithWetDelay(profile *ZWDProfile, heightM float64) (float64, error) {
 // when non-nil, gives the receiver's longitude and latitude in degrees and
 // ellipsoidal height in metres; nil derives them from receiverECEFM.
 func TropoZWDDelayXYZ(options ZWDSlantOptions, satelliteECEFM, receiverECEFM [3]float64, receiverLonLatHeight *[3]float64) (float64, error) {
+	options = zwdSlantOptionsDefaults.complete(options)
 	v, err := native.TropoZwdDelayXYZ(native.ZwdSlantOptions{UnixNanos: options.UnixNanos, DayOfYear: options.DayOfYear, Profile: nativeZWDProfile(options.Profile)}, satelliteECEFM, receiverECEFM, receiverLonLatHeight)
 	return v, publicError(err)
 }

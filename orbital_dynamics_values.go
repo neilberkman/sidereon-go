@@ -864,6 +864,9 @@ type IntegratorOptions struct {
 	InitialStepS float64
 	// MinStepS is minimum step in seconds.
 	MinStepS float64
+	// HasMinStepS reports that MinStepS is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero MinStepS.
+	HasMinStepS bool
 	// MaxStepS is maximum step in seconds.
 	MaxStepS float64
 	// MaxSteps is maximum integration steps.
@@ -1056,6 +1059,9 @@ type RadiationShadowOptions struct {
 	EarthShadowModel EarthShadowModel
 	// MoonEclipseEnabled is whether the Moon is included under apparent-disc occultation.
 	MoonEclipseEnabled bool
+	// HasMoonEclipseEnabled reports that MoonEclipseEnabled is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasMoonEclipseEnabled bool
 }
 
 // RTNComponents contains radial, transverse and normal components of a vector.
@@ -2165,20 +2171,21 @@ func nativeIERS2010EopSample(value IERS2010EopSample) native.IERS2010EopSample {
 
 func publicIntegratorOptions(value native.IntegratorOptions) IntegratorOptions {
 	return IntegratorOptions{
-		Integrator:   PropagationIntegrator(value.Integrator),
+		Integrator:   publicPropagationIntegrator(value.Integrator),
 		AbsTol:       value.AbsTol,
 		RelTol:       value.RelTol,
 		InitialStepS: value.InitialStepS,
-		MinStepS:     value.MinStepS,
-		MaxStepS:     value.MaxStepS,
-		MaxSteps:     value.MaxSteps,
-		HasMethod:    value.HasMethod, Method: IntegrationMethod(value.Method),
+		HasMinStepS:  true, MinStepS: value.MinStepS,
+		MaxStepS:  value.MaxStepS,
+		MaxSteps:  value.MaxSteps,
+		HasMethod: value.HasMethod, Method: IntegrationMethod(value.Method),
 	}
 }
 
 func nativeIntegratorOptions(value IntegratorOptions) native.IntegratorOptions {
+	value = integratorOptionsDefaults.complete(value)
 	return native.IntegratorOptions{
-		Integrator:   uint32(value.Integrator),
+		Integrator:   nativePropagationIntegrator(value.Integrator),
 		AbsTol:       value.AbsTol,
 		RelTol:       value.RelTol,
 		InitialStepS: value.InitialStepS,
@@ -2296,16 +2303,17 @@ func publicOrbitSourceState(value native.OrbitSourceState) OrbitSourceState {
 
 func publicRadiationShadowOptions(value native.RadiationShadowOptions) RadiationShadowOptions {
 	return RadiationShadowOptions{
-		ShadowFunction:     ShadowFunction(value.ShadowFunction),
-		EarthShadowModel:   EarthShadowModel(value.EarthShadowModel),
-		MoonEclipseEnabled: value.MoonEclipseEnabled,
+		ShadowFunction:        ShadowFunction(value.ShadowFunction),
+		EarthShadowModel:      publicEarthShadowModel(value.EarthShadowModel),
+		HasMoonEclipseEnabled: true, MoonEclipseEnabled: value.MoonEclipseEnabled,
 	}
 }
 
 func nativeRadiationShadowOptions(value RadiationShadowOptions) native.RadiationShadowOptions {
+	value = radiationShadowOptionsDefaults.complete(value)
 	return native.RadiationShadowOptions{
 		ShadowFunction:     native.ShadowFunction(value.ShadowFunction),
-		EarthShadowModel:   uint32(value.EarthShadowModel),
+		EarthShadowModel:   nativeEarthShadowModel(value.EarthShadowModel),
 		MoonEclipseEnabled: value.MoonEclipseEnabled,
 	}
 }
@@ -2426,6 +2434,7 @@ func publicZonalHarmonics(value native.ZonalHarmonics) ZonalHarmonics {
 }
 
 func nativeZonalHarmonics(value ZonalHarmonics) native.ZonalHarmonics {
+	value = zonalHarmonicsDefaults.complete(value)
 	return native.ZonalHarmonics{
 		MuKm3S2: value.MuKm3S2,
 		ReKm:    value.ReKm,

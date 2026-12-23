@@ -79,7 +79,7 @@ func TestNMEAExtendedFixture(t *testing.T) {
 			t.Fatalf("%s: expected EngineErrorFamilyNMEA, got %v (status=%+v)", label, err, statusErr)
 		}
 	}
-	_, err = ParseNMEAMessage(pubxLine, &NMEAParseOptions{AllowProprietary: false, RequireChecksum: true})
+	_, err = ParseNMEAMessage(pubxLine, &NMEAParseOptions{HasAllowProprietary: true, RequireChecksum: true})
 	assertNMEAError("proprietary rejected", err)
 
 	// Checksum enforcement: missing checksum accepted when RequireChecksum=false, rejected with EngineErrorFamilyNMEA when true.

@@ -171,7 +171,7 @@ func equalPropagationContext(value, other *PropagationContext) bool {
 func DefaultOrbitParameterFitOptions() OrbitParameterFitOptions {
 	value := native.OrbitParameterFitOptionsDefault()
 	return OrbitParameterFitOptions{
-		ForceModel: PropagationForceModel(value.ForceModel), ForceComponents: publicForceComponents(value.ForceComponents),
+		ForceModel: publicPropagationForceModel(value.ForceModel), ForceComponents: publicForceComponents(value.ForceComponents),
 		GravityTideSystem: GravityTideSystem(value.GravityTideSystem),
 		IntegratorOptions: publicIntegratorOptions(value.IntegratorOptions), ObservationSigmaM: value.ObservationSigmaM,
 		MaxIterations: value.MaxIterations, ConvergenceThreshold: value.ConvergenceThreshold,
@@ -180,8 +180,9 @@ func DefaultOrbitParameterFitOptions() OrbitParameterFitOptions {
 }
 
 func nativeOrbitParameterFitOptions(value OrbitParameterFitOptions) native.OrbitParameterFitOptions {
+	value = orbitParameterFitOptionsDefaults.complete(value)
 	return native.OrbitParameterFitOptions{
-		ForceModel: uint32(value.ForceModel), ForceComponents: nativeForceComponents(value.ForceComponents),
+		ForceModel: nativePropagationForceModel(value.ForceModel), ForceComponents: nativeForceComponents(value.ForceComponents),
 		GravityTideSystem:      uint32(value.GravityTideSystem),
 		SolarShadow:            nativeConfiguredSolarShadow(value.ForceComponents.SolarRadiationPressure),
 		EarthRadiationPressure: nativeConfiguredEarthRadiation(value.ForceComponents),
@@ -305,8 +306,14 @@ type NormalizedQROptions struct {
 	ForceParameterScales map[string]float64
 	// QRThreshold is the absolute QR diagonal threshold for the normalized design.
 	QRThreshold float64
+	// HasQRThreshold reports that QRThreshold is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero QRThreshold.
+	HasQRThreshold bool
 	// CovarianceThreshold is the absolute QR diagonal threshold for the formal normal matrix.
 	CovarianceThreshold float64
+	// HasCovarianceThreshold reports that CovarianceThreshold is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero CovarianceThreshold.
+	HasCovarianceThreshold bool
 	// MaxEvaluations limits evaluations of measurements and their Jacobian.
 	MaxEvaluations uint64
 }
@@ -319,12 +326,13 @@ func DefaultNormalizedQROptions() NormalizedQROptions {
 func publicNormalizedQROptions(value native.NormalizedQROptions) NormalizedQROptions {
 	return NormalizedQROptions{
 		PositionScaleM: value.PositionScaleM, PositionToleranceM: OptionalOrbitScalar(value.PositionToleranceM),
-		ForceParameterScales: value.ForceParameterScales, QRThreshold: value.QRThreshold,
-		CovarianceThreshold: value.CovarianceThreshold, MaxEvaluations: value.MaxEvaluations,
+		ForceParameterScales: value.ForceParameterScales, HasQRThreshold: true, QRThreshold: value.QRThreshold,
+		HasCovarianceThreshold: true, CovarianceThreshold: value.CovarianceThreshold, MaxEvaluations: value.MaxEvaluations,
 	}
 }
 
 func nativeNormalizedQROptions(value NormalizedQROptions) native.NormalizedQROptions {
+	value = normalizedQROptionsDefaults.complete(value)
 	return native.NormalizedQROptions{
 		PositionScaleM: value.PositionScaleM, PositionToleranceM: nativeOptionalOrbitScalar(value.PositionToleranceM),
 		ForceParameterScales: value.ForceParameterScales, QRThreshold: value.QRThreshold,

@@ -266,7 +266,7 @@ func (r CelestrakGPRecord) Snapshot() (CelestrakGPRecordData, error) {
 		if err = json.Unmarshal(data, &wire); err != nil {
 			return value, err
 		}
-		tle, tleErr := r.TLEWithOpsModeAndPolicy(OpsModeAFSPC, TLEFilePolicyLenient)
+		tle, tleErr := r.TLEWithOpsModeAndPolicy(OpsModeImproved, TLEFilePolicyLenient)
 		if tleErr != nil {
 			return value, tleErr
 		}
@@ -445,9 +445,9 @@ func (special CelestrakGPSpecial) AsStr() (string, error) {
 	return value, publicCatalogError(err)
 }
 
-// TLE copies an accepted TLE using AFSPC mode and strict checksum policy.
+// TLE copies an accepted TLE using the improved mode and strict checksum policy.
 func (r CelestrakGPRecord) TLE() (*TLE, error) {
-	return r.TLEWithOpsModeAndPolicy(OpsModeAFSPC, TLEFilePolicyStrict)
+	return r.TLEWithOpsModeAndPolicy(OpsModeImproved, TLEFilePolicyStrict)
 }
 
 // TLEWithOpsMode copies an accepted TLE using the supplied operations mode.
@@ -457,7 +457,7 @@ func (r CelestrakGPRecord) TLEWithOpsMode(mode OpsMode) (*TLE, error) {
 
 // TLEWithPolicy copies an accepted TLE using the supplied checksum policy.
 func (r CelestrakGPRecord) TLEWithPolicy(policy TLEFilePolicy) (*TLE, error) {
-	return r.TLEWithOpsModeAndPolicy(OpsModeAFSPC, policy)
+	return r.TLEWithOpsModeAndPolicy(OpsModeImproved, policy)
 }
 
 // TLEWithOpsModeAndPolicy copies an accepted TLE with the supplied mode and policy.
@@ -465,7 +465,7 @@ func (r CelestrakGPRecord) TLEWithOpsModeAndPolicy(mode OpsMode, policy TLEFileP
 	if r.owner == nil || r.owner.handle == nil {
 		return nil, ErrClosed
 	}
-	value, err := r.owner.handle.RecordTLE(r.index, uint32(mode), uint32(policy))
+	value, err := r.owner.handle.RecordTLE(r.index, nativeOpsMode(mode), uint32(policy))
 	if err != nil {
 		return nil, publicCatalogError(err)
 	}

@@ -39,6 +39,10 @@ type SeasonOptions struct {
 	LimitBetaRad float64
 	// EarthModel selects the Earth shadow figure.
 	EarthModel EarthShadowModel
+	// HasEarthModel reports that EarthModel is stated, also when it is
+	// EarthShadowWGS84Oblate. Otherwise the engine's default for seasons
+	// applies to that value.
+	HasEarthModel bool
 	// HasScanStepS reports whether ScanStepS overrides the default scan step.
 	HasScanStepS bool
 	// ScanStepS is the scan step in seconds when HasScanStepS is true.
@@ -47,6 +51,9 @@ type SeasonOptions struct {
 	TimeToleranceS float64
 	// ShadowPasses enables per-revolution shadow-pass searches inside each eclipse season.
 	ShadowPasses bool
+	// HasShadowPasses reports that ShadowPasses is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasShadowPasses bool
 	// GMM3S2 is the gravitational parameter for osculating orbit elements in m^3/s^2.
 	GMM3S2 float64
 }
@@ -148,22 +155,24 @@ type ConstellationSeasons struct {
 
 func seasonOptionsFromNative(v native.SeasonOptions) SeasonOptions {
 	return SeasonOptions{
-		LimitKind:      EclipseSeasonLimitKind(v.LimitKind),
-		LimitBetaRad:   v.LimitBetaRad,
-		EarthModel:     EarthShadowModel(v.EarthModel),
-		HasScanStepS:   v.HasScanStepS,
-		ScanStepS:      v.ScanStepS,
-		TimeToleranceS: v.TimeToleranceS,
-		ShadowPasses:   v.ShadowPasses,
-		GMM3S2:         v.GMM3S2,
+		LimitKind:       EclipseSeasonLimitKind(v.LimitKind),
+		LimitBetaRad:    v.LimitBetaRad,
+		EarthModel:      publicEarthShadowModel(v.EarthModel),
+		HasEarthModel:   true,
+		HasScanStepS:    v.HasScanStepS,
+		ScanStepS:       v.ScanStepS,
+		TimeToleranceS:  v.TimeToleranceS,
+		HasShadowPasses: true, ShadowPasses: v.ShadowPasses,
+		GMM3S2: v.GMM3S2,
 	}
 }
 
 func seasonOptionsToNative(v SeasonOptions) native.SeasonOptions {
+	v = seasonOptionsDefaults.complete(v)
 	return native.SeasonOptions{
 		LimitKind:      uint32(v.LimitKind),
 		LimitBetaRad:   v.LimitBetaRad,
-		EarthModel:     uint32(v.EarthModel),
+		EarthModel:     nativeEarthShadowModel(v.EarthModel),
 		HasScanStepS:   v.HasScanStepS,
 		ScanStepS:      v.ScanStepS,
 		TimeToleranceS: v.TimeToleranceS,

@@ -84,14 +84,14 @@ func TestPPPCycleSlipDefaultsCombinationsAndTexts(t *testing.T) {
 	bad.F1Hz = 0
 	_, err = PPPGeometryFreeM(bad)
 	_ = pppEngineRefusal(t, err, EngineErrorFamilyPPPCycleSlip, "invalid_frequency")
-	config.MinimumArcLength = 0
+	config.MaximumGapS = -1
 	refusal := pppEngineRefusal(t, config.Validate(), EngineErrorFamilyPPPCycleSlip, "invalid_config")
 	var cause struct {
 		Cause struct {
 			Kind string `json:"kind"`
 		} `json:"cause"`
 	}
-	if err := refusal.UnmarshalFields(&cause); err != nil || cause.Cause.Kind != "invalid_minimum_arc_length" {
+	if err := refusal.UnmarshalFields(&cause); err != nil || cause.Cause.Kind != "invalid_maximum_gap" {
 		t.Fatalf("configuration cause = %+v, %v", cause, err)
 	}
 
@@ -226,7 +226,7 @@ func TestPPPRunningStatisticAndSatelliteState(t *testing.T) {
 	_, err = UpdatePPPGeometryFree(state, pppZeroDual(), PPPGeometryFreeUpdateOptions{HasEpochTimeS: true, EpochTimeS: 5}, config)
 	_ = pppEngineRefusal(t, err, EngineErrorFamilyPPPCycleSlip, "epochs_not_ordered")
 	invalid := config
-	invalid.MinimumArcLength = 0
+	invalid.MaximumGapS = -1
 	_, err = UpdatePPPMelbourneWubbena(state, pppZeroDual(), invalid)
 	_ = pppEngineRefusal(t, err, EngineErrorFamilyPPPCycleSlip, "invalid_config")
 	if err := state.ResetArc(); err != nil {

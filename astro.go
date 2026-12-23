@@ -14,14 +14,15 @@ const (
 	EclipseUmbra EclipseStatus = 2
 )
 
-// EarthShadowModel selects the Earth model used by eclipse helpers.
+// EarthShadowModel selects the Earth model used by eclipse helpers. The zero
+// value is the engine's default.
 type EarthShadowModel uint32
 
 const (
-	// EarthShadowSpherical selects a spherical-Earth shadow model.
-	EarthShadowSpherical EarthShadowModel = 0
 	// EarthShadowWGS84Oblate selects an oblate WGS 84 Earth-shadow model.
-	EarthShadowWGS84Oblate EarthShadowModel = 1
+	EarthShadowWGS84Oblate EarthShadowModel = iota
+	// EarthShadowSpherical selects a spherical-Earth shadow model.
+	EarthShadowSpherical
 )
 
 // AngularSeparationCoords returns the on-sky separation of two (longitude,
@@ -55,7 +56,7 @@ func EclipseShadowFraction(satellitePositionKm, sunPositionKm [3]float64) (float
 // EclipseShadowFractionWithModel returns fractional solar illumination using
 // an explicit Earth shadow model.
 func EclipseShadowFractionWithModel(satellitePositionKm, sunPositionKm [3]float64, model EarthShadowModel) (float64, error) {
-	modelValue := uint32(model)
+	modelValue := nativeEarthShadowModel(model)
 	value, err := native.EclipseShadowFraction(satellitePositionKm, sunPositionKm, &modelValue)
 	return value, publicError(err)
 }
@@ -69,7 +70,7 @@ func EclipseStatusFor(satellitePositionKm, sunPositionKm [3]float64) (EclipseSta
 // EclipseStatusWithModel returns the C eclipse classification using an
 // explicit Earth shadow model.
 func EclipseStatusWithModel(satellitePositionKm, sunPositionKm [3]float64, model EarthShadowModel) (EclipseStatus, error) {
-	modelValue := uint32(model)
+	modelValue := nativeEarthShadowModel(model)
 	value, err := native.EclipseStatus(satellitePositionKm, sunPositionKm, &modelValue)
 	return EclipseStatus(value), publicError(err)
 }

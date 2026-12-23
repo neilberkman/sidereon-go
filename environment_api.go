@@ -771,12 +771,24 @@ type SpaceWeatherSample struct {
 type SpaceWeatherPolicy struct {
 	// AllowInterpolated permits interpolation between observed daily samples.
 	AllowInterpolated bool
+	// HasAllowInterpolated reports that AllowInterpolated is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasAllowInterpolated bool
 	// AllowDailyPredicted permits daily predicted samples when observed data are unavailable.
 	AllowDailyPredicted bool
+	// HasAllowDailyPredicted reports that AllowDailyPredicted is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasAllowDailyPredicted bool
 	// AllowMonthlyPredicted permits monthly predicted samples when observed and daily predicted data are unavailable.
 	AllowMonthlyPredicted bool
+	// HasAllowMonthlyPredicted reports that AllowMonthlyPredicted is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasAllowMonthlyPredicted bool
 	// RequireGeomagnetic requires a geomagnetic index for a successful sample query.
 	RequireGeomagnetic bool
+	// HasRequireGeomagnetic reports that RequireGeomagnetic is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasRequireGeomagnetic bool
 	// AllowNotObserved permits rows explicitly classified as having no observation.
 	AllowNotObserved bool
 }
@@ -784,13 +796,13 @@ type SpaceWeatherPolicy struct {
 // DefaultSpaceWeatherPolicy returns the native strict policy, which rejects rows marked not observed.
 func DefaultSpaceWeatherPolicy() (SpaceWeatherPolicy, error) {
 	value, err := native.DefaultSpaceWeatherPolicy()
-	return SpaceWeatherPolicy{AllowNotObserved: value.AllowNotObserved, AllowInterpolated: value.AllowInterpolated, AllowDailyPredicted: value.AllowDailyPredicted, AllowMonthlyPredicted: value.AllowMonthlyPredicted, RequireGeomagnetic: value.RequireGeomagnetic}, publicError(err)
+	return SpaceWeatherPolicy{AllowNotObserved: value.AllowNotObserved, HasAllowInterpolated: true, AllowInterpolated: value.AllowInterpolated, HasAllowDailyPredicted: true, AllowDailyPredicted: value.AllowDailyPredicted, HasAllowMonthlyPredicted: true, AllowMonthlyPredicted: value.AllowMonthlyPredicted, HasRequireGeomagnetic: true, RequireGeomagnetic: value.RequireGeomagnetic}, publicError(err)
 }
 
 // LenientSpaceWeatherPolicy returns the native policy that accepts every row class and substitutes missing geomagnetic values.
 func LenientSpaceWeatherPolicy() (SpaceWeatherPolicy, error) {
 	value, err := native.LenientSpaceWeatherPolicy()
-	return SpaceWeatherPolicy{AllowNotObserved: value.AllowNotObserved, AllowInterpolated: value.AllowInterpolated, AllowDailyPredicted: value.AllowDailyPredicted, AllowMonthlyPredicted: value.AllowMonthlyPredicted, RequireGeomagnetic: value.RequireGeomagnetic}, publicError(err)
+	return SpaceWeatherPolicy{AllowNotObserved: value.AllowNotObserved, HasAllowInterpolated: true, AllowInterpolated: value.AllowInterpolated, HasAllowDailyPredicted: true, AllowDailyPredicted: value.AllowDailyPredicted, HasAllowMonthlyPredicted: true, AllowMonthlyPredicted: value.AllowMonthlyPredicted, HasRequireGeomagnetic: true, RequireGeomagnetic: value.RequireGeomagnetic}, publicError(err)
 }
 
 // SpaceWeatherTableSummary contains parser record and diagnostic counts.
@@ -919,6 +931,7 @@ func (t *SpaceWeatherTable) SampleAt(epochJ2000S float64) (SpaceWeatherSample, e
 
 // SampleAtWithPolicy samples the table under explicit acceptance policy.
 func (t *SpaceWeatherTable) SampleAtWithPolicy(epochJ2000S float64, policy SpaceWeatherPolicy) (SpaceWeatherSample, error) {
+	policy = spaceWeatherPolicyDefaults.complete(policy)
 	if t == nil || t.native == nil {
 		return SpaceWeatherSample{}, ErrClosed
 	}
@@ -1181,6 +1194,7 @@ func (f *Geofence) CrossingProbabilityWithOptions(samples []GeofencePositionEsti
 }
 
 func (f *Geofence) crossingProbability(samples []GeofencePositionEstimate, hysteresis GeofenceHysteresis, options *GeofenceProbabilityOptions) ([]GeofenceCrossingEvent, GeofenceErrorKind, error) {
+	hysteresis = geofenceHysteresisDefaults.complete(hysteresis)
 	if f == nil || f.native == nil {
 		return nil, GeofenceErrorNone, ErrClosed
 	}

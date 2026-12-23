@@ -97,6 +97,7 @@ type SourceLocateOptions struct {
 }
 
 func nativeSourceLocateOptions(value SourceLocateOptions) native.NativeSourceLocateOptions {
+	value = sourceLocateOptionsDefaults.complete(value)
 	return native.NativeSourceLocateOptions{Mode: int(value.Mode), ReferenceSensor: value.ReferenceSensor, TimingSigmaS: value.TimingSigmaS, FScaleS: value.FScaleS, Loss: uint32(value.Loss), HasFTOL: value.HasFTOL, FTOL: value.FTOL, HasXTOL: value.HasXTOL, XTOL: value.XTOL, HasGTOL: value.HasGTOL, GTOL: value.GTOL, HasMaxNFEV: value.HasMaxNFEV, MaxNFEV: value.MaxNFEV}
 }
 
@@ -699,7 +700,7 @@ func CNAVUraNominalM(index int8) (float64, bool, error) {
 // PseudorangeVarianceOptionsInit returns native pseudorange-variance defaults.
 func PseudorangeVarianceOptionsInit() (PseudorangeVarianceOptions, error) {
 	value, err := native.PseudorangeVarianceOptionsInit()
-	return PseudorangeVarianceOptions{AM: value.AM, BM: value.BM, Model: PseudorangeVarianceModel(value.Model), HasCN0: value.HasCN0, CN0DBHz: value.CN0DBHz, CN0ScaleM2: value.CN0ScaleM2}, publicError(err)
+	return PseudorangeVarianceOptions{HasAM: true, AM: value.AM, HasBM: true, BM: value.BM, Model: PseudorangeVarianceModel(value.Model), HasCN0: value.HasCN0, CN0DBHz: value.CN0DBHz, HasCN0ScaleM2: true, CN0ScaleM2: value.CN0ScaleM2}, publicError(err)
 }
 
 // PseudorangeVariance evaluates the selected native pseudorange model.

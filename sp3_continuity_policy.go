@@ -1,6 +1,10 @@
 package sidereon
 
-import "sidereon.dev/go/v4/internal/native"
+import (
+	"reflect"
+
+	"sidereon.dev/go/v4/internal/native"
+)
 
 // SP3OrbitClass selects a standard earth-fixed satellite-speed bound.
 type SP3OrbitClass uint32
@@ -14,14 +18,15 @@ const (
 	SP3OrbitClassLEO
 )
 
-// SP3SpeedBoundKind selects the adjacent-pair speed check.
+// SP3SpeedBoundKind selects the adjacent-pair speed check. The zero value is
+// the engine's default.
 type SP3SpeedBoundKind uint32
 
 const (
-	// SP3SpeedBoundNone disables the adjacent-pair speed check.
-	SP3SpeedBoundNone SP3SpeedBoundKind = iota
 	// SP3SpeedBoundOrbitClass uses the selected orbit class's physical bound.
-	SP3SpeedBoundOrbitClass
+	SP3SpeedBoundOrbitClass SP3SpeedBoundKind = iota
+	// SP3SpeedBoundNone disables the adjacent-pair speed check.
+	SP3SpeedBoundNone
 	// SP3SpeedBoundExplicit uses ExplicitMaxSpeedMPS.
 	SP3SpeedBoundExplicit
 )
@@ -36,6 +41,11 @@ type SP3ContinuityPolicy struct {
 	ExplicitMaxSpeedMPS float64
 	// ResidualToleranceEnabled controls whether hold-out residuals are checked.
 	ResidualToleranceEnabled bool
+	// HasResidualToleranceEnabled reports that ResidualToleranceEnabled is
+	// stated, also when it is false. Otherwise the engine's default applies
+	// unless it is true, with the engine's tolerance for a zero
+	// ResidualToleranceM.
+	HasResidualToleranceEnabled bool
 	// ResidualToleranceM is the maximum held-out interpolation residual in metres.
 	ResidualToleranceM float64
 	// GapThresholdFactor controls when a node gap splits interpolation coverage.
@@ -43,11 +53,18 @@ type SP3ContinuityPolicy struct {
 }
 
 func nativeSP3ContinuityPolicy(value SP3ContinuityPolicy) native.Sp3ContinuityOptions {
-	return native.Sp3ContinuityOptions{SpeedBoundKind: uint32(value.SpeedBoundKind), OrbitClass: uint32(value.OrbitClass), ExplicitMaxSpeedMPS: value.ExplicitMaxSpeedMPS, ResidualToleranceEnabled: value.ResidualToleranceEnabled, ResidualToleranceM: value.ResidualToleranceM, GapThresholdFactor: value.GapThresholdFactor}
+	defaults, ok := engineDefaults(func() (SP3ContinuityPolicy, error) { return DefaultSP3ContinuityPolicy(value.OrbitClass) })()
+	if ok {
+		if !value.ResidualToleranceEnabled && !value.HasResidualToleranceEnabled && value.ResidualToleranceM == 0 {
+			value.ResidualToleranceM = defaults.ResidualToleranceM
+		}
+		completeOptions(reflect.ValueOf(&value).Elem(), reflect.ValueOf(&defaults).Elem())
+	}
+	return native.Sp3ContinuityOptions{SpeedBoundKind: sp3SpeedBoundNumbers.native(uint32(value.SpeedBoundKind)), OrbitClass: uint32(value.OrbitClass), ExplicitMaxSpeedMPS: value.ExplicitMaxSpeedMPS, ResidualToleranceEnabled: value.ResidualToleranceEnabled, ResidualToleranceM: value.ResidualToleranceM, GapThresholdFactor: value.GapThresholdFactor}
 }
 
 func publicSP3ContinuityPolicy(value native.Sp3ContinuityOptions) SP3ContinuityPolicy {
-	return SP3ContinuityPolicy{SpeedBoundKind: SP3SpeedBoundKind(value.SpeedBoundKind), OrbitClass: SP3OrbitClass(value.OrbitClass), ExplicitMaxSpeedMPS: value.ExplicitMaxSpeedMPS, ResidualToleranceEnabled: value.ResidualToleranceEnabled, ResidualToleranceM: value.ResidualToleranceM, GapThresholdFactor: value.GapThresholdFactor}
+	return SP3ContinuityPolicy{SpeedBoundKind: SP3SpeedBoundKind(sp3SpeedBoundNumbers.public(value.SpeedBoundKind)), OrbitClass: SP3OrbitClass(value.OrbitClass), ExplicitMaxSpeedMPS: value.ExplicitMaxSpeedMPS, HasResidualToleranceEnabled: true, ResidualToleranceEnabled: value.ResidualToleranceEnabled, ResidualToleranceM: value.ResidualToleranceM, GapThresholdFactor: value.GapThresholdFactor}
 }
 
 // DefaultSP3ContinuityPolicy returns native defaults for an orbit class.

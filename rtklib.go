@@ -66,6 +66,9 @@ const (
 type RTKLIBSPPOptions struct {
 	// ElevationMaskRad is the minimum elevation in radians.
 	ElevationMaskRad float64
+	// HasElevationMaskRad reports that ElevationMaskRad is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero ElevationMaskRad.
+	HasElevationMaskRad bool
 	// FaultExclusion selects the exclusion policy.
 	FaultExclusion RTKLIBFaultExclusion
 }
@@ -73,7 +76,7 @@ type RTKLIBSPPOptions struct {
 // DefaultRTKLIBSPPOptions returns the core solver options.
 func DefaultRTKLIBSPPOptions() RTKLIBSPPOptions {
 	value := native.DefaultRTKLIBSPPOptions()
-	return RTKLIBSPPOptions{ElevationMaskRad: value.ElevationMaskRad, FaultExclusion: RTKLIBFaultExclusion(value.FaultExclusion)}
+	return RTKLIBSPPOptions{HasElevationMaskRad: true, ElevationMaskRad: value.ElevationMaskRad, FaultExclusion: RTKLIBFaultExclusion(value.FaultExclusion)}
 }
 
 // PseudorangeCode identifies the measurement code used by a positioning solve.
@@ -133,6 +136,7 @@ type RTKLIBSPPSolution struct {
 // SolveRTKLIB estimates a receiver state from single-frequency broadcast pseudoranges at the split GPS receive epoch.
 // Pass nil options to use DefaultRTKLIBSPPOptions.
 func SolveRTKLIB(source *BroadcastEphemeris, inputs RTKLIBSPPInputs, receiveEpoch RTKLIBEpoch, options *RTKLIBSPPOptions) (RTKLIBSPPSolution, error) {
+	options = rtklibsppOptionsDefaults.completePointer(options)
 	config := native.RTKLIBSPPInputs{
 		Observations:     orbitMap(inputs.Observations, func(value SPPObservation) native.SPPObservation { return native.SPPObservation(value) }),
 		InitialPositionM: inputs.InitialPositionM,

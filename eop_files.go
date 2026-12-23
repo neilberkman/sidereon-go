@@ -36,10 +36,19 @@ const (
 type EOPConversionOptions struct {
 	// PreferBulletinB selects Bulletin B columns over Bulletin A where available in finals files (default true; finals tables only).
 	PreferBulletinB bool
+	// HasPreferBulletinB reports that PreferBulletinB is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasPreferBulletinB bool
 	// IncludePredictions retains predicted finals rows when true; false keeps only final rows (default true; finals tables only).
 	IncludePredictions bool
+	// HasIncludePredictions reports that IncludePredictions is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasIncludePredictions bool
 	// UsePoleRates forwards EOP 20 C04 pole-rate columns when true (default true; C04 tables in ToIERS2010Provider only).
 	UsePoleRates bool
+	// HasUsePoleRates reports that UsePoleRates is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasUsePoleRates bool
 	// SkipMissingLOD skips rows with blank LOD when true; false substitutes zero (default false; ToIERS2010Provider only).
 	SkipMissingLOD bool
 	// SkipMissingCelestialPole skips rows with blank dX/dY when true; false substitutes zero (default false; ToIERS2010Provider only).
@@ -53,15 +62,16 @@ func DefaultEOPConversionOptions() (EOPConversionOptions, error) {
 		return EOPConversionOptions{}, publicError(err)
 	}
 	return EOPConversionOptions{
-		PreferBulletinB:          v.PreferBulletinB,
-		IncludePredictions:       v.IncludePredictions,
-		UsePoleRates:             v.UsePoleRates,
+		HasPreferBulletinB: true, PreferBulletinB: v.PreferBulletinB,
+		HasIncludePredictions: true, IncludePredictions: v.IncludePredictions,
+		HasUsePoleRates: true, UsePoleRates: v.UsePoleRates,
 		SkipMissingLOD:           v.SkipMissingLOD,
 		SkipMissingCelestialPole: v.SkipMissingCelestialPole,
 	}, nil
 }
 
 func nativeEOPConversionOptions(options *EOPConversionOptions) *native.EOPConversionOptions {
+	options = eopConversionOptionsDefaults.completePointer(options)
 	if options == nil {
 		return nil
 	}

@@ -40,6 +40,41 @@ All notable changes to this module are documented here.
 - Add `HasPFA` to `FDEOptions`, `RAIMOptions` and `RangeFDEOptions` to state a
   false-alarm probability of 0, which is refused. Without it 0 is the default,
   which now comes from the native library; it is still 1e-3.
+- Options left out of a literal have the engine's defaults (see Changed).
+  Where zero or `false` is a choice of its own, a field `HasX` beside `X` states
+  it, for example `&BodyObserveOptions{HasLightTime: true}`. The functions that
+  return defaults set these fields. New fields:
+  - Bodies, passes and seasons: `HasAberration`, `HasDeflection`,
+    `HasLightTime`, `HasElevationThresholdDeg`, `HasShadowPasses` and
+    `HasEarthModel`.
+  - Propagation and orbit fits: `HasMinStepS`, `HasMinStepSeconds`,
+    `HasReentryAltitudeKm`, `HasCutoffAltitudeKm`, `HasMoonEclipseEnabled`,
+    `HasLinearSolve`, `HasCovarianceThreshold`, `HasQRThreshold`,
+    `HasFitBStar`, `HasUseVelocity` and `HasElementSetNumber`.
+  - Observables and positioning: `HasSagnac`, `HasLightTime`, `HasIonosphere`,
+    `HasTroposphere`, `HasElevationMaskRad`, `HasMaxStalenessS`, `HasAM`,
+    `HasBM`, `HasCN0ScaleM2`, `HasBeiDouIFBiasCorrected`, `HasPEMT`,
+    `HasEnableCodeDGNSS` and `HasEnableCarrierRTK`.
+  - RTK and PPP: `HasRatioThreshold`, `HasApplyTroposphere`,
+    `HasIncludePredictionTime`, `HasWarmStart` and one flag for each optional
+    field of `RelposOptions` and `RelposOptionsV2`.
+  - Files, events and time series: `HasEnableGapFit`, `HasPermissiveUT1`,
+    `HasMaxExtrapolationS`, `HasMinOffsetM`, `HasMinSeparationYears`,
+    `HasPeriodToleranceYears`, `HasIncludeAnnual`, `HasIncludeSemiannual`,
+    the flags of `EOPConversionOptions`, `SpaceWeatherPolicy`,
+    `ISO8601ParseOptions`, `NMEAGGAOptions` and `ZWDProfile`,
+    `HasResidualToleranceEnabled`, `HasAllowProprietary`,
+    `HasAutoDetectQZSSPRNs` and `HasSignedArea`.
+  - Other: `HasTolerance`, `HasFTOL`, `HasXTOL`, `HasGTOL`, `HasSeed`,
+    `HasDopplerRange` and `HasTerms` of `StationTideOptions`.
+- Add `PropagationForceModelDefault`, the zero value of
+  `PropagationForceModel`: the force model of the engine for the call.
+- Add `DefaultSPPRobustConfig`, `DefaultAcquisitionOptions`,
+  `DefaultReplicaOptions`, `DefaultCorrelateOptions`, `DefaultNTRIPConfig`,
+  `DefaultStationTideOptions`, `DefaultSPPPlacementOptions`,
+  `DefaultGNSSAlmanacParseOptions`, `DefaultIGSERPEvalOptions`,
+  `DefaultNMEAParseOptions`, `DefaultGeodeticTrajectoryModel`,
+  `DefaultInertialSimulationOptions` and `DefaultMovingBaselineConfig`.
 
 ### Changed
 
@@ -80,6 +115,89 @@ All notable changes to this module are documented here.
   `PropagationForceModelEarthPhaseB` is refused with `StatusInvalidArgument`.
   It was ignored. This holds for propagation, orbit fits, parameter fits and
   covariance propagation.
+- A field that is left at its zero value in an option type has the engine's
+  default, the same value as in the function that returns the defaults. Before,
+  the zero was passed on. Examples, new against old for a field left out:
+  - `RTKMeasurementModel`, `ObservablesOptions` and `VelocityOptions`: the
+    Sagnac correction, and light time in the last two, on; was off.
+  - `BodyObserveOptions` and `ObserveOptions`: light time, deflection and
+    aberration on; were off.
+  - `RINEXSPPOptions`: ionosphere and troposphere on; were off.
+  - Pressure, temperature and humidity all zero: 1013.25 hPa, 288.15 K and
+    0.5; were 0.
+  - F10.7, its 81-day mean and Ap all zero: 150, 150 and 4; were 0.
+  - `SpaceWeatherPolicy`: interpolated and predicted values allowed; were
+    refused. `RequireGeomagnetic` on; was off.
+  - `EOPConversionOptions`: Bulletin B preferred, predictions and pole rates
+    used; an empty value was refused.
+  - `ISO8601ParseOptions` and `NMEAParseOptions`: 24:00, a space, ordinal
+    dates, lowercase letters and proprietary sentences accepted; were refused.
+  - `StalenessPolicy`: 259200 s; was 0 s.
+  - `RTKLIBSPPOptions.ElevationMaskRad`: 10 degrees; was 0.
+  - `RTKArcUpdateOptions`, `PPPFixedAmbiguityOptions` and
+    `RTKFixedOptions.RatioThreshold`: 3; was 0.
+  - `GeodesicPolygonOptions`: signed area; was unsigned.
+  - `StationTideOptions` without a term: the solid Earth tide; was no tide.
+  - `TCAPCOptions` and `TCAPCOptionsV2` without a covariance: the engine's
+    covariance of 1 km²; was a zero covariance.
+- The zero value of these types is the engine's default. The names are the same
+  and their numbers changed, so a number that a program stored has to be
+  translated:
+
+  | Constant | New | Old |
+  | --- | --- | --- |
+  | `OpsModeImproved` | 0 | 1 |
+  | `OpsModeAFSPC` | 1 | 0 |
+  | `PropagationIntegratorAutomatic` | 0 | 2 |
+  | `PropagationIntegratorDP54` | 1 | 0 |
+  | `PropagationIntegratorRK4` | 2 | 1 |
+  | `PropagationForceModelTwoBody` | 1 | 0 |
+  | `PropagationForceModelTwoBodyJ2` | 2 | 1 |
+  | `PropagationForceModelComposite` | 3 | 2 |
+  | `PropagationForceModelEarthPhaseA` | 4 | 3 |
+  | `PropagationForceModelEarthPhaseB` | 5 | 4 |
+  | `IONEXMappingSingleLayer` | 0 | 1 |
+  | `IONEXMappingDeclared` | 1 | 0 |
+  | `EarthShadowWGS84Oblate` | 0 | 1 |
+  | `EarthShadowSpherical` | 1 | 0 |
+  | `DTEDBilinear` | 0 | 1 |
+  | `DTEDNearestPosting` | 1 | 0 |
+  | `RelposAmbiguityFixAndHold` | 0 | 3 |
+  | `RelposAmbiguityOff` | 1 | 0 |
+  | `RelposAmbiguityContinuous` | 2 | 1 |
+  | `RelposAmbiguityInstantaneous` | 3 | 2 |
+  | `RelposGLONASSFixAndHold` | 0 | 3 |
+  | `RelposGLONASSOff` | 1 | 0 |
+  | `RelposGLONASSOn` | 2 | 1 |
+  | `RelposGLONASSAutocal` | 3 | 2 |
+  | `SP3SpeedBoundOrbitClass` | 0 | 1 |
+  | `SP3SpeedBoundNone` | 1 | 0 |
+  | `InertialSimulationIncrement` | 0 | 1 |
+  | `InertialSimulationRate` | 1 | 0 |
+
+- `ParseTLE`, `ParseTLEWithPolicy`, `ParseTLEFile`, `ParseTLEFileWithPolicy`
+  and the TLE functions of the CelesTrak client propagate with
+  `OpsModeImproved`; it was `OpsModeAFSPC`. State `OpsModeAFSPC` with
+  `ParseTLEWithOpsMode` for the old positions.
+- The default integrator of `IntegratorOptions` and of the orbit and parameter
+  fits is `PropagationIntegratorAutomatic`; `DefaultOrbitParameterFitOptions`
+  returned the number of `PropagationIntegratorDP54`, which a fit ran as the
+  automatic choice. `PropagationIntegratorDP54` runs the 5(4) method in a fit
+  too.
+- Single-epoch, static and reference-station positions always have their
+  geodetic coordinate. It was there only with `WithGeodetic`.
+- `DefaultGeodesicPolygonOptions`, `DefaultIONEXSlantPolicy` and
+  `IONEXSlantPolicyFromCoverage` read the engine's values, which are the values
+  they returned before, and panic without the native library.
+- The conversion to Eckstein-Hechler mean elements with an empty
+  `MeanConversionOptions` uses the engine's tolerance and iteration limit for
+  that theory.
+
+### Deprecated
+
+- `WithGeodetic` of `SPPConfig`, `StaticPositionOptions` and
+  `StaticReferenceStationRinexConfig` has no effect. The parameters
+  `withGeodetic` of the batch and RINEX functions apply as before.
 
 ## [4.7.0] - 2026-12-22
 

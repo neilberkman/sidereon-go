@@ -202,8 +202,8 @@ func TestNavigation47Fixture(t *testing.T) {
 	}
 	if err := nav.SetOptions(BroadcastOptions{
 		SelectionPolicy: BroadcastSelectionRTKLIBNearestReference,
-		BeiDouFirst:     BeiDouSPPSignalB1I,
-		BeiDouSecond:    BeiDouSPPSignalB1I,
+		BeiDouFirst:     BeiDouSPPSignalB2I,
+		BeiDouSecond:    BeiDouSPPSignalB2I,
 	}); err == nil {
 		t.Fatal("expected equal BeiDou signals refusal in SetOptions")
 	} else {

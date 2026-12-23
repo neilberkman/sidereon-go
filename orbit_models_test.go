@@ -516,11 +516,7 @@ func TestSP3OrbitEventsReturnRefusedGapFitOptions(t *testing.T) {
 		refuse("weather without drag", products, "propagation", func(gap *GapFitOptions) {
 			gap.Environment.SpaceWeather = table
 		})
-		refuse("no steps", products, "propagation", func(gap *GapFitOptions) { gap.Fit.Base.MaxSteps = 0 })
-		fields := refuse("ledger samples", products, "invalid_option", func(gap *GapFitOptions) { gap.Fit.Base.MinLedgerSamples = 0 })
-		if fields["field"].String != "min_ledger_samples" {
-			t.Fatalf("invalid option fields = %+v", fields)
-		}
+		refuse("tolerance", products, "propagation", func(gap *GapFitOptions) { gap.Fit.Base.AbsTol = -1 })
 		for _, permissive := range []bool{true, false} {
 			other := orbitalResource[*IERS2010EarthOrientationProvider](t)(provider.WithValidity(!permissive))
 			fields := refuse("provider policy", products, "ut1_validity_mismatch", func(gap *GapFitOptions) {

@@ -24,7 +24,7 @@ func AnalyticTheoryText(theory AnalyticTheory) (string, error) {
 
 // BrouwerLyddaneMeanElements converts an osculating state to Brouwer–Lyddane mean elements.
 func BrouwerLyddaneMeanElements(state AnalyticCartesian, gravity ZonalHarmonics, options MeanConversionOptions) (MeanElements[AnalyticKeplerianElements], error) {
-	value, err := native.ComputeBrouwerLyddaneMeanElements(nativeAnalyticCartesian(state), nativeZonalHarmonics(gravity), nativeMeanConversionOptions(options))
+	value, err := native.ComputeBrouwerLyddaneMeanElements(nativeAnalyticCartesian(state), nativeZonalHarmonics(gravity), nativeMeanConversionOptions(brouwerLyddaneOptionsDefaults.complete(options)))
 	return publicBrouwerLyddaneMeanElements(value), publicError(err)
 }
 
@@ -75,7 +75,7 @@ func (propagator *BrouwerLyddanePropagator) MeanElements() (AnalyticKeplerianEle
 
 // NewBrouwerLyddanePropagator constructs a BrouwerLyddanePropagator from the supplied inputs.
 func NewBrouwerLyddanePropagator(initial CartesianState, gravity ZonalHarmonics, m2RadS2 float64, options MeanConversionOptions) (*BrouwerLyddanePropagator, error) {
-	value, err := native.BrouwerLyddanePropagatorNew(nativeCartesian(initial), nativeZonalHarmonics(gravity), m2RadS2, nativeMeanConversionOptions(options))
+	value, err := native.BrouwerLyddanePropagatorNew(nativeCartesian(initial), nativeZonalHarmonics(gravity), m2RadS2, nativeMeanConversionOptions(brouwerLyddaneOptionsDefaults.complete(options)))
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -113,7 +113,7 @@ func (elements CircularElements) ToCartesian(muKm3S2 float64) (AnalyticCartesian
 
 // EcksteinHechlerMeanElements converts an osculating state to Eckstein–Hechler mean elements.
 func EcksteinHechlerMeanElements(state AnalyticCartesian, gravity ZonalHarmonics, options MeanConversionOptions) (MeanElements[CircularElements], error) {
-	value, err := native.ComputeEcksteinHechlerMeanElements(nativeAnalyticCartesian(state), nativeZonalHarmonics(gravity), nativeMeanConversionOptions(options))
+	value, err := native.ComputeEcksteinHechlerMeanElements(nativeAnalyticCartesian(state), nativeZonalHarmonics(gravity), nativeMeanConversionOptions(ecksteinHechlerOptionsDefaults.complete(options)))
 	return publicEcksteinHechlerMeanElements(value), publicError(err)
 }
 
@@ -158,7 +158,7 @@ func (propagator *EcksteinHechlerPropagator) MeanElements() (CircularElements, e
 
 // NewEcksteinHechlerPropagator constructs a EcksteinHechlerPropagator from the supplied inputs.
 func NewEcksteinHechlerPropagator(initial CartesianState, gravity ZonalHarmonics, options MeanConversionOptions) (*EcksteinHechlerPropagator, error) {
-	value, err := native.EcksteinHechlerPropagatorNew(nativeCartesian(initial), nativeZonalHarmonics(gravity), nativeMeanConversionOptions(options))
+	value, err := native.EcksteinHechlerPropagatorNew(nativeCartesian(initial), nativeZonalHarmonics(gravity), nativeMeanConversionOptions(ecksteinHechlerOptionsDefaults.complete(options)))
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -210,7 +210,7 @@ func (theory AnalyticTheory) String() string {
 
 // BrouwerLyddaneMeanElementsWithOrekitTerms converts an osculating state to mean elements using Orekit’s periodic terms.
 func BrouwerLyddaneMeanElementsWithOrekitTerms(state AnalyticCartesian, gravity ZonalHarmonics, options MeanConversionOptions) (MeanElements[AnalyticKeplerianElements], error) {
-	value, err := native.ComputeBrouwerLyddaneMeanElementsWithOrekitTerms(nativeAnalyticCartesian(state), nativeZonalHarmonics(gravity), nativeMeanConversionOptions(options))
+	value, err := native.ComputeBrouwerLyddaneMeanElementsWithOrekitTerms(nativeAnalyticCartesian(state), nativeZonalHarmonics(gravity), nativeMeanConversionOptions(brouwerLyddaneOptionsDefaults.complete(options)))
 	return publicBrouwerLyddaneMeanElements(value), publicError(err)
 }
 
@@ -231,7 +231,7 @@ func BrouwerLyddanePropagatorFromMeanElementsWithOrekitTerms(epochTDBSeconds flo
 
 // NewBrouwerLyddanePropagatorWithOrekitTerms constructs a propagator with Orekit’s periodic terms from an osculating state.
 func NewBrouwerLyddanePropagatorWithOrekitTerms(initial CartesianState, gravity ZonalHarmonics, m2RadS2 float64, options MeanConversionOptions) (*BrouwerLyddanePropagator, error) {
-	value, err := native.BrouwerLyddanePropagatorNewWithOrekitTerms(nativeCartesian(initial), nativeZonalHarmonics(gravity), m2RadS2, nativeMeanConversionOptions(options))
+	value, err := native.BrouwerLyddanePropagatorNewWithOrekitTerms(nativeCartesian(initial), nativeZonalHarmonics(gravity), m2RadS2, nativeMeanConversionOptions(brouwerLyddaneOptionsDefaults.complete(options)))
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -250,7 +250,7 @@ const (
 
 // EcksteinHechlerMeanElementsWithTerms converts an osculating state to Eckstein-Hechler mean elements using explicit theory terms.
 func EcksteinHechlerMeanElementsWithTerms(state AnalyticCartesian, gravity ZonalHarmonics, options MeanConversionOptions, terms EcksteinHechlerTerms) (MeanElements[CircularElements], error) {
-	value, err := native.ComputeEcksteinHechlerMeanElementsWithTerms(nativeAnalyticCartesian(state), nativeZonalHarmonics(gravity), nativeMeanConversionOptions(options), native.EcksteinHechlerTerms(terms))
+	value, err := native.ComputeEcksteinHechlerMeanElementsWithTerms(nativeAnalyticCartesian(state), nativeZonalHarmonics(gravity), nativeMeanConversionOptions(ecksteinHechlerOptionsDefaults.complete(options)), native.EcksteinHechlerTerms(terms))
 	return publicEcksteinHechlerMeanElements(value), publicError(err)
 }
 
@@ -271,7 +271,7 @@ func EcksteinHechlerPropagatorFromMeanElementsWithTerms(epochTDBSeconds float64,
 
 // NewEcksteinHechlerPropagatorWithTerms constructs an Eckstein-Hechler propagator from an osculating state with explicit theory terms.
 func NewEcksteinHechlerPropagatorWithTerms(initial CartesianState, gravity ZonalHarmonics, options MeanConversionOptions, terms EcksteinHechlerTerms) (*EcksteinHechlerPropagator, error) {
-	value, err := native.EcksteinHechlerPropagatorNewWithTerms(nativeCartesian(initial), nativeZonalHarmonics(gravity), nativeMeanConversionOptions(options), native.EcksteinHechlerTerms(terms))
+	value, err := native.EcksteinHechlerPropagatorNewWithTerms(nativeCartesian(initial), nativeZonalHarmonics(gravity), nativeMeanConversionOptions(ecksteinHechlerOptionsDefaults.complete(options)), native.EcksteinHechlerTerms(terms))
 	if err != nil {
 		return nil, publicError(err)
 	}

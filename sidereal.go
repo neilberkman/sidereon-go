@@ -31,6 +31,7 @@ type SiderealFilterOutput struct {
 }
 
 func nativeSiderealOptions(value SiderealFilterOptions) native.SiderealFilterOptions {
+	value = siderealFilterOptionsDefaults.complete(value)
 	return native.SiderealFilterOptions{SampleIntervalS: value.SampleIntervalS, PriorPeriods: value.PriorPeriods, MinCoverage: value.MinCoverage, TemplateMethod: uint32(value.TemplateMethod), EWMAAlpha: value.EWMAAlpha}
 }
 func publicSiderealOptions(value native.SiderealFilterOptions) SiderealFilterOptions {

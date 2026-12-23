@@ -28,7 +28,7 @@ func Chi2IsfCephes(probability float64, dof uint64) (float64, error) {
 
 // OrekitEarthLightingRatioM returns the fraction of sunlight visible past Earth. Positions are in metres.
 func OrekitEarthLightingRatioM(satellitePositionM, sunPositionM [3]float64, model EarthShadowModel) (float64, error) {
-	value, err := native.OrekitEarthLightingRatioM(satellitePositionM, sunPositionM, uint32(model))
+	value, err := native.OrekitEarthLightingRatioM(satellitePositionM, sunPositionM, nativeEarthShadowModel(model))
 	return value, publicError(err)
 }
 
@@ -40,13 +40,13 @@ func OrekitMoonLightingRatioM(satellitePositionM, sunPositionM, moonPositionM [3
 
 // OrekitEarthMoonLightingRatioM returns the illuminated fraction accounting for Earth, the Moon and their overlap. Positions are in metres.
 func OrekitEarthMoonLightingRatioM(satellitePositionM, sunPositionM, moonPositionM [3]float64, model EarthShadowModel) (float64, error) {
-	value, err := native.OrekitEarthMoonLightingRatioM(satellitePositionM, sunPositionM, moonPositionM, uint32(model))
+	value, err := native.OrekitEarthMoonLightingRatioM(satellitePositionM, sunPositionM, moonPositionM, nativeEarthShadowModel(model))
 	return value, publicError(err)
 }
 
 // OrekitEarthMoonShadowFractionM returns the shadowed fraction accounting for Earth, the Moon and their overlap. Positions are in metres.
 func OrekitEarthMoonShadowFractionM(satellitePositionM, sunPositionM, moonPositionM [3]float64, model EarthShadowModel) (float64, error) {
-	value, err := native.OrekitEarthMoonShadowFractionM(satellitePositionM, sunPositionM, moonPositionM, uint32(model))
+	value, err := native.OrekitEarthMoonShadowFractionM(satellitePositionM, sunPositionM, moonPositionM, nativeEarthShadowModel(model))
 	return value, publicError(err)
 }
 

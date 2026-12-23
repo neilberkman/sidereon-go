@@ -18,19 +18,19 @@ func ShadowFractionWithGradient(satPosKm [3]float64, sunPosKm [3]float64) (Shado
 
 // ShadowFractionWithModelAndGradient returns the eclipse shadow fraction with model and gradient.
 func ShadowFractionWithModelAndGradient(satPosKm [3]float64, sunPosKm [3]float64, model EarthShadowModel) (ShadowGradient, error) {
-	value, err := native.EclipseShadowFractionWithModelAndGradient(satPosKm, sunPosKm, uint32(model))
+	value, err := native.EclipseShadowFractionWithModelAndGradient(satPosKm, sunPosKm, nativeEarthShadowModel(model))
 	return publicShadowGradient(value), publicError(err)
 }
 
 // ShadowFractionWithModelAndMoon returns the eclipse shadow fraction with model and moon.
 func ShadowFractionWithModelAndMoon(satPosKm [3]float64, sunPosKm [3]float64, moonPosKm [3]float64, model EarthShadowModel) (float64, error) {
-	value, err := native.EclipseShadowFractionWithModelAndMoon(satPosKm, sunPosKm, moonPosKm, uint32(model))
+	value, err := native.EclipseShadowFractionWithModelAndMoon(satPosKm, sunPosKm, moonPosKm, nativeEarthShadowModel(model))
 	return value, publicError(err)
 }
 
 // ShadowFractionWithModelMoonAndGradient returns the eclipse shadow fraction with model moon and gradient.
 func ShadowFractionWithModelMoonAndGradient(satPosKm [3]float64, sunPosKm [3]float64, moonPosKm [3]float64, model EarthShadowModel) (ShadowGradient, error) {
-	value, err := native.EclipseShadowFractionWithModelMoonAndGradient(satPosKm, sunPosKm, moonPosKm, uint32(model))
+	value, err := native.EclipseShadowFractionWithModelMoonAndGradient(satPosKm, sunPosKm, moonPosKm, nativeEarthShadowModel(model))
 	return publicShadowGradient(value), publicError(err)
 }
 
@@ -42,7 +42,7 @@ func ShadowFractionWithMoon(satPosKm [3]float64, sunPosKm [3]float64, moonPosKm 
 
 // EclipseStatusWithModelAndMoon returns the eclipse status with model and moon.
 func EclipseStatusWithModelAndMoon(satPosKm [3]float64, sunPosKm [3]float64, moonPosKm [3]float64, model EarthShadowModel) (EclipseStatus, error) {
-	value, err := native.EclipseStatusWithModelAndMoon(satPosKm, sunPosKm, moonPosKm, uint32(model))
+	value, err := native.EclipseStatusWithModelAndMoon(satPosKm, sunPosKm, moonPosKm, nativeEarthShadowModel(model))
 	return EclipseStatus(value), publicError(err)
 }
 

@@ -145,12 +145,13 @@ func DefaultHorizonMaskOptions() (HorizonMaskOptions, error) {
 		MaxRangeM:      v.MaxRangeM,
 		RangeStepM:     v.RangeStepM,
 		AntennaHeightM: v.AntennaHeightM,
-		Interpolation:  DTEDInterpolation(v.Interpolation),
+		Interpolation:  publicDTEDInterpolation(v.Interpolation),
 		Coverage:       HorizonCoveragePolicy(v.Coverage),
 	}, nil
 }
 
 func nativeHorizonMaskOptions(options *HorizonMaskOptions) (*native.HorizonMaskOptions, error) {
+	options = horizonMaskOptionsDefaults.completePointer(options)
 	if options == nil {
 		return nil, nil
 	}
@@ -160,7 +161,7 @@ func nativeHorizonMaskOptions(options *HorizonMaskOptions) (*native.HorizonMaskO
 		MaxRangeM:      options.MaxRangeM,
 		RangeStepM:     options.RangeStepM,
 		AntennaHeightM: options.AntennaHeightM,
-		Interpolation:  uint32(options.Interpolation),
+		Interpolation:  nativeDTEDInterpolation(options.Interpolation),
 		Coverage:       uint32(options.Coverage),
 	}
 	if options.GeoidGrid != nil {

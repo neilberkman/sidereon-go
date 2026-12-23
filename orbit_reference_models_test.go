@@ -428,7 +428,7 @@ func TestOrbitFitIntegrationMethodsFixture(t *testing.T) {
 			method     IntegrationMethod
 		}
 		methods := []methodCase{
-			{"default", PropagationIntegratorDP54, false, 0},
+			{"default", PropagationIntegratorAutomatic, false, 0},
 			{"rk4_fallback", PropagationIntegratorRK4, false, 0},
 			{"explicit_dp54", PropagationIntegratorRK4, true, IntegrationMethodDormandPrince54},
 			{"explicit_dp853", PropagationIntegratorRK4, true, IntegrationMethodDormandPrince853},

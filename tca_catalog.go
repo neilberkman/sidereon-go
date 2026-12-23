@@ -104,13 +104,14 @@ func DefaultTCACatalogScreeningOptions() (TCACatalogScreeningOptions, error) {
 // for close approaches at or below missDistanceThresholdKm. Invalid TLE or SGP4 records are
 // reported in the report's Errors without aborting the screen. Passing nil options uses engine defaults.
 func ScreenTCACatalog(catalog []TCACatalogEntry, start, end JulianDate, missDistanceThresholdKm float64, options *TCACatalogScreeningOptions) (*TCACatalogScreeningReport, error) {
+	options = tcaCatalogScreeningOptionsDefaults.completePointer(options)
 	entries := make([]native.TCACatalogEntry, len(catalog))
 	for i, e := range catalog {
 		entries[i] = native.TCACatalogEntry{
 			Name:    e.Name,
 			Line1:   e.Line1,
 			Line2:   e.Line2,
-			OpsMode: uint32(e.OpsMode),
+			OpsMode: nativeOpsMode(e.OpsMode),
 		}
 	}
 	var nOpts *native.TCACatalogScreeningOptions

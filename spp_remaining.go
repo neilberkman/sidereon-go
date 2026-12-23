@@ -76,10 +76,16 @@ func (e *UnsupportedGalileoIonosphereError) Unwrap() error {
 type RINEXSPPOptions struct {
 	// Ionosphere, Troposphere, and InitialGuessEnabled select optional corrections.
 	Ionosphere, Troposphere, InitialGuessEnabled bool
-	InitialGuess                                 [4]float64
-	PressureHPA, TemperatureK, RelativeHumidity  float64
-	RobustEnabled                                bool
-	Robust                                       SPPRobustConfig
+	// HasTroposphere reports that Troposphere is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasTroposphere bool
+	// HasIonosphere reports that Ionosphere is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasIonosphere                               bool
+	InitialGuess                                [4]float64
+	PressureHPA, TemperatureK, RelativeHumidity float64
+	RobustEnabled                               bool
+	Robust                                      SPPRobustConfig
 	// Models selects QZSS clock and troposphere variants for RINEX solves.
 	Models SPPModelOptions
 }
@@ -199,6 +205,7 @@ type SPPBatch struct {
 }
 
 func nativeSolvePolicy(v SPPSolvePolicy) (native.NativeSPPSolvePolicy, error) {
+	v.Validation = solutionValidationOptionsDefaults.complete(v.Validation)
 	seeds, err := nativeCountToInt(v.CoarseSearchSeeds, "SPP coarse-search seeds")
 	if err != nil {
 		return native.NativeSPPSolvePolicy{}, err
@@ -253,6 +260,7 @@ func SolveSPPV2AtExactEpoch(sp3 *SP3, input SPPInputsV2, receiveEpoch *ExactEpoc
 	return &SPPSolutionHandle{handle: result}, nil
 }
 func nativeRinexSppOptions(v RINEXSPPOptions) (native.NativeRinexSPPOptions, error) {
+	v = rinexsppOptionsDefaults.complete(v)
 	robust, err := nativeRobustConfig(v.Robust)
 	if err != nil {
 		return native.NativeRinexSPPOptions{}, err
@@ -293,7 +301,7 @@ func RINEXSPPOptionsInit() (RINEXSPPOptions, error) {
 	if err != nil {
 		return RINEXSPPOptions{}, err
 	}
-	return RINEXSPPOptions{Ionosphere: v.Ionosphere, Troposphere: v.Troposphere, InitialGuessEnabled: v.InitialGuessEnabled, InitialGuess: v.InitialGuess, PressureHPA: v.PressureHPA, TemperatureK: v.TemperatureK, RelativeHumidity: v.RelativeHumidity, RobustEnabled: v.RobustEnabled, Robust: SPPRobustConfig{HuberK: v.Robust.HuberK, ScaleFloorM: v.Robust.ScaleFloorM, MaxOuter: maxOuter, OuterToleranceM: v.Robust.OuterToleranceM}}, nil
+	return RINEXSPPOptions{HasIonosphere: true, Ionosphere: v.Ionosphere, HasTroposphere: true, Troposphere: v.Troposphere, InitialGuessEnabled: v.InitialGuessEnabled, InitialGuess: v.InitialGuess, PressureHPA: v.PressureHPA, TemperatureK: v.TemperatureK, RelativeHumidity: v.RelativeHumidity, RobustEnabled: v.RobustEnabled, Robust: SPPRobustConfig{HuberK: v.Robust.HuberK, ScaleFloorM: v.Robust.ScaleFloorM, MaxOuter: maxOuter, OuterToleranceM: v.Robust.OuterToleranceM}}, nil
 }
 
 // SPPInputsV2Init returns C's V2 defaults.

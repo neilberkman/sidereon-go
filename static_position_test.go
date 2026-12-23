@@ -463,7 +463,7 @@ func TestStaticReferenceStationRoute(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.ReferencePositionM != [3]float64{} || !cfg.EnableCodeDGNSS || !cfg.EnableCarrierRTK || !cfg.WithGeodetic || cfg.Carrier.ArcOptions.MinCommonSatellites != 4 || !cfg.Carrier.ArcOptions.IncludePredictionTime || cfg.Carrier.Model.CodeSigmaM != 0.3 || cfg.Carrier.Model.PhaseSigmaM != 0.003 || !cfg.Carrier.Model.Sagnac || cfg.Carrier.FloatOptions.MaxIterations != 10 || cfg.Carrier.FixedOptions.MaxIterations != 10 {
+	if cfg.ReferencePositionM != [3]float64{} || !cfg.EnableCodeDGNSS || !cfg.EnableCarrierRTK || cfg.Carrier.ArcOptions.MinCommonSatellites != 4 || !cfg.Carrier.ArcOptions.IncludePredictionTime || cfg.Carrier.Model.CodeSigmaM != 0.3 || cfg.Carrier.Model.PhaseSigmaM != 0.003 || !cfg.Carrier.Model.Sagnac || cfg.Carrier.FloatOptions.MaxIterations != 10 || cfg.Carrier.FixedOptions.MaxIterations != 10 {
 		t.Fatalf("reference defaults = %#v", cfg)
 	}
 	if _, err := SolveStaticReferenceStationRINEX(nil, nil, nil, cfg); !errors.Is(err, ErrClosed) {

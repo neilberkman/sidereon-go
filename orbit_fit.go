@@ -27,6 +27,9 @@ type OrbitFitOptions struct {
 	InitialStepS float64
 	// MinStepS is the minimum integration step in seconds.
 	MinStepS float64
+	// HasMinStepS reports that MinStepS is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero MinStepS.
+	HasMinStepS bool
 	// MaxStepS is the maximum integration step in seconds.
 	MaxStepS float64
 	// MaxSteps is the maximum integration step count.
@@ -170,10 +173,11 @@ type OrbitFitReport struct {
 }
 
 func nativeOrbitFitOptions(value OrbitFitOptions) native.OrbitFitOptions {
+	value = orbitFitOptionsDefaults.complete(value)
 	return native.OrbitFitOptions{
-		ForceModel: uint32(value.ForceModel), ForceComponents: nativeForceComponents(value.ForceComponents),
+		ForceModel: nativePropagationForceModel(value.ForceModel), ForceComponents: nativeForceComponents(value.ForceComponents),
 		MuKm3PerS2Enabled: value.MuKm3PerS2Enabled, MuKm3PerS2: value.MuKm3PerS2,
-		Integrator: uint32(value.Integrator), AbsTol: value.AbsTol, RelTol: value.RelTol, InitialStepS: value.InitialStepS, MinStepS: value.MinStepS, MaxStepS: value.MaxStepS, MaxSteps: value.MaxSteps,
+		Integrator: nativePropagationIntegrator(value.Integrator), AbsTol: value.AbsTol, RelTol: value.RelTol, InitialStepS: value.InitialStepS, MinStepS: value.MinStepS, MaxStepS: value.MaxStepS, MaxSteps: value.MaxSteps,
 		SolverGTol: value.SolverGTol, SolverFTol: value.SolverFTol, SolverXTol: value.SolverXTol, SolverMaxNFEV: value.SolverMaxNFEV, MinLedgerSamples: value.MinLedgerSamples,
 		HasDrag: value.HasDrag, Drag: native.DragParameters{BCFactorM2PerKg: value.Drag.BCFactorM2PerKg, Weather: nativeSpaceWeather(value.Drag.Weather), CutoffAltitudeKm: value.Drag.CutoffAltitudeKm},
 	}
@@ -181,9 +185,9 @@ func nativeOrbitFitOptions(value OrbitFitOptions) native.OrbitFitOptions {
 
 func publicOrbitFitOptions(value native.OrbitFitOptions) OrbitFitOptions {
 	return OrbitFitOptions{
-		ForceModel: PropagationForceModel(value.ForceModel), ForceComponents: publicForceComponents(value.ForceComponents),
-		MuKm3PerS2Enabled: value.MuKm3PerS2Enabled, MuKm3PerS2: value.MuKm3PerS2, Integrator: PropagationIntegrator(value.Integrator),
-		AbsTol: value.AbsTol, RelTol: value.RelTol, InitialStepS: value.InitialStepS, MinStepS: value.MinStepS, MaxStepS: value.MaxStepS, MaxSteps: value.MaxSteps,
+		ForceModel: publicPropagationForceModel(value.ForceModel), ForceComponents: publicForceComponents(value.ForceComponents),
+		MuKm3PerS2Enabled: value.MuKm3PerS2Enabled, MuKm3PerS2: value.MuKm3PerS2, Integrator: publicPropagationIntegrator(value.Integrator),
+		AbsTol: value.AbsTol, RelTol: value.RelTol, InitialStepS: value.InitialStepS, HasMinStepS: true, MinStepS: value.MinStepS, MaxStepS: value.MaxStepS, MaxSteps: value.MaxSteps,
 		SolverGTol: value.SolverGTol, SolverFTol: value.SolverFTol, SolverXTol: value.SolverXTol, SolverMaxNFEV: value.SolverMaxNFEV, MinLedgerSamples: value.MinLedgerSamples,
 		HasDrag: value.HasDrag, Drag: publicDragParameters(value.Drag),
 	}
@@ -470,6 +474,10 @@ type OrbitFitOptionsV2 struct {
 	Estimator OrbitFitEstimator
 	// LinearSolve selects the dense trust-region subproblem solver.
 	LinearSolve TrustRegionSolve
+	// HasLinearSolve reports that LinearSolve is stated, also when it is
+	// TrustRegionSolveNalgebraLU. Otherwise the engine's default for orbit fits
+	// applies to that value.
+	HasLinearSolve bool
 	// HasExplicitMethod reports whether ExplicitMethod overrides Base.Integrator.
 	HasExplicitMethod bool
 	// ExplicitMethod selects the numerical integration method when HasExplicitMethod is true.
@@ -483,13 +491,15 @@ type OrbitFitOptionsV2 struct {
 func (value OrbitFitOptionsV2) Equal(other OrbitFitOptionsV2) bool {
 	return value.Base.Equal(other.Base) &&
 		value.Estimator == other.Estimator &&
-		value.LinearSolve == other.LinearSolve &&
+		value.LinearSolve == other.LinearSolve && value.HasLinearSolve == other.HasLinearSolve &&
 		equalOptionalValue(value.HasExplicitMethod, value.ExplicitMethod, other.HasExplicitMethod, other.ExplicitMethod) &&
 		equalPointerValue(value.GeometryThresholds, other.GeometryThresholds)
 }
 
 func nativeOrbitFitOptionsV2(value OrbitFitOptionsV2) native.OrbitFitOptionsV2 {
+	value = orbitFitOptionsV2Defaults.complete(value)
 	var thresholds *native.GeometryQualityThresholds
+	value.GeometryThresholds = geometryQualityThresholdsDefaults.completePointer(value.GeometryThresholds)
 	if value.GeometryThresholds != nil {
 		t := native.GeometryQualityThresholds{
 			CondCutoff: value.GeometryThresholds.CondCutoff,
@@ -520,6 +530,7 @@ func publicOrbitFitOptionsV2(value native.OrbitFitOptionsV2) OrbitFitOptionsV2 {
 		Base:               publicOrbitFitOptions(value.Base),
 		Estimator:          OrbitFitEstimator(value.Estimator),
 		LinearSolve:        TrustRegionSolve(value.LinearSolve),
+		HasLinearSolve:     true,
 		HasExplicitMethod:  value.HasExplicitMethod,
 		ExplicitMethod:     IntegrationMethod(value.ExplicitMethod),
 		GeometryThresholds: thresholds,

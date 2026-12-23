@@ -95,13 +95,18 @@ type DragParameters struct {
 	Weather SpaceWeather
 	// CutoffAltitudeKm is the cutoff altitude km in kilometres.
 	CutoffAltitudeKm float64
+	// HasCutoffAltitudeKm reports that CutoffAltitudeKm is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero CutoffAltitudeKm.
+	HasCutoffAltitudeKm bool
 }
 
 func nativeSpaceWeather(value SpaceWeather) native.SpaceWeather {
+	value = spaceWeatherDefaults.complete(value)
 	return native.SpaceWeather{F107: value.F107, F107A: value.F107A, Ap: value.Ap}
 }
 
 func nativeForceComponents(value ForceModelComponents) native.ForceModelComponents {
+	value = forceModelComponentsDefaults.complete(value)
 	return native.ForceModelComponents{
 		HasTwoBody: value.HasTwoBody, TwoBodyMuKm3PerS2Enabled: value.TwoBodyMuKm3PerS2Enabled, TwoBodyMuKm3PerS2: value.TwoBodyMuKm3PerS2,
 		HasZonal: value.HasZonal, ZonalMaxDegree: value.ZonalMaxDegree,
@@ -124,7 +129,7 @@ func publicForceComponents(value native.ForceModelComponents) ForceModelComponen
 }
 
 func publicDragParameters(value native.DragParameters) DragParameters {
-	return DragParameters{BCFactorM2PerKg: value.BCFactorM2PerKg, Weather: SpaceWeather{F107: value.Weather.F107, F107A: value.Weather.F107A, Ap: value.Weather.Ap}, CutoffAltitudeKm: value.CutoffAltitudeKm}
+	return DragParameters{BCFactorM2PerKg: value.BCFactorM2PerKg, Weather: SpaceWeather{F107: value.Weather.F107, F107A: value.Weather.F107A, Ap: value.Weather.Ap}, HasCutoffAltitudeKm: true, CutoffAltitudeKm: value.CutoffAltitudeKm}
 }
 
 // DragParametersFromAreaMass derives C_D*A/m from coefficient, area (m²),
@@ -150,6 +155,7 @@ func DragParametersFromBallisticCoefficient(bcKgPerM2 float64, weather SpaceWeat
 // DragForceAcceleration returns atmospheric drag acceleration in km/s² for an
 // ECI Cartesian state.
 func DragForceAcceleration(drag DragParameters, state CartesianState) ([3]float64, error) {
+	drag = dragParametersDefaults.complete(drag)
 	value, err := native.DragForceAcceleration(native.DragParameters{BCFactorM2PerKg: drag.BCFactorM2PerKg, Weather: nativeSpaceWeather(drag.Weather), CutoffAltitudeKm: drag.CutoffAltitudeKm}, nativeCartesian(state))
 	return value, publicError(err)
 }
@@ -180,6 +186,9 @@ type DecayConfig struct {
 	InitialStepS float64
 	// MinStepS is the minimum integration step in seconds.
 	MinStepS float64
+	// HasMinStepS reports that MinStepS is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero MinStepS.
+	HasMinStepS bool
 	// MaxStepS is the maximum integration step in seconds.
 	MaxStepS float64
 	// MaxSteps is the maximum solver step count.
@@ -192,6 +201,9 @@ type DecayConfig struct {
 	Drag DragParameters
 	// ReentryAltitudeKm is the reentry altitude km in kilometres.
 	ReentryAltitudeKm float64
+	// HasReentryAltitudeKm reports that ReentryAltitudeKm is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero ReentryAltitudeKm.
+	HasReentryAltitudeKm bool
 	// ScanStepS is the interval between re-entry crossing samples in seconds.
 	ScanStepS float64
 	// CrossingToleranceS is the crossing tolerance s in seconds.
@@ -213,11 +225,12 @@ type DecayEstimate struct {
 }
 
 func publicDecayConfig(value native.DecayConfig) DecayConfig {
-	return DecayConfig{ForceModel: PropagationForceModel(value.ForceModel), Integrator: PropagationIntegrator(value.Integrator), AbsTol: value.AbsTol, RelTol: value.RelTol, InitialStepS: value.InitialStepS, MinStepS: value.MinStepS, MaxStepS: value.MaxStepS, MaxSteps: value.MaxSteps, MuKm3PerS2Enabled: value.MuKm3PerS2Enabled, MuKm3PerS2: value.MuKm3PerS2, Drag: publicDragParameters(value.Drag), ReentryAltitudeKm: value.ReentryAltitudeKm, ScanStepS: value.ScanStepS, CrossingToleranceS: value.CrossingToleranceS, MaxDurationS: value.MaxDurationS, MaxScanSamples: value.MaxScanSamples}
+	return DecayConfig{ForceModel: publicPropagationForceModel(value.ForceModel), Integrator: publicPropagationIntegrator(value.Integrator), AbsTol: value.AbsTol, RelTol: value.RelTol, InitialStepS: value.InitialStepS, HasMinStepS: true, MinStepS: value.MinStepS, MaxStepS: value.MaxStepS, MaxSteps: value.MaxSteps, MuKm3PerS2Enabled: value.MuKm3PerS2Enabled, MuKm3PerS2: value.MuKm3PerS2, Drag: publicDragParameters(value.Drag), HasReentryAltitudeKm: true, ReentryAltitudeKm: value.ReentryAltitudeKm, ScanStepS: value.ScanStepS, CrossingToleranceS: value.CrossingToleranceS, MaxDurationS: value.MaxDurationS, MaxScanSamples: value.MaxScanSamples}
 }
 
 func nativeDecayConfig(value DecayConfig) native.DecayConfig {
-	return native.DecayConfig{ForceModel: uint32(value.ForceModel), Integrator: uint32(value.Integrator), AbsTol: value.AbsTol, RelTol: value.RelTol, InitialStepS: value.InitialStepS, MinStepS: value.MinStepS, MaxStepS: value.MaxStepS, MaxSteps: value.MaxSteps, MuKm3PerS2Enabled: value.MuKm3PerS2Enabled, MuKm3PerS2: value.MuKm3PerS2, Drag: native.DragParameters{BCFactorM2PerKg: value.Drag.BCFactorM2PerKg, Weather: nativeSpaceWeather(value.Drag.Weather), CutoffAltitudeKm: value.Drag.CutoffAltitudeKm}, ReentryAltitudeKm: value.ReentryAltitudeKm, ScanStepS: value.ScanStepS, CrossingToleranceS: value.CrossingToleranceS, MaxDurationS: value.MaxDurationS, MaxScanSamples: value.MaxScanSamples}
+	value = decayConfigDefaults.complete(value)
+	return native.DecayConfig{ForceModel: nativePropagationForceModel(value.ForceModel), Integrator: nativePropagationIntegrator(value.Integrator), AbsTol: value.AbsTol, RelTol: value.RelTol, InitialStepS: value.InitialStepS, MinStepS: value.MinStepS, MaxStepS: value.MaxStepS, MaxSteps: value.MaxSteps, MuKm3PerS2Enabled: value.MuKm3PerS2Enabled, MuKm3PerS2: value.MuKm3PerS2, Drag: native.DragParameters{BCFactorM2PerKg: value.Drag.BCFactorM2PerKg, Weather: nativeSpaceWeather(value.Drag.Weather), CutoffAltitudeKm: value.Drag.CutoffAltitudeKm}, ReentryAltitudeKm: value.ReentryAltitudeKm, ScanStepS: value.ScanStepS, CrossingToleranceS: value.CrossingToleranceS, MaxDurationS: value.MaxDurationS, MaxScanSamples: value.MaxScanSamples}
 }
 
 // DefaultDecayConfig returns the C engine defaults.

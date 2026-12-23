@@ -2,14 +2,14 @@
 
 This map records the disposition of each C declaration in `sidereon-c` `v4.7.0`. Run `./scripts/check-abi-coverage.sh` to verify the inventory.
 
-Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows name production cgo calls. Composed rows describe manually reviewed Go recipes and native replacements; this checker verifies declared entries and replacement call sites, not semantic equivalence. Private inline thread helpers are accounted for separately. This is C-symbol coverage; canonical Rust API coverage is a separate audit.
+Summary: **3673 total = 3574 direct + 42 composed + 57 excluded**. Direct rows name production cgo calls. Composed rows describe manually reviewed Go recipes and native replacements; this checker verifies declared entries and replacement call sites, not semantic equivalence. Private inline thread helpers are accounted for separately. This is C-symbol coverage; canonical Rust API coverage is a separate audit.
 
 | # | C symbol | Disposition | Implementation proof |
 |---:|---|---|---|
 | 1 | `sidereon_absolute_from_relative` | direct | `internal/native/orbital_analysis.go` contains the production cgo call. |
 | 2 | `sidereon_acceleration_partials_position_only` | direct | `internal/native/force_models_cgo.go` contains the production cgo call. |
 | 3 | `sidereon_acceleration_partials_zeros` | direct | `internal/native/force_models_cgo.go` contains the production cgo call. |
-| 4 | `sidereon_acquisition_options_init` | excluded | No Go function calls it yet. |
+| 4 | `sidereon_acquisition_options_init` | direct | `internal/native/option_init_cgo.go` contains the production cgo call. |
 | 5 | `sidereon_almanac_lunar_solar_eclipses` | direct | `internal/native/almanac_extra.go` contains the production cgo call. |
 | 6 | `sidereon_almanac_lunar_solar_eclipses_jd` | direct | `internal/native/almanac_jd_cgo.go` contains the production cgo call. |
 | 7 | `sidereon_almanac_meridian_transits` | direct | `internal/native/almanac_extra.go` contains the production cgo call. |
@@ -440,7 +440,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 432 | `sidereon_constellation_validation_inactive_unusable_prns` | direct | `internal/native/constellation_metadata.go` contains the production cgo call. |
 | 433 | `sidereon_constellation_validation_is_valid` | direct | `internal/native/constellation_metadata.go` contains the production cgo call. |
 | 434 | `sidereon_constellation_validation_missing_sp3_ids` | direct | `internal/native/constellation_metadata.go` contains the production cgo call. |
-| 435 | `sidereon_correlate_options_init` | excluded | No Go function calls it yet. |
+| 435 | `sidereon_correlate_options_init` | direct | `internal/native/option_init_cgo.go` contains the production cgo call. |
 | 436 | `sidereon_covariance6_eci_to_rtn` | direct | `internal/native/estimation_surface.go` contains the production cgo call. |
 | 437 | `sidereon_covariance6_from_diagonal` | direct | `internal/native/bridge.go` contains the production cgo call. |
 | 438 | `sidereon_covariance6_interpolate_psd` | direct | `internal/native/bridge.go` contains the production cgo call. |
@@ -455,7 +455,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 447 | `sidereon_covariance_from_jacobian` | direct | `internal/native/estimation_surface.go` contains the production cgo call. |
 | 448 | `sidereon_covariance_is_positive_semidefinite` | direct | `internal/native/estimation_surface.go` contains the production cgo call. |
 | 449 | `sidereon_covariance_is_symmetric` | direct | `internal/native/estimation_surface.go` contains the production cgo call. |
-| 450 | `sidereon_covariance_propagation_options_init` | excluded | No Go function calls it yet. |
+| 450 | `sidereon_covariance_propagation_options_init` | excluded | Every default is the zero value of the Go type or its nil process noise. |
 | 451 | `sidereon_covariance_transport` | direct | `internal/native/estimation_surface.go` contains the production cgo call. |
 | 452 | `sidereon_coverage_grid_access_counts` | direct | `internal/native/coverage.go` contains the production cgo call. |
 | 453 | `sidereon_coverage_grid_dimensions` | direct | `internal/native/coverage.go` contains the production cgo call. |
@@ -550,7 +550,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 542 | `sidereon_dop_with_convention` | direct | `internal/native/values.go` contains the production cgo call. |
 | 543 | `sidereon_doppler_range_rate_and_ratio` | direct | `internal/native/values.go` contains the production cgo call. |
 | 544 | `sidereon_doppler_shift` | direct | `internal/native/values.go` contains the production cgo call. |
-| 545 | `sidereon_doppler_velocity_options_v1_default` | excluded | No Go function calls it yet. |
+| 545 | `sidereon_doppler_velocity_options_v1_default` | direct | `internal/native/option_init_cgo.go` contains the production cgo call. |
 | 546 | `sidereon_drag_force_acceleration` | direct | `internal/native/astro_extra.go` contains the production cgo call. |
 | 547 | `sidereon_drag_force_new` | direct | `internal/native/force_models_cgo.go` contains the production cgo call. |
 | 548 | `sidereon_drag_parameters_from_area_mass` | direct | `internal/native/astro_extra.go` contains the production cgo call. |
@@ -896,7 +896,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 888 | `sidereon_force_model_acceleration` | direct | `internal/native/force_models_cgo.go` contains the production cgo call. |
 | 889 | `sidereon_force_model_acceleration_partials` | direct | `internal/native/force_models_cgo.go` contains the production cgo call. |
 | 890 | `sidereon_force_model_acceleration_with_parameters` | direct | `internal/native/force_models_cgo.go` contains the production cgo call. |
-| 891 | `sidereon_force_model_components_init` | excluded | No Go function calls it yet. |
+| 891 | `sidereon_force_model_components_init` | excluded | DefaultPropagationConfig returns the same force components from sidereon_state_propagation_config_init. |
 | 892 | `sidereon_force_model_free` | direct | `internal/native/orbital_dynamics_cgo.go` contains the production cgo call. |
 | 893 | `sidereon_force_model_parameter` | direct | `internal/native/estimates_cgo.go` contains the production cgo call. |
 | 894 | `sidereon_force_model_parameter_count` | direct | `internal/native/estimates_cgo.go` contains the production cgo call. |
@@ -979,7 +979,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 971 | `sidereon_fusion_filter_update_tight_sp3_time_sync` | direct | `internal/native/fusion_surface.go` contains the production cgo call. |
 | 972 | `sidereon_fusion_gnss_fix_status_label` | direct | `internal/native/fusion_surface.go` contains the production cgo call. |
 | 973 | `sidereon_fusion_imu_spec_preset` | direct | `internal/native/fusion_surface.go` contains the production cgo call. |
-| 974 | `sidereon_fusion_mechanization_config_init` | excluded | No Go function calls it yet. |
+| 974 | `sidereon_fusion_mechanization_config_init` | excluded | Every default is the zero value of the Go type FusionMechanizationConfig. |
 | 975 | `sidereon_fusion_rts_history_builder_finish` | direct | `internal/native/fusion_surface.go` contains the production cgo call. |
 | 976 | `sidereon_fusion_rts_history_builder_free` | direct | `internal/native/fusion_surface.go` contains the production cgo call. |
 | 977 | `sidereon_fusion_rts_history_builder_from_filter` | direct | `internal/native/fusion_surface.go` contains the production cgo call. |
@@ -1010,7 +1010,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 1002 | `sidereon_geodesic_polygon_compute` | direct | `internal/native/geodesic_extended_cgo.go` contains the production cgo call. |
 | 1003 | `sidereon_geodesic_polygon_free` | direct | `internal/native/geodesic_extended_cgo.go` contains the production cgo call. |
 | 1004 | `sidereon_geodesic_polygon_new` | direct | `internal/native/geodesic_extended_cgo.go` contains the production cgo call. |
-| 1005 | `sidereon_geodesic_polygon_options_v1_init` | excluded | No Go function calls it yet. |
+| 1005 | `sidereon_geodesic_polygon_options_v1_init` | direct | `internal/native/option_init_cgo.go` contains the production cgo call. |
 | 1006 | `sidereon_geodesic_polygon_test_edge` | direct | `internal/native/geodesic_extended_cgo.go` contains the production cgo call. |
 | 1007 | `sidereon_geodesic_polygon_test_point` | direct | `internal/native/geodesic_extended_cgo.go` contains the production cgo call. |
 | 1008 | `sidereon_geodesic_polygon_with_holes_area_perimeter` | direct | `internal/native/geodesic_extended_cgo.go` contains the production cgo call. |
@@ -1026,7 +1026,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 1018 | `sidereon_geodetic_trajectory_components` | direct | `internal/native/geodetic_time_series.go` contains the production cgo call. |
 | 1019 | `sidereon_geodetic_trajectory_fit_options_init` | direct | `internal/native/geodetic_time_series.go` contains the production cgo call. |
 | 1020 | `sidereon_geodetic_trajectory_free` | direct | `internal/native/geodetic_time_series.go` contains the production cgo call. |
-| 1021 | `sidereon_geodetic_trajectory_model_init` | excluded | No Go function calls it yet. |
+| 1021 | `sidereon_geodetic_trajectory_model_init` | direct | `internal/native/option_init_cgo.go` contains the production cgo call. |
 | 1022 | `sidereon_geodetic_trajectory_offsets` | direct | `internal/native/geodetic_time_series.go` contains the production cgo call. |
 | 1023 | `sidereon_geodetic_trajectory_parameter_covariance` | direct | `internal/native/geodetic_time_series.go` contains the production cgo call. |
 | 1024 | `sidereon_geodetic_trajectory_summary` | direct | `internal/native/geodetic_time_series.go` contains the production cgo call. |
@@ -1076,7 +1076,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 1068 | `sidereon_gnss_almanac_free` | direct | `internal/native/gnss_almanac_cgo.go` contains the production cgo call. |
 | 1069 | `sidereon_gnss_almanac_new` | direct | `internal/native/gnss_almanac_cgo.go` contains the production cgo call. |
 | 1070 | `sidereon_gnss_almanac_parse` | direct | `internal/native/gnss_almanac_cgo.go` contains the production cgo call. |
-| 1071 | `sidereon_gnss_almanac_parse_options_v1_init` | excluded | No Go function calls it yet. |
+| 1071 | `sidereon_gnss_almanac_parse_options_v1_init` | direct | `internal/native/option_init_cgo.go` contains the production cgo call. |
 | 1072 | `sidereon_gnss_almanac_records` | direct | `internal/native/gnss_almanac_cgo.go` contains the production cgo call. |
 | 1073 | `sidereon_gnss_almanac_satellite_state_at` | direct | `internal/native/gnss_almanac_cgo.go` contains the production cgo call. |
 | 1074 | `sidereon_gnss_almanac_write` | direct | `internal/native/gnss_almanac_cgo.go` contains the production cgo call. |
@@ -1232,7 +1232,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 1224 | `sidereon_iers2010_earth_orientation_provider_orientation_at_tdb_seconds` | direct | `internal/native/earth_orientation_cgo.go` contains the production cgo call. |
 | 1225 | `sidereon_iers2010_earth_orientation_provider_orientation_at_utc_mjd` | direct | `internal/native/earth_orientation_cgo.go` contains the production cgo call. |
 | 1226 | `sidereon_iers2010_earth_orientation_provider_with_validity` | direct | `internal/native/earth_orientation_cgo.go` contains the production cgo call. |
-| 1227 | `sidereon_igs_erp_eval_options_v1_init` | excluded | No Go function calls it yet. |
+| 1227 | `sidereon_igs_erp_eval_options_v1_init` | direct | `internal/native/option_init_cgo.go` contains the production cgo call. |
 | 1228 | `sidereon_igs_erp_evaluate_at_utc_mjd` | direct | `internal/native/igs_erp_cgo.go` contains the production cgo call. |
 | 1229 | `sidereon_igs_erp_free` | direct | `internal/native/igs_erp_cgo.go` contains the production cgo call. |
 | 1230 | `sidereon_igs_erp_parse` | direct | `internal/native/igs_erp_cgo.go` contains the production cgo call. |
@@ -1248,7 +1248,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 1240 | `sidereon_inertial_correct_sample` | direct | `internal/native/inertial_cgo.go` contains the production cgo call. |
 | 1241 | `sidereon_inertial_dcm_to_quaternion` | direct | `internal/native/inertial_cgo.go` contains the production cgo call. |
 | 1242 | `sidereon_inertial_gravity_ecef` | direct | `internal/native/inertial_cgo.go` contains the production cgo call. |
-| 1243 | `sidereon_inertial_imu_model_init` | excluded | No Go function calls it yet. |
+| 1243 | `sidereon_inertial_imu_model_init` | excluded | Every default is the zero value of the Go type InertialIMUModel. |
 | 1244 | `sidereon_inertial_imu_model_validate` | direct | `internal/native/inertial_cgo.go` contains the production cgo call. |
 | 1245 | `sidereon_inertial_imu_spec_bias_statistics` | direct | `internal/native/inertial_cgo.go` contains the production cgo call. |
 | 1246 | `sidereon_inertial_imu_spec_preset` | direct | `internal/native/inertial_cgo.go` contains the production cgo call. |
@@ -1269,7 +1269,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 1261 | `sidereon_inertial_rodrigues_delta_dcm` | direct | `internal/native/inertial_cgo.go` contains the production cgo call. |
 | 1262 | `sidereon_inertial_simulate_increments` | direct | `internal/native/inertial_cgo.go` contains the production cgo call. |
 | 1263 | `sidereon_inertial_simulate_trajectory` | direct | `internal/native/inertial_cgo.go` contains the production cgo call. |
-| 1264 | `sidereon_inertial_simulation_options_init` | excluded | No Go function calls it yet. |
+| 1264 | `sidereon_inertial_simulation_options_init` | direct | `internal/native/option_init_cgo.go` contains the production cgo call. |
 | 1265 | `sidereon_inertial_true_increment_between` | direct | `internal/native/inertial_cgo.go` contains the production cgo call. |
 | 1266 | `sidereon_inertial_velocity_from_earth_fixed` | direct | `internal/native/orbit_scoring_cgo.go` contains the production cgo call. |
 | 1267 | `sidereon_instant_from_calendar` | direct | `internal/native/time_convert_cgo.go` contains the production cgo call. |
@@ -1411,9 +1411,9 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 1403 | `sidereon_ionex_slant_delay_with_policy_v2` | direct | `internal/native/ionex_height_cgo.go` contains the production cgo call. |
 | 1404 | `sidereon_ionex_slant_delays` | direct | `internal/native/ionex_slant_batch_cgo.go` contains the production cgo call. |
 | 1405 | `sidereon_ionex_slant_delays_v2` | direct | `internal/native/ionex_slant_batch_cgo.go` contains the production cgo call. |
-| 1406 | `sidereon_ionex_slant_policy_default` | composed | `DefaultIONEXSlantPolicy` in `ionex.go`, through `internal/native/ionex_exact_cgo.go`: The Go value helper returns strict coverage, strict missing-node handling and single-layer mapping, the same literal policy fields are passed to the listed native policy consumers. The constructor/value test checks all three fields. |
-| 1407 | `sidereon_ionex_slant_policy_from_coverage` | composed | `IONEXSlantPolicyFromCoverage` in `ionex.go`, through `internal/native/ionex_exact_cgo.go`: The Go helper substitutes only the requested coverage tag while retaining strict missing-node handling and single-layer mapping. All three values pass unchanged through nativeIONEXPolicy to the listed native policy consumers; the value test checks the fields. |
-| 1408 | `sidereon_ionex_slant_policy_init` | composed | `NewIONEXSlantPolicy` in `ionex.go`, through `internal/native/ionex_exact_cgo.go`: The public constructor stores coverage, missing-node and mapping discriminants without rewriting them. nativeIONEXPolicy forwards those exact numeric values to the listed policy-consuming native operations; the focused test checks the constructed values. |
+| 1406 | `sidereon_ionex_slant_policy_default` | direct | `internal/native/option_init_cgo.go` contains the production cgo call. |
+| 1407 | `sidereon_ionex_slant_policy_from_coverage` | composed | `IONEXSlantPolicyFromCoverage` in `ionex.go`, through `internal/native/ionex_exact_cgo.go`: The Go helper substitutes only the requested coverage tag in the policy that sidereon_ionex_slant_policy_default returns. All three values pass unchanged through nativeIONEXPolicy to the listed native policy consumers; the value test checks the fields. |
+| 1408 | `sidereon_ionex_slant_policy_init` | composed | `NewIONEXSlantPolicy` in `ionex.go`, through `internal/native/ionex_exact_cgo.go`: The public constructor stores coverage, missing-node and mapping discriminants without rewriting them. nativeIONEXPolicy forwards them, the mapping with its C number, to the listed policy-consuming native operations; the focused test checks the constructed values. |
 | 1409 | `sidereon_ionex_slant_result_get_mapping_code` | direct | `internal/native/ionex_slant_batch_cgo.go` contains the production cgo call. |
 | 1410 | `sidereon_ionex_slant_result_get_message` | direct | `internal/native/ionex_slant_batch_cgo.go` contains the production cgo call. |
 | 1411 | `sidereon_ionex_slant_result_get_row` | direct | `internal/native/ionex_slant_batch_cgo.go` contains the production cgo call. |
@@ -1574,7 +1574,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 1566 | `sidereon_moon_pa_to_me_orientation` | direct | `internal/native/body_frames_cgo.go` contains the production cgo call. |
 | 1567 | `sidereon_moon_pa_to_me_position` | direct | `internal/native/body_frames_cgo.go` contains the production cgo call. |
 | 1568 | `sidereon_moon_pa_to_me_state` | direct | `internal/native/body_frames_cgo.go` contains the production cgo call. |
-| 1569 | `sidereon_moving_baseline_config_init` | excluded | No Go function calls it yet. |
+| 1569 | `sidereon_moving_baseline_config_init` | direct | `internal/native/option_init_cgo.go` contains the production cgo call. |
 | 1570 | `sidereon_moving_baseline_solution_epoch` | direct | `internal/native/velocity_moving.go` contains the production cgo call. |
 | 1571 | `sidereon_moving_baseline_solution_epoch_count` | direct | `internal/native/velocity_moving.go` contains the production cgo call. |
 | 1572 | `sidereon_moving_baseline_solution_free` | direct | `internal/native/velocity_moving.go` contains the production cgo call. |
@@ -1626,7 +1626,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 1618 | `sidereon_nmea_log_summary` | direct | `internal/native/bridge.go` contains the production cgo call. |
 | 1619 | `sidereon_nmea_parse` | direct | `internal/native/bridge.go` contains the production cgo call. |
 | 1620 | `sidereon_nmea_parse_message` | direct | `internal/native/nmea_extended_cgo.go` contains the production cgo call. |
-| 1621 | `sidereon_nmea_parse_options_v1_init` | excluded | No Go function calls it yet. |
+| 1621 | `sidereon_nmea_parse_options_v1_init` | direct | `internal/native/option_init_cgo.go` contains the production cgo call. |
 | 1622 | `sidereon_nmea_record_list_count` | direct | `internal/native/nmea_extra.go` contains the production cgo call. |
 | 1623 | `sidereon_nmea_record_list_free` | direct | `internal/native/nmea_extra.go` contains the production cgo call. |
 | 1624 | `sidereon_nmea_record_list_get_payload` | direct | `internal/native/nmea_extra.go` contains the production cgo call. |
@@ -1645,7 +1645,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 1637 | `sidereon_normalized_qr_options_equal` | direct | `internal/native/orbit_parameters_cgo.go` contains the production cgo call. |
 | 1638 | `sidereon_ntrip_bytes` | direct | `internal/native/ntrip.go` contains the production cgo call. |
 | 1639 | `sidereon_ntrip_bytes_free` | direct | `internal/native/ntrip.go` contains the production cgo call. |
-| 1640 | `sidereon_ntrip_config_init` | excluded | No Go function calls it yet. |
+| 1640 | `sidereon_ntrip_config_init` | direct | `internal/native/option_init_cgo.go` contains the production cgo call. |
 | 1641 | `sidereon_ntrip_events_count` | direct | `internal/native/ntrip.go` contains the production cgo call. |
 | 1642 | `sidereon_ntrip_events_detail` | direct | `internal/native/ntrip.go` contains the production cgo call. |
 | 1643 | `sidereon_ntrip_events_event` | direct | `internal/native/ntrip.go` contains the production cgo call. |
@@ -1892,7 +1892,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 1884 | `sidereon_ppp_corrections_degraded_reason` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
 | 1885 | `sidereon_ppp_corrections_free` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
 | 1886 | `sidereon_ppp_corrections_ocean_loading` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
-| 1887 | `sidereon_ppp_corrections_options_init` | excluded | No Go function calls it yet. |
+| 1887 | `sidereon_ppp_corrections_options_init` | excluded | Every default is the zero value of the Go type PPPCorrectionsOptions. |
 | 1888 | `sidereon_ppp_corrections_pole_tide` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
 | 1889 | `sidereon_ppp_corrections_sat_pco_ecef` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
 | 1890 | `sidereon_ppp_corrections_sat_pcv` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
@@ -1919,9 +1919,9 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 1911 | `sidereon_ppp_filter_update` | direct | `internal/native/models_44.go` contains the production cgo call. |
 | 1912 | `sidereon_ppp_fixed_ambiguity_options_equal` | direct | `internal/native/ppp_value_equal_cgo.go` contains the production cgo call. |
 | 1913 | `sidereon_ppp_fixed_ambiguity_options_init` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
-| 1914 | `sidereon_ppp_fixed_config_init` | excluded | No Go function calls it yet. |
+| 1914 | `sidereon_ppp_fixed_config_init` | excluded | The Go calls complete the configuration from the functions for its weights, troposphere, options and ambiguities. |
 | 1915 | `sidereon_ppp_fixed_config_v2_equal` | direct | `internal/native/ppp_value_equal_cgo.go` contains the production cgo call. |
-| 1916 | `sidereon_ppp_fixed_config_v2_init` | excluded | No Go function calls it yet. |
+| 1916 | `sidereon_ppp_fixed_config_v2_init` | excluded | The Go calls complete the configuration from the functions for its weights, troposphere, options and ambiguities. |
 | 1917 | `sidereon_ppp_fixed_solution_ambiguity_search` | direct | `internal/native/ppp_ambiguity_search_cgo.go` contains the production cgo call. |
 | 1918 | `sidereon_ppp_fixed_solution_epoch_clocks` | direct | `internal/native/ppp_epoch_details_cgo.go` contains the production cgo call. |
 | 1919 | `sidereon_ppp_fixed_solution_equal` | direct | `internal/native/ppp_solution_additions_cgo.go` contains the production cgo call. |
@@ -1943,9 +1943,9 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 1935 | `sidereon_ppp_fixed_solution_unplaced_observations_v2` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
 | 1936 | `sidereon_ppp_fixed_solution_used_ids` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
 | 1937 | `sidereon_ppp_fixed_solution_used_sat_ids` | direct | `internal/native/ppp_cgo.go` contains the production cgo call. |
-| 1938 | `sidereon_ppp_float_config_init` | excluded | No Go function calls it yet. |
+| 1938 | `sidereon_ppp_float_config_init` | excluded | The Go calls complete the configuration from the functions for its weights, troposphere, options and ambiguities. |
 | 1939 | `sidereon_ppp_float_config_v2_equal` | direct | `internal/native/ppp_value_equal_cgo.go` contains the production cgo call. |
-| 1940 | `sidereon_ppp_float_config_v2_init` | excluded | No Go function calls it yet. |
+| 1940 | `sidereon_ppp_float_config_v2_init` | excluded | The Go calls complete the configuration from the functions for its weights, troposphere, options and ambiguities. |
 | 1941 | `sidereon_ppp_float_cycle_slip_epoch_equal` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
 | 1942 | `sidereon_ppp_float_cycle_slip_observation_equal` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
 | 1943 | `sidereon_ppp_float_cycle_slip_tagged_result_ambiguity_id` | direct | `internal/native/ppp_cycle_slip_cgo.go` contains the production cgo call. |
@@ -1987,7 +1987,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 1979 | `sidereon_ppp_kinematic_config_set_dynamics` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
 | 1980 | `sidereon_ppp_kinematic_config_set_initial_state` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
 | 1981 | `sidereon_ppp_kinematic_config_set_measurement_config` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
-| 1982 | `sidereon_ppp_kinematic_motion_model_init` | excluded | No Go function calls it yet. |
+| 1982 | `sidereon_ppp_kinematic_motion_model_init` | excluded | Every default is the zero value of the Go type PPPKinematicMotionModel. |
 | 1983 | `sidereon_ppp_kinematic_result_ambiguity_id` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
 | 1984 | `sidereon_ppp_kinematic_result_ambiguity_m` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
 | 1985 | `sidereon_ppp_kinematic_result_epoch_count` | direct | `internal/native/ppp_kinematic_cgo.go` contains the production cgo call. |
@@ -2242,7 +2242,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 2234 | `sidereon_reduced_orbit_position` | direct | `internal/native/reduced_surface.go` contains the production cgo call. |
 | 2235 | `sidereon_reduced_orbit_position_velocity` | direct | `internal/native/reduced_surface.go` contains the production cgo call. |
 | 2236 | `sidereon_reduced_orbit_position_velocity_gcrs_at_offset` | direct | `internal/native/reduced_surface.go` contains the production cgo call. |
-| 2237 | `sidereon_reduced_orbit_trust_region_options_init` | excluded | No Go function calls it yet. |
+| 2237 | `sidereon_reduced_orbit_trust_region_options_init` | excluded | Every default is the zero value of the Go type ReducedOrbitTrustRegionOptions. |
 | 2238 | `sidereon_relative_mean_motion_circular` | direct | `internal/native/orbital_analysis.go` contains the production cgo call. |
 | 2239 | `sidereon_relative_mean_motion_from_state` | direct | `internal/native/orbital_analysis.go` contains the production cgo call. |
 | 2240 | `sidereon_relative_rotation` | direct | `internal/native/orbital_analysis.go` contains the production cgo call. |
@@ -2255,7 +2255,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 2247 | `sidereon_reliability_report_summary` | direct | `internal/native/integrity_surface.go` contains the production cgo call. |
 | 2248 | `sidereon_relpos_options_default` | direct | `internal/native/relpos_44.go` contains the production cgo call. |
 | 2249 | `sidereon_relpos_options_v2_default` | direct | `internal/native/lambda_relpos_47_cgo.go` contains the production cgo call. |
-| 2250 | `sidereon_replica_options_init` | excluded | No Go function calls it yet. |
+| 2250 | `sidereon_replica_options_init` | direct | `internal/native/option_init_cgo.go` contains the production cgo call. |
 | 2251 | `sidereon_residual_jarque_bera` | direct | `internal/native/estimation_surface.go` contains the production cgo call. |
 | 2252 | `sidereon_residual_kurtosis` | direct | `internal/native/estimation_surface.go` contains the production cgo call. |
 | 2253 | `sidereon_residual_moments` | direct | `internal/native/estimation_surface.go` contains the production cgo call. |
@@ -2517,8 +2517,8 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 2509 | `sidereon_rtcm_stream_diagnostics_skipped_frame` | direct | `internal/native/rtcm_cgo.go` contains the production cgo call. |
 | 2510 | `sidereon_rtcm_stream_diagnostics_skipped_frame_message` | direct | `internal/native/rtcm_cgo.go` contains the production cgo call. |
 | 2511 | `sidereon_rtcm_stream_diagnostics_skipped_frames_count` | direct | `internal/native/rtcm_cgo.go` contains the production cgo call. |
-| 2512 | `sidereon_rtk_arc_config_init` | excluded | No Go function calls it yet. |
-| 2513 | `sidereon_rtk_arc_preprocessing_init` | excluded | No Go function calls it yet. |
+| 2512 | `sidereon_rtk_arc_config_init` | excluded | DefaultRTKWideLaneFixedArcConfig returns the same values from sidereon_rtk_wide_lane_fixed_arc_config_init. |
+| 2513 | `sidereon_rtk_arc_preprocessing_init` | excluded | Every default is the zero value of the Go type RTKArcPreprocessing. |
 | 2514 | `sidereon_rtk_arc_solution_dropped_sats` | direct | `internal/native/rtk_arc_solution.go` contains the production cgo call. |
 | 2515 | `sidereon_rtk_arc_solution_elevation_masked_sats` | direct | `internal/native/rtk_arc_solution.go` contains the production cgo call. |
 | 2516 | `sidereon_rtk_arc_solution_epoch_count` | direct | `internal/native/rtk_arc_solution.go` contains the production cgo call. |
@@ -2536,8 +2536,8 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 2528 | `sidereon_rtk_arc_solution_references` | direct | `internal/native/rtk_arc_solution.go` contains the production cgo call. |
 | 2529 | `sidereon_rtk_arc_solution_split_cycle_slip_arcs` | direct | `internal/native/rtk_arc_solution.go` contains the production cgo call. |
 | 2530 | `sidereon_rtk_arc_update_options_init` | direct | `internal/native/rtk_options.go` contains the production cgo call. |
-| 2531 | `sidereon_rtk_dual_cycle_slip_config_init` | excluded | No Go function calls it yet. |
-| 2532 | `sidereon_rtk_fixed_config_init` | excluded | No Go function calls it yet. |
+| 2531 | `sidereon_rtk_dual_cycle_slip_config_init` | excluded | DefaultRTKWideLaneFixedArcConfig returns the same values from sidereon_rtk_wide_lane_fixed_arc_config_init. |
+| 2532 | `sidereon_rtk_fixed_config_init` | excluded | The Go calls complete the configuration from the functions for its model and options. |
 | 2533 | `sidereon_rtk_fixed_options_init` | direct | `internal/native/rtk_options.go` contains the production cgo call. |
 | 2534 | `sidereon_rtk_fixed_solution_fixed_ambiguities` | direct | `internal/native/rtk_fixed_solve.go` contains the production cgo call. |
 | 2535 | `sidereon_rtk_fixed_solution_fixed_baseline_ecef` | direct | `internal/native/rtk_fixed_solve.go` contains the production cgo call. |
@@ -2547,7 +2547,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 2539 | `sidereon_rtk_fixed_solution_free_ambiguities` | direct | `internal/native/rtk_fixed_solve.go` contains the production cgo call. |
 | 2540 | `sidereon_rtk_fixed_solution_metadata` | direct | `internal/native/rtk_fixed_solve.go` contains the production cgo call. |
 | 2541 | `sidereon_rtk_fixed_solution_used_sat_ids` | direct | `internal/native/rtk_fixed_solve.go` contains the production cgo call. |
-| 2542 | `sidereon_rtk_float_config_init` | excluded | No Go function calls it yet. |
+| 2542 | `sidereon_rtk_float_config_init` | excluded | The Go calls complete the configuration from the functions for its model and options. |
 | 2543 | `sidereon_rtk_float_options_init` | direct | `internal/native/rtk_options.go` contains the production cgo call. |
 | 2544 | `sidereon_rtk_float_solution_ambiguities` | direct | `internal/native/rtk_solve.go` contains the production cgo call. |
 | 2545 | `sidereon_rtk_float_solution_baseline_ecef` | direct | `internal/native/rtk_solve.go` contains the production cgo call. |
@@ -2555,7 +2555,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 2547 | `sidereon_rtk_float_solution_free` | direct | `internal/native/rtk_solve.go` contains the production cgo call. |
 | 2548 | `sidereon_rtk_float_solution_metadata` | direct | `internal/native/rtk_solve.go` contains the production cgo call. |
 | 2549 | `sidereon_rtk_float_solution_used_sat_ids` | direct | `internal/native/rtk_solve.go` contains the production cgo call. |
-| 2550 | `sidereon_rtk_ionosphere_free_arc_config_init` | excluded | No Go function calls it yet. |
+| 2550 | `sidereon_rtk_ionosphere_free_arc_config_init` | excluded | DefaultRTKWideLaneFixedArcConfig returns the same values from sidereon_rtk_wide_lane_fixed_arc_config_init. |
 | 2551 | `sidereon_rtk_ionosphere_free_arc_solution_epoch_base_observations` | direct | `internal/native/rtk_arc_solution.go` contains the production cgo call. |
 | 2552 | `sidereon_rtk_ionosphere_free_arc_solution_epoch_base_satellite_positions` | direct | `internal/native/rtk_arc_solution.go` contains the production cgo call. |
 | 2553 | `sidereon_rtk_ionosphere_free_arc_solution_epoch_count` | direct | `internal/native/rtk_arc_solution.go` contains the production cgo call. |
@@ -2595,7 +2595,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 2587 | `sidereon_rtk_rinex_dual_frequency_arc_unresolved_carriers` | direct | `internal/native/rtk_rinex_arc.go` contains the production cgo call. |
 | 2588 | `sidereon_rtk_rinex_static_baseline_config_init` | direct | `internal/native/rtk_final.go` contains the production cgo call. |
 | 2589 | `sidereon_rtk_rinex_wide_lane_fixed_config_init` | direct | `internal/native/rtk_final.go` contains the production cgo call. |
-| 2590 | `sidereon_rtk_static_arc_config_init` | excluded | No Go function calls it yet. |
+| 2590 | `sidereon_rtk_static_arc_config_init` | excluded | DefaultRTKWideLaneFixedArcConfig returns the same values from sidereon_rtk_wide_lane_fixed_arc_config_init. |
 | 2591 | `sidereon_rtk_static_arc_solution_ambiguity_ids` | direct | `internal/native/rtk_final.go` contains the production cgo call. |
 | 2592 | `sidereon_rtk_static_arc_solution_ambiguity_satellites` | direct | `internal/native/rtk_final.go` contains the production cgo call. |
 | 2593 | `sidereon_rtk_static_arc_solution_dropped_sats` | direct | `internal/native/rtk_final.go` contains the production cgo call. |
@@ -2612,7 +2612,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 2604 | `sidereon_rtk_static_arc_solution_geometry_quality` | direct | `internal/native/rtk_final.go` contains the production cgo call. |
 | 2605 | `sidereon_rtk_static_arc_solution_references` | direct | `internal/native/rtk_final.go` contains the production cgo call. |
 | 2606 | `sidereon_rtk_static_arc_solution_split_cycle_slip_arcs` | direct | `internal/native/rtk_final.go` contains the production cgo call. |
-| 2607 | `sidereon_rtk_wide_lane_arc_config_init` | excluded | No Go function calls it yet. |
+| 2607 | `sidereon_rtk_wide_lane_arc_config_init` | excluded | DefaultRTKWideLaneFixedArcConfig returns the same values from sidereon_rtk_wide_lane_fixed_arc_config_init. |
 | 2608 | `sidereon_rtk_wide_lane_arc_solution_dropped_sats` | direct | `internal/native/rtk_final.go` contains the production cgo call. |
 | 2609 | `sidereon_rtk_wide_lane_arc_solution_epoch_count` | direct | `internal/native/rtk_final.go` contains the production cgo call. |
 | 2610 | `sidereon_rtk_wide_lane_arc_solution_free` | direct | `internal/native/ephemeris_source_cgo.go` contains the production cgo call. |
@@ -2638,7 +2638,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 2630 | `sidereon_rtk_wide_lane_fixed_rinex_solution_free` | direct | `internal/native/rtk_final.go` contains the production cgo call. |
 | 2631 | `sidereon_rtk_wide_lane_fixed_rinex_solution_metadata` | direct | `internal/native/rtk_final.go` contains the production cgo call. |
 | 2632 | `sidereon_rtk_wide_lane_fixed_rinex_solution_wide_lane_cycles` | direct | `internal/native/rtk_final.go` contains the production cgo call. |
-| 2633 | `sidereon_rtk_wide_lane_options_init` | excluded | No Go function calls it yet. |
+| 2633 | `sidereon_rtk_wide_lane_options_init` | excluded | DefaultRTKWideLaneFixedArcConfig returns the same values from sidereon_rtk_wide_lane_fixed_arc_config_init. |
 | 2634 | `sidereon_rtklib_epoch_checked_add_seconds` | direct | `internal/native/rtklib_cgo.go` contains the production cgo call. |
 | 2635 | `sidereon_rtklib_epoch_from_civil` | direct | `internal/native/rtklib_cgo.go` contains the production cgo call. |
 | 2636 | `sidereon_rtklib_epoch_new` | direct | `internal/native/rtklib_cgo.go` contains the production cgo call. |
@@ -2653,7 +2653,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 2645 | `sidereon_rtklib_relpos_valid_satellite` | direct | `internal/native/relpos_44.go` contains the production cgo call. |
 | 2646 | `sidereon_rtklib_satellite_number` | direct | `internal/native/relpos_44.go` contains the production cgo call. |
 | 2647 | `sidereon_rtklib_satellite_system` | direct | `internal/native/relpos_44.go` contains the production cgo call. |
-| 2648 | `sidereon_rtklib_spp_inputs_init` | excluded | No Go function calls it yet. |
+| 2648 | `sidereon_rtklib_spp_inputs_init` | excluded | RTKLIBSPPInputs has observations and an initial guess, no defaults. |
 | 2649 | `sidereon_rtklib_spp_options_default` | direct | `internal/native/rtklib_cgo.go` contains the production cgo call. |
 | 2650 | `sidereon_rtklib_spp_solution_free` | direct | `internal/native/rtklib_cgo.go` contains the production cgo call. |
 | 2651 | `sidereon_rtklib_spp_solution_residuals_m` | direct | `internal/native/rtklib_cgo.go` contains the production cgo call. |
@@ -2802,7 +2802,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 2794 | `sidereon_sbas_iono_grid_set_variance_model` | direct | `internal/native/navigation_47_cgo.go` contains the production cgo call. |
 | 2795 | `sidereon_sbas_iono_grid_slant_delay_m` | direct | `internal/native/ephemeris_source_cgo.go` contains the production cgo call. |
 | 2796 | `sidereon_sbas_iono_grid_slant_variance_m2_with_model` | direct | `internal/native/navigation_47_cgo.go` contains the production cgo call. |
-| 2797 | `sidereon_sbas_iono_variance_model_default` | excluded | No Go function calls it yet. |
+| 2797 | `sidereon_sbas_iono_variance_model_default` | direct | `internal/native/option_init_cgo.go` contains the production cgo call. |
 | 2798 | `sidereon_sbas_k_multipliers_en_route_npa` | direct | `internal/native/corrections_cgo.go` contains the production cgo call. |
 | 2799 | `sidereon_sbas_k_multipliers_precision_approach` | direct | `internal/native/corrections_cgo.go` contains the production cgo call. |
 | 2800 | `sidereon_sbas_log_blocks_bytes` | direct | `internal/native/protocol_cgo.go` contains the production cgo call. |
@@ -3106,7 +3106,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 3098 | `sidereon_sp3_exact_request_from_identity` | direct | `internal/native/sp3_remaining_cgo.go` contains the production cgo call. |
 | 3099 | `sidereon_sp3_exact_request_new` | direct | `internal/native/sp3_remaining_cgo.go` contains the production cgo call. |
 | 3100 | `sidereon_sp3_frame_reconciliation_options_equal` | direct | `internal/native/orbit_scoring_cgo.go` contains the production cgo call. |
-| 3101 | `sidereon_sp3_frame_reconciliation_options_init` | excluded | No Go function calls it yet. |
+| 3101 | `sidereon_sp3_frame_reconciliation_options_init` | excluded | Every default is the zero value of the Go type for frame reconciliation. |
 | 3102 | `sidereon_sp3_free` | direct | `internal/native/broadcast_select_cgo.go` contains the production cgo call. |
 | 3103 | `sidereon_sp3_gap_threshold_factor` | direct | `internal/native/sp3.go` contains the production cgo call. |
 | 3104 | `sidereon_sp3_geometry_passes` | direct | `internal/native/sp3_remaining_cgo.go` contains the production cgo call. |
@@ -3263,12 +3263,12 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 3255 | `sidereon_spp_inputs_from_rinex_obs_with_source_v3` | direct | `internal/native/rinex_spp_v3_cgo.go` contains the production cgo call. |
 | 3256 | `sidereon_spp_inputs_from_rtcm_msm` | direct | `internal/native/spp_44.go` contains the production cgo call. |
 | 3257 | `sidereon_spp_inputs_from_rtcm_msm_v2` | direct | `internal/native/rinex_spp_v3_cgo.go` contains the production cgo call. |
-| 3258 | `sidereon_spp_inputs_init` | excluded | No Go function calls it yet. |
+| 3258 | `sidereon_spp_inputs_init` | excluded | SPPInputsV2Init returns the same values from sidereon_spp_inputs_v2_init. |
 | 3259 | `sidereon_spp_inputs_v2_init` | direct | `internal/native/dgnss_surface.go` contains the production cgo call. |
 | 3260 | `sidereon_spp_inputs_v3_init` | direct | `internal/native/ephemeris_source_cgo.go` contains the production cgo call. |
 | 3261 | `sidereon_spp_model_options_init` | direct | `internal/native/spp_model_options_init_cgo.go` contains the production cgo call. |
-| 3262 | `sidereon_spp_placement_options_v1_init` | excluded | No Go function calls it yet. |
-| 3263 | `sidereon_spp_robust_config_init` | excluded | No Go function calls it yet. |
+| 3262 | `sidereon_spp_placement_options_v1_init` | direct | `internal/native/option_init_cgo.go` contains the production cgo call. |
+| 3263 | `sidereon_spp_robust_config_init` | direct | `internal/native/option_init_cgo.go` contains the production cgo call. |
 | 3264 | `sidereon_spp_solution_dop` | direct | `internal/native/spp.go` contains the production cgo call. |
 | 3265 | `sidereon_spp_solution_free` | direct | `internal/native/broadcast_select_cgo.go` contains the production cgo call. |
 | 3266 | `sidereon_spp_solution_geodetic` | direct | `internal/native/spp.go` contains the production cgo call. |
@@ -3288,7 +3288,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 3280 | `sidereon_spp_solution_used_sat_count` | direct | `internal/native/spp.go` contains the production cgo call. |
 | 3281 | `sidereon_spp_solution_used_sat_ids` | direct | `internal/native/spp.go` contains the production cgo call. |
 | 3282 | `sidereon_spp_solution_weights` | direct | `internal/native/spp_solution_cgo.go` contains the production cgo call. |
-| 3283 | `sidereon_spp_solve_policy_init` | excluded | No Go function calls it yet. |
+| 3283 | `sidereon_spp_solve_policy_init` | direct | `internal/native/option_init_cgo.go` contains the production cgo call. |
 | 3284 | `sidereon_ssr_clock_relativity_at_epoch_query` | direct | `internal/native/exact_sources_cgo.go` contains the production cgo call. |
 | 3285 | `sidereon_ssr_corrected_state` | direct | `internal/native/corrections_cgo.go` contains the production cgo call. |
 | 3286 | `sidereon_ssr_corrected_state_at_epoch_queries` | direct | `internal/native/exact_sources_cgo.go` contains the production cgo call. |
@@ -3369,7 +3369,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 3361 | `sidereon_station_tide_displacement_batch` | direct | `internal/native/station_tide_cgo.go` contains the production cgo call. |
 | 3362 | `sidereon_station_tide_last_error` | direct | `internal/native/station_tide_cgo.go` contains the production cgo call. |
 | 3363 | `sidereon_station_tide_last_error_text` | direct | `internal/native/station_tide_cgo.go` contains the production cgo call. |
-| 3364 | `sidereon_station_tide_options_init` | excluded | No Go function calls it yet. |
+| 3364 | `sidereon_station_tide_options_init` | direct | `internal/native/option_init_cgo.go` contains the production cgo call. |
 | 3365 | `sidereon_status_message` | direct | `internal/native/bridge.go` contains the production cgo call. |
 | 3366 | `sidereon_sub_observer_point` | direct | `internal/native/almanac_extra.go` contains the production cgo call. |
 | 3367 | `sidereon_sub_observer_point_on_body` | direct | `internal/native/body_frames_cgo.go` contains the production cgo call. |
@@ -3400,10 +3400,10 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 3392 | `sidereon_tca_collision_probability` | direct | `internal/native/orbital_analysis.go` contains the production cgo call. |
 | 3393 | `sidereon_tca_collision_probability_v2` | direct | `internal/native/tca_v2_cgo.go` contains the production cgo call. |
 | 3394 | `sidereon_tca_finder_options_init` | direct | `internal/native/orbital_analysis.go` contains the production cgo call. |
-| 3395 | `sidereon_tca_force_options_init` | excluded | No Go function calls it yet. |
-| 3396 | `sidereon_tca_pc_options_init` | excluded | No Go function calls it yet. |
+| 3395 | `sidereon_tca_force_options_init` | excluded | DefaultPropagationConfig returns the same force components from sidereon_state_propagation_config_init. |
+| 3396 | `sidereon_tca_pc_options_init` | direct | `internal/native/option_init_cgo.go` contains the production cgo call. |
 | 3397 | `sidereon_tca_pc_options_v2_init` | direct | `internal/native/tca_v2_cgo.go` contains the production cgo call. |
-| 3398 | `sidereon_tca_propagated_covariance_pc_options_init` | excluded | No Go function calls it yet. |
+| 3398 | `sidereon_tca_propagated_covariance_pc_options_init` | excluded | DefaultTCAPropagatedCovariancePCOptionsV2 returns the options from sidereon_tca_propagated_covariance_pc_options_v2_init. |
 | 3399 | `sidereon_tca_propagated_covariance_pc_options_v2_init` | direct | `internal/native/tca_v2_cgo.go` contains the production cgo call. |
 | 3400 | `sidereon_tca_teme_to_gcrs_position_covariance` | direct | `internal/native/orbital_analysis.go` contains the production cgo call. |
 | 3401 | `sidereon_tdb_from_tt_j2000_seconds` | direct | `internal/native/planetary_ephemeris_cgo.go` contains the production cgo call. |
@@ -3564,7 +3564,7 @@ Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows n
 | 3556 | `sidereon_tle_look_angles_at_instants` | direct | `internal/native/exact_passes_cgo.go` contains the production cgo call. |
 | 3557 | `sidereon_tle_look_angles_at_instants_with_validity` | direct | `internal/native/exact_passes_cgo.go` contains the production cgo call. |
 | 3558 | `sidereon_tle_metadata` | direct | `internal/native/tle.go` contains the production cgo call. |
-| 3559 | `sidereon_tle_ops_mode_default` | excluded | No Go function calls it yet. |
+| 3559 | `sidereon_tle_ops_mode_default` | direct | `internal/native/option_init_cgo.go` contains the production cgo call. |
 | 3560 | `sidereon_tle_propagate` | direct | `internal/native/tle.go` contains the production cgo call. |
 | 3561 | `sidereon_tle_propagate_with_decay_latch` | direct | `internal/native/tle_extra.go` contains the production cgo call. |
 | 3562 | `sidereon_tle_propagation_epoch_count` | direct | `internal/native/tle.go` contains the production cgo call. |

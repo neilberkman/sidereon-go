@@ -48,6 +48,10 @@ type StationTideEpoch struct {
 
 // StationTideOptions configures station coordinates, conventions, and validity handling.
 type StationTideOptions struct {
+	// HasTerms reports that SolidEarthTide, PoleTide and OceanLoading are
+	// stated, also when none is set. Otherwise the engine's default terms apply
+	// to an empty selection.
+	HasTerms                 bool
 	SolidEarthTide, PoleTide bool
 	OceanLoading             *OceanLoadingBLQ
 	Constants                StationTideConstants
@@ -121,6 +125,7 @@ func nativeStationTideEpoch(value StationTideEpoch) (native.NativeStationTideEpo
 }
 
 func nativeStationTideOptions(value StationTideOptions) native.NativeStationTideOptions {
+	value = stationTideOptionsDefaults.complete(value)
 	var loading *native.OceanLoadingBLQ
 	if value.OceanLoading != nil {
 		loading = &native.OceanLoadingBLQ{AmplitudeM: value.OceanLoading.AmplitudeM, PhaseDeg: value.OceanLoading.PhaseDeg}

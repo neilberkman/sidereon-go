@@ -108,6 +108,7 @@ type RTKFixedSolution struct {
 }
 
 func nativeRTKFixedConfig(value RTKFixedConfig) native.RtkFixedConfig {
+	value = rtkFixedConfigDefaults.complete(value)
 	result := native.RtkFixedConfig{
 		BaseECEFM:        value.BaseECEFM,
 		AmbiguityIDs:     append([]string(nil), value.AmbiguityIDs...),

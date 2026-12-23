@@ -714,6 +714,7 @@ func DefaultGeometryQualityThresholds() GeometryQualityThresholds {
 // validation from scalar rank, parameter count, redundancy, condition number,
 // GDOP, and prior availability. Pass nil for thresholds to use engine defaults.
 func ClassifyGeometryQuality(rank, nParams int, redundancy int32, conditionNumber, gdop float64, hasValidPrior bool, thresholds *GeometryQualityThresholds) (GeometryQuality, error) {
+	thresholds = geometryQualityThresholdsDefaults.completePointer(thresholds)
 	var nt *native.GeometryQualityThresholds
 	if thresholds != nil {
 		v := native.GeometryQualityThresholds{CondCutoff: thresholds.CondCutoff, GDOPCutoff: thresholds.GDOPCutoff}
@@ -992,7 +993,7 @@ func publicRTKArcConfig(value native.RtkArcConfigInput) RTKArcConfig {
 		BaseM:                value.BaseM,
 		ReferenceMode:        RTKArcReferenceMode(value.ReferenceMode),
 		ReferenceSatellite:   value.ReferenceSatellite,
-		Model:                RTKMeasurementModel{CodeSigmaM: value.Model.CodeSigmaM, PhaseSigmaM: value.Model.PhaseSigmaM, Sagnac: value.Model.Sagnac, Stochastic: value.Model.Stochastic, ElevationWeighting: value.Model.ElevationWeighting},
+		Model:                RTKMeasurementModel{CodeSigmaM: value.Model.CodeSigmaM, PhaseSigmaM: value.Model.PhaseSigmaM, HasSagnac: true, Sagnac: value.Model.Sagnac, Stochastic: value.Model.Stochastic, ElevationWeighting: value.Model.ElevationWeighting},
 		BaselinePriorSigmaM:  value.BaselinePriorSigmaM,
 		AmbiguityPriorSigmaM: value.AmbiguityPriorSigmaM,
 		InitialBaselineM:     value.InitialBaselineM,
@@ -1032,11 +1033,11 @@ func DefaultRTKWideLaneFixedArcConfig() (RTKWideLaneFixedArcConfig, error) {
 		wl.ReferencePerSystem = append(wl.ReferencePerSystem, RTKArcReferenceEntry{System: GNSSSystem(r.System), SatelliteID: r.SatelliteID})
 	}
 	ifCfg := RTKIonosphereFreeArcConfig{
-		BaseM:              v.IonosphereFree.BaseM,
-		InitialBaselineM:   v.IonosphereFree.InitialBaselineM,
-		ReferenceMode:      RTKArcReferenceMode(v.IonosphereFree.ReferenceMode),
-		ReferenceSatellite: v.IonosphereFree.ReferenceSatellite,
-		ApplyTroposphere:   v.IonosphereFree.ApplyTroposphere,
+		BaseM:               v.IonosphereFree.BaseM,
+		InitialBaselineM:    v.IonosphereFree.InitialBaselineM,
+		ReferenceMode:       RTKArcReferenceMode(v.IonosphereFree.ReferenceMode),
+		ReferenceSatellite:  v.IonosphereFree.ReferenceSatellite,
+		HasApplyTroposphere: true, ApplyTroposphere: v.IonosphereFree.ApplyTroposphere,
 	}
 	for _, r := range v.IonosphereFree.ReferencePerSystem {
 		ifCfg.ReferencePerSystem = append(ifCfg.ReferencePerSystem, RTKArcReferenceEntry{System: GNSSSystem(r.System), SatelliteID: r.SatelliteID})

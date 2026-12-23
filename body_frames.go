@@ -498,10 +498,19 @@ type BodySurfaceObserver struct {
 type BodyObserveOptions struct {
 	// LightTime solves the retarded-time (light-time) equation for the target position.
 	LightTime bool
+	// HasLightTime reports that LightTime is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasLightTime bool
 	// Deflection applies solar gravitational light deflection.
 	Deflection bool
+	// HasDeflection reports that Deflection is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasDeflection bool
 	// Aberration applies special-relativistic stellar aberration.
 	Aberration bool
+	// HasAberration reports that Aberration is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasAberration bool
 }
 
 // BodySurfaceObservation is the result of an ObserveFromBodySurface call.
@@ -585,10 +594,11 @@ func publicBodySurfaceObservation(v native.BodySurfaceObservation) BodySurfaceOb
 }
 
 func nativeObserveOptions(options *BodyObserveOptions) *native.BodyObserveOptions {
+	options = bodyObserveOptionsDefaults.completePointer(options)
 	if options == nil {
 		return nil
 	}
-	value := native.BodyObserveOptions(*options)
+	value := native.BodyObserveOptions{LightTime: options.LightTime, Deflection: options.Deflection, Aberration: options.Aberration}
 	return &value
 }
 
@@ -1428,22 +1438,26 @@ func (o BodySurfaceObserver) LookAngleFromBodyFixed(target BodyFixedPositionKm) 
 
 // Observations.
 
+func publicBodyObserveOptions(value native.BodyObserveOptions) BodyObserveOptions {
+	return BodyObserveOptions{LightTime: value.LightTime, HasLightTime: true, Deflection: value.Deflection, HasDeflection: true, Aberration: value.Aberration, HasAberration: true}
+}
+
 // DefaultBodyObserveOptions returns the engine default options: light time, solar deflection, and stellar aberration.
 func DefaultBodyObserveOptions() (BodyObserveOptions, error) {
 	v, err := native.BodyObserveOptionsDefault()
-	return BodyObserveOptions(v), publicError(err)
+	return publicBodyObserveOptions(v), publicError(err)
 }
 
 // GeometricBodyObserveOptions returns options with every correction off.
 func GeometricBodyObserveOptions() (BodyObserveOptions, error) {
 	v, err := native.BodyObserveOptionsGeometric()
-	return BodyObserveOptions(v), publicError(err)
+	return publicBodyObserveOptions(v), publicError(err)
 }
 
 // AstrometricBodyObserveOptions returns options with light time on and deflection and aberration off.
 func AstrometricBodyObserveOptions() (BodyObserveOptions, error) {
 	v, err := native.BodyObserveOptionsAstrometric()
-	return BodyObserveOptions(v), publicError(err)
+	return publicBodyObserveOptions(v), publicError(err)
 }
 
 func publicBodySurfaceObservationResult(v native.BodySurfaceObservation, err error) (BodySurfaceObservation, error) {

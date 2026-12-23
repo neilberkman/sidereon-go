@@ -492,7 +492,7 @@ func TestEngine45DefaultBehaviorAndErrorContracts(t *testing.T) {
 	})
 
 	t.Run("WeightVectorSigmasAndPseudorangeVariance", func(t *testing.T) {
-		tinyOpts := PseudorangeVarianceOptions{AM: 1e-160, BM: 0, Model: PseudorangeVarianceElevation}
+		tinyOpts := PseudorangeVarianceOptions{AM: 1e-160, HasBM: true, Model: PseudorangeVarianceElevation}
 		entries := []WeightEntry{{SatelliteID: "G01", ElevationDeg: 45}}
 		weights, err := WeightVector(entries, tinyOpts)
 		if err != nil {
@@ -509,14 +509,14 @@ func TestEngine45DefaultBehaviorAndErrorContracts(t *testing.T) {
 			t.Fatalf("PseudorangeSigmas tiny variance = %+v, want Present=true finite positive", sigmas)
 		}
 
-		tinyElOpts := PseudorangeVarianceOptions{AM: 0, BM: 1e-200, Model: PseudorangeVarianceElevation}
+		tinyElOpts := PseudorangeVarianceOptions{HasAM: true, BM: 1e-200, Model: PseudorangeVarianceElevation}
 		tinyElVar, err := PseudorangeVariance(1e-200, tinyElOpts)
 		if err != nil || math.IsNaN(tinyElVar) || math.IsInf(tinyElVar, 0) || tinyElVar <= 0 {
 			t.Fatalf("PseudorangeVariance tiny elevation = %g, %v", tinyElVar, err)
 		}
 
 		cn0Opts := PseudorangeVarianceOptions{
-			AM:         0,
+			HasAM:      true,
 			BM:         1.5e-162,
 			Model:      PseudorangeVarianceElevationCN0,
 			HasCN0:     true,

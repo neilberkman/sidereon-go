@@ -18,6 +18,9 @@ type GNSSAlmanacParseOptions struct {
 	DefaultSystem GNSSSystem
 	// AutoDetectQZSSPRNs maps PRNs 193 through 202 in combined GPS archives to QZSS when true.
 	AutoDetectQZSSPRNs bool
+	// HasAutoDetectQZSSPRNs reports that AutoDetectQZSSPRNs is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasAutoDetectQZSSPRNs bool
 	// RolloverModulus sets the raw week rollover modulus (1024 for GPS/QZSS).
 	RolloverModulus uint32
 }
@@ -133,6 +136,7 @@ func publicGNSSAlmanacRecord(v native.GNSSAlmanacRecord) GNSSAlmanacRecord {
 // ParseGNSSAlmanac parses SEM or YUMA almanac bytes using the supplied continuous reference week.
 // Passing nil options selects GPS with QZSS PRN auto-detection and a 1024-week rollover modulus.
 func ParseGNSSAlmanac(data []byte, format GNSSAlmanacFormat, referenceWeek uint32, options *GNSSAlmanacParseOptions) (*GNSSAlmanac, error) {
+	options = gnssAlmanacParseOptionsDefaults.completePointer(options)
 	var nOpts *native.GNSSAlmanacParseOptions
 	if options != nil {
 		nOpts = &native.GNSSAlmanacParseOptions{

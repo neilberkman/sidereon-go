@@ -3,6 +3,7 @@ package sidereon
 import "sidereon.dev/go/v4/internal/native"
 
 func nativeSpaceWeatherPolicyPtr(policy *SpaceWeatherPolicy) *native.SpaceWeatherPolicy {
+	policy = spaceWeatherPolicyDefaults.completePointer(policy)
 	if policy == nil {
 		return nil
 	}
@@ -18,11 +19,11 @@ func nativeSpaceWeatherPolicyPtr(policy *SpaceWeatherPolicy) *native.SpaceWeathe
 
 func publicSpaceWeatherPolicy(value native.SpaceWeatherPolicy) SpaceWeatherPolicy {
 	return SpaceWeatherPolicy{
-		AllowNotObserved:      value.AllowNotObserved,
-		AllowInterpolated:     value.AllowInterpolated,
-		AllowDailyPredicted:   value.AllowDailyPredicted,
-		AllowMonthlyPredicted: value.AllowMonthlyPredicted,
-		RequireGeomagnetic:    value.RequireGeomagnetic,
+		AllowNotObserved:     value.AllowNotObserved,
+		HasAllowInterpolated: true, AllowInterpolated: value.AllowInterpolated,
+		HasAllowDailyPredicted: true, AllowDailyPredicted: value.AllowDailyPredicted,
+		HasAllowMonthlyPredicted: true, AllowMonthlyPredicted: value.AllowMonthlyPredicted,
+		HasRequireGeomagnetic: true, RequireGeomagnetic: value.RequireGeomagnetic,
 	}
 }
 

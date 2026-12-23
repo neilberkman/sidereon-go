@@ -48,6 +48,9 @@ type LinearLeastSquaresOptions struct {
 	// Tolerance is the absolute optimality and relative cost tolerance of the steps
 	// in binary64. It does not change the minimum.
 	Tolerance float64
+	// HasTolerance reports that Tolerance is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero Tolerance.
+	HasTolerance bool
 	// MaxIterations limits the steps in binary64. Zero sets no limit: steps with
 	// exact decisions follow where the default number does not suffice. A solve that
 	// reaches the limit returns BVLSStatusIterationLimit and the values of the last
@@ -105,7 +108,7 @@ func DefaultLinearLeastSquaresOptions() (LinearLeastSquaresOptions, error) {
 		return LinearLeastSquaresOptions{}, publicError(err)
 	}
 	return LinearLeastSquaresOptions{
-		Tolerance:     v.Tolerance,
+		HasTolerance: true, Tolerance: v.Tolerance,
 		MaxIterations: v.MaxIterations,
 	}, nil
 }
@@ -236,6 +239,7 @@ func validateLinearStart(operation string, columns int, startParameters []float6
 // take 2 s and 400 can take 30 s; such designs, and numbers that differ in size by hundreds of
 // orders of magnitude, can reach the limit. The solve needs up to 8 times the memory of a large design.
 func SolveBVLS(problem DenseLinearProblem, lowerBounds, upperBounds []float64, options *LinearLeastSquaresOptions) (*LinearLeastSquaresSolution, error) {
+	options = linearLeastSquaresOptionsDefaults.completePointer(options)
 	const op = "sidereon_lsq_linear_bvls"
 	nProblem, forwardOverflow, err := validateDenseLinearProblem(op, problem)
 	if err != nil {
@@ -441,6 +445,9 @@ type DenseQPOptions struct {
 	// least 0 and below 1, and 2^-46 by default. Zero refuses every contradiction. It does not change
 	// the result of a feasible problem.
 	Tolerance float64
+	// HasTolerance reports that Tolerance is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero Tolerance.
+	HasTolerance bool
 	// MaxSteps limits the active-set changes of a solve, 10000 by default. Nearly singular Hessians with
 	// hundreds of variables can take more, which returns StatusSolve (kind "step_limit").
 	MaxSteps uint64
@@ -469,8 +476,8 @@ func DefaultDenseQPOptions() (DenseQPOptions, error) {
 		return DenseQPOptions{}, publicError(err)
 	}
 	return DenseQPOptions{
-		Tolerance: v.Tolerance,
-		MaxSteps:  v.MaxSteps,
+		HasTolerance: true, Tolerance: v.Tolerance,
+		MaxSteps: v.MaxSteps,
 	}, nil
 }
 
@@ -505,6 +512,7 @@ func DefaultDenseQPOptions() (DenseQPOptions, error) {
 // counts as that equality in the active set and the multipliers. Constraints that still contradict
 // each other are infeasible.
 func SolveDenseQP(problem DenseQPProblem, options *DenseQPOptions) (*DenseQPSolution, error) {
+	options = denseQPOptionsDefaults.completePointer(options)
 	const op = "sidereon_solve_dense_qp"
 	if problem.Variables < 0 {
 		return nil, trlsInvalidArgumentError(op, "h", "variable count must not be negative")

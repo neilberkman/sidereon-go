@@ -137,6 +137,7 @@ func SolveFDEBroadcast(b *BroadcastEphemeris, config SPPConfig, options FDEOptio
 }
 
 func nativeRobustConfig(v SPPRobustConfig) (native.NativeSPPRobustConfig, error) {
+	v = sppRobustConfigDefaults.complete(v)
 	if v.MaxOuter < 0 {
 		return native.NativeSPPRobustConfig{}, errors.New("sidereon: robust outer-iteration count must not be negative")
 	}

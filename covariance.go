@@ -52,9 +52,10 @@ const (
 )
 
 func nativePropagationConfig(config PropagationConfig) native.NativePropagationConfig {
+	config = propagationConfigDefaults.complete(config)
 	return native.NativePropagationConfig{
 		Epoch: config.EpochTDBSeconds, Position: config.PositionKm, Velocity: config.VelocityKmPerS,
-		ForceModel: uint32(config.ForceModel), Integrator: uint32(config.Integrator),
+		ForceModel: nativePropagationForceModel(config.ForceModel), Integrator: nativePropagationIntegrator(config.Integrator),
 		AbsTol: config.AbsTol, RelTol: config.RelTol, InitialStep: config.InitialStepS,
 		MinStep: config.MinStepS, MaxStep: config.MaxStepS, MaxSteps: config.MaxSteps,
 		MuEnabled: config.MuEnabled, Mu: config.MuKm3S2, HasDrag: config.HasDrag,
@@ -148,6 +149,9 @@ type PropagationConfig struct {
 	// AbsTol sets the position tolerance in kilometres for Dormand–Prince
 	// 8(5,3). RelTol is dimensionless. Step fields are in seconds.
 	AbsTol, RelTol, InitialStepS, MinStepS, MaxStepS float64
+	// HasMinStepS reports that MinStepS is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero MinStepS.
+	HasMinStepS bool
 	// MaxSteps bounds native integration steps.
 	MaxSteps uint32
 	// MuEnabled controls use of MuKm3S2.
@@ -199,10 +203,10 @@ type CovarianceEphemeris struct {
 func DefaultPropagationConfig() (PropagationConfig, error) {
 	v, e := native.PropagationConfigDefault()
 	return PropagationConfig{EpochTDBSeconds: v.Epoch, PositionKm: v.Position, VelocityKmPerS: v.Velocity,
-		ForceModel: PropagationForceModel(v.ForceModel), Integrator: PropagationIntegrator(v.Integrator),
-		AbsTol: v.AbsTol, RelTol: v.RelTol, InitialStepS: v.InitialStep, MinStepS: v.MinStep, MaxStepS: v.MaxStep,
+		ForceModel: publicPropagationForceModel(v.ForceModel), Integrator: publicPropagationIntegrator(v.Integrator),
+		AbsTol: v.AbsTol, RelTol: v.RelTol, InitialStepS: v.InitialStep, HasMinStepS: true, MinStepS: v.MinStep, MaxStepS: v.MaxStep,
 		MaxSteps: v.MaxSteps, MuEnabled: v.MuEnabled, MuKm3S2: v.Mu, HasDrag: v.HasDrag,
-		Drag:            DragParameters{BCFactorM2PerKg: v.Drag.BCFactorM2PerKg, Weather: SpaceWeather{F107: v.Drag.Weather.F107, F107A: v.Drag.Weather.F107A, Ap: v.Drag.Weather.Ap}, CutoffAltitudeKm: v.Drag.CutoffAltitudeKm},
+		Drag:            DragParameters{BCFactorM2PerKg: v.Drag.BCFactorM2PerKg, Weather: SpaceWeather{F107: v.Drag.Weather.F107, F107A: v.Drag.Weather.F107A, Ap: v.Drag.Weather.Ap}, HasCutoffAltitudeKm: true, CutoffAltitudeKm: v.Drag.CutoffAltitudeKm},
 		ForceComponents: publicForceComponents(v.ForceComponents)}, publicError(e)
 }
 

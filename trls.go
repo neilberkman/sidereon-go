@@ -70,7 +70,16 @@ type TRLSProblem struct {
 	XScaleValues     []float64
 	MaxNFEV          int64
 	FTOL, XTOL, GTOL float64
-	Backend          TRLSBackend
+	// HasGTOL reports that GTOL is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero GTOL.
+	HasGTOL bool
+	// HasXTOL reports that XTOL is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero XTOL.
+	HasXTOL bool
+	// HasFTOL reports that FTOL is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero FTOL.
+	HasFTOL bool
+	Backend TRLSBackend
 }
 
 // DefaultTRLSProblem returns the C library's SciPy-compatible defaults for a
@@ -87,8 +96,11 @@ func DefaultTRLSProblem(kind TRLSKind) (TRLSProblem, error) {
 		XScaleMode: TRLSXScale(value.XScaleMode),
 		MaxNFEV:    value.MaxNFEV,
 		FTOL:       value.FTOL,
+		HasFTOL:    true,
 		XTOL:       value.XTOL,
+		HasXTOL:    true,
 		GTOL:       value.GTOL,
+		HasGTOL:    true,
 		Backend:    TRLSBackend(value.Backend),
 	}, nil
 }
@@ -116,6 +128,7 @@ type TRLSDropOne struct {
 }
 
 func nativeTRLSProblem(value TRLSProblem) native.NativeTRLSProblem {
+	value = completeWith(value, func() (TRLSProblem, error) { return DefaultTRLSProblem(value.Kind) })
 	return native.NativeTRLSProblem{Kind: uint32(value.Kind), A: append([]float64(nil), value.A...), B: append([]float64(nil), value.B...), T: append([]float64(nil), value.T...), Y: append([]float64(nil), value.Y...), X0: append([]float64(nil), value.X0...), M: uint64(value.M), N: uint64(value.N), Degree: uint64(value.Degree), Loss: uint32(value.Loss), FScale: value.FScale, XScaleMode: uint32(value.XScaleMode), XScaleValues: append([]float64(nil), value.XScaleValues...), MaxNFEV: value.MaxNFEV, FTOL: value.FTOL, XTOL: value.XTOL, GTOL: value.GTOL, Backend: uint32(value.Backend)}
 }
 func toTRLSSummary(v native.NativeTRLSSummary) TRLSSummary {

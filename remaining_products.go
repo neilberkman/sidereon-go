@@ -127,6 +127,7 @@ type RangePrediction struct {
 // PredictRanges evaluates range-only requests through the native precise
 // sample route. The request and option values are copied before entering C.
 func (s *PreciseEphemerisSamples) PredictRanges(requests []PredictRequest, options *ObservablesOptions) ([]RangePrediction, error) {
+	options = observablesOptionsDefaults.completePointer(options)
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed
 	}
@@ -656,24 +657,27 @@ func SP3ContentStartConvention(center string, year int, month, day uint8, issue 
 type StalenessPolicy struct {
 	// MaxStalenessS is the maximum allowed age in seconds.
 	MaxStalenessS float64
+	// HasMaxStalenessS reports that MaxStalenessS is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero MaxStalenessS.
+	HasMaxStalenessS bool
 }
 
 // StalenessPolicyDays constructs a native staleness policy from days.
 func StalenessPolicyDays(days float64) StalenessPolicy {
 	v := native.StalenessPolicyDays(days)
-	return StalenessPolicy{MaxStalenessS: v.MaxStalenessS}
+	return StalenessPolicy{HasMaxStalenessS: true, MaxStalenessS: v.MaxStalenessS}
 }
 
 // StalenessPolicySeconds constructs a native staleness policy from seconds.
 func StalenessPolicySeconds(seconds float64) StalenessPolicy {
 	v := native.StalenessPolicySeconds(seconds)
-	return StalenessPolicy{MaxStalenessS: v.MaxStalenessS}
+	return StalenessPolicy{HasMaxStalenessS: true, MaxStalenessS: v.MaxStalenessS}
 }
 
 // StalenessPolicyDefault returns the native default staleness policy.
 func StalenessPolicyDefault() StalenessPolicy {
 	v := native.StalenessPolicyDefault()
-	return StalenessPolicy{MaxStalenessS: v.MaxStalenessS}
+	return StalenessPolicy{HasMaxStalenessS: true, MaxStalenessS: v.MaxStalenessS}
 }
 
 func identityToNative(value ProductIdentity) (native.ProductIdentity, error) {

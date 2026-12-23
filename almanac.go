@@ -39,6 +39,9 @@ type MoonIllumination struct {
 type MoonElevationOptions struct {
 	// ElevationThresholdDeg is the elevation threshold deg in degrees.
 	ElevationThresholdDeg float64
+	// HasElevationThresholdDeg reports that ElevationThresholdDeg is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero ElevationThresholdDeg.
+	HasElevationThresholdDeg bool
 	// StepSeconds is the step seconds in seconds.
 	StepSeconds float64
 	// TimeToleranceSeconds is the time tolerance seconds in seconds.
@@ -258,8 +261,14 @@ type ObserveOptions struct {
 	Refraction Refraction
 	// Deflection reports whether deflection correction is enabled.
 	Deflection bool
+	// HasDeflection reports that Deflection is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasDeflection bool
 	// Aberration reports whether aberration correction is enabled.
 	Aberration bool
+	// HasAberration reports that Aberration is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasAberration bool
 }
 
 // ObserveTargetKind selects the target represented by an observation.
@@ -441,11 +450,12 @@ func MoonIlluminationAt(station AlmanacStation, epoch time.Time) (MoonIlluminati
 // DefaultMoonElevationOptions returns the default Moon-elevation search options.
 func DefaultMoonElevationOptions() (MoonElevationOptions, error) {
 	value, err := native.MoonElevationOptionsDefaults()
-	return MoonElevationOptions{ElevationThresholdDeg: value.ElevationThresholdDeg, StepSeconds: value.StepSeconds, TimeToleranceSeconds: value.TimeToleranceSeconds}, publicError(err)
+	return MoonElevationOptions{HasElevationThresholdDeg: true, ElevationThresholdDeg: value.ElevationThresholdDeg, StepSeconds: value.StepSeconds, TimeToleranceSeconds: value.TimeToleranceSeconds}, publicError(err)
 }
 
 // FindMoonElevationCrossings returns Moon elevation threshold crossings over the interval.
 func FindMoonElevationCrossings(station AlmanacStation, start, end time.Time, options *MoonElevationOptions) ([]MoonElevationCrossing, error) {
+	options = moonElevationOptionsDefaults.completePointer(options)
 	var nativeOptions *native.MoonElevationOptions
 	if options != nil {
 		copy := native.MoonElevationOptions{ElevationThresholdDeg: options.ElevationThresholdDeg, StepSeconds: options.StepSeconds, TimeToleranceSeconds: options.TimeToleranceSeconds}
@@ -476,7 +486,7 @@ func FindMoonTransits(station AlmanacStation, start, end time.Time, stepSeconds,
 }
 
 func publicObserveOptions(value native.ObserveOptions) ObserveOptions {
-	return ObserveOptions{HasPolarMotion: value.HasPolarMotion, XPRad: value.XPRad, YPRad: value.YPRad, HasRefraction: value.HasRefraction, Refraction: Refraction{PressureMbar: value.Refraction.PressureMbar, TemperatureC: value.Refraction.TemperatureC}, Deflection: value.Deflection, Aberration: value.Aberration}
+	return ObserveOptions{HasPolarMotion: value.HasPolarMotion, XPRad: value.XPRad, YPRad: value.YPRad, HasRefraction: value.HasRefraction, Refraction: Refraction{PressureMbar: value.Refraction.PressureMbar, TemperatureC: value.Refraction.TemperatureC}, HasDeflection: true, Deflection: value.Deflection, HasAberration: true, Aberration: value.Aberration}
 }
 
 // DefaultObserveOptions returns the default observation options.
@@ -494,6 +504,7 @@ func publicObservation(value native.BodyObservation) BodyObservation {
 // copied before entering C and may be nil when the selected target does not
 // use them.
 func ObserveBody(station AlmanacStation, epoch time.Time, target ObserveTargetKind, spk *SPK, naifID int32, positionKm, velocityKmPerS *[3]float64, options *ObserveOptions) (BodyObservation, error) {
+	options = observeOptionsDefaults.completePointer(options)
 	var nativeOptions *native.ObserveOptions
 	if options != nil {
 		copy := native.ObserveOptions{HasPolarMotion: options.HasPolarMotion, XPRad: options.XPRad, YPRad: options.YPRad, HasRefraction: options.HasRefraction, Refraction: native.Refraction{PressureMbar: options.Refraction.PressureMbar, TemperatureC: options.Refraction.TemperatureC}, Deflection: options.Deflection, Aberration: options.Aberration}

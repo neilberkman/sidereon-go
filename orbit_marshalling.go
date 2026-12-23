@@ -45,6 +45,7 @@ func publicSP3Handle(value *native.SP3) *SP3 {
 func publicTimeScales(value native.TimeScales) TimeScales { return TimeScales(value) }
 
 func nativeDragParameters(value DragParameters) native.DragParameters {
+	value = dragParametersDefaults.complete(value)
 	return native.DragParameters{
 		BCFactorM2PerKg: value.BCFactorM2PerKg, Weather: nativeSpaceWeather(value.Weather),
 		CutoffAltitudeKm: value.CutoffAltitudeKm,

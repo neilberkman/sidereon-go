@@ -9,7 +9,10 @@ type RTKMeasurementModel struct {
 	// CodeSigmaM and PhaseSigmaM are code and carrier-phase standard deviations in metres.
 	CodeSigmaM, PhaseSigmaM float64
 	// Sagnac reports whether the Sagnac correction is enabled.
-	Sagnac     bool
+	Sagnac bool
+	// HasSagnac reports that Sagnac is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasSagnac  bool
 	Stochastic uint32
 	// ElevationWeighting reports whether elevation weighting is enabled.
 	ElevationWeighting bool
@@ -62,6 +65,9 @@ type RTKArcUpdateOptions struct {
 	// ARArmingSigmaM contains metres.
 	ARArmingSigmaM float64
 	RatioThreshold float64
+	// HasRatioThreshold reports that RatioThreshold is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero RatioThreshold.
+	HasRatioThreshold bool
 	// ReceiverAntenna refers to an optional value; nil means it is unavailable.
 	ReceiverAntenna *RTKReceiverAntennaCorrections
 }
@@ -69,7 +75,7 @@ type RTKArcUpdateOptions struct {
 // DefaultRTKMeasurementModel returns the native default RTK measurement model.
 func DefaultRTKMeasurementModel() (RTKMeasurementModel, error) {
 	v, err := native.RtkMeasurementModelInit()
-	return RTKMeasurementModel{CodeSigmaM: v.CodeSigmaM, PhaseSigmaM: v.PhaseSigmaM, Sagnac: v.Sagnac, Stochastic: v.Stochastic, ElevationWeighting: v.ElevationWeighting}, publicError(err)
+	return RTKMeasurementModel{CodeSigmaM: v.CodeSigmaM, PhaseSigmaM: v.PhaseSigmaM, HasSagnac: true, Sagnac: v.Sagnac, Stochastic: v.Stochastic, ElevationWeighting: v.ElevationWeighting}, publicError(err)
 }
 
 // DefaultRTKResidualValidationOptions returns native default residual-validation settings.
@@ -97,7 +103,7 @@ func DefaultRTKArcUpdateOptions() (RTKArcUpdateOptions, error) {
 	for i, system := range v.FloatOnlySystems {
 		systems[i] = GNSSSystem(system)
 	}
-	return RTKArcUpdateOptions{HoldSigmaM: v.HoldSigmaM, PositionTolM: v.PositionTolM, AmbiguityTolM: v.AmbiguityTolM, MaxIterations: v.MaxIterations, ProcessNoiseBaselineSigmaM: v.ProcessNoiseBaselineSigmaM, DynamicsVelocityPropagated: v.DynamicsVelocityPropagated, FloatOnlySystems: systems, ReportResiduals: v.ReportResiduals, HasARArmingSigmaM: v.HasARArmingSigmaM, ARArmingSigmaM: v.ARArmingSigmaM, RatioThreshold: v.RatioThreshold}, publicError(err)
+	return RTKArcUpdateOptions{HoldSigmaM: v.HoldSigmaM, PositionTolM: v.PositionTolM, AmbiguityTolM: v.AmbiguityTolM, MaxIterations: v.MaxIterations, ProcessNoiseBaselineSigmaM: v.ProcessNoiseBaselineSigmaM, DynamicsVelocityPropagated: v.DynamicsVelocityPropagated, FloatOnlySystems: systems, ReportResiduals: v.ReportResiduals, HasARArmingSigmaM: v.HasARArmingSigmaM, ARArmingSigmaM: v.ARArmingSigmaM, HasRatioThreshold: true, RatioThreshold: v.RatioThreshold}, publicError(err)
 }
 
 // RTKSatMeasurement contains one satellite's code, phase, Doppler, and frequency measurements.
@@ -159,6 +165,7 @@ type RTKFloatSolution struct {
 }
 
 func nativeRTKFloatConfig(value RTKFloatConfig) native.RtkFloatConfig {
+	value = rtkFloatConfigDefaults.complete(value)
 	result := native.RtkFloatConfig{BaseECEFM: value.BaseECEFM, AmbiguityIDs: append([]string(nil), value.AmbiguityIDs...), InitialBaselineM: value.InitialBaselineM, Model: native.RtkMeasurementModel{CodeSigmaM: value.Model.CodeSigmaM, PhaseSigmaM: value.Model.PhaseSigmaM, Sagnac: value.Model.Sagnac, Stochastic: value.Model.Stochastic, ElevationWeighting: value.Model.ElevationWeighting}, Options: native.RtkFloatOptions{PositionTolM: value.Options.PositionTolM, AmbiguityTolM: value.Options.AmbiguityTolM, MaxIterations: value.Options.MaxIterations}}
 	result.Epochs = make([]native.RtkEpoch, len(value.Epochs))
 	for i, epoch := range value.Epochs {

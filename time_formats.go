@@ -74,14 +74,26 @@ const (
 type ISO8601ParseOptions struct {
 	// Allow24Hour accepts 24:00:00 end-of-day notation when true.
 	Allow24Hour bool
+	// HasAllow24Hour reports that Allow24Hour is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasAllow24Hour bool
 	// RequireUTCDesignator requires Z/z or a numeric offset when true.
 	RequireUTCDesignator bool
 	// AllowSpaceSeparator accepts an ASCII space separator in addition to 'T'.
 	AllowSpaceSeparator bool
+	// HasAllowSpaceSeparator reports that AllowSpaceSeparator is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasAllowSpaceSeparator bool
 	// AllowOrdinalDate accepts ordinal dates (YYYY-DDD).
 	AllowOrdinalDate bool
+	// HasAllowOrdinalDate reports that AllowOrdinalDate is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasAllowOrdinalDate bool
 	// AllowLowercase accepts lowercase 't' and 'z' (RFC 3339).
 	AllowLowercase bool
+	// HasAllowLowercase reports that AllowLowercase is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasAllowLowercase bool
 }
 
 // ISO8601FormatOptions configures ISO 8601 and RFC 3339 timestamp formatting.
@@ -310,6 +322,7 @@ type CCSDSCUCDecodeOptions struct {
 }
 
 func nativeISO8601ParseOptions(options *ISO8601ParseOptions) *native.ISO8601ParseOptions {
+	options = iso8601ParseOptionsDefaults.completePointer(options)
 	if options == nil {
 		return nil
 	}
@@ -319,6 +332,16 @@ func nativeISO8601ParseOptions(options *ISO8601ParseOptions) *native.ISO8601Pars
 		AllowSpaceSeparator:  options.AllowSpaceSeparator,
 		AllowOrdinalDate:     options.AllowOrdinalDate,
 		AllowLowercase:       options.AllowLowercase,
+	}
+}
+
+func publicISO8601ParseOptions(value native.ISO8601ParseOptions) ISO8601ParseOptions {
+	return ISO8601ParseOptions{
+		Allow24Hour: value.Allow24Hour, HasAllow24Hour: true,
+		RequireUTCDesignator: value.RequireUTCDesignator,
+		AllowSpaceSeparator:  value.AllowSpaceSeparator, HasAllowSpaceSeparator: true,
+		AllowOrdinalDate: value.AllowOrdinalDate, HasAllowOrdinalDate: true,
+		AllowLowercase: value.AllowLowercase, HasAllowLowercase: true,
 	}
 }
 
@@ -354,13 +377,13 @@ func TimeScalesFromTTSplitValidated(jdWhole, ttFraction float64, permissiveUT1 b
 // DefaultISO8601ParseOptions returns the engine default ISO 8601 / RFC 3339 parse options.
 func DefaultISO8601ParseOptions() (ISO8601ParseOptions, error) {
 	v, err := native.DefaultISO8601ParseOptions()
-	return ISO8601ParseOptions(v), publicError(err)
+	return publicISO8601ParseOptions(v), publicError(err)
 }
 
 // RFC3339ParseOptions returns the strict RFC 3339 parse options.
 func RFC3339ParseOptions() (ISO8601ParseOptions, error) {
 	v, err := native.RFC3339ParseOptions()
-	return ISO8601ParseOptions(v), publicError(err)
+	return publicISO8601ParseOptions(v), publicError(err)
 }
 
 // FullPrecisionISO8601FormatOptions returns ISO 8601 format options that emit

@@ -119,7 +119,7 @@ func (model *ECOM1SolarRadiationPressure) Coefficients() (ECOM1Coefficients, err
 // EarthShadowModel returns the earth shadow model.
 func (model *ECOM1SolarRadiationPressure) EarthShadowModel() (EarthShadowModel, error) {
 	value, err := native.ECOM1SolarRadiationPressureEarthShadowModel(nativeECOM1SolarRadiationPressureHandle(model))
-	return EarthShadowModel(value), publicError(err)
+	return publicEarthShadowModel(value), publicError(err)
 }
 
 // Equal compares the underlying values.
@@ -163,7 +163,7 @@ func (model *ECOM1SolarRadiationPressure) ShadowFunction() (ShadowFunction, erro
 
 // WithEarthShadowModel returns a copy with the requested change.
 func (model *ECOM1SolarRadiationPressure) WithEarthShadowModel(earthModel EarthShadowModel) (*ECOM1SolarRadiationPressure, error) {
-	value, err := native.ECOM1SolarRadiationPressureWithEarthShadowModel(nativeECOM1SolarRadiationPressureHandle(model), uint32(earthModel))
+	value, err := native.ECOM1SolarRadiationPressureWithEarthShadowModel(nativeECOM1SolarRadiationPressureHandle(model), nativeEarthShadowModel(earthModel))
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -303,7 +303,7 @@ func ECOM2SolarRadiationPressureD4B1(coefficients ECOM2D4B1Coefficients, shadow 
 // EarthShadowModel returns the earth shadow model.
 func (model *ECOM2SolarRadiationPressure) EarthShadowModel() (EarthShadowModel, error) {
 	value, err := native.ECOM2SolarRadiationPressureEarthShadowModel(nativeECOM2SolarRadiationPressureHandle(model))
-	return EarthShadowModel(value), publicError(err)
+	return publicEarthShadowModel(value), publicError(err)
 }
 
 // Equal compares the underlying values.
@@ -365,7 +365,7 @@ func (model *ECOM2SolarRadiationPressure) ShadowFunction() (ShadowFunction, erro
 
 // WithEarthShadowModel returns a copy with the requested change.
 func (model *ECOM2SolarRadiationPressure) WithEarthShadowModel(earthModel EarthShadowModel) (*ECOM2SolarRadiationPressure, error) {
-	value, err := native.ECOM2SolarRadiationPressureWithEarthShadowModel(nativeECOM2SolarRadiationPressureHandle(model), uint32(earthModel))
+	value, err := native.ECOM2SolarRadiationPressureWithEarthShadowModel(nativeECOM2SolarRadiationPressureHandle(model), nativeEarthShadowModel(earthModel))
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -398,7 +398,7 @@ func ComputeECOMGeometry(positionKm [3]float64, velocityKmS [3]float64, sunPosit
 
 // ECOMGeometryWithShadow returns the ecom geometry with shadow.
 func ECOMGeometryWithShadow(positionKm [3]float64, velocityKmS [3]float64, sunPositionKm [3]float64, moonPositionKm *[3]float64, earthShadowModel EarthShadowModel) (ECOMGeometry, error) {
-	value, err := native.ECOMGeometryWithShadow(positionKm, velocityKmS, sunPositionKm, moonPositionKm, uint32(earthShadowModel))
+	value, err := native.ECOMGeometryWithShadow(positionKm, velocityKmS, sunPositionKm, moonPositionKm, nativeEarthShadowModel(earthShadowModel))
 	return publicECOMGeometry(value), publicError(err)
 }
 
@@ -572,7 +572,7 @@ func SolarRadiationPressureCRParameter() (string, error) {
 // EarthShadowModel returns the earth shadow model.
 func (model *SolarRadiationPressureForce) EarthShadowModel() (EarthShadowModel, error) {
 	value, err := native.SolarRadiationPressureEarthShadowModel(nativeSolarRadiationPressureForceHandle(model))
-	return EarthShadowModel(value), publicError(err)
+	return publicEarthShadowModel(value), publicError(err)
 }
 
 // MoonEclipseEnabled returns the moon eclipse enabled.
@@ -598,7 +598,7 @@ func (model *SolarRadiationPressureForce) ShadowFunction() (ShadowFunction, erro
 
 // WithEarthShadowModel returns a copy with the requested change.
 func (model *SolarRadiationPressureForce) WithEarthShadowModel(earthModel EarthShadowModel) (*SolarRadiationPressureForce, error) {
-	value, err := native.SolarRadiationPressureWithEarthShadowModel(nativeSolarRadiationPressureForceHandle(model), uint32(earthModel))
+	value, err := native.SolarRadiationPressureWithEarthShadowModel(nativeSolarRadiationPressureForceHandle(model), nativeEarthShadowModel(earthModel))
 	if err != nil {
 		return nil, publicError(err)
 	}

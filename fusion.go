@@ -477,6 +477,7 @@ func nativeFusionNav(v FusionNavState) native.NativeFusionNavState {
 
 // NewFusionFilter constructs a native filter from an initial ECEF state.
 func NewFusionFilter(initial FusionNavState, covarianceDiagonal []float64, config FusionFilterConfig) (*FusionFilter, error) {
+	config = fusionFilterConfigDefaults.complete(config)
 	if config.TimeSyncIMUCapacity < 0 || config.TimeSyncCheckpointCapacity < 0 {
 		return nil, errors.New("sidereon: fusion capacities must not be negative")
 	}

@@ -90,6 +90,7 @@ func broadcastFitOptionsFromNative(v native.BroadcastFitOptions) BroadcastFitOpt
 }
 
 func broadcastFitOptionsToNative(v BroadcastFitOptions) native.BroadcastFitOptions {
+	v = broadcastFitOptionsDefaults.complete(v)
 	return native.BroadcastFitOptions{
 		Message:      uint32(v.Message),
 		FitIntervalS: v.FitIntervalS,

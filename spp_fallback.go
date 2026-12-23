@@ -15,8 +15,7 @@ type FallbackOptions struct {
 	Policy *SPPSolvePolicy
 	// BroadcastInputs replaces the inputs for the solve on broadcast, for models
 	// that depend on the source such as ionosphere coefficients. Observations,
-	// pseudorange code, times and Base.Base.WithGeodetic must equal those of the
-	// precise inputs. Nil uses the precise inputs for both.
+	// pseudorange code and times must equal those of the precise inputs. Nil uses the precise inputs for both.
 	BroadcastInputs *SPPInputsV3
 }
 
@@ -27,7 +26,7 @@ func DefaultFallbackOptions() (FallbackOptions, error) {
 	if err != nil {
 		return FallbackOptions{}, publicError(err)
 	}
-	return FallbackOptions{Staleness: StalenessPolicy{MaxStalenessS: value.Staleness.MaxStalenessS}, NequickGArithmetic: NequickGArithmetic(value.NequickGArithmetic)}, nil
+	return FallbackOptions{Staleness: StalenessPolicy{HasMaxStalenessS: true, MaxStalenessS: value.Staleness.MaxStalenessS}, NequickGArithmetic: NequickGArithmetic(value.NequickGArithmetic)}, nil
 }
 
 func nativeFallbackProducts(precise []*SP3) ([]*native.SP3, error) {
@@ -47,6 +46,7 @@ func nativeFallbackProducts(precise []*SP3) ([]*native.SP3, error) {
 // they refuse returns a FallbackError and broadcast is not tried in place of a
 // refused precise fix. With input.Validation nil every fix is returned.
 func SolveWithFallback(precise []*SP3, broadcast *BroadcastEphemeris, input SPPConfig, policy StalenessPolicy) (*SourcedSolution, error) {
+	policy = stalenessPolicyDefaults.complete(policy)
 	if input.Models == (SPPModelOptions{}) && input.Validation == nil {
 		if broadcast == nil || broadcast.handle == nil {
 			return nil, ErrClosed
@@ -94,7 +94,7 @@ func SolveWithFallbackV2(precise []*SP3, broadcast *BroadcastEphemeris, input SP
 	}
 	var noptions *native.FallbackOptions
 	if options != nil {
-		noptions = &native.FallbackOptions{Staleness: native.StalenessPolicy{MaxStalenessS: options.Staleness.MaxStalenessS}, NequickGArithmetic: uint32(options.NequickGArithmetic)}
+		noptions = &native.FallbackOptions{Staleness: native.StalenessPolicy{MaxStalenessS: stalenessPolicyDefaults.complete(options.Staleness).MaxStalenessS}, NequickGArithmetic: uint32(options.NequickGArithmetic)}
 		if options.Policy != nil {
 			npolicy, err := nativeSolvePolicy(*options.Policy)
 			if err != nil {

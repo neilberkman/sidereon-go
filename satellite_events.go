@@ -150,6 +150,9 @@ type GapFitOptions struct {
 	// force models that need one when Environment gives none, has this policy.
 	// A provider in Environment must have it too.
 	PermissiveUT1 bool
+	// HasPermissiveUT1 reports that PermissiveUT1 is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasPermissiveUT1 bool
 }
 
 // SP3OrbitEventOptions configures SP3 orbit event detection.
@@ -166,6 +169,9 @@ type SP3OrbitEventOptions struct {
 	HoldOutToleranceM float64
 	// EnableGapFit enables the arc-fit test across SP3 position gaps when true.
 	EnableGapFit bool
+	// HasEnableGapFit reports that EnableGapFit is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasEnableGapFit bool
 	// GapFit holds gap-fit parameters used when EnableGapFit is true.
 	GapFit GapFitOptions
 }
@@ -178,6 +184,9 @@ type ClockJumpOptions struct {
 	ThresholdSigmas float64
 	// MinStepS is the smallest phase step reported, in seconds.
 	MinStepS float64
+	// HasMinStepS reports that MinStepS is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero MinStepS.
+	HasMinStepS bool
 	// MinDifferences is the fewest first differences required for the jump test to run.
 	MinDifferences int
 	// GapFactor is the maximum spacing multiple of the series smallest step before leaving a clock gap.
@@ -194,6 +203,9 @@ type BroadcastEventOptions struct {
 	ClockStepBoundS float64
 	// MaxExtrapolationS is the maximum extrapolation beyond the system age limit, in seconds.
 	MaxExtrapolationS float64
+	// HasMaxExtrapolationS reports that MaxExtrapolationS is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero MaxExtrapolationS.
+	HasMaxExtrapolationS bool
 }
 
 // EventSize holds the strongest measured magnitude of a satellite event.
@@ -370,17 +382,18 @@ func nativeSatelliteSelection(v SatelliteSelection) native.SatelliteSelection {
 
 func publicGapFitOptions(v native.GapFitOptions) GapFitOptions {
 	return GapFitOptions{
-		SideS:          v.SideS,
-		MinSideSamples: v.MinSideSamples,
-		MaxGapS:        v.MaxGapS,
-		BoundM:         v.BoundM,
-		UseCustomFit:   v.UseCustomFit,
-		Fit:            publicOrbitFitOptionsV2(v.Fit),
-		PermissiveUT1:  v.PermissiveUT1,
+		SideS:            v.SideS,
+		MinSideSamples:   v.MinSideSamples,
+		MaxGapS:          v.MaxGapS,
+		BoundM:           v.BoundM,
+		UseCustomFit:     v.UseCustomFit,
+		Fit:              publicOrbitFitOptionsV2(v.Fit),
+		HasPermissiveUT1: true, PermissiveUT1: v.PermissiveUT1,
 	}
 }
 
 func nativeGapFitOptions(v GapFitOptions) native.GapFitOptions {
+	v = gapFitOptionsDefaults.complete(v)
 	var fit native.OrbitFitOptionsV2
 	var env native.PropagationEnvironment
 	if v.UseCustomFit {
@@ -527,8 +540,8 @@ func DefaultSP3OrbitEventOptions() (SP3OrbitEventOptions, error) {
 		ProductDisagreementBoundM:    v.ProductDisagreementBoundM,
 		HasHoldOutToleranceM:         v.HasHoldOutToleranceM,
 		HoldOutToleranceM:            v.HoldOutToleranceM,
-		EnableGapFit:                 v.EnableGapFit,
-		GapFit:                       publicGapFitOptions(v.GapFit),
+		HasEnableGapFit:              true, EnableGapFit: v.EnableGapFit,
+		GapFit: publicGapFitOptions(v.GapFit),
 	}, nil
 }
 
@@ -541,9 +554,9 @@ func DefaultClockJumpOptions() (ClockJumpOptions, error) {
 	return ClockJumpOptions{
 		Satellites:      publicSatelliteSelection(v.Satellites),
 		ThresholdSigmas: v.ThresholdSigmas,
-		MinStepS:        v.MinStepS,
-		MinDifferences:  v.MinDifferences,
-		GapFactor:       v.GapFactor,
+		HasMinStepS:     true, MinStepS: v.MinStepS,
+		MinDifferences: v.MinDifferences,
+		GapFactor:      v.GapFactor,
 	}, nil
 }
 
@@ -554,10 +567,10 @@ func DefaultBroadcastEventOptions() (BroadcastEventOptions, error) {
 		return BroadcastEventOptions{}, publicError(err)
 	}
 	return BroadcastEventOptions{
-		Satellites:        publicSatelliteSelection(v.Satellites),
-		OrbitStepBoundM:   v.OrbitStepBoundM,
-		ClockStepBoundS:   v.ClockStepBoundS,
-		MaxExtrapolationS: v.MaxExtrapolationS,
+		Satellites:           publicSatelliteSelection(v.Satellites),
+		OrbitStepBoundM:      v.OrbitStepBoundM,
+		ClockStepBoundS:      v.ClockStepBoundS,
+		HasMaxExtrapolationS: true, MaxExtrapolationS: v.MaxExtrapolationS,
 	}, nil
 }
 
@@ -572,6 +585,7 @@ func DefaultBroadcastEventOptions() (BroadcastEventOptions, error) {
 // fails on the samples of one gap leaves that gap untested
 // (UntestedReasonFitFailed).
 func SP3OrbitEvents(products []*SP3, options *SP3OrbitEventOptions) (*SatelliteEventReport, error) {
+	options = sp3OrbitEventOptionsDefaults.completePointer(options)
 	nativeProducts := make([]*native.SP3, len(products))
 	for i, sp3 := range products {
 		if sp3 == nil || sp3.handle == nil {
@@ -604,6 +618,7 @@ func SP3OrbitEvents(products []*SP3, options *SP3OrbitEventOptions) (*SatelliteE
 // SP3ClockEvents detects clock events and phase jumps across a series of SP3
 // products. Passing nil for options uses native defaults.
 func SP3ClockEvents(products []*SP3, options *ClockJumpOptions) (*SatelliteEventReport, error) {
+	options = clockJumpOptionsDefaults.completePointer(options)
 	nativeProducts := make([]*native.SP3, len(products))
 	for i, sp3 := range products {
 		if sp3 == nil || sp3.handle == nil {
@@ -632,6 +647,7 @@ func SP3ClockEvents(products []*SP3, options *ClockJumpOptions) (*SatelliteEvent
 // ClockSeriesJumps detects phase jumps in one satellite's clock sample series.
 // Passing nil for options uses native defaults.
 func ClockSeriesJumps(satellite string, samples []ClockSample, options *ClockJumpOptions) (*SatelliteTimeline, error) {
+	options = clockJumpOptionsDefaults.completePointer(options)
 	nativeSamples := make([]native.ClockSample, len(samples))
 	for i, s := range samples {
 		nativeSamples[i] = native.ClockSample{EpochJ2000S: s.EpochJ2000S, ClockS: s.ClockS}
@@ -657,6 +673,7 @@ func ClockSeriesJumps(satellite string, samples []ClockSample, options *ClockJum
 // BroadcastEvents detects outages, maneuvers, and clock steps in a broadcast
 // navigation product. Passing nil for options uses native defaults.
 func BroadcastEvents(broadcast *BroadcastEphemeris, options *BroadcastEventOptions) (*SatelliteEventReport, error) {
+	options = broadcastEventOptionsDefaults.completePointer(options)
 	if broadcast == nil || broadcast.handle == nil {
 		return nil, ErrClosed
 	}
@@ -994,6 +1011,7 @@ func (e *SatelliteEvent) SetBounds(startJ2000S float64, hasEndJ2000S bool, endJ2
 // after event. Passing nil for epochJ2000S evaluates at the selected data set's
 // reference epoch toe; passing nil for options uses native defaults.
 func PostEventBroadcastSeed(broadcast *BroadcastEphemeris, event *SatelliteEvent, epochJ2000S *float64, options *BroadcastEventOptions) (PostEventSeed, error) {
+	options = broadcastEventOptionsDefaults.completePointer(options)
 	if broadcast == nil || broadcast.handle == nil || event == nil || event.handle == nil {
 		return PostEventSeed{}, ErrClosed
 	}

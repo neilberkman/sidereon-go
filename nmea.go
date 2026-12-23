@@ -507,18 +507,30 @@ type NMEAGGAOptions struct {
 	Position Geodetic
 	// Quality is the NMEA GGA fix-quality code.
 	Quality uint32
+	// HasQuality reports that Quality is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero Quality.
+	HasQuality bool
 	// SatellitesUsed is the number of satellites used in the GGA solution.
 	SatellitesUsed uint8
+	// HasSatellitesUsed reports that SatellitesUsed is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero SatellitesUsed.
+	HasSatellitesUsed bool
 	// HDOP is the dimensionless horizontal dilution of precision in the GGA sentence.
 	HDOP float64
+	// HasHDOP reports that HDOP is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero HDOP.
+	HasHDOP bool
 	// CoordinateDecimals is the number of decimal places emitted for coordinates.
 	CoordinateDecimals uint8
+	// HasCoordinateDecimals reports that CoordinateDecimals is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero CoordinateDecimals.
+	HasCoordinateDecimals bool
 }
 
 // DefaultNMEAGGAOptions returns the sibling-interface VRS defaults. The
 // caller supplies Position and UTCSecondsOfDay before calling WriteNMEAGGA.
 func DefaultNMEAGGAOptions() NMEAGGAOptions {
-	return NMEAGGAOptions{Talker: "GP", Quality: 1, SatellitesUsed: 10, HDOP: 1, CoordinateDecimals: 7}
+	return NMEAGGAOptions{Talker: "GP", HasQuality: true, Quality: 1, HasSatellitesUsed: true, SatellitesUsed: 10, HasHDOP: true, HDOP: 1, HasCoordinateDecimals: true, CoordinateDecimals: 7}
 }
 
 // NMEAAccumulator owns an incremental native parser. Mutating Push and Finish
@@ -658,6 +670,7 @@ func (accumulator *NMEAAccumulator) EpochDiagnostics(index int) ([]NMEADiagnosti
 // WriteNMEAGGA formats one checksummed NMEA 0183 GGA sentence, including its
 // CRLF terminator, through the engine's validated writer.
 func WriteNMEAGGA(options NMEAGGAOptions) ([]byte, error) {
+	options = nmeaggaOptionsDefaults.complete(options)
 	value, err := native.WriteNMEAGGA(native.NMEAGGAOptions{
 		Talker:             options.Talker,
 		UTCSecondsOfDay:    options.UTCSecondsOfDay,

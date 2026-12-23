@@ -51,7 +51,7 @@ type TLEFile struct {
 
 // ParseTLEFile parses the supplied representation as a TLE file.
 func ParseTLEFile(text []byte) (*TLEFile, error) {
-	return ParseTLEFileWithOpsMode(text, OpsModeAFSPC)
+	return ParseTLEFileWithOpsMode(text, OpsModeImproved)
 }
 
 // ParseTLEFileWithOpsMode parses the supplied representation as a TLE file with the selected OpsMode.
@@ -59,9 +59,9 @@ func ParseTLEFileWithOpsMode(text []byte, mode OpsMode) (*TLEFile, error) {
 	return ParseTLEFileWithOpsModeAndPolicy(text, mode, TLEFilePolicyStrict)
 }
 
-// ParseTLEFileWithPolicy parses with the selected checksum policy and default AFSPC operations mode.
+// ParseTLEFileWithPolicy parses with the selected checksum policy and the improved operations mode.
 func ParseTLEFileWithPolicy(text []byte, policy TLEFilePolicy) (*TLEFile, error) {
-	return ParseTLEFileWithOpsModeAndPolicy(text, OpsModeAFSPC, policy)
+	return ParseTLEFileWithOpsModeAndPolicy(text, OpsModeImproved, policy)
 }
 
 // ParseTLEFileWithOpsModeAndPolicy parses with explicit operations mode and checksum policy.
@@ -69,7 +69,7 @@ func ParseTLEFileWithOpsModeAndPolicy(text []byte, mode OpsMode, policy TLEFileP
 	if policy != TLEFilePolicyStrict && policy != TLEFilePolicyLenient {
 		return nil, invalidArgument("TLE file policy is not defined by the C ABI")
 	}
-	handle, err := native.ParseTLEFileWithPolicy(append([]byte(nil), text...), uint32(mode), uint32(policy))
+	handle, err := native.ParseTLEFileWithPolicy(append([]byte(nil), text...), nativeOpsMode(mode), uint32(policy))
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -199,7 +199,7 @@ func nativeTLEPairs(values []TLEPair) []native.TLEPair {
 
 // PropagateTLEBatch computes detached TEME states for each supplied TLE and epoch.
 func PropagateTLEBatch(pairs []TLEPair, epochs []time.Time, mode OpsMode, parallel bool) (*TLEBatchPropagation, error) {
-	value, err := native.PropagateTLEBatch(nativeTLEPairs(append([]TLEPair(nil), pairs...)), append([]time.Time(nil), epochs...), uint32(mode), parallel)
+	value, err := native.PropagateTLEBatch(nativeTLEPairs(append([]TLEPair(nil), pairs...)), append([]time.Time(nil), epochs...), nativeOpsMode(mode), parallel)
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -250,7 +250,7 @@ type TLEBatchLookAngles struct {
 
 // BatchTLELookAngles returns detached topocentric look-angle rows for each TLE and epoch.
 func BatchTLELookAngles(pairs []TLEPair, station PassStation, epochs []time.Time, mode OpsMode, parallel bool) (*TLEBatchLookAngles, error) {
-	value, err := native.LookAnglesBatch(nativeTLEPairs(append([]TLEPair(nil), pairs...)), native.GroundStation{LatitudeDeg: station.LatitudeDeg, LongitudeDeg: station.LongitudeDeg, AltitudeM: station.AltitudeM}, append([]time.Time(nil), epochs...), uint32(mode), parallel)
+	value, err := native.LookAnglesBatch(nativeTLEPairs(append([]TLEPair(nil), pairs...)), native.GroundStation{LatitudeDeg: station.LatitudeDeg, LongitudeDeg: station.LongitudeDeg, AltitudeM: station.AltitudeM}, append([]time.Time(nil), epochs...), nativeOpsMode(mode), parallel)
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -304,7 +304,7 @@ type TLEBatchGroundTracks struct {
 // Rows follow the order of pairs and, within each pair, the order of epochs.
 // The caller owns the result and releases it with Close.
 func BatchTLEGroundTracks(pairs []TLEPair, epochs []time.Time, mode OpsMode, parallel bool) (*TLEBatchGroundTracks, error) {
-	value, err := native.GroundTracksBatch(nativeTLEPairs(append([]TLEPair(nil), pairs...)), append([]time.Time(nil), epochs...), uint32(mode), parallel)
+	value, err := native.GroundTracksBatch(nativeTLEPairs(append([]TLEPair(nil), pairs...)), append([]time.Time(nil), epochs...), nativeOpsMode(mode), parallel)
 	if err != nil {
 		return nil, publicError(err)
 	}

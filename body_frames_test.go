@@ -1075,14 +1075,18 @@ func TestObserveFromBodySurfaceBitExact(t *testing.T) {
 	defaults, _ := DefaultBodyObserveOptions()
 	geometric, _ := GeometricBodyObserveOptions()
 	astrometric, _ := AstrometricBodyObserveOptions()
-	if defaults != (BodyObserveOptions{true, true, true}) || geometric != (BodyObserveOptions{}) || astrometric != (BodyObserveOptions{LightTime: true}) {
+	stated := BodyObserveOptions{HasLightTime: true, HasDeflection: true, HasAberration: true}
+	all, lightTime := stated, stated
+	all.LightTime, all.Deflection, all.Aberration = true, true, true
+	lightTime.LightTime = true
+	if defaults != all || geometric != stated || astrometric != lightTime {
 		t.Fatalf("option presets = %+v %+v %+v", defaults, geometric, astrometric)
 	}
 	options := map[string]*BodyObserveOptions{
 		"default":         &defaults,
 		"geometric":       &geometric,
 		"astrometric":     &astrometric,
-		"aberration_only": {Aberration: true},
+		"aberration_only": {HasLightTime: true, HasDeflection: true, Aberration: true},
 	}
 	requireObservation := func(label string, got BodySurfaceObservation, w any) {
 		t.Helper()
@@ -1143,7 +1147,7 @@ func TestObserveFromBodySurfaceBitExact(t *testing.T) {
 	}
 	requireObservation("direct_mars_with_sun", direct, jsonAt(t, want, "direct_mars_with_sun"))
 	states.HasSunPosition = false
-	direct, err = ObserveFromBodySurfaceDirect(observer, me, states, &BodyObserveOptions{LightTime: true, Aberration: true})
+	direct, err = ObserveFromBodySurfaceDirect(observer, me, states, &BodyObserveOptions{LightTime: true, HasDeflection: true, Aberration: true})
 	if err != nil {
 		t.Fatal(err)
 	}
