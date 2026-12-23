@@ -67,6 +67,12 @@ func SolveSPPFromRINEXObs(*BroadcastEphemeris, *RinexObs, *NativeRinexSPPOptions
 func SPPInputsFromRINEXObs(*RinexObs, *BroadcastEphemeris, *NativeRinexSPPOptions) (*RinexSPPInputs, error) {
 	return nil, unavailable()
 }
+func FallbackOptionsInit() (FallbackOptions, error) {
+	return FallbackOptions{}, unavailable()
+}
+func SolveWithFallbackV2([]*SP3, *BroadcastEphemeris, SppInputsV3, *FallbackOptions) (*SourcedSolution, error) {
+	return nil, unavailable()
+}
 func SolveWithFallback([]*SP3, *BroadcastEphemeris, SPPConfig, StalenessPolicy) (*SourcedSolution, error) {
 	return nil, unavailable()
 }

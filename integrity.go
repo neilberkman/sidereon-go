@@ -433,8 +433,12 @@ func (r *ReliabilityReport) Observations() ([]ReliabilityObservation, error) {
 // RangeFDEOptions contains dimensionless PFA and integer exclusion/redundancy
 // limits for the C range-domain FDE solve.
 type RangeFDEOptions struct {
-	// PFA is the probability of false alarm.
+	// PFA is the probability of false alarm. Zero with HasPFA false uses the
+	// native default.
 	PFA float64
+	// HasPFA reports that PFA is stated, also when it is zero; a stated zero is
+	// refused as an invalid probability.
+	HasPFA bool
 	// MaxExclusions is optional; nil uses the core default, and explicit zero disables exclusion.
 	MaxExclusions *uint64
 	// MinRedundancy is optional; nil uses the core default of one.
@@ -507,7 +511,7 @@ func DefaultRangeFDEOptions() (RangeFDEOptions, error) {
 	if e != nil {
 		return RangeFDEOptions{}, publicError(e)
 	}
-	return RangeFDEOptions{PFA: v.PFA, MaxExclusions: v.MaxExclusions, MinRedundancy: v.MinRedundancy, MaxExclusionRMSM: v.MaxExclusionRMSM}, nil
+	return RangeFDEOptions{PFA: v.PFA, HasPFA: true, MaxExclusions: v.MaxExclusions, MinRedundancy: v.MinRedundancy, MaxExclusionRMSM: v.MaxExclusionRMSM}, nil
 }
 
 // RunRangeFDE returns the range fault-detection and exclusion data.
@@ -516,7 +520,7 @@ func RunRangeFDE(rows []RangeFDERow, options RangeFDEOptions) (*RangeFDEResult, 
 	for i, x := range rows {
 		r[i] = native.NativeRangeFDERow{ID: x.ID, Residual: x.ResidualM, Design: append([]float64(nil), x.DesignRow...), Weight: x.Weight}
 	}
-	h, e := native.RangeFDE(r, native.NativeRangeFDEOptions{PFA: options.PFA, MaxExclusions: options.MaxExclusions, MinRedundancy: options.MinRedundancy, MaxExclusionRMSM: options.MaxExclusionRMSM})
+	h, e := native.RangeFDE(r, native.NativeRangeFDEOptions{PFA: options.PFA, HasPFA: options.HasPFA, MaxExclusions: options.MaxExclusions, MinRedundancy: options.MinRedundancy, MaxExclusionRMSM: options.MaxExclusionRMSM})
 	if e != nil {
 		return nil, publicError(e)
 	}

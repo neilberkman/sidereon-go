@@ -292,7 +292,9 @@ func nativeDopplerVelocityOptions(options *DopplerVelocityOptions) *native.Doppl
 }
 
 // SolveSPPWithDopplerVelocityV2 solves SPP and Doppler velocity against an SP3 product with an explicit Earth-rotation convention.
-// Passing nil options selects RTKLIB resdop. The solver uses the engine's built-in solve policy and refuses non-default input.Policy settings with StatusInvalidArgument.
+// Passing nil options selects RTKLIB resdop. input.Models and
+// the limits and coarse search of input.Policy apply to the position as in
+// SolveSPPWithDopplerVelocity.
 func SolveSPPWithDopplerVelocityV2(sp3 *SP3, input SPPInputsV2, rows []SPPDopplerObservation, options *DopplerVelocityOptions) (SPPDopplerSolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return SPPDopplerSolution{}, ErrClosed
@@ -310,7 +312,12 @@ func SolveSPPWithDopplerVelocityV2(sp3 *SP3, input SPPInputsV2, rows []SPPDopple
 	if err != nil {
 		return SPPDopplerSolution{}, publicError(err)
 	}
-	v, err := native.SolveSPPWithDopplerV2(sp3.handle, ninput, values, nativeDopplerVelocityOptions(options))
+	var v native.NativeSppDopplerResult
+	if hasModels(ninput) {
+		v, err = native.SolveSPPWithDopplerV3(sp3.handle, nativeSppV3FromV2(ninput), values, nativeDopplerVelocityOptions(options), native.NequickGArithmeticExact)
+	} else {
+		v, err = native.SolveSPPWithDopplerV2(sp3.handle, ninput, values, nativeDopplerVelocityOptions(options))
+	}
 	if err != nil {
 		return SPPDopplerSolution{}, publicError(err)
 	}
@@ -318,7 +325,9 @@ func SolveSPPWithDopplerVelocityV2(sp3 *SP3, input SPPInputsV2, rows []SPPDopple
 }
 
 // SolveBroadcastWithDopplerVelocityV2 solves SPP and Doppler velocity against a broadcast ephemeris with an explicit Earth-rotation convention.
-// Passing nil options selects RTKLIB resdop. The solver uses the engine's built-in solve policy and refuses non-default input.Policy settings with StatusInvalidArgument.
+// Passing nil options selects RTKLIB resdop. input.Models and
+// the limits and coarse search of input.Policy apply to the position as in
+// SolveSPPWithDopplerVelocity.
 func SolveBroadcastWithDopplerVelocityV2(broadcast *BroadcastEphemeris, input SPPInputsV2, rows []SPPDopplerObservation, options *DopplerVelocityOptions) (SPPDopplerSolution, error) {
 	if broadcast == nil || broadcast.handle == nil {
 		return SPPDopplerSolution{}, ErrClosed
@@ -336,7 +345,12 @@ func SolveBroadcastWithDopplerVelocityV2(broadcast *BroadcastEphemeris, input SP
 	if err != nil {
 		return SPPDopplerSolution{}, publicError(err)
 	}
-	v, err := native.SolveBroadcastWithDopplerV2(broadcast.handle, ninput, values, nativeDopplerVelocityOptions(options))
+	var v native.NativeSppDopplerResult
+	if hasModels(ninput) {
+		v, err = native.SolveBroadcastWithDopplerV3(broadcast.handle, nativeSppV3FromV2(ninput), values, nativeDopplerVelocityOptions(options), native.NequickGArithmeticExact)
+	} else {
+		v, err = native.SolveBroadcastWithDopplerV2(broadcast.handle, ninput, values, nativeDopplerVelocityOptions(options))
+	}
 	if err != nil {
 		return SPPDopplerSolution{}, publicError(err)
 	}

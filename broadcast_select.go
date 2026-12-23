@@ -424,19 +424,21 @@ func SolveBroadcast(broadcast *BroadcastEphemeris, config SPPConfig) (SPPSolutio
 }
 
 // SolveBroadcastWithDopplerVelocity solves broadcast SPP and its native Doppler
-// velocity extension. The returned receiver and optional velocity are detached.
+// velocity extension with the native default Earth rotation of the Doppler
+// rows. config.Models and the limits of config.Validation apply to the
+// position; a position they refuse returns an error and no solution. For a
+// coarse search use SolveBroadcastWithDopplerVelocityV2. The returned receiver
+// and optional velocity are detached.
 func SolveBroadcastWithDopplerVelocity(broadcast *BroadcastEphemeris, config SPPConfig, observations []SPPDopplerObservation) (SPPDopplerSolution, error) {
 	if broadcast == nil || broadcast.handle == nil {
 		return SPPDopplerSolution{}, ErrClosed
 	}
-	nativeObservations := make([]native.NativeSppDopplerObservation, len(observations))
-	for i, value := range observations {
-		nativeObservations[i] = native.NativeSppDopplerObservation{SatelliteID: value.SatelliteID, DopplerHz: value.DopplerHz, CarrierHz: value.CarrierHz, SatelliteClockDriftSS: value.SatelliteClockDriftSPerS}
+	if config.Models != (SPPModelOptions{}) {
+		return SolveBroadcastWithDopplerVelocityV2(broadcast, SPPInputsV2{Base: config}, observations, nil)
 	}
-	value, err := broadcast.handle.SolveBroadcastWithDopplerVelocity(nativeSPPConfig(config), nativeObservations)
-	out := SPPDopplerSolution{Receiver: publicSPPSolution(value.Receiver), HasVelocity: value.HasVelocity, VelocityErrorKind: SPPDopplerVelocityErrorKind(value.VelocityErrorKind), VelocityError: publicEngineError(value.VelocityError)}
-	if value.Velocity != nil {
-		out.Velocity = &SPPDopplerVelocitySolution{VelocityMPerS: value.Velocity.VelocityMPerS, ClockDriftSPerS: value.Velocity.ClockDriftSPerS, SpeedMPerS: value.Velocity.SpeedMPerS, StateCovariance: value.Velocity.StateCovariance, UsedSatelliteCount: value.Velocity.UsedSatelliteCount, UsedSatelliteIDs: append([]string(nil), value.Velocity.UsedSatelliteIDs...), ResidualsMPerS: append([]float64(nil), value.Velocity.ResidualsMPerS...)}
+	value, err := broadcast.handle.SolveBroadcastWithDopplerVelocity(nativeSPPConfig(config), nativeDopplerRows(observations))
+	if err != nil {
+		return SPPDopplerSolution{}, publicError(err)
 	}
-	return out, publicError(err)
+	return publicSPPDopplerSolution(value), nil
 }

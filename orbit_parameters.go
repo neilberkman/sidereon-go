@@ -94,7 +94,7 @@ type OrbitParameterFitOptions struct {
 	// MuKm3S2 overrides the central gravitational parameter in km³/s² when
 	// present. PropagationForceModelEarthPhaseA and
 	// PropagationForceModelEarthPhaseB have their own gravitational parameter;
-	// a value given here is ignored with them. In a
+	// a value given here is refused with them. In a
 	// PropagationForceModelComposite it applies to two-body and zonal gravity;
 	// the other components keep their own values.
 	MuKm3S2 *float64

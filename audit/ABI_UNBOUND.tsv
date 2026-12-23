@@ -27,7 +27,6 @@ sidereon_exact_cache_prune_report_item	No Go function calls it yet.
 sidereon_exact_cache_prune_report_item_text	No Go function calls it yet.
 sidereon_exact_cache_prune_report_summary	No Go function calls it yet.
 sidereon_exact_cache_prune_report_untouched_text	No Go function calls it yet.
-sidereon_fallback_options_init	No Go function calls it yet.
 sidereon_force_model_components_init	No Go function calls it yet.
 sidereon_fusion_mechanization_config_init	No Go function calls it yet.
 sidereon_geodesic_polygon_options_v1_init	No Go function calls it yet.
@@ -64,7 +63,6 @@ sidereon_rtk_wide_lane_arc_config_init	No Go function calls it yet.
 sidereon_rtk_wide_lane_options_init	No Go function calls it yet.
 sidereon_rtklib_spp_inputs_init	No Go function calls it yet.
 sidereon_sbas_iono_variance_model_default	No Go function calls it yet.
-sidereon_solve_with_fallback_v2	No Go function calls it yet.
 sidereon_sp3_frame_reconciliation_options_init	No Go function calls it yet.
 sidereon_spp_inputs_init	No Go function calls it yet.
 sidereon_spp_placement_options_v1_init	No Go function calls it yet.

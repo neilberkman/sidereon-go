@@ -592,7 +592,8 @@ func TestNavigation47Fixture(t *testing.T) {
 		t.Fatal("expected invalid DopplerEarthRotation error")
 	}
 
-	// Both V2 Doppler solves refuse non-default active input.Policy via C while leaving inactive subfields unchecked.
+	// The Doppler solves apply the stated limits and coarse search of the input
+	// policy, and leave the subfields of an unused policy unread.
 	defaultVal, err := SolutionValidationOptionsInit()
 	if err != nil {
 		t.Fatal(err)
@@ -609,49 +610,76 @@ func TestNavigation47Fixture(t *testing.T) {
 
 	badGDOPDop := basePolicyV2
 	badGDOPDop.Policy.Validation.HasMaxGDOP = true
-	badGDOPDop.Policy.Validation.MaxGDOP = 25.0
+	badGDOPDop.Policy.Validation.MaxGDOP = 0.01
 
 	badPDOPDop := basePolicyV2
 	badPDOPDop.Policy.Validation.HasMaxPDOP = true
-	badPDOPDop.Policy.Validation.MaxPDOP = 20.0
+	badPDOPDop.Policy.Validation.MaxPDOP = 0.01
 
 	badMinRadDop := basePolicyV2
-	badMinRadDop.Policy.Validation.MinPlausibleRadiusM = defaultVal.MinPlausibleRadiusM + 10.0
+	badMinRadDop.Policy.Validation.MinPlausibleRadiusM = defaultVal.MaxPlausibleRadiusM - 10.0
 
 	badMaxRadDop := basePolicyV2
-	badMaxRadDop.Policy.Validation.MaxPlausibleRadiusM = defaultVal.MaxPlausibleRadiusM - 10.0
-
-	badRMSDop := basePolicyV2
-	badRMSDop.Policy.Validation.MaxConvergedResidualRMSM = defaultVal.MaxConvergedResidualRMSM + 1.0
+	badMaxRadDop.Policy.Validation.MaxPlausibleRadiusM = defaultVal.MinPlausibleRadiusM + 10.0
 
 	dopOpts := &DopplerVelocityOptions{EarthRotation: DopplerEarthRotationRTKLIBResdop}
-	for _, tc := range []struct {
-		name       string
-		in         SPPInputsV2
-		wantSubstr string
-	}{
-		{"coarse_search_enabled", badCoarseDop, "policy.coarse_search_enabled"},
-		{"max_gdop", badGDOPDop, "policy.validation"},
-		{"max_pdop", badPDOPDop, "policy.validation"},
-		{"min_plausible_radius_m", badMinRadDop, "policy.validation"},
-		{"max_plausible_radius_m", badMaxRadDop, "policy.validation"},
-		{"max_converged_residual_rms_m", badRMSDop, "policy.validation"},
-	} {
-		if _, err := SolveSPPWithDopplerVelocityV2(sp3, tc.in, dopplerRows, dopOpts); err == nil {
-			t.Fatalf("SolveSPPWithDopplerVelocityV2(%s): expected error", tc.name)
-		} else {
-			var statusErr *StatusError
-			if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument || !strings.Contains(statusErr.Detail, tc.wantSubstr) {
-				t.Fatalf("SolveSPPWithDopplerVelocityV2(%s) err = %v, want StatusInvalidArgument containing %q", tc.name, err, tc.wantSubstr)
-			}
+	refusedLimit := func(name, wantKind string, got SPPDopplerSolution, err error) {
+		t.Helper()
+		var status *StatusError
+		if !errors.As(err, &status) || status.Code != StatusSolve || status.Engine == nil || status.Engine.Family != EngineErrorFamilySppPolicy {
+			t.Fatalf("%s: %T %v, want the position refused by its policy", name, err, err)
 		}
-		if _, err := SolveBroadcastWithDopplerVelocityV2(nav, tc.in, dopplerRows, dopOpts); err == nil {
-			t.Fatalf("SolveBroadcastWithDopplerVelocityV2(%s): expected error", tc.name)
-		} else {
-			var statusErr *StatusError
-			if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument || !strings.Contains(statusErr.Detail, tc.wantSubstr) {
-				t.Fatalf("SolveBroadcastWithDopplerVelocityV2(%s) err = %v, want StatusInvalidArgument containing %q", tc.name, err, tc.wantSubstr)
-			}
+		if cause := status.Engine.TypedFields["cause"].Object["kind"].String; cause != wantKind {
+			t.Fatalf("%s: cause %q, want %q", name, cause, wantKind)
+		}
+		if got.HasVelocity || got.Velocity != nil || got.Receiver.UsedSatelliteCount != 0 {
+			t.Fatalf("%s: a refused solve returned %+v", name, got)
+		}
+	}
+	for _, tc := range []struct {
+		name     string
+		in       SPPInputsV2
+		wantKind string
+	}{
+		{"max_gdop", badGDOPDop, "degenerate_geometry_gdop"},
+		{"max_pdop", badPDOPDop, "degenerate_geometry_pdop"},
+		{"min_plausible_radius_m", badMinRadDop, "implausible_position"},
+		{"max_plausible_radius_m", badMaxRadDop, "implausible_position"},
+	} {
+		got, err := SolveSPPWithDopplerVelocityV2(sp3, tc.in, dopplerRows, dopOpts)
+		refusedLimit("SolveSPPWithDopplerVelocityV2 "+tc.name, tc.wantKind, got, err)
+		got, err = SolveBroadcastWithDopplerVelocityV2(nav, tc.in, dopplerRows, dopOpts)
+		refusedLimit("SolveBroadcastWithDopplerVelocityV2 "+tc.name, tc.wantKind, got, err)
+		got, err = SolveSPPWithDopplerVelocity(sp3, tc.in, dopplerRows)
+		refusedLimit("SolveSPPWithDopplerVelocity "+tc.name, tc.wantKind, got, err)
+		config := tc.in.Base
+		config.Validation = &tc.in.Policy.Validation
+		got, err = SolveBroadcastWithDopplerVelocity(nav, config, dopplerRows)
+		refusedLimit("SolveBroadcastWithDopplerVelocity "+tc.name, tc.wantKind, got, err)
+	}
+	// A stated coarse search starts from its own seeds, so a bad initial guess
+	// does not matter.
+	far := badCoarseDop
+	far.Base.InitialGuess = [4]float64{5e7, 0, 0, 0}
+	far.Policy.CoarseSearchSeeds = 32
+	alone := far
+	alone.Policy.CoarseSearchEnabled = false
+	alone.Policy.Validation.MinPlausibleRadiusM++
+	if _, err := SolveSPPWithDopplerVelocity(sp3, alone, dopplerRows); err == nil {
+		t.Fatal("the initial guess gives a fix without a coarse search")
+	}
+	for name, solve := range map[string]func() (SPPDopplerSolution, error){
+		"SP3": func() (SPPDopplerSolution, error) { return SolveSPPWithDopplerVelocity(sp3, far, dopplerRows) },
+		"SP3 V2": func() (SPPDopplerSolution, error) {
+			return SolveSPPWithDopplerVelocityV2(sp3, far, dopplerRows, dopOpts)
+		},
+		"broadcast V2": func() (SPPDopplerSolution, error) {
+			return SolveBroadcastWithDopplerVelocityV2(nav, far, dopplerRows, dopOpts)
+		},
+	} {
+		got, err := solve()
+		if err != nil || !got.HasVelocity {
+			t.Fatalf("%s with a coarse search: %+v, %v", name, got, err)
 		}
 	}
 
@@ -697,29 +725,6 @@ func TestNavigation47Fixture(t *testing.T) {
 				t.Fatalf("SolveBroadcastWithDopplerVelocityV2(%s) vel[%d] mismatch", tc.name, i)
 			}
 		}
-	}
-
-	// V1 Doppler entry points preserve 4.6.0 behavior (refusing only enabled MaxGDOP).
-	if _, err := SolveSPPWithDopplerVelocity(sp3, badPDOPDop, dopplerRows); err != nil {
-		t.Fatalf("SolveSPPWithDopplerVelocity(badPDOP) unexpected error: %v", err)
-	}
-	if _, err := SolveSPPWithDopplerVelocity(sp3, badCoarseDop, dopplerRows); err != nil {
-		t.Fatalf("SolveSPPWithDopplerVelocity(badCoarse) unexpected error: %v", err)
-	}
-	if _, err := SolveSPPWithDopplerVelocity(sp3, badGDOPDop, dopplerRows); err == nil {
-		t.Fatal("SolveSPPWithDopplerVelocity(badGDOP): expected error")
-	}
-	cfgPDOP := v2.Base
-	pdopVal := badPDOPDop.Policy.Validation
-	cfgPDOP.Validation = &pdopVal
-	if _, err := SolveBroadcastWithDopplerVelocity(nav, cfgPDOP, dopplerRows); err != nil {
-		t.Fatalf("SolveBroadcastWithDopplerVelocity(badPDOP) unexpected error: %v", err)
-	}
-	cfgGDOP := v2.Base
-	gdopVal := badGDOPDop.Policy.Validation
-	cfgGDOP.Validation = &gdopVal
-	if _, err := SolveBroadcastWithDopplerVelocity(nav, cfgGDOP, dopplerRows); err == nil {
-		t.Fatal("SolveBroadcastWithDopplerVelocity(badGDOP): expected error")
 	}
 
 	// SBASIonoGrid.SetVarianceModel and SlantVarianceM2WithModel with non-zero T0J2000S.

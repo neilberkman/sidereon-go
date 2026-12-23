@@ -179,7 +179,7 @@ func TestMaxGDOPForwardedOrRefused(t *testing.T) {
 	}
 	assertGDOPRefusal(t, row)
 	_, err = SolveSPPWithDopplerVelocity(sp3, input, nil)
-	assertUnsupportedGDOP(t, err)
+	assertGDOPRefusal(t, err)
 	_, _, err = SolveStaticPositionSP3(sp3, []StaticPositionEpoch{{Inputs: input}}, nil)
 	assertUnsupportedGDOP(t, err)
 	base := dgnssObservations(legacy.Observations)
@@ -286,7 +286,8 @@ func TestBroadcastGDOPPolicies(t *testing.T) {
 	_, err = SolveRobustFDEBroadcast(b, input.Base, robust, fde)
 	assertFDEGDOPRefusal(t, err)
 	_, err = SolveBroadcastWithDopplerVelocity(b, input.Base, nil)
-	assertUnsupportedGDOP(t, err)
+	assertGDOPRefusal(t, err)
+	input.Base.Models = SPPModelOptions{}
 	_, _, err = SolveStaticPositionBroadcast(b, []StaticPositionEpoch{{Inputs: input}}, nil)
 	assertUnsupportedGDOP(t, err)
 }

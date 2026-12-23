@@ -313,8 +313,12 @@ func BoundedILS(floatCycles, covariance []float64, options BoundedILSOptions, ra
 
 // RAIMOptions controls the C standalone chi-square integrity test.
 type RAIMOptions struct {
-	// PFA is the requested false-alarm probability.
+	// PFA is the requested false-alarm probability. Zero with HasPFA false uses
+	// the native default.
 	PFA float64
+	// HasPFA reports that PFA is stated, also when it is zero; a stated zero is
+	// refused as an invalid probability.
+	HasPFA bool
 	// WeightsMode selects Solution, Unit, or BySatellite weights.
 	WeightsMode FDEWeightsMode
 	// Weights optionally maps satellite IDs to inverse-variance weights.
@@ -374,9 +378,9 @@ type RAIMNormalizedResidual struct {
 
 // RAIM performs the C standalone receiver-autonomous integrity test.
 func RAIM(input RAIMInput, options RAIMOptions) (RAIMResult, []RAIMNormalizedResidual, error) {
-	pfa := options.PFA
-	if pfa == 0 {
-		pfa = 1e-3
+	pfa, err := raimPFA(options.PFA, options.HasPFA)
+	if err != nil {
+		return RAIMResult{}, nil, err
 	}
 	if math.IsNaN(pfa) || math.IsInf(pfa, 0) || pfa <= 0 || pfa >= 1 {
 		return RAIMResult{}, nil, &QualityError{Kind: QualityErrorInvalidProbability, Message: "sidereon: RAIM probability must be finite and between zero and one"}

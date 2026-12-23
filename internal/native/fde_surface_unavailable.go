@@ -8,6 +8,7 @@ type FDESolution struct{}
 
 type NativeFDEOptions struct {
 	PFA              float64
+	HasPFA           bool
 	MaxExclusions    *uint64
 	MaxExclusionRMSM *float64
 	WeightsMode      uint32

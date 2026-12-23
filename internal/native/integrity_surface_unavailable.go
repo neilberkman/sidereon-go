@@ -103,6 +103,7 @@ type RangeFDEResult struct{}
 
 type NativeRangeFDEOptions struct {
 	PFA              float64
+	HasPFA           bool
 	MaxExclusions    *uint64
 	MinRedundancy    *uint64
 	MaxExclusionRMSM *float64

@@ -861,6 +861,9 @@ const (
 	FallbackPreciseSolve FallbackStatus = 5
 	// FallbackBroadcastSolve indicates failure in broadcast solving.
 	FallbackBroadcastSolve FallbackStatus = 6
+	// FallbackUT1OutsideCoverage indicates that the selected source read UT1
+	// outside its table and its policy refused it.
+	FallbackUT1OutsideCoverage FallbackStatus = 7
 )
 
 func (s FallbackStatus) name() string {
@@ -879,6 +882,8 @@ func (s FallbackStatus) name() string {
 		return "precise solve"
 	case FallbackBroadcastSolve:
 		return "broadcast solve"
+	case FallbackUT1OutsideCoverage:
+		return "UT1 outside coverage"
 	default:
 		return "unknown"
 	}
@@ -891,6 +896,17 @@ type FallbackError struct {
 	Status FallbackStatus
 	// Detail is same-call native diagnostic text.
 	Detail string
+	// Engine is the engine error of the same call, or nil if there is none. It
+	// names the solve that failed and, as its cause, the refused limit.
+	Engine *EngineError
+}
+
+// Unwrap returns the engine error, if there is one.
+func (e *FallbackError) Unwrap() error {
+	if e == nil || e.Engine == nil {
+		return nil
+	}
+	return e.Engine
 }
 
 // Error describes a fallback solve failure including its status detail.
@@ -1212,7 +1228,7 @@ func publicError(err error) error {
 	}
 	var fallbackErr *native.FallbackError
 	if errors.As(err, &fallbackErr) {
-		return &FallbackError{Status: FallbackStatus(fallbackErr.Status), Detail: fallbackErr.Detail}
+		return &FallbackError{Status: FallbackStatus(fallbackErr.Status), Detail: fallbackErr.Detail, Engine: publicEngineError(fallbackErr.Engine)}
 	}
 	return err
 }
