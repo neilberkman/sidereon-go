@@ -94,11 +94,11 @@ func TestPPPRAIMGlobalTestValuesAndRefusals(t *testing.T) {
 	}
 
 	invalid := config
-	invalid.MeasurementSigmaM = 0
+	invalid.MeasurementSigmaM = -1
 	_, err = PPPRAIMGlobalTest(rows, 5, invalid)
 	pppFieldRefusal(t, err, EngineErrorFamilyPPPRaim, "invalid_config", "measurement_sigma_m", "must be positive and finite")
 	invalid = config
-	invalid.FalseAlarmProbability = 0
+	invalid.FalseAlarmProbability = 1
 	_, err = PPPRAIMGlobalTest(rows, 5, invalid)
 	pppFieldRefusal(t, err, EngineErrorFamilyPPPRaim, "invalid_config", "false_alarm_probability", "must be inside (0, 1)")
 	weightless := pppRAIMResidual("G01", 0)
@@ -336,7 +336,7 @@ func TestPPPRAIMExclusionSolveMatchesFloatEpoch(t *testing.T) {
 
 	// A refused float solve is reported as the exclusion solve's cause.
 	weightless := config
-	weightless.Weights.Code = 0
+	weightless.Weights.Code = -1
 	for _, solve := range []func(*SP3, PPPFloatConfig, PPPRAIMConfig) (*PPPRAIMFDEResult, error){PPPRAIMFDEFloatEpoch, SolvePPPFloatEpochWithRAIM} {
 		_, err := solve(sp3, weightless, raim)
 		refusal := pppEngineRefusal(t, err, EngineErrorFamilyPPPRaim, "solve")

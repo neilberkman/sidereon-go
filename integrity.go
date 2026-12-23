@@ -72,6 +72,9 @@ type ARAIMAllocation struct {
 	// HMI probabilities; PFAVertical and PFAHorizontal are false-alarm probabilities;
 	// PThresholdUnmonitored and PEMT are the unmonitored and missed-event probabilities.
 	PHMITotal, PHMIVertical, PHMIHorizontal, PFAVertical, PFAHorizontal, PThresholdUnmonitored, PEMT float64
+	// HasPEMT reports that PEMT is stated, also when it is zero. Otherwise the
+	// engine's default applies to a zero PEMT.
+	HasPEMT bool
 	// MaxFaultOrder is the maximum number of satellite and constellation faults in
 	// one mode. Zero keeps only the fault-free mode. ARAIMAlgorithmMAASTAutomatic
 	// determines its own maximum.
@@ -139,6 +142,12 @@ func nativeARAIMISM(v ARAIMISM) native.NativeARAIMISM {
 	return native.NativeARAIMISM{Constellations: c, Satellites: s}
 }
 func nativeARAIMAllocation(v ARAIMAllocation) native.NativeARAIMAllocation {
+	if v.PEMT == 0 && !v.HasPEMT {
+		// Without a default the call that takes the allocation reports the error.
+		if defaults, err := native.ARAIMAllocationLPV200(); err == nil {
+			v.PEMT = defaults.PEMT
+		}
+	}
 	return native.NativeARAIMAllocation{PHMITotal: v.PHMITotal, PHMIVert: v.PHMIVertical, PHMIHor: v.PHMIHorizontal, PFAVert: v.PFAVertical, PFAHor: v.PFAHorizontal, PThresholdUnmonitored: v.PThresholdUnmonitored, PEMT: v.PEMT, MaxFaultOrder: uint64(v.MaxFaultOrder)}
 }
 
@@ -152,7 +161,7 @@ func ARAIMAllocationLPV200() (ARAIMAllocation, error) {
 	if conversionErr != nil {
 		return ARAIMAllocation{}, conversionErr
 	}
-	return ARAIMAllocation{v.PHMITotal, v.PHMIVert, v.PHMIHor, v.PFAVert, v.PFAHor, v.PThresholdUnmonitored, v.PEMT, maxFaultOrder}, nil
+	return ARAIMAllocation{PHMITotal: v.PHMITotal, PHMIVertical: v.PHMIVert, PHMIHorizontal: v.PHMIHor, PFAVertical: v.PFAVert, PFAHorizontal: v.PFAHor, PThresholdUnmonitored: v.PThresholdUnmonitored, PEMT: v.PEMT, HasPEMT: true, MaxFaultOrder: maxFaultOrder}, nil
 }
 
 // RunARAIM computes ARAIM protection levels using the default two-pass WG-C
@@ -190,8 +199,8 @@ func ARAIMAllocationLPV200() (ARAIMAllocation, error) {
 //   - Allocation probabilities (PHMITotal, PHMIVertical, PHMIHorizontal,
 //     PFAVertical, PFAHorizontal, PThresholdUnmonitored, PEMT) must be 0 where
 //     allowed (disabled axis, zero unmonitored threshold, or zero PFA on an
-//     active axis when no fault modes are monitored; PEMT == 0 defaults to
-//     1e-5) or in [1e-100, 1). PHMITotal must be strictly positive, and
+//     active axis when no fault modes are monitored, or a PEMT stated with
+//     HasPEMT; without the flag 0 is the default, 1e-5) or in [1e-100, 1). PHMITotal must be strictly positive, and
 //     PHMIVertical and PHMIHorizontal cannot both be zero. Their sum must not
 //     exceed PHMITotal, PThresholdUnmonitored must be below PHMITotal, and an
 //     axis with a zero PHMI takes a zero PFA. Violations return
@@ -350,6 +359,7 @@ func WTestNoncentralityFor(alpha, beta float64) (WTestNoncentrality, error) {
 
 // ReliabilityFromDesign returns a reliability report from the supplied design.
 func ReliabilityFromDesign(rows []ReliabilityRow, options ReliabilityOptions) (*ReliabilityReport, error) {
+	options = reliabilityOptionsDefaults.complete(options)
 	r := make([]native.NativeReliabilityRow, len(rows))
 	for i, x := range rows {
 		r[i] = native.NativeReliabilityRow{ID: x.SatelliteID, Design: append([]float64(nil), x.DesignRow...), Sigma: x.SigmaM}
@@ -371,6 +381,7 @@ func ReliabilityFromDesign(rows []ReliabilityRow, options ReliabilityOptions) (*
 // accuracy sigma at most integrity sigma. Inputs outside these limits return
 // StatusInvalidArgument with EngineErrorFamilyAraim (kind "invalid_ism").
 func ReliabilityFromARAIM(geometry ARAIMGeometry, ism ARAIMISM, options ReliabilityOptions) (*ReliabilityReport, error) {
+	options = reliabilityOptionsDefaults.complete(options)
 	h, e := native.ReliabilityARAIM(nativeARAIMGeometry(geometry), nativeARAIMISM(ism), native.NativeReliabilityOptions{Alpha: options.Alpha, Beta: options.Beta, HasLambda0: options.HasLambda0Override, Lambda0: options.Lambda0Override, MinRedundancy: options.MinRedundancy})
 	if e != nil {
 		return nil, publicError(e)
@@ -623,7 +634,7 @@ type ARAIMDetailedResult struct {
 // integrity and accuracy sigma ratios at most 1e15, NominalBiasM in
 // [0, 1e30] m, fault priors 0 or in [1e-100, 1) (kind "invalid_ism"), and
 // allocation probabilities 0 where allowed (PHMITotal > 0, not both
-// PHMIVertical and PHMIHorizontal zero, PEMT == 0 defaults to 1e-5) or in
+// PHMIVertical and PHMIHorizontal zero, a PEMT of 0 as for RunARAIM) or in
 // [1e-100, 1) (kind "invalid_allocation").
 func ARAIMWithAlgorithm(geometry ARAIMGeometry, ism ARAIMISM, allocation ARAIMAllocation, algorithm ARAIMAlgorithm) (*ARAIMResult, error) {
 	if allocation.MaxFaultOrder < 0 {

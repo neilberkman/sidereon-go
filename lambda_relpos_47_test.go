@@ -60,8 +60,12 @@ func TestLambdaAndRelposV2Fixture(t *testing.T) {
 		t.Fatalf("LambdaILSWithOptions(nil) mismatch: %+v %v", resNil, err)
 	}
 
-	// Invalid IterationLimit bounds (0 and > MaxLambdaSearchIterations) return StatusInvalidArgument.
-	for _, limit := range []uint64{0, MaxLambdaSearchIterations + 1} {
+	// An IterationLimit left out has the default; one above MaxLambdaSearchIterations is refused.
+	resUnset, err := LambdaILSWithOptions(flt, cov, 3.0, &LambdaSearchOptions{})
+	if err != nil || math.Float64bits(resUnset.Ratio) != math.Float64bits(res.Ratio) {
+		t.Fatalf("LambdaILSWithOptions(LambdaSearchOptions{}) mismatch: %+v %v", resUnset, err)
+	}
+	for _, limit := range []uint64{MaxLambdaSearchIterations + 1} {
 		_, err := LambdaILSWithOptions(flt, cov, 3.0, &LambdaSearchOptions{IterationLimit: limit})
 		if err == nil {
 			t.Fatalf("expected error for IterationLimit=%d", limit)
@@ -102,13 +106,13 @@ func TestLambdaAndRelposV2Fixture(t *testing.T) {
 
 	// Invalid RelposOptionsV2 are refused cleanly.
 	badFreq := rOpts
-	badFreq.Base.Frequencies = 0
+	badFreq.Base.Frequencies = 99
 	if _, err := NewRTKLIBRelposV2(badFreq); err == nil {
-		t.Fatal("expected error for RelposOptionsV2 Frequencies=0")
+		t.Fatal("expected error for RelposOptionsV2 Frequencies=99")
 	} else {
 		var sErr *StatusError
 		if !errors.As(err, &sErr) || sErr.Code != StatusInvalidArgument {
-			t.Fatalf("Frequencies=0 err = %v, want StatusInvalidArgument", err)
+			t.Fatalf("Frequencies=99 err = %v, want StatusInvalidArgument", err)
 		}
 	}
 	badMode := rOpts

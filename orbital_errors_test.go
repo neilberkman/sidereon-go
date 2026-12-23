@@ -365,7 +365,7 @@ func TestOrbitalEnvironmentRefusals(t *testing.T) {
 func TestOrbitalDecayRefusals(t *testing.T) {
 	config := orbitalResult[DecayConfig](t)(DefaultDecayConfig())
 	initial := CartesianState{EpochTDBSeconds: orbitalEpoch + 600, PositionKm: [3]float64{7000, 0, 0}, VelocityKmPerS: [3]float64{0, 7.5, 0}}
-	config.ScanStepS = 0
+	config.ScanStepS = math.NaN()
 	_, err := EstimateDecayWithContext(initial, config, nil)
 	requireOrbitalFamily(t, err, StatusInvalidArgument, EngineErrorFamilyDecay, "invalid_config",
 		`{"field":"scan_step_s","reason":"scan_step_s"}`)
@@ -390,7 +390,7 @@ func TestOrbitalParameterFitNestedRefusals(t *testing.T) {
 	second := InertialPositionSample{Epoch: orbitalClockEpoch(TDB, 60), PositionGCRFM: [3]float64{7000000, 0, 0}}
 	samples := []InertialPositionSample{first, second}
 	invalidSigma := options
-	invalidSigma.ObservationSigmaM = 0
+	invalidSigma.ObservationSigmaM = -1
 	_, err := FitInertialOrbitParameters(samples, "G03", nil, invalidSigma)
 	requireOrbitalError[*OrbitParameterFitError](t, err, StatusInvalidArgument, "fit",
 		`{"cause":{"kind":"invalid_option","fields":{"field":"observation_sigma_m","reason":"not finite and positive"}}}`)
@@ -408,7 +408,7 @@ func TestOrbitalParameterFitNestedRefusals(t *testing.T) {
 	options.Estimator = OrbitParameterEstimatorColumnScaled()
 	seed.EpochTDBSeconds = readOrbitalFixture(t).Fit.ColumnInitialEpoch
 	stepLimit := options
-	stepLimit.IntegratorOptions.MaxSteps = 0
+	stepLimit.IntegratorOptions.MaxSteps = 1
 	_, err = FitInertialOrbitParameters(samples, "G03", &seed, stepLimit)
 	requireOrbitalError[*OrbitParameterFitError](t, err, StatusSolve, "fit",
 		`{"cause":{"kind":"propagation","fields":{"satellite":"G03","cause":{"kind":"max_steps_exceeded","fields":{}}}}}`)

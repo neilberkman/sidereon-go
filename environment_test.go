@@ -677,7 +677,7 @@ func TestEnvironmentSpaceWeatherPolicyInitializers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("default policy: %v", err)
 	}
-	wantStrict := SpaceWeatherPolicy{AllowInterpolated: true, AllowDailyPredicted: true, AllowMonthlyPredicted: true, RequireGeomagnetic: true}
+	wantStrict := SpaceWeatherPolicy{AllowInterpolated: true, HasAllowInterpolated: true, AllowDailyPredicted: true, HasAllowDailyPredicted: true, AllowMonthlyPredicted: true, HasAllowMonthlyPredicted: true, RequireGeomagnetic: true, HasRequireGeomagnetic: true}
 	if strict != wantStrict {
 		t.Fatalf("default policy = %+v, want %+v", strict, wantStrict)
 	}
@@ -685,7 +685,7 @@ func TestEnvironmentSpaceWeatherPolicyInitializers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("lenient policy: %v", err)
 	}
-	wantLenient := SpaceWeatherPolicy{AllowNotObserved: true, AllowInterpolated: true, AllowDailyPredicted: true, AllowMonthlyPredicted: true}
+	wantLenient := SpaceWeatherPolicy{AllowNotObserved: true, AllowInterpolated: true, HasAllowInterpolated: true, AllowDailyPredicted: true, HasAllowDailyPredicted: true, AllowMonthlyPredicted: true, HasAllowMonthlyPredicted: true, HasRequireGeomagnetic: true}
 	if lenient != wantLenient {
 		t.Fatalf("lenient policy = %+v, want %+v", lenient, wantLenient)
 	}

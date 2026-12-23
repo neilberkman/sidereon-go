@@ -83,6 +83,10 @@ type IQSample struct {
 // AcquisitionOptions defines the sample rate and Doppler search grid. All
 // frequency fields are in hertz.
 type AcquisitionOptions struct {
+	// HasDopplerRange reports that DopplerMinHz and DopplerMaxHz are stated,
+	// also when both are zero. Otherwise the engine's default applies to two
+	// zero limits.
+	HasDopplerRange bool
 	// SampleRateHz contains hertz.
 	SampleRateHz float64
 	// DopplerMinHz contains hertz.
@@ -115,6 +119,7 @@ func toNativeIQ(v []IQSample) []native.NativeIQSample {
 // AcquireSignal searches the supplied IQ samples for a PRN and returns the
 // copied correlation metric grid.
 func AcquireSignal(samples []IQSample, prn int64, options AcquisitionOptions) (AcquisitionResult, []float64, error) {
+	options = acquisitionOptionsDefaults.complete(options)
 	r, b, e := native.SignalAcquire(toNativeIQ(samples), prn, native.NativeAcquisitionOptions{SampleRateHz: options.SampleRateHz, DopplerMinHz: options.DopplerMinHz, DopplerMaxHz: options.DopplerMaxHz, DopplerStepHz: options.DopplerStepHz})
 	return AcquisitionResult{CodePhaseChips: r.CodePhaseChips, DopplerHz: r.DopplerHz, PeakMetric: r.PeakMetric, Metric: r.Metric, PeakPower: r.PeakPower, GridCodePhaseBins: r.GridCodePhaseBins, GridDopplerStepHz: r.GridDopplerStepHz, GridSamplesPerChip: r.GridSamplesPerChip, GridDopplerBinCount: r.GridDopplerBinCount}, append([]float64(nil), b...), publicError(e)
 }
@@ -142,6 +147,7 @@ type ReplicaOptions struct {
 
 // SignalReplica generates a detached sampled C/A-code replica.
 func SignalReplica(prn int64, options ReplicaOptions) ([]int8, error) {
+	options = replicaOptionsDefaults.complete(options)
 	v, e := native.SignalReplica(prn, native.NativeReplicaOptions{SampleRateHz: options.SampleRateHz, NumSamples: options.NumSamples, CodePhaseChips: options.CodePhaseChips, CodeDopplerHz: options.CodeDopplerHz})
 	return append([]int8(nil), v...), publicError(e)
 }
@@ -170,6 +176,7 @@ type CorrelationResult struct {
 
 // CorrelateSignal correlates IQ samples against a PRN code replica.
 func CorrelateSignal(samples []IQSample, prn int64, options CorrelateOptions) (CorrelationResult, error) {
+	options = correlateOptionsDefaults.complete(options)
 	v, e := native.SignalCorrelate(toNativeIQ(samples), prn, native.NativeCorrelateOptions{SampleRateHz: options.SampleRateHz, DopplerHz: options.DopplerHz, CodePhaseChips: options.CodePhaseChips, CodeDopplerHz: options.CodeDopplerHz})
 	return CorrelationResult{I: v.I, Q: v.Q, Power: v.Power}, publicError(e)
 }

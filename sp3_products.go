@@ -1055,6 +1055,7 @@ func (s *SP3) ObservableStatesShared(satellites []string, epochJ2000S float64) (
 
 // PredictObservables computes one SP3 geometric/signal prediction.
 func (s *SP3) PredictObservables(satelliteID string, receiver ECEF, epochJ2000S float64, options *ObservablesOptions) (PredictedObservables, error) {
+	options = observablesOptionsDefaults.completePointer(options)
 	if s == nil || s.handle == nil {
 		return PredictedObservables{}, ErrClosed
 	}
@@ -1068,6 +1069,7 @@ func (s *SP3) PredictObservables(satelliteID string, receiver ECEF, epochJ2000S 
 
 // PredictObservablesBatch computes detached SP3 predictions for many requests.
 func (s *SP3) PredictObservablesBatch(requests []PredictRequest, options *ObservablesOptions) ([]PredictedObservables, []bool, error) {
+	options = observablesOptionsDefaults.completePointer(options)
 	if s == nil || s.handle == nil {
 		return nil, nil, ErrClosed
 	}
@@ -1092,6 +1094,7 @@ func (s *SP3) PredictObservablesBatch(requests []PredictRequest, options *Observ
 
 // PredictRanges computes geometry-only range predictions through SP3.
 func (s *SP3) PredictRanges(requests []PredictRequest, options *ObservablesOptions) ([]RangePrediction, error) {
+	options = observablesOptionsDefaults.completePointer(options)
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed
 	}

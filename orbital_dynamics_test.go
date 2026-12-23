@@ -168,7 +168,7 @@ func TestOrbitalForceFixture(t *testing.T) {
 	want := readOrbitalFixture(t)
 	state := CartesianState{EpochTDBSeconds: orbitalEpoch, PositionKm: orbitalPosition, VelocityKmPerS: orbitalVelocity}
 	shadow := DefaultRadiationShadowOptions()
-	if shadow != (RadiationShadowOptions{ShadowFunction: ShadowFunctionApparentDisc, EarthShadowModel: EarthShadowWGS84Oblate, MoonEclipseEnabled: true}) {
+	if shadow != (RadiationShadowOptions{ShadowFunction: ShadowFunctionApparentDisc, EarthShadowModel: EarthShadowWGS84Oblate, MoonEclipseEnabled: true, HasMoonEclipseEnabled: true}) {
 		t.Fatalf("radiation defaults = %+v", shadow)
 	}
 	solar := orbitalResource[*SolarRadiationPressureForce](t)(NewSolarRadiationPressureForce(1.25, 0.02, shadow))
@@ -417,8 +417,8 @@ func TestOrbitalParameterFitFixture(t *testing.T) {
 	if options.AdditionalForces != nil || options.EstimatedParameters != nil {
 		t.Fatalf("unexpected default force or parameter selection: %+v", options)
 	}
-	orbitalEqual(t, IntegratorOptions{Integrator: PropagationIntegratorDP54, AbsTol: 0x1.12e0be826d694p-30, RelTol: 1e-12,
-		InitialStepS: 60, MinStepS: 1e-3, MaxStepS: 300, MaxSteps: 1000000})(options.IntegratorOptions, nil)
+	orbitalEqual(t, IntegratorOptions{Integrator: PropagationIntegratorAutomatic, AbsTol: 0x1.12e0be826d694p-30, RelTol: 1e-12,
+		InitialStepS: 60, MinStepS: 1e-3, HasMinStepS: true, MaxStepS: 300, MaxSteps: 1000000})(options.IntegratorOptions, nil)
 	options.ForceModel = PropagationForceModelTwoBody
 	fit := orbitalResource[*OrbitParameterFit](t)(FitInertialOrbitParameters(samples, "G03", nil, options))
 	summary := orbitalResult[OrbitParameterFitSummary](t)(fit.Summary())

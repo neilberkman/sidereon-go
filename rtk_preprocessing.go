@@ -70,6 +70,7 @@ func nativeArcEpoch(value ArcEpoch) native.ArcEpoch {
 }
 
 func nativeCycleSlipOptions(value *CycleSlipOptions) *native.CycleSlipOptions {
+	value = cycleSlipOptionsDefaults.completePointer(value)
 	if value == nil {
 		return nil
 	}

@@ -87,7 +87,10 @@ type GeodeticPositionSeries struct {
 type MIDASOptions struct {
 	// DominantPeriodYears and PeriodToleranceYears are the dominant periodicity in years, the periodicity tolerance in years.
 	DominantPeriodYears, PeriodToleranceYears float64
-	MinPairs                                  int
+	// HasPeriodToleranceYears reports that PeriodToleranceYears is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero PeriodToleranceYears.
+	HasPeriodToleranceYears bool
+	MinPairs                int
 }
 
 // MIDASComponentStats reports pair selection for one velocity component.
@@ -114,11 +117,17 @@ type MIDASVelocity struct {
 type GeodeticStepDetectionOptions struct {
 	// WindowYears and ScoreThreshold and MinOffsetM are the step-detection window in years, the step score threshold, the minimum step offset in metres.
 	WindowYears, ScoreThreshold, MinOffsetM float64
+	// HasMinOffsetM reports that MinOffsetM is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero MinOffsetM.
+	HasMinOffsetM bool
 	// MinSamplesEachSide is the minimum samples on each side of a candidate step.
 	MinSamplesEachSide int
 	// MinSeparationYears is the minimum separation between steps in years.
 	MinSeparationYears float64
-	MIDAS              MIDASOptions
+	// HasMinSeparationYears reports that MinSeparationYears is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero MinSeparationYears.
+	HasMinSeparationYears bool
+	MIDAS                 MIDASOptions
 }
 
 // GeodeticStepCandidate is one detected displacement step.
@@ -138,7 +147,13 @@ type GeodeticTrajectoryModel struct {
 	ReferenceEpochPresent            bool
 	ReferenceEpochYear               float64
 	IncludeAnnual, IncludeSemiannual bool
-	OffsetEpochsYear                 []float64
+	// HasIncludeSemiannual reports that IncludeSemiannual is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasIncludeSemiannual bool
+	// HasIncludeAnnual reports that IncludeAnnual is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasIncludeAnnual bool
+	OffsetEpochsYear []float64
 }
 
 // GeodeticTrajectoryFitOptions configures trajectory fitting.
@@ -240,19 +255,20 @@ func nativePositionSeries(v GeodeticPositionSeries) native.GeodeticPositionSerie
 	return out
 }
 func nativeMIDAS(v MIDASOptions) native.MidasOptions {
+	v = midasOptionsDefaults.complete(v)
 	return native.MidasOptions{DominantPeriodYears: v.DominantPeriodYears, PeriodToleranceYears: v.PeriodToleranceYears, MinPairs: v.MinPairs}
 }
 
 // DefaultMIDASOptions returns the native MIDAS defaults.
 func DefaultMIDASOptions() (MIDASOptions, error) {
 	v, e := native.MidasDefaults()
-	return MIDASOptions{DominantPeriodYears: v.DominantPeriodYears, PeriodToleranceYears: v.PeriodToleranceYears, MinPairs: v.MinPairs}, publicError(e)
+	return MIDASOptions{DominantPeriodYears: v.DominantPeriodYears, HasPeriodToleranceYears: true, PeriodToleranceYears: v.PeriodToleranceYears, MinPairs: v.MinPairs}, publicError(e)
 }
 
 // DefaultGeodeticStepDetectionOptions returns native step-detection defaults.
 func DefaultGeodeticStepDetectionOptions() (GeodeticStepDetectionOptions, error) {
 	v, e := native.StepDetectionDefaults()
-	return GeodeticStepDetectionOptions{WindowYears: v.WindowYears, ScoreThreshold: v.ScoreThreshold, MinOffsetM: v.MinOffsetM, MinSamplesEachSide: v.MinSamplesEachSide, MinSeparationYears: v.MinSeparationYears, MIDAS: MIDASOptions{DominantPeriodYears: v.Midas.DominantPeriodYears, PeriodToleranceYears: v.Midas.PeriodToleranceYears, MinPairs: v.Midas.MinPairs}}, publicError(e)
+	return GeodeticStepDetectionOptions{WindowYears: v.WindowYears, ScoreThreshold: v.ScoreThreshold, HasMinOffsetM: true, MinOffsetM: v.MinOffsetM, MinSamplesEachSide: v.MinSamplesEachSide, HasMinSeparationYears: true, MinSeparationYears: v.MinSeparationYears, MIDAS: MIDASOptions{DominantPeriodYears: v.Midas.DominantPeriodYears, HasPeriodToleranceYears: true, PeriodToleranceYears: v.Midas.PeriodToleranceYears, MinPairs: v.Midas.MinPairs}}, publicError(e)
 }
 
 // DefaultGeodeticTrajectoryFitOptions returns native trajectory-fit defaults.
@@ -281,6 +297,7 @@ func publicMIDAS(v native.MidasVelocity) MIDASVelocity {
 
 // DetectGeodeticSteps returns native displacement-step candidates.
 func DetectGeodeticSteps(v GeodeticPositionSeries, o *GeodeticStepDetectionOptions) ([]GeodeticStepCandidate, error) {
+	o = geodeticStepDetectionOptionsDefaults.completePointer(o)
 	var no *native.StepDetectionOptions
 	if o != nil {
 		x := native.StepDetectionOptions{WindowYears: o.WindowYears, ScoreThreshold: o.ScoreThreshold, MinOffsetM: o.MinOffsetM, MinSamplesEachSide: o.MinSamplesEachSide, MinSeparationYears: o.MinSeparationYears, Midas: nativeMIDAS(o.MIDAS)}
@@ -299,6 +316,8 @@ func DetectGeodeticSteps(v GeodeticPositionSeries, o *GeodeticStepDetectionOptio
 
 // FitGeodeticTrajectory fits and returns a native trajectory handle.
 func FitGeodeticTrajectory(v GeodeticPositionSeries, m GeodeticTrajectoryModel, o *GeodeticTrajectoryFitOptions) (*GeodeticTrajectory, error) {
+	o = geodeticTrajectoryFitOptionsDefaults.completePointer(o)
+	m = geodeticTrajectoryModelDefaults.complete(m)
 	nm := native.TrajectoryModel{ReferenceEpochPresent: m.ReferenceEpochPresent, ReferenceEpochYear: m.ReferenceEpochYear, IncludeAnnual: m.IncludeAnnual, IncludeSemiannual: m.IncludeSemiannual, OffsetEpochsYear: append([]float64(nil), m.OffsetEpochsYear...)}
 	var no *native.TrajectoryFitOptions
 	if o != nil {

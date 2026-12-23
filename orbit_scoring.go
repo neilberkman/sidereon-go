@@ -308,6 +308,9 @@ func NewOrbitTrajectory(frameLabel string, predictionOrigin ClockEpoch, samples 
 }
 
 func nativeOrbitScoreOptions(options OrbitScoreOptions) native.OrbitScoreOptions {
+	if options.VelocityHalfStepS == 0 {
+		options.VelocityHalfStepS = DefaultVelocityHalfStepS()
+	}
 	return native.OrbitScoreOptions{
 		Epochs:           orbitMap(options.Epochs.Instants, nativeClockEpoch),
 		HorizonBinEdgesS: options.HorizonBinEdgesS,

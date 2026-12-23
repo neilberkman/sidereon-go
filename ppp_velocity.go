@@ -116,10 +116,12 @@ func (value PPPRangeRatePrediction) Equal(other PPPRangeRatePrediction) (bool, e
 }
 
 func nativePPPVelocityRobustConfig(value PPPVelocityRobustConfig) native.PppVelocityRobustConfig {
+	value = pppVelocityRobustConfigDefaults.complete(value)
 	return native.PppVelocityRobustConfig{HuberK: value.HuberK, ScaleFloorMS: value.ScaleFloorMS, MaxOuter: value.MaxOuter, OuterTolMS: value.OuterToleranceMS}
 }
 
 func nativePPPVelocityConfig(value PPPVelocityConfig) native.PppVelocityConfig {
+	value = pppVelocityConfigDefaults.complete(value)
 	result := native.PppVelocityConfig{MinimumObservations: value.MinimumObservations}
 	if value.Robust != nil {
 		robust := nativePPPVelocityRobustConfig(*value.Robust)

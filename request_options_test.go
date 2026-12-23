@@ -427,9 +427,9 @@ func TestTropoZenithZWDAndMappingOptionsBitExact(t *testing.T) {
 	_, err = ZWDZenithWetDelay(&badProfile, 1250.0)
 	requireStatusCode(t, "negative scale height", err, StatusInvalidArgument)
 	badSlant := zwdOpts
-	badSlant.DayOfYear = 0
+	badSlant.DayOfYear = 367
 	_, err = TropoZWDDelayXYZ(badSlant, satXYZ, rcvXYZ, nil)
-	requireStatusCode(t, "DOY 0", err, StatusInvalidArgument)
+	requireStatusCode(t, "DOY 367", err, StatusInvalidArgument)
 	_, err = TropoMappingFactorsWithOptions(el, rx, GPST, 2459025.0, 0.25, &TropoMappingOptions{Model: TropoMappingModel(99)})
 	requireStatusCode(t, "unknown mapping model", err, StatusInvalidArgument)
 	_, badScaleDetail, err := TropoMappingFactorsCheckedWithOptions(el, rx, TimeScale(99), 2459025.0, 0.25, &vmf1Opts)
@@ -1380,8 +1380,9 @@ func TestSP3MergeVerifyContinuityBitExact(t *testing.T) {
 	}
 	opts.MinAgree = 1
 	opts.VerifyContinuity = &SP3ContinuityPolicy{
-		SpeedBoundKind:      SP3SpeedBoundExplicit,
-		ExplicitMaxSpeedMPS: 1500.0,
+		SpeedBoundKind:              SP3SpeedBoundExplicit,
+		ExplicitMaxSpeedMPS:         1500.0,
+		HasResidualToleranceEnabled: true,
 	}
 	combined, report, err := MergeSP3([]*SP3{sp3}, &opts)
 	if err != nil {

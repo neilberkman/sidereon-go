@@ -54,8 +54,7 @@ func SolveSPPBatchSerialV3WithNequickGArithmetic(sp3 *SP3, inputs []SPPInputsV3,
 
 // SolveSPPBatchV3Serial solves independent epochs serially, each with its own
 // complete SPPInputsV3: the Galileo NeQuick-G coefficients, SBAS ionospheric
-// grid, QZSS clock and troposphere models, Base.Base.WithGeodetic, and
-// Base.Policy (validation limits and coarse search) of an epoch apply to that
+// grid, QZSS clock and troposphere models, and Base.Policy (validation limits and coarse search) of an epoch apply to that
 // epoch alone. An invalid row fails the call before any epoch is solved, and
 // the error of a row refused by the native solver names its epoch; a solve
 // failure of one epoch is recorded in the batch and does not fail the others.

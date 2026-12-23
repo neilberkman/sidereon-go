@@ -323,6 +323,7 @@ func nativeProductIdentity(value ProductIdentity) (native.ProductIdentity, error
 }
 
 func nativeExactCacheSingleFlightOptions(value ExactCacheSingleFlightOptions) (native.ExactCacheSingleFlightOptions, error) {
+	value = exactCacheSingleFlightOptionsDefaults.complete(value)
 	poll, err := exactCacheDurationMS(value.PollInterval, false, "single-flight poll interval")
 	if err != nil {
 		return native.ExactCacheSingleFlightOptions{}, err

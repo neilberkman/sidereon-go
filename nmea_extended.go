@@ -11,6 +11,9 @@ import (
 type NMEAParseOptions struct {
 	// AllowProprietary permits $P proprietary sentences when true.
 	AllowProprietary bool
+	// HasAllowProprietary reports that AllowProprietary is stated, also when it
+	// is false. Otherwise the engine's default applies unless it is true.
+	HasAllowProprietary bool
 	// RequireChecksum rejects sentences without a *HH checksum when true.
 	RequireChecksum bool
 }
@@ -193,6 +196,7 @@ type NMEAGSTWriteOptions struct {
 }
 
 func nativeNMEAParseOptions(options *NMEAParseOptions) *native.NMEAParseOptions {
+	options = nmeaParseOptionsDefaults.completePointer(options)
 	if options == nil {
 		return nil
 	}

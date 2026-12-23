@@ -366,14 +366,15 @@ const (
 	IONEXMissingNodesRenormalize IONEXMissingNodePolicy = 1
 )
 
-// IONEXMappingPolicy selects whether the file mapping or a single-layer mapping is used.
+// IONEXMappingPolicy selects whether the file mapping or a single-layer mapping
+// is used. The zero value is the engine's default.
 type IONEXMappingPolicy uint32
 
 const (
-	// IONEXMappingDeclared uses the mapping function declared by the IONEX product.
-	IONEXMappingDeclared IONEXMappingPolicy = 0
 	// IONEXMappingSingleLayer uses the single-layer mapping function.
-	IONEXMappingSingleLayer IONEXMappingPolicy = 1
+	IONEXMappingSingleLayer IONEXMappingPolicy = iota
+	// IONEXMappingDeclared uses the mapping function declared by the IONEX product.
+	IONEXMappingDeclared
 )
 
 // IONEXAssumedMappingKind records the mapping assumption applied to a slant-delay query.
@@ -835,7 +836,7 @@ func (i *IONEX) SlantDelayResultsAtInstantsOwned(requests []IONEXInstantSlantReq
 
 // DefaultIONEXSlantPolicy returns strict coverage/nodes and single-layer mapping.
 func DefaultIONEXSlantPolicy() IONEXSlantPolicy {
-	return IONEXSlantPolicy{Coverage: IONEXCoveragePolicyStrict, MissingNodes: IONEXMissingNodesStrict, Mapping: IONEXMappingSingleLayer}
+	return publicIONEXPolicy(native.IONEXSlantPolicyDefault())
 }
 
 // IONEXSlantPolicyFromCoverage returns a default policy with the requested
@@ -853,11 +854,11 @@ func NewIONEXSlantPolicy(coverage IONEXCoveragePolicy, missingNodes IONEXMissing
 }
 
 func publicIONEXPolicy(value native.IonexSlantPolicy) IONEXSlantPolicy {
-	return IONEXSlantPolicy{Coverage: IONEXCoveragePolicy(value.Coverage), MissingNodes: IONEXMissingNodePolicy(value.MissingNodes), Mapping: IONEXMappingPolicy(value.Mapping)}
+	return IONEXSlantPolicy{Coverage: IONEXCoveragePolicy(value.Coverage), MissingNodes: IONEXMissingNodePolicy(value.MissingNodes), Mapping: publicIONEXMappingPolicy(value.Mapping)}
 }
 
 func nativeIONEXPolicy(value IONEXSlantPolicy) native.IonexSlantPolicy {
-	return native.IonexSlantPolicy{Coverage: uint32(value.Coverage), MissingNodes: uint32(value.MissingNodes), Mapping: uint32(value.Mapping)}
+	return native.IonexSlantPolicy{Coverage: uint32(value.Coverage), MissingNodes: uint32(value.MissingNodes), Mapping: nativeIONEXMappingPolicy(value.Mapping)}
 }
 func nativeIONEXRequests(values []IONEXInstantSlantRequest) []native.IonexInstantSlantRequest {
 	out := make([]native.IonexInstantSlantRequest, len(values))

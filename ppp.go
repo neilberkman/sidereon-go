@@ -285,6 +285,9 @@ type PPPFixedAmbiguityOptions struct {
 	OffsetsM []PPPFloatMapEntry
 	// RatioThreshold is the integer-ambiguity acceptance ratio threshold.
 	RatioThreshold float64
+	// HasRatioThreshold reports that RatioThreshold is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero RatioThreshold.
+	HasRatioThreshold bool
 }
 
 // PPPFixedConfig is the complete static PPP fixed input bundle.
@@ -827,6 +830,7 @@ func publicPppCorrectionsBuildError(err error) error {
 }
 
 func nativePPPAutoInitOptions(value PPPAutoInitOptions) native.PppAutoInitOptions {
+	value = pppAutoInitOptionsDefaults.complete(value)
 	return native.PppAutoInitOptions{HasInitialGuess: value.HasInitialGuess, InitialGuessPosition: value.InitialGuessPosition, InitialGuessClockM: value.InitialGuessClockM, SPPInitialGuess: value.SPPInitialGuess, SPPTroposphere: value.SPPTroposphere, SPPPressureHPA: value.SPPPressureHPA, SPPTemperatureK: value.SPPTemperatureK, SPPRelativeHumidity: value.SPPRelativeHumidity}
 }
 
@@ -855,10 +859,12 @@ func nativePPPState(value PPPFloatState) native.PppFloatState {
 }
 
 func nativePPPWeights(value PPPMeasurementWeights) native.PppMeasurementWeights {
+	value = pppMeasurementWeightsDefaults.complete(value)
 	return native.PppMeasurementWeights{Code: value.Code, Phase: value.Phase, ElevationWeighting: value.ElevationWeighting}
 }
 
 func nativePPPTroposphere(value PPPTroposphereOptions) native.PppTroposphereOptions {
+	value = pppTroposphereOptionsDefaults.complete(value)
 	out := native.PppTroposphereOptions{Enabled: value.Enabled, EstimateZTD: value.EstimateZTD, EstimateTropoGradient: value.EstimateTropoGradient, PressureHPA: value.PressureHPA, TemperatureK: value.TemperatureK, RelativeHumidity: value.RelativeHumidity, Mapping: uint32(value.Mapping), VMFSamples: make([]native.PppVmfSiteSample, len(value.VMFSamples))}
 	for i, sample := range value.VMFSamples {
 		out.VMFSamples[i] = native.PppVmfSiteSample{MJD: sample.MJD, AH: sample.AH, AW: sample.AW}
@@ -890,6 +896,7 @@ func nativePPPRangeCorrections(value PPPRangeCorrections) native.PppRangeCorrect
 }
 
 func nativePPPFloatOptions(value PPPFloatOptions) native.PppFloatOptions {
+	value = pppFloatOptionsDefaults.complete(value)
 	return native.PppFloatOptions{MaxIterations: value.MaxIterations, PositionToleranceM: value.PositionToleranceM, ClockToleranceM: value.ClockToleranceM, AmbiguityToleranceM: value.AmbiguityToleranceM, ZTDToleranceM: value.ZTDToleranceM}
 }
 
@@ -902,6 +909,7 @@ func nativePPPFloatConfig(value PPPFloatConfig) native.PppFloatConfig {
 }
 
 func nativePPPFixedConfig(value PPPFixedConfig) native.PppFixedConfig {
+	value.Ambiguity = pppFixedAmbiguityOptionsDefaults.complete(value.Ambiguity)
 	out := native.PppFixedConfig{Epochs: make([]native.PppEpoch, len(value.Epochs)), Weights: nativePPPWeights(value.Weights), Troposphere: nativePPPTroposphere(value.Troposphere), Corrections: nativePPPRangeCorrections(value.Corrections), Options: nativePPPFloatOptions(value.Options), HasElevationCutoff: value.HasElevationCutoff, ElevationCutoffDeg: value.ElevationCutoffDeg, Ambiguity: native.PppFixedAmbiguityOptions{WavelengthsM: nativePPPMapEntries(value.Ambiguity.WavelengthsM), OffsetsM: nativePPPMapEntries(value.Ambiguity.OffsetsM), RatioThreshold: value.Ambiguity.RatioThreshold}, EstimateResidualIonosphere: value.EstimateResidualIonosphere}
 	for i, epoch := range value.Epochs {
 		out.Epochs[i] = nativePPPEpoch(epoch)
@@ -980,7 +988,7 @@ func DefaultPPPFloatOptions() (PPPFloatOptions, error) {
 // DefaultPPPFixAmbiguityOptions returns C's fixed-ambiguity defaults.
 func DefaultPPPFixAmbiguityOptions() (PPPFixedAmbiguityOptions, error) {
 	value, err := native.PppFixedAmbiguityOptionsInit()
-	out := PPPFixedAmbiguityOptions{RatioThreshold: value.RatioThreshold, WavelengthsM: make([]PPPFloatMapEntry, len(value.WavelengthsM)), OffsetsM: make([]PPPFloatMapEntry, len(value.OffsetsM))}
+	out := PPPFixedAmbiguityOptions{HasRatioThreshold: true, RatioThreshold: value.RatioThreshold, WavelengthsM: make([]PPPFloatMapEntry, len(value.WavelengthsM)), OffsetsM: make([]PPPFloatMapEntry, len(value.OffsetsM))}
 	for i, item := range value.WavelengthsM {
 		out.WavelengthsM[i] = PPPFloatMapEntry{ID: item.ID, Value: item.Value}
 	}

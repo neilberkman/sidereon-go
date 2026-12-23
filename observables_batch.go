@@ -109,9 +109,9 @@ func DefaultMediaPredictOptions() (MediaPredictOptions, error) {
 	}
 	return MediaPredictOptions{
 		Prediction: ObservablesOptions{
-			CarrierHz: v.Prediction.CarrierHz,
-			LightTime: v.Prediction.LightTime,
-			Sagnac:    v.Prediction.Sagnac,
+			CarrierHz:    v.Prediction.CarrierHz,
+			HasLightTime: true, LightTime: v.Prediction.LightTime,
+			HasSagnac: true, Sagnac: v.Prediction.Sagnac,
 		},
 		TroposphereEnabled: v.TroposphereEnabled,
 		Met: Met{
@@ -131,7 +131,7 @@ func DefaultMediaPredictOptions() (MediaPredictOptions, error) {
 		IONEXPolicy: IONEXSlantPolicy{
 			Coverage:     IONEXCoveragePolicy(v.IONEXPolicy.Coverage),
 			MissingNodes: IONEXMissingNodePolicy(v.IONEXPolicy.MissingNodes),
-			Mapping:      IONEXMappingPolicy(v.IONEXPolicy.Mapping),
+			Mapping:      publicIONEXMappingPolicy(v.IONEXPolicy.Mapping),
 		},
 	}, nil
 }
@@ -152,6 +152,7 @@ func nativeMediaPredictOptions(options *MediaPredictOptions) (*native.NativeMedi
 	if options == nil {
 		return nil, nil
 	}
+	options = mediaPredictOptionsDefaults.completePointer(options)
 	var ionexHandle *native.Ionex
 	if options.IonosphereKind == ObservableIonosphereIONEX || options.IonosphereKind == ObservableIonosphereIONEXWithPolicy {
 		if options.IONEX != nil {
@@ -250,6 +251,7 @@ func (b *BroadcastEphemeris) PredictObservablesBatchWithMedia(requests []Predict
 // against any ephemeris source described by EphemerisSourceRef. Pass nil
 // options for engine defaults.
 func (r EphemerisSourceRef) PredictObservablesBatch(requests []PredictRequest, options *ObservablesOptions) ([]PredictedObservableRow, error) {
+	options = observablesOptionsDefaults.completePointer(options)
 	src, err := nativeEphemerisSourceRef(r)
 	if err != nil {
 		return nil, err

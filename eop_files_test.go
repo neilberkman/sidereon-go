@@ -344,7 +344,7 @@ func TestEOPFilesFixture(t *testing.T) {
 		t.Fatal("expected out-of-coverage error for predicted MJD 61393 when IncludePredictions=false")
 	}
 
-	// Inactive EOPConversionOptions flags (including zero-value struct) are refused with StatusInvalidArgument.
+	// Inactive EOPConversionOptions flags are refused with StatusInvalidArgument.
 	checkInvalidArg := func(label string, err error) {
 		t.Helper()
 		if err == nil {
@@ -355,10 +355,11 @@ func TestEOPFilesFixture(t *testing.T) {
 			t.Fatalf("%s: err = %v, want StatusInvalidArgument", label, err)
 		}
 	}
-	_, err = finals.ToIERS2010Provider(nil, &EOPConversionOptions{})
-	checkInvalidArg("finals ToIERS2010Provider zero-value options", err)
-	_, err = c0420.ToIERS2010Provider(taiUTC, &EOPConversionOptions{})
-	checkInvalidArg("c04 ToIERS2010Provider zero-value options", err)
+	off := EOPConversionOptions{HasPreferBulletinB: true, HasIncludePredictions: true, HasUsePoleRates: true}
+	_, err = finals.ToIERS2010Provider(nil, &off)
+	checkInvalidArg("finals ToIERS2010Provider options off", err)
+	_, err = c0420.ToIERS2010Provider(taiUTC, &off)
+	checkInvalidArg("c04 ToIERS2010Provider options off", err)
 
 	badFinalsRates := defaults
 	badFinalsRates.UsePoleRates = false

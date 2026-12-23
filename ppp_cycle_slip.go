@@ -375,6 +375,7 @@ type PPPWideLanePrep struct {
 }
 
 func nativePPPCycleSlipConfig(value PPPCycleSlipConfig) native.PppCycleSlipConfig {
+	value = pppCycleSlipConfigDefaults.complete(value)
 	return native.PppCycleSlipConfig{MelbourneWubbenaThresholdCycles: value.MelbourneWubbenaThresholdCycles, GeometryFreeThresholdM: value.GeometryFreeThresholdM, MinimumArcLength: value.MinimumArcLength, RunningStatisticKFactor: value.RunningStatisticKFactor, MaximumGapS: value.MaximumGapS}
 }
 

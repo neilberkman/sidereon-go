@@ -471,14 +471,15 @@ func EGM96UndulationsDeg(points []GeoidPointDeg) ([]float64, error) {
 	return geoidUndulationsDeg(points, true)
 }
 
-// DTEDInterpolation selects the terrain interpolation mode.
+// DTEDInterpolation selects the terrain interpolation mode. The zero value is
+// the engine's default.
 type DTEDInterpolation uint32
 
 const (
-	// DTEDNearestPosting selects the nearest stored posting.
-	DTEDNearestPosting DTEDInterpolation = DTEDInterpolation(native.DtedInterpolationNearestPostingValue)
 	// DTEDBilinear selects bilinear interpolation.
-	DTEDBilinear DTEDInterpolation = DTEDInterpolation(native.DtedInterpolationBilinearValue)
+	DTEDBilinear DTEDInterpolation = iota
+	// DTEDNearestPosting selects the nearest stored posting.
+	DTEDNearestPosting
 )
 
 // DTEDLookupOptions controls DTED height interpolation.
@@ -522,14 +523,14 @@ func DTEDInterpolationLabel(interpolation DTEDInterpolation) (string, error) {
 	if !validDTEDInterpolation(interpolation) {
 		return "", errors.New("sidereon: invalid DTED interpolation")
 	}
-	value, err := native.DtedInterpolationLabel(uint32(interpolation))
+	value, err := native.DtedInterpolationLabel(nativeDTEDInterpolation(interpolation))
 	return string(value), publicError(err)
 }
 
 // DefaultDTEDLookupOptions returns the native default DTED options.
 func DefaultDTEDLookupOptions() (DTEDLookupOptions, error) {
 	value, err := native.DefaultDTEDLookupOptions()
-	return DTEDLookupOptions{Interpolation: DTEDInterpolation(value.Interpolation)}, publicError(err)
+	return DTEDLookupOptions{Interpolation: publicDTEDInterpolation(value.Interpolation)}, publicError(err)
 }
 
 // NewDTEDTerrain opens a DTED cache rooted at root.
@@ -566,7 +567,7 @@ func (t *DTEDTerrain) HeightMWithOptions(longitudeDeg, latitudeDeg float64, opti
 	if t == nil || t.native == nil {
 		return 0, ErrClosed
 	}
-	value, err := t.native.HeightMWithOptions(longitudeDeg, latitudeDeg, native.DtedLookupOptions{Interpolation: uint32(options.Interpolation)})
+	value, err := t.native.HeightMWithOptions(longitudeDeg, latitudeDeg, native.DtedLookupOptions{Interpolation: nativeDTEDInterpolation(options.Interpolation)})
 	return value, publicError(err)
 }
 
@@ -585,7 +586,7 @@ func (t *DTEDTerrain) HeightBatch(points []LonLatDeg, options DTEDLookupOptions)
 	for i, point := range points {
 		nativePoints[i] = native.LonLatDeg{LongitudeDeg: point.LongitudeDeg, LatitudeDeg: point.LatitudeDeg}
 	}
-	value, err := t.native.HeightBatch(nativePoints, native.DtedLookupOptions{Interpolation: uint32(options.Interpolation)})
+	value, err := t.native.HeightBatch(nativePoints, native.DtedLookupOptions{Interpolation: nativeDTEDInterpolation(options.Interpolation)})
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -845,7 +846,7 @@ func (t *MMapTerrain) HeightMWithOptions(longitudeDeg, latitudeDeg float64, opti
 	if t == nil || t.native == nil {
 		return 0, ErrClosed
 	}
-	value, err := t.native.HeightMWithOptions(longitudeDeg, latitudeDeg, native.DtedLookupOptions{Interpolation: uint32(options.Interpolation)})
+	value, err := t.native.HeightMWithOptions(longitudeDeg, latitudeDeg, native.DtedLookupOptions{Interpolation: nativeDTEDInterpolation(options.Interpolation)})
 	return value, publicError(err)
 }
 
@@ -863,7 +864,7 @@ func (t *MMapTerrain) OrthometricHeightMWithOptions(longitudeDeg, latitudeDeg fl
 	if t == nil || t.native == nil {
 		return 0, ErrClosed
 	}
-	value, err := t.native.OrthometricHeightMWithOptions(longitudeDeg, latitudeDeg, native.DtedLookupOptions{Interpolation: uint32(options.Interpolation)})
+	value, err := t.native.OrthometricHeightMWithOptions(longitudeDeg, latitudeDeg, native.DtedLookupOptions{Interpolation: nativeDTEDInterpolation(options.Interpolation)})
 	return value, publicError(err)
 }
 
@@ -883,7 +884,7 @@ func (t *MMapTerrain) EllipsoidalHeightMWithOptions(longitudeDeg, latitudeDeg fl
 	if t == nil || t.native == nil {
 		return 0, ErrClosed
 	}
-	value, err := t.native.EllipsoidalHeightMWithOptions(longitudeDeg, latitudeDeg, native.DtedLookupOptions{Interpolation: uint32(options.Interpolation)})
+	value, err := t.native.EllipsoidalHeightMWithOptions(longitudeDeg, latitudeDeg, native.DtedLookupOptions{Interpolation: nativeDTEDInterpolation(options.Interpolation)})
 	return value, publicError(err)
 }
 
@@ -910,7 +911,7 @@ func (t *MMapTerrain) EllipsoidalHeightMWithModel(longitudeDeg, latitudeDeg floa
 	if geoid != nil {
 		nativeGeoid = geoid.native
 	}
-	value, err := t.native.EllipsoidalHeightMWithModel(longitudeDeg, latitudeDeg, native.DtedLookupOptions{Interpolation: uint32(options.Interpolation)}, uint32(model), nativeGeoid)
+	value, err := t.native.EllipsoidalHeightMWithModel(longitudeDeg, latitudeDeg, native.DtedLookupOptions{Interpolation: nativeDTEDInterpolation(options.Interpolation)}, uint32(model), nativeGeoid)
 	return value, publicError(err)
 }
 
@@ -941,9 +942,9 @@ func (t *MMapTerrain) heightBatch(points []LonLatDeg, options DTEDLookupOptions,
 	var value []native.MmapTerrainHeightResult
 	var err error
 	if typed {
-		value, err = t.native.OrthometricHeightBatch(nativePoints, native.DtedLookupOptions{Interpolation: uint32(options.Interpolation)})
+		value, err = t.native.OrthometricHeightBatch(nativePoints, native.DtedLookupOptions{Interpolation: nativeDTEDInterpolation(options.Interpolation)})
 	} else {
-		value, err = t.native.HeightBatch(nativePoints, native.DtedLookupOptions{Interpolation: uint32(options.Interpolation)})
+		value, err = t.native.HeightBatch(nativePoints, native.DtedLookupOptions{Interpolation: nativeDTEDInterpolation(options.Interpolation)})
 	}
 	if err != nil {
 		return nil, publicError(err)
@@ -1237,6 +1238,7 @@ type AtmosphereOutput struct {
 }
 
 func atmosphereInputToNative(value AtmosphereInput) native.AtmosphereInput {
+	value = atmosphereInputDefaults.complete(value)
 	return native.AtmosphereInput{Year: value.Year, DayOfYear: value.DayOfYear, Second: value.Second, AltitudeKm: value.AltitudeKm, LatitudeDeg: value.LatitudeDeg, LongitudeDeg: value.LongitudeDeg, HasLST: value.HasLST, LST: value.LST, F107: value.F107, F107A: value.F107A, Ap: value.Ap, HasApArray: value.HasApArray, ApArray: value.ApArray}
 }
 
@@ -1338,12 +1340,14 @@ func TropoMappingFactorsChecked(elevationRad float64, receiver Geodetic, scale T
 
 // TropoZenithDelay returns native Saastamoinen zenith delays.
 func TropoZenithDelay(receiver Geodetic, met Met) (ZenithDelay, error) {
+	met = metDefaults.complete(met)
 	value, err := native.TropoZenithDelay(native.Geodetic{LatitudeRad: receiver.LatitudeRad, LongitudeRad: receiver.LongitudeRad, HeightM: receiver.HeightM}, native.Met{PressureHPa: met.PressureHPa, TemperatureK: met.TemperatureK, RelativeHumidity: met.RelativeHumidity})
 	return ZenithDelay{DryM: value.DryM, WetM: value.WetM}, publicError(err)
 }
 
 // TropoSlantDelay returns total native slant delay in metres.
 func TropoSlantDelay(elevationRad float64, receiver Geodetic, met Met, scale TimeScale, jdWhole, jdFraction float64) (float64, error) {
+	met = metDefaults.complete(met)
 	if !validTropoTimeScale(scale) {
 		return 0, errors.New("sidereon: invalid troposphere time scale")
 	}

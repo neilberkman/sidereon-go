@@ -24,12 +24,18 @@ type ObservablesOptions struct {
 	CarrierHz float64
 	// LightTime reports whether light-time correction is enabled; Sagnac reports whether Sagnac correction is enabled.
 	LightTime, Sagnac bool
+	// HasSagnac reports that Sagnac is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasSagnac bool
+	// HasLightTime reports that LightTime is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasLightTime bool
 }
 
 // NewObservablesOptions returns the native default prediction options.
 func NewObservablesOptions() (ObservablesOptions, error) {
 	v, e := native.ObservablesOptionsInit()
-	return ObservablesOptions{CarrierHz: v.CarrierHz, LightTime: v.LightTime, Sagnac: v.Sagnac}, publicError(e)
+	return ObservablesOptions{CarrierHz: v.CarrierHz, HasLightTime: true, LightTime: v.LightTime, HasSagnac: true, Sagnac: v.Sagnac}, publicError(e)
 }
 
 // EmissionMediaOptions controls emission-time media calculations. Elevation
@@ -445,6 +451,7 @@ func (b *BroadcastEphemeris) ObservableStatesShared(satellites []string, epochJ2
 // PredictObservables computes one satellite's geometric observables from an
 // ECEF receiver position in metres at a J2000 receive epoch.
 func (b *BroadcastEphemeris) PredictObservables(satelliteID string, receiver ECEF, epochJ2000S float64, options *ObservablesOptions) (PredictedObservables, error) {
+	options = observablesOptionsDefaults.completePointer(options)
 	if b == nil || b.handle == nil {
 		return PredictedObservables{}, ErrClosed
 	}
@@ -459,6 +466,7 @@ func (b *BroadcastEphemeris) PredictObservables(satelliteID string, receiver ECE
 // PredictObservablesBatch computes detached results for multiple prediction
 // requests. The boolean slice reports per-request presence.
 func (b *BroadcastEphemeris) PredictObservablesBatch(requests []PredictRequest, options *ObservablesOptions) ([]PredictedObservables, []bool, error) {
+	options = observablesOptionsDefaults.completePointer(options)
 	if b == nil || b.handle == nil {
 		return nil, nil, ErrClosed
 	}

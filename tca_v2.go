@@ -37,6 +37,9 @@ func DefaultTCAPCOptionsV2() (TCAPCOptionsV2, error) {
 }
 
 func nativeTCAPCOptionsV2(v TCAPCOptionsV2) native.TCAPCOptionsV2 {
+	// A side without a covariance has the engine's default.
+	v.UseDefaultPrimaryCovariance = v.UseDefaultPrimaryCovariance || v.PrimaryCovarianceKm2 == [3][3]float64{}
+	v.UseDefaultSecondaryCovariance = v.UseDefaultSecondaryCovariance || v.SecondaryCovarianceKm2 == [3][3]float64{}
 	return native.TCAPCOptionsV2{
 		HardBodyRadiusKm:              v.HardBodyRadiusKm,
 		Method:                        uint32(v.Method),
@@ -70,17 +73,17 @@ func DefaultTCAPropagatedCovariancePCOptionsV2() (TCAPropagatedCovariancePCOptio
 		Method:               PCMethod(v.Method),
 		PrimaryCovariance0:   v.PrimaryCovariance0,
 		SecondaryCovariance0: v.SecondaryCovariance0,
-		ForceModel:           PropagationForceModel(v.ForceModel),
-		Integrator:           PropagationIntegrator(v.Integrator),
+		ForceModel:           publicPropagationForceModel(v.ForceModel),
+		Integrator:           publicPropagationIntegrator(v.Integrator),
 		AbsTol:               v.AbsTol,
 		RelTol:               v.RelTol,
 		InitialStepSeconds:   v.InitialStepSeconds,
-		MinStepSeconds:       v.MinStepSeconds,
-		MaxStepSeconds:       v.MaxStepSeconds,
-		MaxSteps:             v.MaxSteps,
-		MuKm3PerS2Enabled:    v.MuKm3PerS2Enabled,
-		MuKm3PerS2:           v.MuKm3PerS2,
-		ProcessNoise:         noise,
+		HasMinStepSeconds:    true, MinStepSeconds: v.MinStepSeconds,
+		MaxStepSeconds:    v.MaxStepSeconds,
+		MaxSteps:          v.MaxSteps,
+		MuKm3PerS2Enabled: v.MuKm3PerS2Enabled,
+		MuKm3PerS2:        v.MuKm3PerS2,
+		ProcessNoise:      noise,
 	}, nil
 }
 

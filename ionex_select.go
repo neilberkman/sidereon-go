@@ -4,6 +4,7 @@ import "sidereon.dev/go/v4/internal/native"
 
 // SelectIONEX selects an IONEX product usable at an integer J2000 epoch.
 func SelectIONEX(products []*IONEX, requestedEpochJ2000S int64, policy StalenessPolicy) (*IONEX, StalenessMetadata, error) {
+	policy = stalenessPolicyDefaults.complete(policy)
 	nativeProducts := make([]*native.Ionex, len(products))
 	for index, product := range products {
 		if product != nil {
@@ -20,6 +21,7 @@ func SelectIONEX(products []*IONEX, requestedEpochJ2000S int64, policy Staleness
 // SelectIONEXOverRange selects an IONEX product usable across an integer J2000
 // epoch range.
 func SelectIONEXOverRange(products []*IONEX, startEpochJ2000S, endEpochJ2000S int64, policy StalenessPolicy) (*IONEX, StalenessMetadata, error) {
+	policy = stalenessPolicyDefaults.complete(policy)
 	nativeProducts := make([]*native.Ionex, len(products))
 	for index, product := range products {
 		if product != nil {
@@ -35,6 +37,7 @@ func SelectIONEXOverRange(products []*IONEX, startEpochJ2000S, endEpochJ2000S in
 
 // SelectIONEXAtInstant selects a product against a lossless scale-tagged instant.
 func SelectIONEXAtInstant(products []*IONEX, requested ClockEpoch, policy StalenessPolicy) (*IONEX, StalenessMetadata, *IONEXEpochError, error) {
+	policy = stalenessPolicyDefaults.complete(policy)
 	nativeProducts := make([]*native.Ionex, len(products))
 	for index, product := range products {
 		if product != nil {
@@ -50,6 +53,7 @@ func SelectIONEXAtInstant(products []*IONEX, requested ClockEpoch, policy Stalen
 
 // SelectIONEXOverInstantRange selects a product usable across an exact instant range.
 func SelectIONEXOverInstantRange(products []*IONEX, start, end ClockEpoch, policy StalenessPolicy) (*IONEX, StalenessMetadata, *IONEXEpochError, error) {
+	policy = stalenessPolicyDefaults.complete(policy)
 	nativeProducts := make([]*native.Ionex, len(products))
 	for index, product := range products {
 		if product != nil {

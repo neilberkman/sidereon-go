@@ -239,6 +239,9 @@ type RTKIonosphereFreeArcConfig struct {
 	ReferencePerSystem []RTKArcReferenceEntry
 	// ApplyTroposphere reports whether the troposphere correction is enabled.
 	ApplyTroposphere bool
+	// HasApplyTroposphere reports that ApplyTroposphere is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasApplyTroposphere bool
 }
 
 // RTKArcSolution owns a sequential RTK result and must not be copied after
@@ -307,6 +310,7 @@ func nativeRTKArcReferences(values []RTKArcReferenceEntry) []native.RtkArcRefere
 }
 
 func nativeRTKArcConfig(value RTKArcConfig) native.RtkArcConfigInput {
+	value = rtkArcConfigDefaults.complete(value)
 	return native.RtkArcConfigInput{BaseM: value.BaseM, ReferenceMode: uint32(value.ReferenceMode), ReferenceSatellite: value.ReferenceSatellite, ReferencePerSystem: nativeRTKArcReferences(value.ReferencePerSystem), Model: native.RtkMeasurementModel{CodeSigmaM: value.Model.CodeSigmaM, PhaseSigmaM: value.Model.PhaseSigmaM, Sagnac: value.Model.Sagnac, Stochastic: value.Model.Stochastic, ElevationWeighting: value.Model.ElevationWeighting}, BaselinePriorSigmaM: value.BaselinePriorSigmaM, AmbiguityPriorSigmaM: value.AmbiguityPriorSigmaM, InitialBaselineM: value.InitialBaselineM, Wavelengths: append([]native.RtkFloatMapEntry(nil), nativeRTKFloatMapEntries(value.Wavelengths)...), Offsets: append([]native.RtkFloatMapEntry(nil), nativeRTKFloatMapEntries(value.Offsets)...), UpdateOptions: native.RtkArcUpdateOptions{HoldSigmaM: value.UpdateOptions.HoldSigmaM, PositionTolM: value.UpdateOptions.PositionTolM, AmbiguityTolM: value.UpdateOptions.AmbiguityTolM, MaxIterations: value.UpdateOptions.MaxIterations, ProcessNoiseBaselineSigmaM: value.UpdateOptions.ProcessNoiseBaselineSigmaM, DynamicsVelocityPropagated: value.UpdateOptions.DynamicsVelocityPropagated, FloatOnlySystems: nativeRTKSystems(value.UpdateOptions.FloatOnlySystems), ReportResiduals: value.UpdateOptions.ReportResiduals, HasARArmingSigmaM: value.UpdateOptions.HasARArmingSigmaM, ARArmingSigmaM: value.UpdateOptions.ARArmingSigmaM, RatioThreshold: value.UpdateOptions.RatioThreshold, ReceiverAntenna: nativeRTKReceiverAntenna(value.UpdateOptions.ReceiverAntenna)}, ReceiverAntenna: nativeRTKReceiverAntenna(value.ReceiverAntenna), Preprocessing: native.RtkArcPreprocessing{HasCycleSlip: value.Preprocessing.HasCycleSlip, CycleSlip: uint32(value.Preprocessing.CycleSlip), HasHatchWindowCap: value.Preprocessing.HasHatchWindowCap, HatchWindowCap: value.Preprocessing.HatchWindowCap, HasElevationMaskDeg: value.Preprocessing.HasElevationMaskDeg, ElevationMaskDeg: value.Preprocessing.ElevationMaskDeg}}
 }
 
@@ -366,10 +370,12 @@ func nativeRTKDualObservation(value RTKDualFrequencyObservation) native.RtkDualF
 }
 
 func nativeRTKWideConfig(value RTKWideLaneArcConfig) native.RtkWideLaneConfigInput {
+	value = rtkWideLaneArcConfigDefaults.complete(value)
 	return native.RtkWideLaneConfigInput{BaseM: value.BaseM, ReferenceMode: uint32(value.ReferenceMode), ReferenceSatellite: value.ReferenceSatellite, ReferencePerSystem: nativeRTKArcReferences(value.ReferencePerSystem), Options: native.RtkWideLaneOptions{MinEpochs: value.Options.MinEpochs, ToleranceCycles: value.Options.ToleranceCycles, SkipShort: value.Options.SkipShort}, HasCycleSlip: value.HasCycleSlip, CycleSlipPolicy: uint32(value.CycleSlipPolicy), CycleSlipOptions: native.CycleSlipOptions{GFThresholdM: value.CycleSlipOptions.GFThresholdM, MWThresholdCycles: value.CycleSlipOptions.MWThresholdCycles, MinArcGapS: value.CycleSlipOptions.MinArcGapS}}
 }
 
 func nativeRTKIonosphereFreeConfig(value RTKIonosphereFreeArcConfig) native.RtkIonosphereFreeConfigInput {
+	value = rtkIonosphereFreeArcConfigDefaults.complete(value)
 	return native.RtkIonosphereFreeConfigInput{BaseM: value.BaseM, InitialBaselineM: value.InitialBaselineM, ReferenceMode: uint32(value.ReferenceMode), ReferenceSatellite: value.ReferenceSatellite, ReferencePerSystem: nativeRTKArcReferences(value.ReferencePerSystem), ApplyTroposphere: value.ApplyTroposphere}
 }
 

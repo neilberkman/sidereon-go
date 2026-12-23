@@ -63,6 +63,9 @@ type RTKRINEXArcOptions struct {
 	MinCommonSatellites int
 	// IncludePredictionTime requests the epoch time used for prediction in each output metadata row.
 	IncludePredictionTime bool
+	// HasIncludePredictionTime reports that IncludePredictionTime is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasIncludePredictionTime bool
 }
 
 // RTKRINEXDualArcOptions controls construction of a dual-frequency RTK arc.
@@ -78,6 +81,9 @@ type RTKRINEXDualArcOptions struct {
 	MinCommonSatellites int
 	// IncludePredictionTime requests the epoch time used for prediction in each output metadata row.
 	IncludePredictionTime bool
+	// HasIncludePredictionTime reports that IncludePredictionTime is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasIncludePredictionTime bool
 }
 
 // RTKRINEXArcObservation is one detached single-frequency epoch observation.
@@ -197,6 +203,7 @@ type RINEXRTKArc = RTKRINEXArc
 type RINEXRTKDualFrequencyArc = RTKRINEXDualFrequencyArc
 
 func validateRTKRINEXArcOptions(value RTKRINEXArcOptions) error {
+	value = rtkrinexArcOptionsDefaults.complete(value)
 	if value.SignalPairs != nil && len(value.SignalPairs) == 0 {
 		return invalidArgument("RINEX RTK signal pairs must not be empty")
 	}
@@ -204,6 +211,7 @@ func validateRTKRINEXArcOptions(value RTKRINEXArcOptions) error {
 }
 
 func validateRTKRINEXDualArcOptions(value RTKRINEXDualArcOptions) error {
+	value = rtkrinexDualArcOptionsDefaults.complete(value)
 	if value.SignalPairs != nil && len(value.SignalPairs) == 0 {
 		return invalidArgument("dual-frequency RINEX RTK signal pairs must not be empty")
 	}
@@ -211,6 +219,7 @@ func validateRTKRINEXDualArcOptions(value RTKRINEXDualArcOptions) error {
 }
 
 func nativeRTKRINEXArcOptions(value RTKRINEXArcOptions) native.RtkRinexArcOptions {
+	value = rtkrinexArcOptionsDefaults.complete(value)
 	result := native.RtkRinexArcOptions{HasMaxEpochs: value.HasMaxEpochs, MaxEpochs: value.MaxEpochs, MinCommonSatellites: value.MinCommonSatellites, IncludePredictionTime: value.IncludePredictionTime}
 	result.SignalPairs = make([]native.RtkRinexSignalPair, len(value.SignalPairs))
 	for index, pair := range value.SignalPairs {
@@ -220,6 +229,7 @@ func nativeRTKRINEXArcOptions(value RTKRINEXArcOptions) native.RtkRinexArcOption
 }
 
 func nativeRTKRINEXDualArcOptions(value RTKRINEXDualArcOptions) native.RtkRinexDualArcOptions {
+	value = rtkrinexDualArcOptionsDefaults.complete(value)
 	result := native.RtkRinexDualArcOptions{HasMaxEpochs: value.HasMaxEpochs, MaxEpochs: value.MaxEpochs, MinCommonSatellites: value.MinCommonSatellites, IncludePredictionTime: value.IncludePredictionTime}
 	result.SignalPairs = make([]native.RtkRinexDualSignalPair, len(value.SignalPairs))
 	for index, pair := range value.SignalPairs {
@@ -231,13 +241,13 @@ func nativeRTKRINEXDualArcOptions(value RTKRINEXDualArcOptions) native.RtkRinexD
 // DefaultRTKRINEXArcOptions returns C's single-frequency arc defaults.
 func DefaultRTKRINEXArcOptions() (RTKRINEXArcOptions, error) {
 	value, err := native.RtkRinexArcOptionsInit()
-	return RTKRINEXArcOptions{HasMaxEpochs: value.HasMaxEpochs, MaxEpochs: value.MaxEpochs, MinCommonSatellites: value.MinCommonSatellites, IncludePredictionTime: value.IncludePredictionTime}, publicError(err)
+	return RTKRINEXArcOptions{HasMaxEpochs: value.HasMaxEpochs, MaxEpochs: value.MaxEpochs, MinCommonSatellites: value.MinCommonSatellites, HasIncludePredictionTime: true, IncludePredictionTime: value.IncludePredictionTime}, publicError(err)
 }
 
 // DefaultRTKRINEXDualArcOptions returns C's dual-frequency arc defaults.
 func DefaultRTKRINEXDualArcOptions() (RTKRINEXDualArcOptions, error) {
 	value, err := native.RtkRinexDualArcOptionsInit()
-	return RTKRINEXDualArcOptions{HasMaxEpochs: value.HasMaxEpochs, MaxEpochs: value.MaxEpochs, MinCommonSatellites: value.MinCommonSatellites, IncludePredictionTime: value.IncludePredictionTime}, publicError(err)
+	return RTKRINEXDualArcOptions{HasMaxEpochs: value.HasMaxEpochs, MaxEpochs: value.MaxEpochs, MinCommonSatellites: value.MinCommonSatellites, HasIncludePredictionTime: true, IncludePredictionTime: value.IncludePredictionTime}, publicError(err)
 }
 
 // BuildRINEXRTKArc builds a single-frequency RTK arc from parsed paired RINEX

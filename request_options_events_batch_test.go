@@ -169,7 +169,7 @@ func TestSP3OrbitEventsGeometryThresholdsBitExact(t *testing.T) {
 		th   GeometryQualityThresholds
 	}{
 		{"negative_cond", GeometryQualityThresholds{CondCutoff: -1.0, GDOPCutoff: 10.0}},
-		{"zero_cond", GeometryQualityThresholds{CondCutoff: 0.0, GDOPCutoff: 10.0}},
+		{"infinite_cond", GeometryQualityThresholds{CondCutoff: math.Inf(1), GDOPCutoff: 10.0}},
 		{"nan_gdop", GeometryQualityThresholds{CondCutoff: 10.0, GDOPCutoff: math.NaN()}},
 		{"infinite_gdop", GeometryQualityThresholds{CondCutoff: 10.0, GDOPCutoff: math.Inf(1)}},
 	} {
@@ -357,8 +357,8 @@ func TestSolveSPPBatchV3SerialBitExact(t *testing.T) {
 	s1 := solution("batch", batch, 1)
 	checkSol("e0", s0, "e0")
 	checkSol("e1", s1, "e1")
-	if s0.Geodetic == nil || s1.Geodetic != nil {
-		t.Fatalf("geodetic output: epoch 0 %v, epoch 1 %v; want set, nil", s0.Geodetic, s1.Geodetic)
+	if s0.Geodetic == nil || s1.Geodetic == nil {
+		t.Fatalf("geodetic output: epoch 0 %v, epoch 1 %v; want both", s0.Geodetic, s1.Geodetic)
 	}
 	requireBitVec3(t, "e0.geodetic", [3]float64{s0.Geodetic.LatitudeRad, s0.Geodetic.LongitudeRad, s0.Geodetic.HeightM}, jsonAt(t, fx, "e0_geodetic"))
 	if ok, err := batch.EpochOK(2); err != nil || ok {

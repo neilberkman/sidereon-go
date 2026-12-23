@@ -2,10 +2,6 @@ package sidereon
 
 import "sidereon.dev/go/v4/internal/native"
 
-// PropagationIntegratorAutomatic selects the default adaptive integrator
-// for a propagation configuration. Continuous output uses DP54.
-const PropagationIntegratorAutomatic PropagationIntegrator = PropagationIntegrator(native.PropagationIntegratorAutomaticValue)
-
 // GeodesicDirectDetailedResult gives the WGS84 endpoint and the differential
 // quantities along the geodesic. Both scales are dimensionless.
 type GeodesicDirectDetailedResult struct {

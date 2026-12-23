@@ -60,31 +60,37 @@ const (
 	PCMethodAlfano2005 PCMethod = PCMethod(native.PCMethodAlfano2005Value)
 )
 
-// PropagationForceModel selects the C force model used to transport TCA
-// covariances.
+// PropagationForceModel selects the gravity and force model of a propagation.
 type PropagationForceModel uint32
 
 const (
+	// PropagationForceModelDefault selects the engine's default for the call it
+	// is given to. The Default function of the option type returns that model.
+	PropagationForceModelDefault PropagationForceModel = iota
 	// PropagationForceModelTwoBody selects the two-body force model.
-	PropagationForceModelTwoBody PropagationForceModel = PropagationForceModel(native.PropagationForceModelTwoBodyValue)
+	PropagationForceModelTwoBody
 	// PropagationForceModelTwoBodyJ2 selects the two-body plus J2 force model.
-	PropagationForceModelTwoBodyJ2 PropagationForceModel = PropagationForceModel(native.PropagationForceModelTwoBodyJ2Value)
+	PropagationForceModelTwoBodyJ2
 	// PropagationForceModelComposite selects the composite force model.
-	PropagationForceModelComposite PropagationForceModel = PropagationForceModel(native.PropagationForceModelCompositeValue)
+	PropagationForceModelComposite
 	// PropagationForceModelEarthPhaseA selects the Earth Phase A force model.
-	PropagationForceModelEarthPhaseA PropagationForceModel = PropagationForceModel(native.PropagationForceModelEarthPhaseAValue)
+	PropagationForceModelEarthPhaseA
 	// PropagationForceModelEarthPhaseB selects the Earth Phase B force model.
-	PropagationForceModelEarthPhaseB PropagationForceModel = PropagationForceModel(native.PropagationForceModelEarthPhaseBValue)
+	PropagationForceModelEarthPhaseB
 )
 
-// PropagationIntegrator selects the C covariance-transport integrator.
+// PropagationIntegrator selects the integrator of a propagation. The zero value
+// is the engine's default.
 type PropagationIntegrator uint32
 
 const (
+	// PropagationIntegratorAutomatic selects the default adaptive integrator
+	// for a propagation configuration. Continuous output uses DP54.
+	PropagationIntegratorAutomatic PropagationIntegrator = iota
 	// PropagationIntegratorDP54 selects Dormand–Prince 5(4) for state propagation.
-	PropagationIntegratorDP54 PropagationIntegrator = PropagationIntegrator(native.PropagationIntegratorDP54Value)
+	PropagationIntegratorDP54
 	// PropagationIntegratorRK4 selects the classical fourth-order RK4 integrator.
-	PropagationIntegratorRK4 PropagationIntegrator = PropagationIntegrator(native.PropagationIntegratorRK4Value)
+	PropagationIntegratorRK4
 )
 
 func nativeConjunctionState(value ConjunctionState) native.ConjunctionState {
@@ -206,7 +212,8 @@ type TCAPCOptions struct {
 	HardBodyRadiusKm float64
 	// Method is the selected method.
 	Method PCMethod
-	// UseDefaultCovariance selects C's default covariance when true.
+	// UseDefaultCovariance selects the engine's default covariance. It also
+	// applies when neither covariance is given.
 	UseDefaultCovariance bool
 	// PrimaryCovarianceKm2 is the primary GCRS position covariance in square kilometres (not TEME).
 	PrimaryCovarianceKm2 [3][3]float64
@@ -240,6 +247,9 @@ type TCAPropagatedCovariancePCOptions struct {
 	InitialStepSeconds float64
 	// MinStepSeconds is the min step seconds in seconds.
 	MinStepSeconds float64
+	// HasMinStepSeconds reports that MinStepSeconds is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero MinStepSeconds.
+	HasMinStepSeconds bool
 	// MaxStepSeconds is the max step seconds in seconds.
 	MaxStepSeconds float64
 	// MaxSteps is the maximum solver step count.
@@ -296,12 +306,17 @@ func TCATEMEToGCRSPositionCovariance(covarianceTEMEKm2 [3][3]float64, epoch Juli
 	return value, publicError(err)
 }
 
+func nativeTCAPCOptions(value TCAPCOptions) native.TCAPCOptions {
+	stated := value.PrimaryCovarianceKm2 != [3][3]float64{} || value.SecondaryCovarianceKm2 != [3][3]float64{}
+	return native.TCAPCOptions{HardBodyRadiusKm: value.HardBodyRadiusKm, Method: uint32(value.Method), UseDefaultCovariance: value.UseDefaultCovariance || !stated, PrimaryCovarianceKm2: value.PrimaryCovarianceKm2, SecondaryCovarianceKm2: value.SecondaryCovarianceKm2}
+}
+
 // TCACollisionProbability computes Pc in GCRS for a TEME candidate already
 // refined by C. options.PrimaryCovarianceKm2 and options.SecondaryCovarianceKm2
 // are read in GCRS (km^2), not TEME; rotate TEME covariances at candidate.TCA()
 // with TCATEMEToGCRSPositionCovariance (or FrameTEMEToGCRSMatrix) first.
 func TCACollisionProbability(candidate TCACandidate, options TCAPCOptions) (TCAConjunction, error) {
-	value, err := native.TCACollisionProbability(native.TCACandidate{TCATimeJDWhole: candidate.TCATimeJDWhole, TCATimeJDFraction: candidate.TCATimeJDFraction, TCASecondsSinceWindowStart: candidate.TCASecondsSinceWindowStart, MissDistanceKm: candidate.MissDistanceKm, RelativePositionKm: candidate.RelativePositionKm, RelativeVelocityKmPerS: candidate.RelativeVelocityKmPerS}, native.TCAPCOptions{HardBodyRadiusKm: options.HardBodyRadiusKm, Method: uint32(options.Method), UseDefaultCovariance: options.UseDefaultCovariance, PrimaryCovarianceKm2: options.PrimaryCovarianceKm2, SecondaryCovarianceKm2: options.SecondaryCovarianceKm2})
+	value, err := native.TCACollisionProbability(native.TCACandidate{TCATimeJDWhole: candidate.TCATimeJDWhole, TCATimeJDFraction: candidate.TCATimeJDFraction, TCASecondsSinceWindowStart: candidate.TCASecondsSinceWindowStart, MissDistanceKm: candidate.MissDistanceKm, RelativePositionKm: candidate.RelativePositionKm, RelativeVelocityKmPerS: candidate.RelativeVelocityKmPerS}, nativeTCAPCOptions(options))
 	return publicTCAConjunction(value), publicError(err)
 }
 
@@ -313,7 +328,7 @@ func FindTCAConjunctions(primaryLine1, primaryLine2, secondaryLine1, secondaryLi
 	if tcaOptions != nil {
 		nativeOptions = &native.TCAFinderOptions{CoarseStepSeconds: tcaOptions.CoarseStepSeconds, TimeToleranceSeconds: tcaOptions.TimeToleranceSeconds}
 	}
-	values, err := native.FindTCAConjunctions([4]string{primaryLine1, primaryLine2, secondaryLine1, secondaryLine2}, start.Whole, start.Fraction, end.Whole, end.Fraction, nativeOptions, native.TCAPCOptions{HardBodyRadiusKm: pcOptions.HardBodyRadiusKm, Method: uint32(pcOptions.Method), UseDefaultCovariance: pcOptions.UseDefaultCovariance, PrimaryCovarianceKm2: pcOptions.PrimaryCovarianceKm2, SecondaryCovarianceKm2: pcOptions.SecondaryCovarianceKm2})
+	values, err := native.FindTCAConjunctions([4]string{primaryLine1, primaryLine2, secondaryLine1, secondaryLine2}, start.Whole, start.Fraction, end.Whole, end.Fraction, nativeOptions, nativeTCAPCOptions(pcOptions))
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -327,6 +342,7 @@ func FindTCAConjunctions(primaryLine1, primaryLine2, secondaryLine1, secondaryLi
 // FindTCAConjunctionsWithPropagatedCovarianceFromTLEs combines C TCA
 // refinement with covariance propagation to each candidate TCA.
 func FindTCAConjunctionsWithPropagatedCovarianceFromTLEs(primaryLine1, primaryLine2, secondaryLine1, secondaryLine2 string, start, end JulianDate, tcaOptions *TCAFinderOptions, pcOptions TCAPropagatedCovariancePCOptions) ([]TCAConjunction, error) {
+	pcOptions = tcaPropagatedCovariancePCOptionsDefaults.complete(pcOptions)
 	if pcOptions.ProcessNoise != nil && pcOptions.ProcessNoise.Kind == ProcessNoiseNone &&
 		(pcOptions.ProcessNoise.RadialKm2S3 != 0 || pcOptions.ProcessNoise.TransverseKm2S3 != 0 || pcOptions.ProcessNoise.NormalKm2S3 != 0) {
 		return nil, refusedArgument("ProcessNoise PSD values apply only to ProcessNoiseRTNAccelerationPSD")
@@ -350,8 +366,8 @@ func FindTCAConjunctionsWithPropagatedCovarianceFromTLEs(primaryLine1, primaryLi
 			Method:               uint32(pcOptions.Method),
 			PrimaryCovariance0:   pcOptions.PrimaryCovariance0,
 			SecondaryCovariance0: pcOptions.SecondaryCovariance0,
-			ForceModel:           uint32(pcOptions.ForceModel),
-			Integrator:           uint32(pcOptions.Integrator),
+			ForceModel:           nativePropagationForceModel(pcOptions.ForceModel),
+			Integrator:           nativePropagationIntegrator(pcOptions.Integrator),
 			AbsTol:               pcOptions.AbsTol,
 			RelTol:               pcOptions.RelTol,
 			InitialStepSeconds:   pcOptions.InitialStepSeconds,
@@ -400,7 +416,7 @@ func ScreenTCAConjunctionsFromTLECatalog(primaryLine1, primaryLine2 string, seco
 	for i, pair := range secondaries {
 		nativeSecondaries[i] = native.TCATLEPair{Line1: pair.Line1, Line2: pair.Line2}
 	}
-	values, err := native.ScreenTCAConjunctionsFromTLECatalog(primaryLine1, primaryLine2, nativeSecondaries, start.Whole, start.Fraction, end.Whole, end.Fraction, missDistanceThresholdKm, nativeOptions(tcaOptions), native.TCAPCOptions{HardBodyRadiusKm: pcOptions.HardBodyRadiusKm, Method: uint32(pcOptions.Method), UseDefaultCovariance: pcOptions.UseDefaultCovariance, PrimaryCovarianceKm2: pcOptions.PrimaryCovarianceKm2, SecondaryCovarianceKm2: pcOptions.SecondaryCovarianceKm2})
+	values, err := native.ScreenTCAConjunctionsFromTLECatalog(primaryLine1, primaryLine2, nativeSecondaries, start.Whole, start.Fraction, end.Whole, end.Fraction, missDistanceThresholdKm, nativeOptions(tcaOptions), nativeTCAPCOptions(pcOptions))
 	if err != nil {
 		return nil, publicError(err)
 	}

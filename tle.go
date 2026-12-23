@@ -79,25 +79,26 @@ type TLE struct {
 	handle *native.TLE
 }
 
-// OpsMode selects the C SGP4 operations mode.
+// OpsMode selects the SGP4 operations mode. The zero value is the engine's
+// default.
 type OpsMode uint32
 
 const (
-	// OpsModeAFSPC selects the historical AFSPC SGP4 mode.
-	OpsModeAFSPC OpsMode = OpsMode(native.TLEOpsModeAFSPCValue)
 	// OpsModeImproved selects the improved SGP4 operations mode.
-	OpsModeImproved OpsMode = OpsMode(native.TLEOpsModeImprovedValue)
+	OpsModeImproved OpsMode = iota
+	// OpsModeAFSPC selects the historical AFSPC SGP4 mode.
+	OpsModeAFSPC
 )
 
-// ParseTLE parses two TLE lines through the C ABI using OpsModeAFSPC.
+// ParseTLE parses two TLE lines through the C ABI using OpsModeImproved.
 func ParseTLE(line1, line2 string) (*TLE, error) {
-	return ParseTLEWithOpsMode(line1, line2, OpsModeAFSPC)
+	return ParseTLEWithOpsMode(line1, line2, OpsModeImproved)
 }
 
 // ParseTLEWithOpsMode parses two TLE lines using an explicitly selected SGP4
 // operations mode.
 func ParseTLEWithOpsMode(line1, line2 string, mode OpsMode) (*TLE, error) {
-	handle, err := native.LoadTLE(line1, line2, uint32(mode))
+	handle, err := native.LoadTLE(line1, line2, nativeOpsMode(mode))
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -107,14 +108,14 @@ func ParseTLEWithOpsMode(line1, line2 string, mode OpsMode) (*TLE, error) {
 	return &TLE{handle: handle}, nil
 }
 
-// ParseTLEWithPolicy parses two TLE lines using AFSPC mode and the selected checksum policy.
+// ParseTLEWithPolicy parses two TLE lines using the improved mode and the selected checksum policy.
 func ParseTLEWithPolicy(line1, line2 string, policy TLEFilePolicy) (*TLE, error) {
-	return ParseTLEWithOpsModeAndPolicy(line1, line2, OpsModeAFSPC, policy)
+	return ParseTLEWithOpsModeAndPolicy(line1, line2, OpsModeImproved, policy)
 }
 
 // ParseTLEWithOpsModeAndPolicy parses two TLE lines with explicit SGP4 operations mode and checksum policy.
 func ParseTLEWithOpsModeAndPolicy(line1, line2 string, mode OpsMode, policy TLEFilePolicy) (*TLE, error) {
-	handle, err := native.LoadTLEWithPolicy(line1, line2, uint32(mode), uint32(policy))
+	handle, err := native.LoadTLEWithPolicy(line1, line2, nativeOpsMode(mode), uint32(policy))
 	if err != nil {
 		return nil, publicError(err)
 	}

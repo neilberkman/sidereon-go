@@ -160,12 +160,21 @@ const (
 type PseudorangeVarianceOptions struct {
 	// AM and BM are native variance-model coefficients.
 	AM, BM float64
+	// HasBM reports that BM is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero BM.
+	HasBM bool
+	// HasAM reports that AM is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero AM.
+	HasAM bool
 	// Model selects the elevation/CN0 variance model.
 	Model PseudorangeVarianceModel
 	// HasCN0 controls whether CN0 fields are used.
 	HasCN0 bool
 	// CN0DBHz is carrier-to-noise density in dB-Hz; CN0ScaleM2 is m².
 	CN0DBHz, CN0ScaleM2 float64
+	// HasCN0ScaleM2 reports that CN0ScaleM2 is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero CN0ScaleM2.
+	HasCN0ScaleM2 bool
 }
 
 // WeightEntry supplies one satellite's elevation and optional C/N0 value.
@@ -187,6 +196,7 @@ type SigmaValue struct {
 }
 
 func nativeVarianceOptions(value PseudorangeVarianceOptions) native.NativePseudorangeVarianceOptions {
+	value = pseudorangeVarianceOptionsDefaults.complete(value)
 	return native.NativePseudorangeVarianceOptions{AM: value.AM, BM: value.BM, Model: uint32(value.Model), HasCN0: value.HasCN0, CN0DBHz: value.CN0DBHz, CN0ScaleM2: value.CN0ScaleM2}
 }
 func nativeWeightEntries(values []WeightEntry) []native.NativeWeightEntry {

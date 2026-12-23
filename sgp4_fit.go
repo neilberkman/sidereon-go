@@ -195,13 +195,19 @@ type SGP4FitSample struct {
 // SGP4FitConfig controls TLE fitting, tolerances, weights, and metadata.
 type SGP4FitConfig struct {
 	// EpochKind selects the epoch source; sample/JD fields are used as applicable.
-	EpochKind               SGP4FitEpochKind
-	EpochSampleIndex        int
-	EpochJDWhole            float64
-	EpochJDFraction         float64
-	FitBStar                bool
-	BStarSeed               float64
-	UseVelocity             bool
+	EpochKind        SGP4FitEpochKind
+	EpochSampleIndex int
+	EpochJDWhole     float64
+	EpochJDFraction  float64
+	FitBStar         bool
+	// HasFitBStar reports that FitBStar is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasFitBStar bool
+	BStarSeed   float64
+	UseVelocity bool
+	// HasUseVelocity reports that UseVelocity is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasUseVelocity          bool
 	HasVelocityWeightS      bool
 	VelocityWeightS         float64
 	Weights                 []float64
@@ -222,8 +228,11 @@ type SGP4FitConfig struct {
 	Classification          string
 	InternationalDesignator string
 	ElementSetNumber        int32
-	RevAtEpoch              int64
-	ObjectName              string
+	// HasElementSetNumber reports that ElementSetNumber is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero ElementSetNumber.
+	HasElementSetNumber bool
+	RevAtEpoch          int64
+	ObjectName          string
 	// OMMHeader supplies the CCSDS creation date and originator, when present.
 	OMMHeader *SGP4FitOMMHeader
 }
@@ -265,7 +274,8 @@ func nativeSGP4FitSample(value SGP4FitSample) native.SGP4FitSample {
 }
 
 func nativeSGP4FitConfig(value SGP4FitConfig) native.SGP4FitConfig {
-	result := native.SGP4FitConfig{EpochKind: native.SGP4FitEpochKind(value.EpochKind), EpochSampleIndex: value.EpochSampleIndex, EpochJDWhole: value.EpochJDWhole, EpochJDFraction: value.EpochJDFraction, FitBStar: value.FitBStar, BStarSeed: value.BStarSeed, UseVelocity: value.UseVelocity, HasVelocityWeightS: value.HasVelocityWeightS, VelocityWeightS: value.VelocityWeightS, Weights: append([]float64(nil), value.Weights...), OpsMode: uint32(value.OpsMode), HasFTol: value.HasFTol, FTol: value.FTol, HasXTol: value.HasXTol, XTol: value.XTol, HasGTol: value.HasGTol, GTol: value.GTol, HasMaxNFEV: value.HasMaxNFEV, MaxNFEV: value.MaxNFEV, XScaleKind: native.SGP4XScaleKind(value.XScaleKind), XScaleValues: append([]float64(nil), value.XScaleValues...), Loss: native.SGP4Loss(value.Loss), FScale: value.FScale, CatalogNumber: value.CatalogNumber, Classification: value.Classification, InternationalDesignator: value.InternationalDesignator, ElementSetNumber: value.ElementSetNumber, RevAtEpoch: value.RevAtEpoch, ObjectName: value.ObjectName}
+	value = sgp4FitConfigDefaults.complete(value)
+	result := native.SGP4FitConfig{EpochKind: native.SGP4FitEpochKind(value.EpochKind), EpochSampleIndex: value.EpochSampleIndex, EpochJDWhole: value.EpochJDWhole, EpochJDFraction: value.EpochJDFraction, FitBStar: value.FitBStar, BStarSeed: value.BStarSeed, UseVelocity: value.UseVelocity, HasVelocityWeightS: value.HasVelocityWeightS, VelocityWeightS: value.VelocityWeightS, Weights: append([]float64(nil), value.Weights...), OpsMode: nativeOpsMode(value.OpsMode), HasFTol: value.HasFTol, FTol: value.FTol, HasXTol: value.HasXTol, XTol: value.XTol, HasGTol: value.HasGTol, GTol: value.GTol, HasMaxNFEV: value.HasMaxNFEV, MaxNFEV: value.MaxNFEV, XScaleKind: native.SGP4XScaleKind(value.XScaleKind), XScaleValues: append([]float64(nil), value.XScaleValues...), Loss: native.SGP4Loss(value.Loss), FScale: value.FScale, CatalogNumber: value.CatalogNumber, Classification: value.Classification, InternationalDesignator: value.InternationalDesignator, ElementSetNumber: value.ElementSetNumber, RevAtEpoch: value.RevAtEpoch, ObjectName: value.ObjectName}
 	if value.OMMHeader != nil {
 		result.OMMHeader = &native.SGP4FitOMMHeader{CreationDate: value.OMMHeader.CreationDate, Originator: value.OMMHeader.Originator}
 	}
@@ -273,7 +283,7 @@ func nativeSGP4FitConfig(value SGP4FitConfig) native.SGP4FitConfig {
 }
 
 func publicSGP4FitConfig(value native.SGP4FitConfig) SGP4FitConfig {
-	return SGP4FitConfig{EpochKind: SGP4FitEpochKind(value.EpochKind), EpochSampleIndex: value.EpochSampleIndex, EpochJDWhole: value.EpochJDWhole, EpochJDFraction: value.EpochJDFraction, FitBStar: value.FitBStar, BStarSeed: value.BStarSeed, UseVelocity: value.UseVelocity, HasVelocityWeightS: value.HasVelocityWeightS, VelocityWeightS: value.VelocityWeightS, Weights: append([]float64(nil), value.Weights...), OpsMode: OpsMode(value.OpsMode), HasFTol: value.HasFTol, FTol: value.FTol, HasXTol: value.HasXTol, XTol: value.XTol, HasGTol: value.HasGTol, GTol: value.GTol, HasMaxNFEV: value.HasMaxNFEV, MaxNFEV: value.MaxNFEV, XScaleKind: SGP4XScaleKind(value.XScaleKind), XScaleValues: append([]float64(nil), value.XScaleValues...), Loss: SGP4Loss(value.Loss), FScale: value.FScale, CatalogNumber: value.CatalogNumber, Classification: value.Classification, InternationalDesignator: value.InternationalDesignator, ElementSetNumber: value.ElementSetNumber, RevAtEpoch: value.RevAtEpoch, ObjectName: value.ObjectName}
+	return SGP4FitConfig{EpochKind: SGP4FitEpochKind(value.EpochKind), EpochSampleIndex: value.EpochSampleIndex, EpochJDWhole: value.EpochJDWhole, EpochJDFraction: value.EpochJDFraction, HasFitBStar: true, FitBStar: value.FitBStar, BStarSeed: value.BStarSeed, HasUseVelocity: true, UseVelocity: value.UseVelocity, HasVelocityWeightS: value.HasVelocityWeightS, VelocityWeightS: value.VelocityWeightS, Weights: append([]float64(nil), value.Weights...), OpsMode: publicOpsMode(value.OpsMode), HasFTol: value.HasFTol, FTol: value.FTol, HasXTol: value.HasXTol, XTol: value.XTol, HasGTol: value.HasGTol, GTol: value.GTol, HasMaxNFEV: value.HasMaxNFEV, MaxNFEV: value.MaxNFEV, XScaleKind: SGP4XScaleKind(value.XScaleKind), XScaleValues: append([]float64(nil), value.XScaleValues...), Loss: SGP4Loss(value.Loss), FScale: value.FScale, CatalogNumber: value.CatalogNumber, Classification: value.Classification, InternationalDesignator: value.InternationalDesignator, HasElementSetNumber: true, ElementSetNumber: value.ElementSetNumber, RevAtEpoch: value.RevAtEpoch, ObjectName: value.ObjectName}
 }
 
 // SGP4FitConfigDefaults returns native SGP4 fitting defaults.

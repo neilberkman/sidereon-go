@@ -1,0 +1,560 @@
+//go:build cgo && ((darwin && (amd64 || arm64)) || (linux && (amd64 || arm64) && (sidereon_use_system_lib || (sidereon_linux_glibc && !sidereon_linux_musl) || (sidereon_linux_musl && !sidereon_linux_glibc))) || (windows && amd64))
+
+package sidereon
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"reflect"
+	"regexp"
+	"strings"
+	"testing"
+
+	"sidereon.dev/go/v4/internal/native"
+)
+
+var testedDefaults = map[string]bool{}
+
+func testDefault[T any](t *testing.T, name string, load func() (T, error)) {
+	t.Helper()
+	testedDefaults[name] = true
+	t.Run(name, func(t *testing.T) {
+		want, err := load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defaults := engineDefaults(load)
+		var zero T
+		got := defaults.complete(zero)
+		compareDefaults(t, reflect.TypeFor[T]().Name(), reflect.ValueOf(got), reflect.ValueOf(want))
+		if again := defaults.complete(want); !reflect.DeepEqual(again, want) {
+			t.Errorf("the defaults changed:\n%+v\n%+v", again, want)
+		}
+		checkStatedFields(t, defaults, want)
+		checkSelections(t, reflect.TypeFor[T]().Name(), reflect.ValueOf(want))
+	})
+}
+
+// compareDefaults reports the fields that differ, except those that the
+// conversion of their type reads itself.
+func compareDefaults(t *testing.T, path string, got, want reflect.Value) {
+	t.Helper()
+	if got.Kind() != reflect.Struct {
+		switch got.Kind() {
+		case reflect.Pointer:
+			// Nil stands for the engine's default.
+			if got.IsNil() {
+				return
+			}
+		case reflect.Slice:
+			if got.Len() == 0 && want.Len() == 0 {
+				return
+			}
+		}
+		if !reflect.DeepEqual(got.Interface(), want.Interface()) {
+			t.Errorf("%s = %v, want %v", path, got, want)
+		}
+		return
+	}
+	for i := range got.NumField() {
+		field := got.Type().Field(i)
+		if !field.IsExported() || ownFields[field.Name] {
+			continue
+		}
+		compareDefaults(t, path+"."+field.Name, got.Field(i), want.Field(i))
+	}
+}
+
+// checkStatedFields states zero for each field that has a flag.
+func checkStatedFields[T any](t *testing.T, defaults optionDefaults[T], want T) {
+	t.Helper()
+	kind := reflect.TypeFor[T]()
+	for i := range kind.NumField() {
+		field := kind.Field(i)
+		flag, ok := kind.FieldByName("Has" + field.Name)
+		if !ok || flag.Type.Kind() != reflect.Bool || field.Type.Kind() == reflect.Struct || ownFields[field.Name] {
+			continue
+		}
+		var stated T
+		value := reflect.ValueOf(&stated).Elem()
+		value.FieldByIndex(flag.Index).SetBool(true)
+		got := reflect.ValueOf(defaults.complete(stated))
+		if !got.Field(i).IsZero() {
+			t.Errorf("%s: stated zero became %v", field.Name, got.Field(i))
+		}
+	}
+}
+
+// checkSelections requires that the default of a selection is the zero value of
+// its type. A caller could not choose the zero value otherwise.
+func checkSelections(t *testing.T, path string, value reflect.Value) {
+	t.Helper()
+	if value.Kind() != reflect.Struct {
+		return
+	}
+	for i := range value.NumField() {
+		field := value.Type().Field(i)
+		if !field.IsExported() {
+			continue
+		}
+		switch field.Type {
+		case reflect.TypeFor[PropagationForceModel](), reflect.TypeFor[NTRIPVersion]():
+			// Zero has no other meaning than the default.
+			continue
+		case reflect.TypeFor[BeiDouSPPSignal]():
+			// Two zero signals are not a pair.
+			continue
+		}
+		if field.Type.Kind() == reflect.Uint32 && field.Type.PkgPath() != "" && !value.Field(i).IsZero() &&
+			!value.FieldByName("Has"+field.Name).IsValid() && statedBy[field.Name] == "" {
+			t.Errorf("%s.%s: the default %v is not the zero value", path, field.Name, value.Field(i))
+		}
+		checkSelections(t, path+"."+field.Name, value.Field(i))
+	}
+}
+
+func TestSelectionNumbers(t *testing.T) {
+	tables := map[string]nativeNumbers{
+		"OpsMode": opsModeNumbers, "PropagationIntegrator": propagationIntegratorNumbers,
+		"IONEXMappingPolicy": ionexMappingPolicyNumbers, "EarthShadowModel": earthShadowModelNumbers,
+		"DTEDInterpolation": dtedInterpolationNumbers, "RelposAmbiguityMode": relposAmbiguityModeNumbers,
+		"InertialSimulationOutput": inertialSimulationOutputNumbers, "SP3SpeedBoundKind": sp3SpeedBoundNumbers,
+		"DopplerEarthRotation": dopplerEarthRotationNumbers, "SBASIonoVarianceModel": sbasIonoVarianceModelNumbers,
+	}
+	for name, numbers := range tables {
+		for public := range uint32(len(numbers)) {
+			if got := numbers.public(numbers.native(public)); got != public {
+				t.Errorf("%s %d comes back as %d", name, public, got)
+			}
+		}
+		unknown := uint32(len(numbers)) + 95
+		if numbers.native(unknown) != unknown || numbers.public(unknown) != unknown {
+			t.Errorf("%s: an unknown number changes", name)
+		}
+	}
+	for model := PropagationForceModelTwoBody; model <= PropagationForceModelEarthPhaseB; model++ {
+		if got := publicPropagationForceModel(nativePropagationForceModel(model)); got != model {
+			t.Errorf("PropagationForceModel %d comes back as %d", model, got)
+		}
+	}
+
+	// The names stand for the numbers of the C header.
+	numbers := []struct {
+		name      string
+		got, want uint32
+	}{
+		{"OpsModeAFSPC", nativeOpsMode(OpsModeAFSPC), 0},
+		{"OpsModeImproved", nativeOpsMode(OpsModeImproved), 1},
+		{"PropagationIntegratorDP54", nativePropagationIntegrator(PropagationIntegratorDP54), 0},
+		{"PropagationIntegratorRK4", nativePropagationIntegrator(PropagationIntegratorRK4), 1},
+		{"PropagationIntegratorAutomatic", nativePropagationIntegrator(PropagationIntegratorAutomatic), 2},
+		{"PropagationForceModelTwoBody", nativePropagationForceModel(PropagationForceModelTwoBody), 0},
+		{"PropagationForceModelTwoBodyJ2", nativePropagationForceModel(PropagationForceModelTwoBodyJ2), 1},
+		{"PropagationForceModelComposite", nativePropagationForceModel(PropagationForceModelComposite), 2},
+		{"PropagationForceModelEarthPhaseA", nativePropagationForceModel(PropagationForceModelEarthPhaseA), 3},
+		{"PropagationForceModelEarthPhaseB", nativePropagationForceModel(PropagationForceModelEarthPhaseB), 4},
+		{"IONEXMappingDeclared", nativeIONEXMappingPolicy(IONEXMappingDeclared), 0},
+		{"IONEXMappingSingleLayer", nativeIONEXMappingPolicy(IONEXMappingSingleLayer), 1},
+		{"EarthShadowSpherical", nativeEarthShadowModel(EarthShadowSpherical), 0},
+		{"EarthShadowWGS84Oblate", nativeEarthShadowModel(EarthShadowWGS84Oblate), 1},
+		{"DTEDNearestPosting", nativeDTEDInterpolation(DTEDNearestPosting), 0},
+		{"DTEDBilinear", nativeDTEDInterpolation(DTEDBilinear), 1},
+		{"InertialSimulationRate", inertialSimulationOutputNumbers.native(uint32(InertialSimulationRate)), 0},
+		{"InertialSimulationIncrement", inertialSimulationOutputNumbers.native(uint32(InertialSimulationIncrement)), 1},
+		{"SP3SpeedBoundNone", sp3SpeedBoundNumbers.native(uint32(SP3SpeedBoundNone)), 0},
+		{"SP3SpeedBoundOrbitClass", sp3SpeedBoundNumbers.native(uint32(SP3SpeedBoundOrbitClass)), 1},
+		{"SP3SpeedBoundExplicit", sp3SpeedBoundNumbers.native(uint32(SP3SpeedBoundExplicit)), 2},
+		{"RelposAmbiguityOff", relposAmbiguityModeNumbers.native(uint32(RelposAmbiguityOff)), 0},
+		{"RelposAmbiguityContinuous", relposAmbiguityModeNumbers.native(uint32(RelposAmbiguityContinuous)), 1},
+		{"RelposAmbiguityInstantaneous", relposAmbiguityModeNumbers.native(uint32(RelposAmbiguityInstantaneous)), 2},
+		{"RelposAmbiguityFixAndHold", relposAmbiguityModeNumbers.native(uint32(RelposAmbiguityFixAndHold)), 3},
+		{"RelposGLONASSOff", relposAmbiguityModeNumbers.native(uint32(RelposGLONASSOff)), 0},
+		{"RelposGLONASSOn", relposAmbiguityModeNumbers.native(uint32(RelposGLONASSOn)), 1},
+		{"RelposGLONASSAutocal", relposAmbiguityModeNumbers.native(uint32(RelposGLONASSAutocal)), 2},
+		{"RelposGLONASSFixAndHold", relposAmbiguityModeNumbers.native(uint32(RelposGLONASSFixAndHold)), 3},
+	}
+	for _, row := range numbers {
+		if row.got != row.want {
+			t.Errorf("%s = %d in C, want %d", row.name, row.got, row.want)
+		}
+	}
+
+	// The engine's own functions return the default of these.
+	defaults := []struct {
+		name      string
+		zero, got uint32
+	}{
+		{"OpsMode", nativeOpsMode(0), native.TLEOpsModeDefault()},
+		{"SBASIonoVarianceModel", nativeSBASIonoVarianceModel(0), native.SBASIonoVarianceModelDefault()},
+		{"DopplerEarthRotation", nativeDopplerEarthRotation(0), native.DopplerEarthRotationDefault()},
+		{"IONEXMappingPolicy", nativeIONEXMappingPolicy(0), native.IONEXSlantPolicyDefault().Mapping},
+		{"TrustRegionSolve", 0, uint32(DefaultTrustRegionSolve())},
+		{"ARAIMAlgorithm", 0, uint32(DefaultARAIMAlgorithm())},
+	}
+	for _, row := range defaults {
+		if row.zero != row.got {
+			t.Errorf("%s: zero is %d in C, the engine's default is %d", row.name, row.zero, row.got)
+		}
+	}
+}
+
+func TestOptionDefaults(t *testing.T) {
+	testDefault(t, "DefaultAcquisitionOptions", DefaultAcquisitionOptions)
+	testDefault(t, "DefaultAllanOptions", DefaultAllanOptions)
+	testDefault(t, "DefaultAtmosphereInput", withoutError(DefaultAtmosphereInput))
+	testDefault(t, "DefaultBeiDouCNAVFields", DefaultBeiDouCNAVFields)
+	testDefault(t, "DefaultBodyObserveOptions", DefaultBodyObserveOptions)
+	testDefault(t, "DefaultBroadcastEventOptions", DefaultBroadcastEventOptions)
+	testDefault(t, "DefaultBroadcastFitOptions", DefaultBroadcastFitOptions)
+	testDefault(t, "DefaultBroadcastOptions", DefaultBroadcastOptions)
+	testDefault(t, "DefaultCCSDSCDSDecodeOptions", DefaultCCSDSCDSDecodeOptions)
+	testDefault(t, "DefaultCCSDSCUCDecodeOptions", DefaultCCSDSCUCDecodeOptions)
+	testDefault(t, "DefaultClockJumpOptions", DefaultClockJumpOptions)
+	testDefault(t, "DefaultCorrelateOptions", DefaultCorrelateOptions)
+	testDefault(t, "CycleSlipOptionsDefault", CycleSlipOptionsDefault)
+	testDefault(t, "DefaultDecayConfig", DefaultDecayConfig)
+	testDefault(t, "DefaultDenseQPOptions", DefaultDenseQPOptions)
+	testDefault(t, "DefaultDTEDLookupOptions", DefaultDTEDLookupOptions)
+	testDefault(t, "DefaultEOPConversionOptions", DefaultEOPConversionOptions)
+	testDefault(t, "DefaultExactCacheSingleFlightOptions", DefaultExactCacheSingleFlightOptions)
+	testDefault(t, "DefaultExactPassOptions", DefaultExactPassOptions)
+	testDefault(t, "DefaultFallbackOptions", DefaultFallbackOptions)
+	testDefault(t, "DefaultFDEOptions", DefaultFDEOptions)
+	testDefault(t, "DefaultFusionFilterConfig", DefaultFusionFilterConfig)
+	testDefault(t, "DefaultGapFitOptions", DefaultGapFitOptions)
+	testDefault(t, "DefaultGeodesicPolygonOptions", withoutError(DefaultGeodesicPolygonOptions))
+	testDefault(t, "DefaultGeodeticStepDetectionOptions", DefaultGeodeticStepDetectionOptions)
+	testDefault(t, "DefaultGeodeticTrajectoryFitOptions", DefaultGeodeticTrajectoryFitOptions)
+	testDefault(t, "DefaultGeodeticTrajectoryModel", DefaultGeodeticTrajectoryModel)
+	testDefault(t, "DefaultGeofenceHysteresis", DefaultGeofenceHysteresis)
+	testDefault(t, "DefaultGeofenceProbabilityOptions", DefaultGeofenceProbabilityOptions)
+	testDefault(t, "DefaultGeometryQualityThresholds", withoutError(DefaultGeometryQualityThresholds))
+	testDefault(t, "DefaultGNSSAlmanacParseOptions", DefaultGNSSAlmanacParseOptions)
+	testDefault(t, "DefaultHorizonMaskOptions", DefaultHorizonMaskOptions)
+	testDefault(t, "DefaultIGSERPEvalOptions", DefaultIGSERPEvalOptions)
+	testDefault(t, "DefaultInertialSimulationOptions", DefaultInertialSimulationOptions)
+	testDefault(t, "DefaultIntegratorOptions", withoutError(DefaultIntegratorOptions))
+	testDefault(t, "DefaultIONEXSlantPolicy", withoutError(DefaultIONEXSlantPolicy))
+	testDefault(t, "DefaultISO8601ParseOptions", DefaultISO8601ParseOptions)
+	testDefault(t, "DefaultLambdaSearchOptions", DefaultLambdaSearchOptions)
+	testDefault(t, "DefaultLinearLeastSquaresOptions", DefaultLinearLeastSquaresOptions)
+	testDefault(t, "DefaultLookAngleOptions", DefaultLookAngleOptions)
+	testDefault(t, "DefaultMeanConversionOptionsBrouwerLyddane", withoutError(DefaultMeanConversionOptionsBrouwerLyddane))
+	testDefault(t, "DefaultMeanConversionOptionsEcksteinHechler", withoutError(DefaultMeanConversionOptionsEcksteinHechler))
+	testDefault(t, "DefaultMediaPredictOptions", DefaultMediaPredictOptions)
+	testDefault(t, "DefaultMet", DefaultMet)
+	testDefault(t, "DefaultMIDASOptions", DefaultMIDASOptions)
+	testDefault(t, "DefaultMoonElevationOptions", DefaultMoonElevationOptions)
+	testDefault(t, "DefaultMovingBaselineConfig", DefaultMovingBaselineConfig)
+	testDefault(t, "DefaultNavICL1Fields", DefaultNavICL1Fields)
+	testDefault(t, "DefaultNMEAGGAOptions", withoutError(DefaultNMEAGGAOptions))
+	testDefault(t, "DefaultNMEAParseOptions", DefaultNMEAParseOptions)
+	testDefault(t, "DefaultNNLSOptions", DefaultNNLSOptions)
+	testDefault(t, "DefaultNormalizedQROptions", withoutError(DefaultNormalizedQROptions))
+	testDefault(t, "DefaultNTRIPConfig", DefaultNTRIPConfig)
+	testDefault(t, "NewObservablesOptions", NewObservablesOptions)
+	testDefault(t, "DefaultObserveOptions", DefaultObserveOptions)
+	testDefault(t, "OrbitFitOptionsDefaults", OrbitFitOptionsDefaults)
+	testDefault(t, "OrbitFitOptionsV2Defaults", OrbitFitOptionsV2Defaults)
+	testDefault(t, "OrbitFitOptionsV3Defaults", OrbitFitOptionsV3Defaults)
+	testDefault(t, "DefaultOrbitParameterEstimator", withoutError(DefaultOrbitParameterEstimator))
+	testDefault(t, "DefaultOrbitParameterFitOptions", withoutError(DefaultOrbitParameterFitOptions))
+	testDefault(t, "DefaultPassFinderOptions", DefaultPassFinderOptions)
+	testDefault(t, "DefaultPPPAutoInitOptions", DefaultPPPAutoInitOptions)
+	testDefault(t, "DefaultPPPCycleSlipConfig", DefaultPPPCycleSlipConfig)
+	testDefault(t, "DefaultPPPFixAmbiguityOptions", DefaultPPPFixAmbiguityOptions)
+	testDefault(t, "DefaultPPPFloatOptions", DefaultPPPFloatOptions)
+	testDefault(t, "DefaultPPPMeasurementWeights", DefaultPPPMeasurementWeights)
+	testDefault(t, "DefaultPPPRAIMConfig", DefaultPPPRAIMConfig)
+	testDefault(t, "DefaultPPPRangeCorrections", DefaultPPPRangeCorrections)
+	testDefault(t, "DefaultPPPTroposphereOptions", DefaultPPPTroposphereOptions)
+	testDefault(t, "DefaultPPPVelocityConfig", DefaultPPPVelocityConfig)
+	testDefault(t, "DefaultPPPVelocityRobustConfig", DefaultPPPVelocityRobustConfig)
+	testDefault(t, "DefaultPredictionQualityOptions", DefaultPredictionQualityOptions)
+	testDefault(t, "DefaultPropagationConfig", DefaultPropagationConfig)
+	testDefault(t, "PseudorangeVarianceOptionsInit", PseudorangeVarianceOptionsInit)
+	testDefault(t, "DefaultRadiationShadowOptions", withoutError(DefaultRadiationShadowOptions))
+	testDefault(t, "DefaultRangeFDEOptions", DefaultRangeFDEOptions)
+	testDefault(t, "DefaultReliabilityOptions", DefaultReliabilityOptions)
+	testDefault(t, "DefaultRelposOptions", withoutError(DefaultRelposOptions))
+	testDefault(t, "DefaultRelposOptionsV2", DefaultRelposOptionsV2)
+	testDefault(t, "DefaultReplicaOptions", DefaultReplicaOptions)
+	testDefault(t, "RINEXSPPOptionsInit", RINEXSPPOptionsInit)
+	testDefault(t, "RINEXSPPOptionsV3Init", RINEXSPPOptionsV3Init)
+	testDefault(t, "DefaultRTKArcUpdateOptions", DefaultRTKArcUpdateOptions)
+	testDefault(t, "DefaultRTKFixedOptions", DefaultRTKFixedOptions)
+	testDefault(t, "DefaultRTKFloatOptions", DefaultRTKFloatOptions)
+	testDefault(t, "DefaultRTKLIBSPPOptions", withoutError(DefaultRTKLIBSPPOptions))
+	testDefault(t, "DefaultRTKMeasurementModel", DefaultRTKMeasurementModel)
+	testDefault(t, "DefaultRTKResidualValidationOptions", DefaultRTKResidualValidationOptions)
+	testDefault(t, "DefaultRTKRINEXArcOptions", DefaultRTKRINEXArcOptions)
+	testDefault(t, "DefaultRTKRINEXDualArcOptions", DefaultRTKRINEXDualArcOptions)
+	testDefault(t, "DefaultRTKRINEXStaticBaselineConfig", DefaultRTKRINEXStaticBaselineConfig)
+	testDefault(t, "DefaultRTKRINEXWideLaneFixedConfig", DefaultRTKRINEXWideLaneFixedConfig)
+	testDefault(t, "DefaultRTKWideLaneFixedArcConfig", DefaultRTKWideLaneFixedArcConfig)
+	testDefault(t, "DefaultSatelliteSelection", DefaultSatelliteSelection)
+	testDefault(t, "DefaultSeasonOptions", DefaultSeasonOptions)
+	testDefault(t, "SGP4FitConfigDefaults", SGP4FitConfigDefaults)
+	testDefault(t, "DefaultSiderealFilterOptions", DefaultSiderealFilterOptions)
+	testDefault(t, "SolutionValidationOptionsInit", SolutionValidationOptionsInit)
+	testDefault(t, "SourceLocateOptionsInit", SourceLocateOptionsInit)
+	testDefault(t, "DefaultSP3OrbitEventOptions", DefaultSP3OrbitEventOptions)
+	testDefault(t, "DefaultSpaceWeather", DefaultSpaceWeather)
+	testDefault(t, "DefaultSpaceWeatherPolicy", DefaultSpaceWeatherPolicy)
+	testDefault(t, "SPPInputsV2Init", SPPInputsV2Init)
+	testDefault(t, "SPPInputsV3Init", SPPInputsV3Init)
+	testDefault(t, "DefaultSPPModelOptions", DefaultSPPModelOptions)
+	testDefault(t, "DefaultSPPPlacementOptions", DefaultSPPPlacementOptions)
+	testDefault(t, "DefaultSPPRobustConfig", DefaultSPPRobustConfig)
+	testDefault(t, "StalenessPolicyDefault", withoutError(StalenessPolicyDefault))
+	testDefault(t, "StaticPositionEpochV3Init", StaticPositionEpochV3Init)
+	testDefault(t, "DefaultStaticPositionOptions", DefaultStaticPositionOptions)
+	testDefault(t, "DefaultStaticReferenceStationRinexConfig", DefaultStaticReferenceStationRinexConfig)
+	testDefault(t, "DefaultStationTideOptions", DefaultStationTideOptions)
+	testDefault(t, "DefaultTCACatalogScreeningOptions", DefaultTCACatalogScreeningOptions)
+	testDefault(t, "DefaultTCAFinderOptions", DefaultTCAFinderOptions)
+	testDefault(t, "DefaultTCAPCOptionsV2", DefaultTCAPCOptionsV2)
+	testDefault(t, "DefaultTCAPropagatedCovariancePCOptionsV2", DefaultTCAPropagatedCovariancePCOptionsV2)
+	testDefault(t, "DefaultTDMPolicy", withoutError(DefaultTDMPolicy))
+	testDefault(t, "DefaultTDMWritePolicy", withoutError(DefaultTDMWritePolicy))
+	testDefault(t, "DefaultTECConfig", DefaultTECConfig)
+	testDefault(t, "DefaultTRLSSolveOptions", DefaultTRLSSolveOptions)
+	testDefault(t, "DefaultTropoMappingOptions", DefaultTropoMappingOptions)
+	testDefault(t, "DefaultTropoZenithOptions", DefaultTropoZenithOptions)
+	testDefault(t, "VelocityOptionsDefaults", VelocityOptionsDefaults)
+	testDefault(t, "DefaultZonalHarmonics", withoutError(DefaultZonalHarmonics))
+	testDefault(t, "DefaultZWDProfile", DefaultZWDProfile)
+	testDefault(t, "DefaultZWDSlantOptions", DefaultZWDSlantOptions)
+
+	withoutTest := map[string]string{
+		"DefaultIonosphereFreePair":   "the bands of one system",
+		"DefaultOrbitScoreOptions":    "takes the bin edges",
+		"DefaultPowerLawNoiseOptions": "takes the interval and bandwidth",
+		"DefaultSP3ContinuityPolicy":  "takes the orbit class",
+		"DefaultTRLSProblem":          "takes the kind",
+	}
+	files, err := parser.ParseDir(token.NewFileSet(), ".", nil, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	structs := map[string]bool{}
+	for _, file := range files["sidereon"].Files {
+		for _, declaration := range file.Decls {
+			if general, ok := declaration.(*ast.GenDecl); ok {
+				for _, spec := range general.Specs {
+					if named, ok := spec.(*ast.TypeSpec); ok {
+						_, structs[named.Name.Name] = named.Type.(*ast.StructType)
+					}
+				}
+			}
+		}
+	}
+	name := regexp.MustCompile(`^Default|Defaults?$|Init$|^NewObservablesOptions$`)
+	for path, file := range files["sidereon"].Files {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		for _, declaration := range file.Decls {
+			function, ok := declaration.(*ast.FuncDecl)
+			if !ok || function.Recv != nil || !function.Name.IsExported() || !name.MatchString(function.Name.Name) || function.Type.Results == nil {
+				continue
+			}
+			result, ok := function.Type.Results.List[0].Type.(*ast.Ident)
+			if ok && structs[result.Name] && !testedDefaults[function.Name.Name] && withoutTest[function.Name.Name] == "" {
+				t.Errorf("%s: %s is not in the table", path, function.Name.Name)
+			}
+		}
+	}
+}
+
+func requireSameConversion[T, N any](t *testing.T, name string, load func() (T, error), convert func(*T) (N, error)) {
+	t.Helper()
+	stated, err := load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := convert(&stated)
+	if err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	var unset T
+	got, err := convert(&unset)
+	if err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	compareDefaults(t, name, reflect.ValueOf(&got).Elem(), reflect.ValueOf(&want).Elem())
+}
+
+func passed[T, N any](convert func(T) N) func(*T) (N, error) {
+	return func(value *T) (N, error) { return convert(*value), nil }
+}
+
+func passedPointer[T, N any](convert func(*T) *N) func(*T) (N, error) {
+	return func(value *T) (N, error) { return *convert(value), nil }
+}
+
+func passedPointerWithError[T, N any](convert func(*T) (*N, error)) func(*T) (N, error) {
+	return func(value *T) (result N, err error) {
+		converted, err := convert(value)
+		if converted != nil {
+			result = *converted
+		}
+		return result, err
+	}
+}
+
+func passedWithError[T, N any](convert func(T) (N, error)) func(*T) (N, error) {
+	return func(value *T) (N, error) { return convert(*value) }
+}
+
+// The library gets the same options for an empty literal and for the defaults.
+func TestEmptyOptionsConvertToDefaults(t *testing.T) {
+	// The propagation parameter has a flag; the call adds the engine's value.
+	defaultMu := func() (PropagationConfig, error) {
+		config, err := DefaultPropagationConfig()
+		config.MuKm3S2 = 0
+		return config, err
+	}
+	requireSameConversion(t, "BodyObserveOptions", DefaultBodyObserveOptions, passedPointer(nativeObserveOptions))
+	requireSameConversion(t, "BroadcastFitOptions", DefaultBroadcastFitOptions, passed(broadcastFitOptionsToNative))
+	requireSameConversion(t, "AllanOptions", DefaultAllanOptions, passed(nativeAllanOptions))
+	requireSameConversion(t, "TCAFinderOptions", DefaultTCAFinderOptions, passedPointer(nativeOptions))
+	requireSameConversion(t, "PropagationConfig", defaultMu, passed(nativePropagationConfig))
+	requireSameConversion(t, "TRLSSolveOptions", DefaultTRLSSolveOptions, passedPointer(nativeTRLSSolveOptions))
+	requireSameConversion(t, "SpaceWeather", DefaultSpaceWeather, passed(nativeSpaceWeather))
+	requireSameConversion(t, "DecayConfig", DefaultDecayConfig, passed(nativeDecayConfig))
+	requireSameConversion(t, "SeasonOptions", DefaultSeasonOptions, passed(seasonOptionsToNative))
+	requireSameConversion(t, "EOPConversionOptions", DefaultEOPConversionOptions, passedPointer(nativeEOPConversionOptions))
+	requireSameConversion(t, "SPPInputsV3", SPPInputsV3Init, passedWithError(nativeSppV3))
+	requireSameConversion(t, "PseudorangeVarianceOptions", PseudorangeVarianceOptionsInit, passed(nativeVarianceOptions))
+	requireSameConversion(t, "ExactCacheSingleFlightOptions", DefaultExactCacheSingleFlightOptions, passedWithError(nativeExactCacheSingleFlightOptions))
+	requireSameConversion(t, "ExactPassOptions", DefaultExactPassOptions, passedPointer(nativeExactPassOptions))
+	requireSameConversion(t, "LookAngleOptions", DefaultLookAngleOptions, passedPointer(nativeLookAngleOptions))
+	requireSameConversion(t, "TropoMappingOptions", DefaultTropoMappingOptions, passedPointer(nativeTropoMappingOptions))
+	requireSameConversion(t, "SPPRobustConfig", DefaultSPPRobustConfig, passedWithError(nativeRobustConfig))
+	requireSameConversion(t, "GeodesicPolygonOptions", withoutError(DefaultGeodesicPolygonOptions), passedPointer(nativeGeodesicPolygonOptions))
+	requireSameConversion(t, "AtmosphereInput", withoutError(DefaultAtmosphereInput), passed(atmosphereInputToNative))
+	requireSameConversion(t, "MIDASOptions", DefaultMIDASOptions, passed(nativeMIDAS))
+	requireSameConversion(t, "InertialSimulationOptions", DefaultInertialSimulationOptions, passed(nativeInertialSimulationOptions))
+	requireSameConversion(t, "IONEXSlantPolicy", withoutError(DefaultIONEXSlantPolicy), passed(nativeIONEXPolicy))
+	requireSameConversion(t, "BeiDouCNAVFields", DefaultBeiDouCNAVFields, passed(nativeBeiDouCNAVFields))
+	requireSameConversion(t, "NMEAParseOptions", DefaultNMEAParseOptions, passedPointer(nativeNMEAParseOptions))
+	requireSameConversion(t, "MediaPredictOptions", DefaultMediaPredictOptions, passedPointerWithError(nativeMediaPredictOptions))
+	requireSameConversion(t, "OrbitFitOptions", OrbitFitOptionsDefaults, passed(nativeOrbitFitOptions))
+	requireSameConversion(t, "OrbitFitOptionsV2", OrbitFitOptionsV2Defaults, passed(nativeOrbitFitOptionsV2))
+	requireSameConversion(t, "OrbitParameterFitOptions", withoutError(DefaultOrbitParameterFitOptions), passed(nativeOrbitParameterFitOptions))
+	requireSameConversion(t, "NormalizedQROptions", withoutError(DefaultNormalizedQROptions), passed(nativeNormalizedQROptions))
+	requireSameConversion(t, "IntegratorOptions", withoutError(DefaultIntegratorOptions), passed(nativeIntegratorOptions))
+	requireSameConversion(t, "RadiationShadowOptions", withoutError(DefaultRadiationShadowOptions), passed(nativeRadiationShadowOptions))
+	requireSameConversion(t, "ZonalHarmonics", withoutError(DefaultZonalHarmonics), passed(nativeZonalHarmonics))
+	requireSameConversion(t, "PPPAutoInitOptions", DefaultPPPAutoInitOptions, passed(nativePPPAutoInitOptions))
+	requireSameConversion(t, "PPPMeasurementWeights", DefaultPPPMeasurementWeights, passed(nativePPPWeights))
+	requireSameConversion(t, "PPPTroposphereOptions", DefaultPPPTroposphereOptions, passed(nativePPPTroposphere))
+	requireSameConversion(t, "PPPRangeCorrections", DefaultPPPRangeCorrections, passed(nativePPPRangeCorrections))
+	requireSameConversion(t, "PPPFloatOptions", DefaultPPPFloatOptions, passed(nativePPPFloatOptions))
+	requireSameConversion(t, "PPPCycleSlipConfig", DefaultPPPCycleSlipConfig, passed(nativePPPCycleSlipConfig))
+	requireSameConversion(t, "PPPRAIMConfig", DefaultPPPRAIMConfig, passed(nativePPPRAIMConfig))
+	requireSameConversion(t, "PPPVelocityRobustConfig", DefaultPPPVelocityRobustConfig, passed(nativePPPVelocityRobustConfig))
+	requireSameConversion(t, "PPPVelocityConfig", DefaultPPPVelocityConfig, passed(nativePPPVelocityConfig))
+	requireSameConversion(t, "PredictionQualityOptions", DefaultPredictionQualityOptions, passedWithError(predictionQualityOptionsToNative))
+	requireSameConversion(t, "RelposOptions", withoutError(DefaultRelposOptions), passed(relposOptionsToNative))
+	requireSameConversion(t, "RINEXSPPOptionsV3", RINEXSPPOptionsV3Init, passedPointerWithError(nativeRinexSppOptionsV3))
+	requireSameConversion(t, "RTKFloatConfig", defaultRTKFloatConfig, passed(nativeRTKFloatConfig))
+	requireSameConversion(t, "RTKRINEXStaticBaselineConfig", DefaultRTKRINEXStaticBaselineConfig, passed(nativeRTKRINEXStaticConfig))
+	requireSameConversion(t, "RTKRINEXWideLaneFixedConfig", DefaultRTKRINEXWideLaneFixedConfig, passed(nativeRTKRINEXWideLaneFixedConfig))
+	requireSameConversion(t, "RTKArcUpdateOptions", DefaultRTKArcUpdateOptions, passed(nativeRTKUpdateOptions))
+	requireSameConversion(t, "RTKStaticArcConfig", defaultRTKStaticArcConfig, passed(nativeRTKStaticArcConfig))
+	requireSameConversion(t, "RTKFixedConfig", defaultRTKFixedConfig, passed(nativeRTKFixedConfig))
+	requireSameConversion(t, "CycleSlipOptions", CycleSlipOptionsDefault, passedPointer(nativeCycleSlipOptions))
+	requireSameConversion(t, "RTKRINEXArcOptions", DefaultRTKRINEXArcOptions, passed(nativeRTKRINEXArcOptions))
+	requireSameConversion(t, "RTKRINEXDualArcOptions", DefaultRTKRINEXDualArcOptions, passed(nativeRTKRINEXDualArcOptions))
+	requireSameConversion(t, "SatelliteSelection", DefaultSatelliteSelection, passed(nativeSatelliteSelection))
+	requireSameConversion(t, "GapFitOptions", DefaultGapFitOptions, passed(nativeGapFitOptions))
+	requireSameConversion(t, "SGP4FitConfig", SGP4FitConfigDefaults, passed(nativeSGP4FitConfig))
+	requireSameConversion(t, "SiderealFilterOptions", DefaultSiderealFilterOptions, passed(nativeSiderealOptions))
+	requireSameConversion(t, "SourceLocateOptions", SourceLocateOptionsInit, passed(nativeSourceLocateOptions))
+	requireSameConversion(t, "SpaceWeatherPolicy", DefaultSpaceWeatherPolicy, passedPointer(nativeSpaceWeatherPolicyPtr))
+	requireSameConversion(t, "SPPInputsV2", SPPInputsV2Init, passedWithError(nativeSppV2))
+	requireSameConversion(t, "RINEXSPPOptions", RINEXSPPOptionsInit, passedWithError(nativeRinexSppOptions))
+	requireSameConversion(t, "StaticPositionOptions", DefaultStaticPositionOptions, passedPointerWithError(nativeStaticOptions))
+	requireSameConversion(t, "StationTideOptions", DefaultStationTideOptions, passed(nativeStationTideOptions))
+	requireSameConversion(t, "TCAPCOptionsV2", DefaultTCAPCOptionsV2, passed(nativeTCAPCOptionsV2))
+	requireSameConversion(t, "TDMPolicy", withoutError(DefaultTDMPolicy), passed(nativeTDMPolicy))
+	requireSameConversion(t, "TDMWritePolicy", withoutError(DefaultTDMWritePolicy), passed(nativeTDMWritePolicy))
+	requireSameConversion(t, "HorizonMaskOptions", DefaultHorizonMaskOptions, passedPointerWithError(nativeHorizonMaskOptions))
+	requireSameConversion(t, "ISO8601ParseOptions", DefaultISO8601ParseOptions, passedPointer(nativeISO8601ParseOptions))
+	requireSameConversion(t, "ZWDProfile", DefaultZWDProfile, passed(nativeZWDProfile))
+	requireSameConversion(t, "VelocityOptions", VelocityOptionsDefaults, passedPointer(nativeVelocityOptions))
+	requireSameConversion(t, "MovingBaselineConfig", DefaultMovingBaselineConfig, passed(nativeMovingBaselineConfig))
+}
+
+func TestDefaultsThatDependOnTheOptions(t *testing.T) {
+	for _, class := range []SP3OrbitClass{SP3OrbitClassMEOGNSS, SP3OrbitClassLEO} {
+		load := func() (SP3ContinuityPolicy, error) { return DefaultSP3ContinuityPolicy(class) }
+		want, err := load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, expected := nativeSP3ContinuityPolicy(SP3ContinuityPolicy{OrbitClass: class}), nativeSP3ContinuityPolicy(want)
+		// The explicit speed is read only with SP3SpeedBoundExplicit.
+		got.ExplicitMaxSpeedMPS, expected.ExplicitMaxSpeedMPS = 0, 0
+		if got != expected {
+			t.Errorf("continuity of class %d = %+v, want %+v", class, got, expected)
+		}
+	}
+	off := nativeSP3ContinuityPolicy(SP3ContinuityPolicy{SpeedBoundKind: SP3SpeedBoundExplicit, HasResidualToleranceEnabled: true})
+	if off.ResidualToleranceEnabled || off.ExplicitMaxSpeedMPS != 0 {
+		t.Errorf("stated continuity options = %+v", off)
+	}
+
+	for _, kind := range []TRLSKind{TRLSLinear, TRLSPolynomial, TRLSExponential} {
+		want, err := DefaultTRLSProblem(kind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := nativeTRLSProblem(TRLSProblem{Kind: kind})
+		if got.FTOL != want.FTOL || got.XTOL != want.XTOL || got.GTOL != want.GTOL {
+			t.Errorf("tolerances of kind %d = %v %v %v, want %v %v %v", kind, got.FTOL, got.XTOL, got.GTOL, want.FTOL, want.XTOL, want.GTOL)
+		}
+		if got := nativeTRLSProblem(TRLSProblem{Kind: kind, HasFTOL: true}); got.FTOL != 0 {
+			t.Errorf("stated ftol 0 of kind %d = %v", kind, got.FTOL)
+		}
+	}
+
+	if options := ecksteinHechlerOptionsDefaults.complete(MeanConversionOptions{}); options != DefaultMeanConversionOptionsEcksteinHechler() {
+		t.Errorf("Eckstein-Hechler options = %+v", options)
+	}
+	lpv, err := ARAIMAllocationLPV200()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := nativeARAIMAllocation(ARAIMAllocation{}); got.PEMT != lpv.PEMT {
+		t.Errorf("PEMT left out = %v, want %v", got.PEMT, lpv.PEMT)
+	}
+	if got := nativeARAIMAllocation(ARAIMAllocation{HasPEMT: true}); got.PEMT != 0 {
+		t.Errorf("stated PEMT 0 = %v", got.PEMT)
+	}
+
+	pc := nativeTCAPCOptions(TCAPCOptions{HardBodyRadiusKm: 0.01})
+	if !pc.UseDefaultCovariance {
+		t.Error("no covariance does not select the default covariance")
+	}
+	if pc := nativeTCAPCOptions(TCAPCOptions{PrimaryCovarianceKm2: [3][3]float64{{1}}}); pc.UseDefaultCovariance {
+		t.Error("a stated covariance is dropped")
+	}
+	if value, err := native.TCAUseDefaultCovarianceDefault(); err != nil || !value {
+		t.Errorf("engine default covariance = %v, %v", value, err)
+	}
+
+	// A weather field that is zero beside another value is stated.
+	met := metDefaults.complete(Met{PressureHPa: 900, TemperatureK: 280})
+	if met != (Met{PressureHPa: 900, TemperatureK: 280}) {
+		t.Errorf("stated weather = %+v", met)
+	}
+	for _, policy := range []RTKCycleSlipPolicy{RTKCycleSlipError, RTKCycleSlipDropSatellite, RTKCycleSlipSplitArc} {
+		if got := rtkWideLaneArcConfigDefaults.complete(RTKWideLaneArcConfig{HasCycleSlip: true, CycleSlipPolicy: policy}); got.CycleSlipPolicy != policy {
+			t.Errorf("stated cycle-slip policy %d = %d", policy, got.CycleSlipPolicy)
+		}
+	}
+}

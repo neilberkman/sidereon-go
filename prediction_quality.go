@@ -211,6 +211,7 @@ func predictionContinuityFromNative(v native.PredictionContinuity) PredictionCon
 }
 
 func predictionQualityOptionsToNative(v PredictionQualityOptions) (native.PredictionQualityOptions, error) {
+	v = predictionQualityOptionsDefaults.complete(v)
 	var nGrid *native.ReceiverGrid
 	if v.Grid != nil {
 		if v.Grid.handle == nil {

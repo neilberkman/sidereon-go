@@ -103,6 +103,7 @@ func DefaultPassFinderOptions() (PassFinderOptions, error) {
 // A search of more than 1e8 sampling steps returns StatusInvalidArgument, for
 // instance because of a very long interval or a very small StepSeconds.
 func (t *TLE) FindPasses(station PassStation, start, end time.Time, options *PassFinderOptions) (*PassList, error) {
+	options = passFinderOptionsDefaults.completePointer(options)
 	if t == nil || t.handle == nil {
 		return nil, ErrClosed
 	}

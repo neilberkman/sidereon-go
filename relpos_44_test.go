@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"sidereon.dev/go/v4/internal/native"
@@ -17,11 +18,14 @@ func TestRelposOptionsRequireKeyedLiterals(t *testing.T) {
 	requireKeyedLiterals(t, RelposOptions{Mode: RelposModeStatic})
 }
 
-// exportedFields lists the exported fields of typ in declaration order.
+// exportedFields lists the exported fields of typ in declaration order,
+// without the flags that report a stated field.
 func exportedFields(typ reflect.Type) []reflect.StructField {
 	var fields []reflect.StructField
 	for i := range typ.NumField() {
-		if field := typ.Field(i); field.IsExported() {
+		field := typ.Field(i)
+		_, flag := typ.FieldByName(strings.TrimPrefix(field.Name, "Has"))
+		if flag = flag && strings.HasPrefix(field.Name, "Has"); field.IsExported() && !flag {
 			fields = append(fields, field)
 		}
 	}
@@ -67,6 +71,12 @@ func requireSameRelposOptions(t *testing.T, public RelposOptions, engine native.
 	p, e := reflect.ValueOf(public), reflect.ValueOf(engine)
 	for _, field := range exportedFields(p.Type()) {
 		got, want := p.FieldByIndex(field.Index), e.FieldByName(field.Name)
+		if strings.HasSuffix(field.Name, "AmbiguityMode") {
+			// These have their default at zero and another number in C.
+			mode := reflect.New(got.Type()).Elem()
+			mode.SetUint(uint64(relposAmbiguityModeNumbers.native(uint32(got.Uint()))))
+			got = mode
+		}
 		if !sameBits(got, want) {
 			t.Errorf("%s: public %v, native %v", field.Name, got, want)
 		}
@@ -104,7 +114,7 @@ func fillDistinct(t *testing.T, v reflect.Value, next *uint64) {
 func requireRelposOptionsRoundTrip(t *testing.T, public RelposOptions) {
 	t.Helper()
 	engine := relposOptionsToNative(public)
-	requireSameRelposOptions(t, public, engine)
+	requireSameRelposOptions(t, relposOptionsDefaults.complete(public), engine)
 	requireSameRelposOptions(t, relposOptionsFromNative(engine), engine)
 }
 

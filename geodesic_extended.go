@@ -72,11 +72,18 @@ type GeodesicPolygonOptions struct {
 	Reverse bool
 	// SignedArea reduces polygon area to (-A0/2, A0/2] when true or [0, A0) when false.
 	SignedArea bool
+	// HasSignedArea reports that SignedArea is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasSignedArea bool
 }
 
 // DefaultGeodesicPolygonOptions returns counter-clockwise, signed-area polygon options matching a nil options pointer.
 func DefaultGeodesicPolygonOptions() GeodesicPolygonOptions {
-	return GeodesicPolygonOptions{Reverse: false, SignedArea: true}
+	value, err := native.GeodesicPolygonOptionsInit()
+	if err != nil {
+		panic(publicError(err))
+	}
+	return GeodesicPolygonOptions{Reverse: value.Reverse, HasSignedArea: true, SignedArea: value.SignedArea}
 }
 
 // GeodesicPolygonResult holds vertex count, perimeter in metres, and optional closed area in square metres.
@@ -114,6 +121,7 @@ type GeodesicPolygon struct {
 }
 
 func nativeGeodesicPolygonOptions(options *GeodesicPolygonOptions) *native.GeodesicPolygonOptions {
+	options = geodesicPolygonOptionsDefaults.completePointer(options)
 	if options == nil {
 		return nil
 	}

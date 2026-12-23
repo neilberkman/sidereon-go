@@ -29,13 +29,14 @@ type InertialIncrement struct {
 }
 
 // InertialSimulationOutput selects whether the simulator emits rates or integrated increments.
+// The zero value is the engine's default.
 type InertialSimulationOutput uint32
 
 const (
-	// InertialSimulationRate makes the simulator emit sampled rates.
-	InertialSimulationRate InertialSimulationOutput = iota
 	// InertialSimulationIncrement makes the simulator emit integrated increments instead of rates.
-	InertialSimulationIncrement
+	InertialSimulationIncrement InertialSimulationOutput = iota
+	// InertialSimulationRate makes the simulator emit sampled rates.
+	InertialSimulationRate
 )
 
 // InertialConingCorrection selects the coning correction used by the mechanizer.
@@ -46,8 +47,11 @@ const InertialConingCorrectionOff InertialConingCorrection = 0
 
 // InertialSimulationOptions sets deterministic simulation output, initial errors, scale terms, and random walks.
 type InertialSimulationOptions struct {
-	Output                                                         InertialSimulationOutput
-	Seed                                                           uint64
+	Output InertialSimulationOutput
+	Seed   uint64
+	// HasSeed reports that Seed is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero Seed.
+	HasSeed                                                        bool
 	InitialAccelBiasMPerS2, InitialGyroBiasRadPerS                 [3]float64
 	AccelScaleMisalignment, GyroScaleMisalignment                  [9]float64
 	HasRateRandomWalk                                              bool
@@ -119,7 +123,8 @@ func nativeInertialModel(value InertialIMUModel) native.NativeInertialIMUModel {
 	return native.NativeInertialIMUModel{AccelBias: value.AccelBiasMPerS2, GyroBias: value.GyroBiasRadPerS, AccelScaleMisalignment: value.AccelScaleMisalignment, GyroScaleMisalignment: value.GyroScaleMisalignment}
 }
 func nativeInertialSimulationOptions(value InertialSimulationOptions) native.NativeInertialSimulationOptions {
-	return native.NativeInertialSimulationOptions{Output: uint32(value.Output), Seed: value.Seed, InitialAccelBias: value.InitialAccelBiasMPerS2, InitialGyroBias: value.InitialGyroBiasRadPerS, AccelScaleMisalignment: value.AccelScaleMisalignment, GyroScaleMisalignment: value.GyroScaleMisalignment, HasRateRandomWalk: value.HasRateRandomWalk, AccelRandomWalk: value.AccelRateRandomWalkMPerS2SqrtS, GyroRandomWalk: value.GyroRateRandomWalkRadPerSSqrtS}
+	value = inertialSimulationOptionsDefaults.complete(value)
+	return native.NativeInertialSimulationOptions{Output: inertialSimulationOutputNumbers.native(uint32(value.Output)), Seed: value.Seed, InitialAccelBias: value.InitialAccelBiasMPerS2, InitialGyroBias: value.InitialGyroBiasRadPerS, AccelScaleMisalignment: value.AccelScaleMisalignment, GyroScaleMisalignment: value.GyroScaleMisalignment, HasRateRandomWalk: value.HasRateRandomWalk, AccelRandomWalk: value.AccelRateRandomWalkMPerS2SqrtS, GyroRandomWalk: value.GyroRateRandomWalkRadPerSSqrtS}
 }
 func publicInertialSimulatorState(value native.NativeInertialSimulatorState) InertialSimulatorState {
 	return InertialSimulatorState{AccelBiasMPerS2: value.AccelBias, GyroBiasRadPerS: value.GyroBias, AccelRateRandomWalkMPerS2: value.AccelRateRandomWalk, GyroRateRandomWalkRadPerS: value.GyroRateRandomWalk}
@@ -200,7 +205,7 @@ type IMUSimulator struct {
 
 // NewIMUSimulator creates a deterministic IMU simulator from a sensor specification and options.
 func NewIMUSimulator(spec FusionIMUSpec, options InertialSimulationOptions) (*IMUSimulator, error) {
-	if options.Output > InertialSimulationIncrement {
+	if options.Output > InertialSimulationRate {
 		return nil, fmt.Errorf("sidereon: invalid inertial simulation output %d", options.Output)
 	}
 	handle, err := native.InertialIMUSimulatorNew(nativeFusionIMUSpec(spec), nativeInertialSimulationOptions(options))

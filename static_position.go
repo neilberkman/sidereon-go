@@ -19,7 +19,10 @@ type StaticPositionEpoch struct {
 type StaticPositionOptions struct {
 	// InitialPositionM is the optional initial receiver position in ECEF metres.
 	InitialPositionM [3]float64
-	// WithGeodetic reports whether the solution includes a geodetic coordinate.
+	// WithGeodetic has no effect: the solution always has its geodetic
+	// coordinate.
+	//
+	// Deprecated: the field is not read.
 	WithGeodetic bool
 	// RobustEnabled reports whether robust estimation is enabled.
 	RobustEnabled bool
@@ -272,7 +275,7 @@ func nativeStaticOptions(value *StaticPositionOptions) (*native.StaticPositionOp
 	if err != nil {
 		return nil, err
 	}
-	return &native.StaticPositionOptionsInput{InitialPositionM: value.InitialPositionM, WithGeodetic: value.WithGeodetic, RobustEnabled: value.RobustEnabled, Robust: robust, Models: native.NativeSPPModelOptions{QZSSClock: uint32(value.Models.QZSSClock), TroposphereModel: uint32(value.Models.TroposphereModel)}}, nil
+	return &native.StaticPositionOptionsInput{InitialPositionM: value.InitialPositionM, WithGeodetic: true, RobustEnabled: value.RobustEnabled, Robust: robust, Models: native.NativeSPPModelOptions{QZSSClock: uint32(value.Models.QZSSClock), TroposphereModel: uint32(value.Models.TroposphereModel)}}, nil
 }
 
 // DefaultStaticPositionOptions returns C's static-position defaults.
@@ -519,9 +522,18 @@ type StaticReferenceStationRinexConfig struct {
 	ReferencePositionM [3]float64
 	// EnableCodeDGNSS reports whether code-DGNSS processing is enabled.
 	EnableCodeDGNSS bool
+	// HasEnableCodeDGNSS reports that EnableCodeDGNSS is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasEnableCodeDGNSS bool
 	// EnableCarrierRTK reports whether carrier-RTK processing is enabled.
 	EnableCarrierRTK bool
-	// WithGeodetic reports whether the solution includes a geodetic coordinate.
+	// HasEnableCarrierRTK reports that EnableCarrierRTK is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasEnableCarrierRTK bool
+	// WithGeodetic has no effect: the solution always has its geodetic
+	// coordinate.
+	//
+	// Deprecated: the field is not read.
 	WithGeodetic bool
 	// Carrier contains the RTK static-baseline configuration used when carrier processing is enabled.
 	Carrier RTKRINEXStaticBaselineConfig
@@ -619,18 +631,19 @@ type StaticReferenceStationSolution struct {
 // DefaultStaticReferenceStationRinexConfig returns C's defaults.
 func DefaultStaticReferenceStationRinexConfig() (StaticReferenceStationRinexConfig, error) {
 	v, err := native.StaticReferenceStationRinexConfigInit()
-	return StaticReferenceStationRinexConfig{ReferencePositionM: v.ReferencePositionM, EnableCodeDGNSS: v.EnableCodeDGNSS, EnableCarrierRTK: v.EnableCarrierRTK, WithGeodetic: v.WithGeodetic, Carrier: publicRTKRINEXStaticConfig(v.Carrier)}, publicError(err)
+	return StaticReferenceStationRinexConfig{ReferencePositionM: v.ReferencePositionM, HasEnableCodeDGNSS: true, EnableCodeDGNSS: v.EnableCodeDGNSS, HasEnableCarrierRTK: true, EnableCarrierRTK: v.EnableCarrierRTK, WithGeodetic: v.WithGeodetic, Carrier: publicRTKRINEXStaticConfig(v.Carrier)}, publicError(err)
 }
 
 // SolveStaticReferenceStationRINEX solves a static reference-station coordinate.
 func SolveStaticReferenceStationRINEX(sp3 *SP3, reference, rover *RINEXObservation, config StaticReferenceStationRinexConfig) (*StaticReferenceStationSolution, error) {
+	config = staticReferenceStationRinexConfigDefaults.complete(config)
 	if err := validateRTKRINEXArcOptions(config.Carrier.ArcOptions); err != nil {
 		return nil, err
 	}
 	if sp3 == nil || sp3.handle == nil || reference == nil || reference.handle == nil || rover == nil || rover.handle == nil {
 		return nil, ErrClosed
 	}
-	h, err := native.SolveStaticReferenceStationRinex(nativeSP3(sp3), nativeRinexObs(reference), nativeRinexObs(rover), native.StaticReferenceStationRinexConfigInput{ReferencePositionM: config.ReferencePositionM, EnableCodeDGNSS: config.EnableCodeDGNSS, EnableCarrierRTK: config.EnableCarrierRTK, WithGeodetic: config.WithGeodetic, Carrier: nativeRTKRINEXStaticConfig(config.Carrier)})
+	h, err := native.SolveStaticReferenceStationRinex(nativeSP3(sp3), nativeRinexObs(reference), nativeRinexObs(rover), native.StaticReferenceStationRinexConfigInput{ReferencePositionM: config.ReferencePositionM, EnableCodeDGNSS: config.EnableCodeDGNSS, EnableCarrierRTK: config.EnableCarrierRTK, WithGeodetic: true, Carrier: nativeRTKRINEXStaticConfig(config.Carrier)})
 	if err != nil {
 		return nil, publicError(err)
 	}

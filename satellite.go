@@ -289,6 +289,7 @@ func (g *ConstellationGroundTracks) ErrorDetail(satelliteIndex int) (CoverageLoo
 // A satellite whose search takes more than 1e8 sampling steps fails with
 // StatusInvalidArgument, and the others keep their results.
 func (s *SatelliteConstellation) Passes(station PassStation, start, end time.Time, options *PassFinderOptions) (*ConstellationPasses, error) {
+	options = passFinderOptionsDefaults.completePointer(options)
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed
 	}

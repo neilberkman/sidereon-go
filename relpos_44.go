@@ -56,32 +56,34 @@ const (
 	RelposModeStatic
 )
 
-// RelposAmbiguityMode controls carrier ambiguity resolution.
+// RelposAmbiguityMode controls carrier ambiguity resolution. The zero value is
+// the engine's default.
 type RelposAmbiguityMode = native.RelposAmbiguityMode
 
 const (
+	// RelposAmbiguityFixAndHold constrains ambiguities after fixing.
+	RelposAmbiguityFixAndHold RelposAmbiguityMode = iota
 	// RelposAmbiguityOff keeps the float solution.
-	RelposAmbiguityOff RelposAmbiguityMode = iota
+	RelposAmbiguityOff
 	// RelposAmbiguityContinuous carries ambiguities across epochs.
 	RelposAmbiguityContinuous
 	// RelposAmbiguityInstantaneous initializes ambiguities at every epoch.
 	RelposAmbiguityInstantaneous
-	// RelposAmbiguityFixAndHold constrains ambiguities after fixing.
-	RelposAmbiguityFixAndHold
 )
 
-// RelposGLONASSAmbiguityMode controls GLONASS ambiguity resolution.
+// RelposGLONASSAmbiguityMode controls GLONASS ambiguity resolution. The zero
+// value is the engine's default.
 type RelposGLONASSAmbiguityMode = native.RelposGLONASSAmbiguityMode
 
 const (
+	// RelposGLONASSFixAndHold requests GLONASS fix and hold.
+	RelposGLONASSFixAndHold RelposGLONASSAmbiguityMode = iota
 	// RelposGLONASSOff disables GLONASS ambiguity resolution.
-	RelposGLONASSOff RelposGLONASSAmbiguityMode = iota
+	RelposGLONASSOff
 	// RelposGLONASSOn enables GLONASS ambiguity resolution.
 	RelposGLONASSOn
 	// RelposGLONASSAutocal requests automatic bias calibration.
 	RelposGLONASSAutocal
-	// RelposGLONASSFixAndHold requests GLONASS fix and hold.
-	RelposGLONASSFixAndHold
 )
 
 // RelposReceiver identifies one end of the baseline.
@@ -104,50 +106,116 @@ type RelposOptions struct {
 	Mode RelposMode
 	// Dynamics enables receiver dynamics. Set it to false for this filter.
 	Dynamics bool
+	// HasDynamics reports that Dynamics is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasDynamics bool
 	// Frequencies is the number of carriers, from one through three.
 	Frequencies uint64
 	// Systems selects the enabled constellations.
 	Systems uint32
 	// ElevationMaskRad is the minimum satellite elevation.
 	ElevationMaskRad float64
+	// HasElevationMaskRad reports that ElevationMaskRad is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero ElevationMaskRad.
+	HasElevationMaskRad bool
 	// AmbiguityMode selects the carrier ambiguity strategy.
 	AmbiguityMode RelposAmbiguityMode
 	// GLONASSAmbiguityMode controls GLONASS bias handling.
 	GLONASSAmbiguityMode RelposGLONASSAmbiguityMode
 	// BeiDouAmbiguities and AmbiguityFilter enable optional ambiguity processing.
 	BeiDouAmbiguities, AmbiguityFilter bool
+	// HasAmbiguityFilter reports that AmbiguityFilter is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasAmbiguityFilter bool
 	// MaxOutage is the outage limit in epochs.
 	MaxOutage uint32
+	// HasMaxOutage reports that MaxOutage is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero MaxOutage.
+	HasMaxOutage bool
 	// MinLock is the minimum lock count for fixing.
 	MinLock int32
 	// MinFixSatellites, MinHoldSatellites and MinDropSatellites set satellite count limits.
 	MinFixSatellites, MinHoldSatellites, MinDropSatellites int32
+	// HasMinDropSatellites reports that MinDropSatellites is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero MinDropSatellites.
+	HasMinDropSatellites bool
+	// HasMinHoldSatellites reports that MinHoldSatellites is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero MinHoldSatellites.
+	HasMinHoldSatellites bool
+	// HasMinFixSatellites reports that MinFixSatellites is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero MinFixSatellites.
+	HasMinFixSatellites bool
 	// MinFix is the required consecutive fix count before holding ambiguities.
 	MinFix int32
+	// HasMinFix reports that MinFix is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero MinFix.
+	HasMinFix bool
 	// CodePhaseRatio is the code to phase error ratio by carrier.
 	CodePhaseRatio [3]float64
+	// HasCodePhaseRatio reports that CodePhaseRatio is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero CodePhaseRatio.
+	HasCodePhaseRatio bool
 	// PhaseErrorM, PhaseErrorElevationM and PhaseErrorBaselineM specify the phase error model.
 	PhaseErrorM, PhaseErrorElevationM, PhaseErrorBaselineM float64
+	// HasPhaseErrorElevationM reports that PhaseErrorElevationM is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero PhaseErrorElevationM.
+	HasPhaseErrorElevationM bool
+	// HasPhaseErrorM reports that PhaseErrorM is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero PhaseErrorM.
+	HasPhaseErrorM bool
 	// SatelliteClockStability is the fractional clock stability.
 	SatelliteClockStability float64
+	// HasSatelliteClockStability reports that SatelliteClockStability is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero SatelliteClockStability.
+	HasSatelliteClockStability bool
 	// InitialBiasStdCycles and BiasProcessNoise control the carrier bias uncertainty.
 	InitialBiasStdCycles, BiasProcessNoise float64
+	// HasBiasProcessNoise reports that BiasProcessNoise is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero BiasProcessNoise.
+	HasBiasProcessNoise bool
+	// HasInitialBiasStdCycles reports that InitialBiasStdCycles is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero InitialBiasStdCycles.
+	HasInitialBiasStdCycles bool
 	// RatioThreshold is the ambiguity acceptance threshold.
 	RatioThreshold float64
+	// HasRatioThreshold reports that RatioThreshold is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero RatioThreshold.
+	HasRatioThreshold bool
 	// MaxPositionVarianceM2 sets the position variance limit for fixing.
 	MaxPositionVarianceM2 float64
+	// HasMaxPositionVarianceM2 reports that MaxPositionVarianceM2 is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero MaxPositionVarianceM2.
+	HasMaxPositionVarianceM2 bool
 	// MinRatioThreshold and MaxRatioThreshold bound the ratio threshold.
 	MinRatioThreshold, MaxRatioThreshold float64
+	// HasMaxRatioThreshold reports that MaxRatioThreshold is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero MaxRatioThreshold.
+	HasMaxRatioThreshold bool
+	// HasMinRatioThreshold reports that MinRatioThreshold is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero MinRatioThreshold.
+	HasMinRatioThreshold bool
 	// AmbiguityElevationMaskRad and HoldElevationMaskRad set the fixing and holding masks.
 	AmbiguityElevationMaskRad, HoldElevationMaskRad float64
 	// SlipThresholdM sets the cycle slip detection threshold.
 	SlipThresholdM float64
+	// HasSlipThresholdM reports that SlipThresholdM is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero SlipThresholdM.
+	HasSlipThresholdM bool
 	// HoldVarianceCycles2 is the variance of the ambiguity hold constraint.
 	HoldVarianceCycles2 float64
+	// HasHoldVarianceCycles2 reports that HoldVarianceCycles2 is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero HoldVarianceCycles2.
+	HasHoldVarianceCycles2 bool
 	// MaxAgeS limits the time difference between base and rover observations.
 	MaxAgeS float64
+	// HasMaxAgeS reports that MaxAgeS is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero MaxAgeS.
+	HasMaxAgeS bool
 	// MaxInnovationM sets the phase and code innovation limits.
 	MaxInnovationM [2]float64
+	// HasMaxInnovationM reports that MaxInnovationM is stated, also when it is zero.
+	// Otherwise the engine's default applies to a zero MaxInnovationM.
+	HasMaxInnovationM bool
 	// Iterations is the number of filter iterations.
 	Iterations uint64
 	// BaseECEFM is the base station position in metres.
@@ -169,19 +237,19 @@ func DefaultRelposOptions() RelposOptions {
 
 func relposOptionsFromNative(v native.RelposOptions) RelposOptions {
 	return RelposOptions{
-		Mode: v.Mode, Dynamics: v.Dynamics, Frequencies: v.Frequencies, Systems: v.Systems,
-		ElevationMaskRad: v.ElevationMaskRad, AmbiguityMode: v.AmbiguityMode, GLONASSAmbiguityMode: v.GLONASSAmbiguityMode,
-		BeiDouAmbiguities: v.BeiDouAmbiguities, AmbiguityFilter: v.AmbiguityFilter,
-		MaxOutage: v.MaxOutage, MinLock: v.MinLock, MinFix: v.MinFix,
-		MinFixSatellites: v.MinFixSatellites, MinHoldSatellites: v.MinHoldSatellites, MinDropSatellites: v.MinDropSatellites,
-		CodePhaseRatio: v.CodePhaseRatio, PhaseErrorM: v.PhaseErrorM,
-		PhaseErrorElevationM: v.PhaseErrorElevationM, PhaseErrorBaselineM: v.PhaseErrorBaselineM,
-		SatelliteClockStability: v.SatelliteClockStability, InitialBiasStdCycles: v.InitialBiasStdCycles, BiasProcessNoise: v.BiasProcessNoise,
-		RatioThreshold: v.RatioThreshold, MaxPositionVarianceM2: v.MaxPositionVarianceM2,
-		MinRatioThreshold: v.MinRatioThreshold, MaxRatioThreshold: v.MaxRatioThreshold,
+		Mode: v.Mode, HasDynamics: true, Dynamics: v.Dynamics, Frequencies: v.Frequencies, Systems: v.Systems,
+		HasElevationMaskRad: true, ElevationMaskRad: v.ElevationMaskRad, AmbiguityMode: RelposAmbiguityMode(relposAmbiguityModeNumbers.public(uint32(v.AmbiguityMode))), GLONASSAmbiguityMode: RelposGLONASSAmbiguityMode(relposAmbiguityModeNumbers.public(uint32(v.GLONASSAmbiguityMode))),
+		BeiDouAmbiguities: v.BeiDouAmbiguities, HasAmbiguityFilter: true, AmbiguityFilter: v.AmbiguityFilter,
+		HasMaxOutage: true, MaxOutage: v.MaxOutage, MinLock: v.MinLock, HasMinFix: true, MinFix: v.MinFix,
+		HasMinFixSatellites: true, MinFixSatellites: v.MinFixSatellites, HasMinHoldSatellites: true, MinHoldSatellites: v.MinHoldSatellites, HasMinDropSatellites: true, MinDropSatellites: v.MinDropSatellites,
+		HasCodePhaseRatio: true, CodePhaseRatio: v.CodePhaseRatio, HasPhaseErrorM: true, PhaseErrorM: v.PhaseErrorM,
+		HasPhaseErrorElevationM: true, PhaseErrorElevationM: v.PhaseErrorElevationM, PhaseErrorBaselineM: v.PhaseErrorBaselineM,
+		HasSatelliteClockStability: true, SatelliteClockStability: v.SatelliteClockStability, HasInitialBiasStdCycles: true, InitialBiasStdCycles: v.InitialBiasStdCycles, HasBiasProcessNoise: true, BiasProcessNoise: v.BiasProcessNoise,
+		HasRatioThreshold: true, RatioThreshold: v.RatioThreshold, HasMaxPositionVarianceM2: true, MaxPositionVarianceM2: v.MaxPositionVarianceM2,
+		HasMinRatioThreshold: true, MinRatioThreshold: v.MinRatioThreshold, HasMaxRatioThreshold: true, MaxRatioThreshold: v.MaxRatioThreshold,
 		AmbiguityElevationMaskRad: v.AmbiguityElevationMaskRad, HoldElevationMaskRad: v.HoldElevationMaskRad,
-		SlipThresholdM: v.SlipThresholdM, HoldVarianceCycles2: v.HoldVarianceCycles2, MaxAgeS: v.MaxAgeS,
-		MaxInnovationM: v.MaxInnovationM, Iterations: v.Iterations, BaseECEFM: v.BaseECEFM,
+		HasSlipThresholdM: true, SlipThresholdM: v.SlipThresholdM, HasHoldVarianceCycles2: true, HoldVarianceCycles2: v.HoldVarianceCycles2, HasMaxAgeS: true, MaxAgeS: v.MaxAgeS,
+		HasMaxInnovationM: true, MaxInnovationM: v.MaxInnovationM, Iterations: v.Iterations, BaseECEFM: v.BaseECEFM,
 		SolidEarthTide: v.SolidEarthTide, AntennaOffsetENUM: v.AntennaOffsetENUM, AntennaDeltaENUM: v.AntennaDeltaENUM,
 	}
 }
@@ -291,9 +359,10 @@ func NewRTKLIBRelpos(v RelposOptions) (*RTKLIBRelpos, error) {
 }
 
 func relposOptionsToNative(v RelposOptions) native.RelposOptions {
+	v = relposOptionsDefaults.complete(v)
 	return native.RelposOptions{
 		Mode: v.Mode, Dynamics: v.Dynamics, Frequencies: v.Frequencies, Systems: v.Systems,
-		ElevationMaskRad: v.ElevationMaskRad, AmbiguityMode: v.AmbiguityMode, GLONASSAmbiguityMode: v.GLONASSAmbiguityMode,
+		ElevationMaskRad: v.ElevationMaskRad, AmbiguityMode: RelposAmbiguityMode(relposAmbiguityModeNumbers.native(uint32(v.AmbiguityMode))), GLONASSAmbiguityMode: RelposGLONASSAmbiguityMode(relposAmbiguityModeNumbers.native(uint32(v.GLONASSAmbiguityMode))),
 		BeiDouAmbiguities: v.BeiDouAmbiguities, AmbiguityFilter: v.AmbiguityFilter,
 		MaxOutage: v.MaxOutage, MinLock: v.MinLock, MinFix: v.MinFix,
 		MinFixSatellites: v.MinFixSatellites, MinHoldSatellites: v.MinHoldSatellites, MinDropSatellites: v.MinDropSatellites,

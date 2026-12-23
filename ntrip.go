@@ -124,15 +124,8 @@ type NTRIPConfig struct {
 }
 
 func (c NTRIPConfig) native() native.NTRIPConfig {
-	version := c.Version
-	if version == 0 {
-		version = NTRIPVersionRev2
-	}
-	port := c.Port
-	if port == 0 {
-		port = 2101
-	}
-	return native.NTRIPConfig{Host: c.Host, Port: port, Mountpoint: c.Mountpoint, Version: native.NTRIPVersion(version), Username: c.Username, Password: c.Password, HasCredentials: c.HasCredentials, UserAgent: c.UserAgent, GGAIntervalS: c.GGAIntervalS, HasGGAInterval: c.HasGGAInterval}
+	c = ntripConfigDefaults.complete(c)
+	return native.NTRIPConfig{Host: c.Host, Port: c.Port, Mountpoint: c.Mountpoint, Version: native.NTRIPVersion(c.Version), Username: c.Username, Password: c.Password, HasCredentials: c.HasCredentials, UserAgent: c.UserAgent, GGAIntervalS: c.GGAIntervalS, HasGGAInterval: c.HasGGAInterval}
 }
 
 func validateNTRIPConfig(config NTRIPConfig) error {

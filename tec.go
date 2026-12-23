@@ -152,6 +152,7 @@ func SlantTECFromPhaseGeometryFreeM(phaseGeometryFreeM, f1Hz, f2Hz float64) (flo
 // ThinShellMappingFunction returns the obliquity factor that maps vertical
 // TEC to slant TEC at an elevation in radians.
 func ThinShellMappingFunction(elevationRad float64, config TECConfig) (float64, error) {
+	config = tecConfigDefaults.complete(config)
 	v, err := native.TecThinShellMappingFunction(elevationRad, config.native())
 	return v, publicError(err)
 }
@@ -159,6 +160,7 @@ func ThinShellMappingFunction(elevationRad float64, config TECConfig) (float64, 
 // VerticalTECFromSlantTEC divides slant TEC in TECU by the thin-shell mapping
 // function at an elevation in radians.
 func VerticalTECFromSlantTEC(slantTECU, elevationRad float64, config TECConfig) (float64, error) {
+	config = tecConfigDefaults.complete(config)
 	v, err := native.TecVerticalFromSlant(slantTECU, elevationRad, config.native())
 	return v, publicError(err)
 }
@@ -166,6 +168,7 @@ func VerticalTECFromSlantTEC(slantTECU, elevationRad float64, config TECConfig) 
 // TECIonosphericPiercePoint returns the pierce point for a receiver position
 // and a satellite direction, all in radians. Azimuth is clockwise from north.
 func TECIonosphericPiercePoint(receiverLatitudeRad, receiverLongitudeRad, elevationRad, azimuthRad float64, config TECConfig) (IonosphericPiercePoint, error) {
+	config = tecConfigDefaults.complete(config)
 	v, err := native.TecIonosphericPiercePoint(receiverLatitudeRad, receiverLongitudeRad, elevationRad, azimuthRad, config.native())
 	return publicPiercePoint(v), publicError(err)
 }
@@ -333,6 +336,7 @@ func (r *TECLevelingResult) native() *native.TecLevelingResult {
 // leveled value. Such a result is refused with TECErrorNonFiniteTEC, including
 // where the exact mean would still be representable.
 func LevelSlantTECArc(samples []TECLevelingSample, config TECConfig) (*TECLevelingResult, error) {
+	config = tecConfigDefaults.complete(config)
 	rows := make([]native.TecLevelingSample, len(samples))
 	for i, s := range samples {
 		rows[i] = native.TecLevelingSample{CodeSlantTECU: s.CodeSlantTECU, PhaseSlantTECU: s.PhaseSlantTECU, ElevationRad: s.ElevationRad}
@@ -504,6 +508,7 @@ func (e *TECEstimate) native() *native.TecEstimate {
 // estimate holding an infinite or NaN bias, slant or vertical TEC is refused
 // with TECErrorNonFiniteTEC.
 func EstimateTEC(epochs []TECEpoch, config TECConfig) (*TECEstimate, error) {
+	config = tecConfigDefaults.complete(config)
 	rows := make([]native.TecEpoch, len(epochs))
 	for i, epoch := range epochs {
 		rows[i] = epoch.native()

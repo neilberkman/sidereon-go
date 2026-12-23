@@ -172,6 +172,7 @@ type PPPRAIMFDEResult struct {
 }
 
 func nativePPPRAIMConfig(value PPPRAIMConfig) native.PppRaimConfig {
+	value = pppraimConfigDefaults.complete(value)
 	return native.PppRaimConfig{FalseAlarmProbability: value.FalseAlarmProbability, MissedDetectionProbability: value.MissedDetectionProbability, MeasurementSigmaM: value.MeasurementSigmaM, HasChiSquareThreshold: value.HasChiSquareThreshold, ChiSquareThreshold: value.ChiSquareThreshold}
 }
 

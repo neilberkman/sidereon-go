@@ -197,7 +197,7 @@ func TestRTKLIBSPPFixture(t *testing.T) {
 	}
 	epoch := decodeRTKLIBEpoch(t, values, "rx_epoch_parts")
 	defaults := DefaultRTKLIBSPPOptions()
-	orbitalEqual(t, RTKLIBSPPOptions{ElevationMaskRad: math.Pi / 18, FaultExclusion: RTKLIBFaultExclusionOff})(defaults, nil)
+	orbitalEqual(t, RTKLIBSPPOptions{ElevationMaskRad: math.Pi / 18, HasElevationMaskRad: true, FaultExclusion: RTKLIBFaultExclusionOff})(defaults, nil)
 	orbitalEqual(t, RTKLIBFaultExclusion(1))(RTKLIBFaultExclusionOnFailure, nil)
 	orbitalEqual(t, RTKLIBFaultExclusion(2))(RTKLIBFaultExclusionAlways, nil)
 	nominal := orbitalResult[RTKLIBSPPSolution](t)(SolveRTKLIB(source, config, epoch, nil))
@@ -244,7 +244,7 @@ func TestRTKLIBSPPFixture(t *testing.T) {
 
 	poor := config
 	poor.Observations = []SPPObservation{bySatellite["G02"], bySatellite["G05"], bySatellite["G09"], bySatellite["G30"]}
-	_, err = SolveRTKLIB(source, poor, epoch, &RTKLIBSPPOptions{})
+	_, err = SolveRTKLIB(source, poor, epoch, &RTKLIBSPPOptions{HasElevationMaskRad: true})
 	requireOrbitalError[*RTKLIBSPPError](t, err, StatusSolve, "gdop", "{}")
 
 	divergent := config

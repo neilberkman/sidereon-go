@@ -26,7 +26,13 @@ type VelocityOptions struct {
 	// Observable selects range-rate or Doppler interpretation.
 	Observable VelocityObservable
 	LightTime  bool
-	Sagnac     bool
+	// HasLightTime reports that LightTime is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasLightTime bool
+	Sagnac       bool
+	// HasSagnac reports that Sagnac is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasSagnac bool
 }
 
 // VelocitySolution owns a native receiver ECEF velocity solution.
@@ -38,10 +44,11 @@ type VelocitySolution struct {
 // VelocityOptionsDefaults returns the native default velocity options.
 func VelocityOptionsDefaults() (VelocityOptions, error) {
 	value, err := native.VelocityOptionsDefaults()
-	return VelocityOptions{Observable: VelocityObservable(value.Observable), LightTime: value.LightTime, Sagnac: value.Sagnac}, publicError(err)
+	return VelocityOptions{Observable: VelocityObservable(value.Observable), HasLightTime: true, LightTime: value.LightTime, HasSagnac: true, Sagnac: value.Sagnac}, publicError(err)
 }
 
 func nativeVelocityOptions(value *VelocityOptions) *native.VelocityOptions {
+	value = velocityOptionsDefaults.completePointer(value)
 	if value == nil {
 		return nil
 	}
@@ -199,7 +206,10 @@ type MovingBaselineConfig struct {
 	FixedOptions     RTKFixedOptions
 	InitialBaselineM [3]float64
 	WarmStart        bool
-	ReceiverAntenna  *RTKReceiverAntennaCorrections
+	// HasWarmStart reports that WarmStart is stated, also when it is false.
+	// Otherwise the engine's default applies unless it is true.
+	HasWarmStart    bool
+	ReceiverAntenna *RTKReceiverAntennaCorrections
 }
 
 func publicMovingBaselineSummary(value native.MovingBaselineEpochSummary) MovingBaselineEpochSummary {
@@ -207,6 +217,7 @@ func publicMovingBaselineSummary(value native.MovingBaselineEpochSummary) Moving
 }
 
 func nativeMovingBaselineConfig(value MovingBaselineConfig) native.MovingBaselineConfig {
+	value = movingBaselineConfigDefaults.complete(value)
 	out := native.MovingBaselineConfig{Model: native.RtkMeasurementModel{CodeSigmaM: value.Model.CodeSigmaM, PhaseSigmaM: value.Model.PhaseSigmaM, Sagnac: value.Model.Sagnac, Stochastic: value.Model.Stochastic, ElevationWeighting: value.Model.ElevationWeighting}, FloatOptions: native.RtkFloatOptions{PositionTolM: value.FloatOptions.PositionTolM, AmbiguityTolM: value.FloatOptions.AmbiguityTolM, MaxIterations: value.FloatOptions.MaxIterations}, FixedOptions: native.RtkFixedOptions{PositionTolM: value.FixedOptions.PositionTolM, AmbiguityTolM: value.FixedOptions.AmbiguityTolM, MaxIterations: value.FixedOptions.MaxIterations, RatioThreshold: value.FixedOptions.RatioThreshold, PartialAmbiguityResolution: value.FixedOptions.PartialAmbiguityResolution, PartialMinAmbiguities: value.FixedOptions.PartialMinAmbiguities}, InitialBaselineM: value.InitialBaselineM, WarmStart: value.WarmStart}
 	out.Epochs = make([]native.MovingBaselineEpoch, len(value.Epochs))
 	for i, epoch := range value.Epochs {

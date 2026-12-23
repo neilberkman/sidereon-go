@@ -646,7 +646,7 @@ func TestCommittedSignalAcquisitionCorrelationAndAnalysis(t *testing.T) {
 	if err != nil || len(autocorrelation) != 1023 || autocorrelation[0] != 1023 {
 		t.Fatalf("autocorrelation = %d, first=%d, %v", len(autocorrelation), autocorrelation[0], err)
 	}
-	acquisition, metrics, err := AcquireSignal(samples, 1, AcquisitionOptions{SampleRateHz: 1023000, DopplerMinHz: 0, DopplerMaxHz: 0, DopplerStepHz: 1})
+	acquisition, metrics, err := AcquireSignal(samples, 1, AcquisitionOptions{SampleRateHz: 1023000, HasDopplerRange: true, DopplerStepHz: 1})
 	if err != nil || acquisition.GridDopplerBinCount != 1 || acquisition.PeakPower <= 1000000 || len(metrics) == 0 {
 		t.Fatalf("acquisition = %+v metrics=%d, %v", acquisition, len(metrics), err)
 	}

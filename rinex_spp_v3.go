@@ -49,8 +49,8 @@ func RINEXSPPOptionsV3Init() (RINEXSPPOptionsV3, error) {
 	return RINEXSPPOptionsV3{
 		Base: RINEXSPPOptionsV2{
 			RINEXSPPOptions: RINEXSPPOptions{
-				Ionosphere:          v.Base.Ionosphere,
-				Troposphere:         v.Base.Troposphere,
+				HasIonosphere: true, Ionosphere: v.Base.Ionosphere,
+				HasTroposphere: true, Troposphere: v.Base.Troposphere,
 				InitialGuessEnabled: v.Base.InitialGuessEnabled,
 				InitialGuess:        v.Base.InitialGuess,
 				PressureHPA:         v.Base.PressureHPA,
