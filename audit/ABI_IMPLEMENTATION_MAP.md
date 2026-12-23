@@ -2,7 +2,7 @@
 
 This map records the disposition of each C declaration in `sidereon-c` `v4.7.0`. Run `./scripts/check-abi-coverage.sh` to verify the inventory.
 
-Summary: **3673 total = 3552 direct + 43 composed + 78 excluded**. Direct rows name production cgo calls. Composed rows describe manually reviewed Go recipes and native replacements; this checker verifies declared entries and replacement call sites, not semantic equivalence. Private inline thread helpers are accounted for separately. This is C-symbol coverage; canonical Rust API coverage is a separate audit.
+Summary: **3673 total = 3554 direct + 43 composed + 76 excluded**. Direct rows name production cgo calls. Composed rows describe manually reviewed Go recipes and native replacements; this checker verifies declared entries and replacement call sites, not semantic equivalence. Private inline thread helpers are accounted for separately. This is C-symbol coverage; canonical Rust API coverage is a separate audit.
 
 | # | C symbol | Disposition | Implementation proof |
 |---:|---|---|---|
@@ -795,7 +795,7 @@ Summary: **3673 total = 3552 direct + 43 composed + 78 excluded**. Direct rows n
 | 787 | `sidereon_exact_pass_list_ut1_degraded` | direct | `internal/native/exact_passes_cgo.go` contains the production cgo call. |
 | 788 | `sidereon_exact_pass_list_values` | direct | `internal/native/exact_passes_cgo.go` contains the production cgo call. |
 | 789 | `sidereon_exact_pass_options_v1_init` | direct | `internal/native/exact_passes_cgo.go` contains the production cgo call. |
-| 790 | `sidereon_fallback_options_init` | excluded | No Go function calls it yet. |
+| 790 | `sidereon_fallback_options_init` | direct | `internal/native/spp_remaining_cgo.go` contains the production cgo call. |
 | 791 | `sidereon_fde_options_init` | direct | `internal/native/fde_surface.go` contains the production cgo call. |
 | 792 | `sidereon_fde_solution_excluded_sats` | direct | `internal/native/fde_surface.go` contains the production cgo call. |
 | 793 | `sidereon_fde_solution_free` | direct | `internal/native/ephemeris_source_cgo.go` contains the production cgo call. |
@@ -3059,7 +3059,7 @@ Summary: **3673 total = 3552 direct + 43 composed + 78 excluded**. Direct rows n
 | 3051 | `sidereon_solve_wide_lane_fixed_rtk_arc` | direct | `internal/native/ephemeris_source_cgo.go` contains the production cgo call. |
 | 3052 | `sidereon_solve_wide_lane_fixed_rtk_arc_v2` | direct | `internal/native/ephemeris_source_cgo.go` contains the production cgo call. |
 | 3053 | `sidereon_solve_with_fallback` | direct | `internal/native/spp_remaining_cgo.go` contains the production cgo call. |
-| 3054 | `sidereon_solve_with_fallback_v2` | excluded | No Go function calls it yet. |
+| 3054 | `sidereon_solve_with_fallback_v2` | direct | `internal/native/spp_remaining_cgo.go` contains the production cgo call. |
 | 3055 | `sidereon_source_crlb` | direct | `internal/native/source_quality.go` contains the production cgo call. |
 | 3056 | `sidereon_source_dop` | direct | `internal/native/source_quality.go` contains the production cgo call. |
 | 3057 | `sidereon_source_locate_options_init` | direct | `internal/native/source_quality.go` contains the production cgo call. |

@@ -31,8 +31,12 @@ const (
 // MaxExclusions and MaxExclusionRMSM use core defaults; non-nil zero values are
 // passed explicitly. Positive infinity disables only the candidate RMS cap.
 type FDEOptions struct {
-	// PFA is the dimensionless false-alarm probability; zero uses the core default.
+	// PFA is the dimensionless false-alarm probability. Zero with HasPFA false
+	// uses the native default.
 	PFA float64
+	// HasPFA reports that PFA is stated, also when it is zero; a stated zero is
+	// refused as an invalid probability.
+	HasPFA bool
 	// MaxExclusions is optional; the core default is one and explicit zero disables exclusion.
 	MaxExclusions *uint64
 	// MaxExclusionRMSM is optional; the core default is 100 metres.
@@ -55,7 +59,7 @@ type FDEOptions struct {
 // exclusion limits, and solution validation.
 func DefaultFDEOptions() (FDEOptions, error) {
 	v, err := native.FDEOptionsDefault()
-	return FDEOptions{PFA: v.PFA, MaxExclusions: v.MaxExclusions, MaxExclusionRMSM: v.MaxExclusionRMSM, WeightsMode: FDEWeightsMode(v.WeightsMode), SystemsEnabled: v.SystemsEnabled, Systems: v.Systems, UseValidationOptions: v.UseValidation, HasUseValidationOptions: true}, publicError(err)
+	return FDEOptions{PFA: v.PFA, HasPFA: true, MaxExclusions: v.MaxExclusions, MaxExclusionRMSM: v.MaxExclusionRMSM, WeightsMode: FDEWeightsMode(v.WeightsMode), SystemsEnabled: v.SystemsEnabled, Systems: v.Systems, UseValidationOptions: v.UseValidation, HasUseValidationOptions: true}, publicError(err)
 }
 
 // FDEResult owns fault-detection/exclusion results and the resulting positioning solution.
@@ -88,14 +92,27 @@ type SPPRobustConfig struct {
 	OuterToleranceM float64
 }
 
+// raimPFA returns the stated false-alarm probability or, without one, the
+// native default.
+func raimPFA(value float64, stated bool) (float64, error) {
+	if stated || value != 0 {
+		return value, nil
+	}
+	defaults, err := native.FDEOptionsDefault()
+	return defaults.PFA, publicError(err)
+}
+
 func nativeFDEOptions(v FDEOptions) native.NativeFDEOptions {
-	return native.NativeFDEOptions{PFA: v.PFA, MaxExclusions: v.MaxExclusions, MaxExclusionRMSM: v.MaxExclusionRMSM, WeightsMode: uint32(v.WeightsMode), Weights: nativeWeightMap(v.Weights), SystemsEnabled: v.SystemsEnabled, Systems: v.Systems, UseValidation: v.UseValidationOptions, HasUseValidation: v.HasUseValidationOptions}
+	return native.NativeFDEOptions{PFA: v.PFA, HasPFA: v.HasPFA, MaxExclusions: v.MaxExclusions, MaxExclusionRMSM: v.MaxExclusionRMSM, WeightsMode: uint32(v.WeightsMode), Weights: nativeWeightMap(v.Weights), SystemsEnabled: v.SystemsEnabled, Systems: v.Systems, UseValidation: v.UseValidationOptions, HasUseValidation: v.HasUseValidationOptions}
 }
 
 // SolveFDE computes fault-detection and exclusion diagnostics using positioning data.
 func SolveFDE(sp3 *SP3, config SPPConfig, options FDEOptions) (*FDEResult, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
+	}
+	if config.Models != (SPPModelOptions{}) {
+		return SolveFDEV2(sp3, SPPInputsV3{Base: SPPInputsV2{Base: config}}, options)
 	}
 	h, e := native.SolveFDESPP(sp3.handle, nativeSPPConfig(config), nativeFDEOptions(options))
 	if e != nil {
@@ -108,6 +125,9 @@ func SolveFDE(sp3 *SP3, config SPPConfig, options FDEOptions) (*FDEResult, error
 func SolveFDEBroadcast(b *BroadcastEphemeris, config SPPConfig, options FDEOptions) (*FDEResult, error) {
 	if b == nil || b.handle == nil {
 		return nil, ErrClosed
+	}
+	if config.Models != (SPPModelOptions{}) {
+		return SolveFDEBroadcastV2(b, SPPInputsV3{Base: SPPInputsV2{Base: config}}, options)
 	}
 	h, e := native.SolveFDEBroadcast(b.handle, nativeSPPConfig(config), nativeFDEOptions(options))
 	if e != nil {
@@ -132,6 +152,9 @@ func SolveRobustFDE(sp3 *SP3, config SPPConfig, robust SPPRobustConfig, options 
 	if err != nil {
 		return nil, err
 	}
+	if config.Models != (SPPModelOptions{}) {
+		return SolveRobustFDEV2(sp3, SPPInputsV3{Base: SPPInputsV2{Base: config}}, robust, options)
+	}
 	h, err := native.SolveRobustFDESPP(sp3.handle, nativeSPPConfig(config), r, nativeFDEOptions(options))
 	if err != nil {
 		return nil, publicError(err)
@@ -147,6 +170,9 @@ func SolveRobustFDEBroadcast(b *BroadcastEphemeris, config SPPConfig, robust SPP
 	r, err := nativeRobustConfig(robust)
 	if err != nil {
 		return nil, err
+	}
+	if config.Models != (SPPModelOptions{}) {
+		return SolveRobustFDEBroadcastV2(b, SPPInputsV3{Base: SPPInputsV2{Base: config}}, robust, options)
 	}
 	h, err := native.SolveRobustFDEBroadcast(b.handle, nativeSPPConfig(config), r, nativeFDEOptions(options))
 	if err != nil {
@@ -173,9 +199,9 @@ func (f *FDEResult) RAIM(options FDEOptions) (RAIMResult, error) {
 	if f == nil || f.handle == nil {
 		return RAIMResult{}, ErrClosed
 	}
-	pfa := options.PFA
-	if pfa == 0 {
-		pfa = 1e-3
+	pfa, err := raimPFA(options.PFA, options.HasPFA)
+	if err != nil {
+		return RAIMResult{}, err
 	}
 	v, err := f.handle.RecomputeRAIM(pfa, uint32(options.WeightsMode), nativeFDEOptions(options).Weights, options.SystemsEnabled, options.Systems)
 	if err != nil {

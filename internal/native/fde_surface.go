@@ -20,6 +20,7 @@ type FDESolution struct {
 }
 type NativeFDEOptions struct {
 	PFA              float64
+	HasPFA           bool
 	MaxExclusions    *uint64
 	MaxExclusionRMSM *float64
 	WeightsMode      uint32
@@ -225,7 +226,7 @@ func nativeFDEOptions(value NativeFDEOptions) (C.SidereonFdeOptions, unsafe.Poin
 	if value.MaxExclusionRMSM != nil {
 		options.max_exclusion_rms_m = C.double(*value.MaxExclusionRMSM)
 	}
-	if value.PFA != 0 {
+	if value.HasPFA || value.PFA != 0 {
 		options.p_fa = C.double(value.PFA)
 	}
 	options.weights_mode = C.uint32_t(value.WeightsMode)

@@ -701,9 +701,9 @@ func TestSPPV3SolvesAndDefaultsBitExact(t *testing.T) {
 	_, err = SolveSPPBatchSerialV3(sp3, []SPPInputsV3{badPolicyIn}, true, defPolicy)
 	requireStatusCode(t, "batch V3 per-epoch policy", err, StatusInvalidArgument)
 	_, err = SolveSPPWithDopplerVelocityV3(sp3, badPolicyIn, parseDop("dop1"), &dopOpts)
-	requireStatusCode(t, "doppler SP3 V3 policy", err, StatusInvalidArgument)
+	requireStatusCode(t, "doppler SP3 V3 policy", err, StatusSolve)
 	_, err = SolveBroadcastWithDopplerVelocityV3(nav, badPolicyIn, parseDop("nav_dop"), &dopOpts)
-	requireStatusCode(t, "doppler broadcast V3 policy", err, StatusInvalidArgument)
+	requireStatusCode(t, "doppler broadcast V3 policy", err, StatusSolve)
 	badDgnssPolicy := dgnssIn
 	badDgnssPolicy.Base.Policy.Validation.MaxPlausibleRadiusM = 1.0
 	_, err = SolveDGNSSPositionV3(sp3, basePos, parseDgnss("base_dgnss"), parseDgnss("rover_dgnss"), badDgnssPolicy)

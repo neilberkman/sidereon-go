@@ -31,6 +31,15 @@ All notable changes to this module are documented here.
 - Add the error families `EngineErrorFamilyTimeConversion`,
   `EngineErrorFamilyProductRequest` and `EngineErrorFamilyCommonIssue` with
   `TimeConversionError`, `ProductRequestError` and `CommonIssueError`.
+- Add `SolveWithFallbackV2`, `FallbackOptions` and `DefaultFallbackOptions`:
+  the fallback solve with the complete `SPPInputsV3`, limits and a coarse
+  search for either source, separate inputs for broadcast and a choice of the
+  NeQuick-G arithmetic. `FallbackError` has the engine error in `Engine`, and
+  `FallbackUT1OutsideCoverage` names the refusal of an epoch outside the UT1
+  table, which was reported as an invalid status.
+- Add `HasPFA` to `FDEOptions`, `RAIMOptions` and `RangeFDEOptions` to state a
+  false-alarm probability of 0, which is refused. Without it 0 is the default,
+  which now comes from the native library; it is still 1e-3.
 
 ### Changed
 
@@ -48,6 +57,29 @@ All notable changes to this module are documented here.
 - Two-part Julian dates in broadcast comparison and troposphere calls have
   their whole days carried before use. A day number above 2^50 is refused with
   another error family.
+- `SolveWithFallback` applies `Models` and every limit of `Validation`, on
+  either source. `Models`, `MaxPDOP`, the radius limits and the residual limit
+  had no effect, and `MaxGDOP` was refused.
+- `SolveSPPWithDopplerVelocity`, `SolveBroadcastWithDopplerVelocity` and their
+  V2 and V3 forms apply the stated limits, the coarse search and the models. A
+  position that a limit refuses is `StatusSolve` with the family
+  `EngineErrorFamilySppPolicy` and no solution. The first forms dropped models,
+  coarse search and all limits but `MaxGDOP`, which they refused; the V2 and V3
+  forms refused every stated policy with `StatusInvalidArgument`.
+- `SolveFDE`, `SolveFDEBroadcast`, `SolveRobustFDE` and
+  `SolveRobustFDEBroadcast` apply `SPPConfig.Models`, which they dropped. The
+  V2 and source forms apply the limits of `Base.Policy` and `Base.Validation`.
+  They dropped them, except `MaxGDOP`, which they refused; a coarse search,
+  which they also dropped, is refused.
+- `SolveBroadcast` of `SBASCorrectionStore` and `SSRCorrectionStore` applies
+  `SPPConfig.Models` and `Validation`, which it dropped.
+- `SPPInputsV2.Base.Models` applies when `SPPInputsV2.Models` is unset. It was
+  dropped. Two different values are refused, and so is a static-position epoch
+  whose models differ from `StaticPositionOptions.Models`.
+- A gravitational parameter stated with `PropagationForceModelEarthPhaseA` or
+  `PropagationForceModelEarthPhaseB` is refused with `StatusInvalidArgument`.
+  It was ignored. This holds for propagation, orbit fits, parameter fits and
+  covariance propagation.
 
 ## [4.7.0] - 2026-12-22
 

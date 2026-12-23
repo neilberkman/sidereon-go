@@ -3,8 +3,10 @@
 package sidereon
 
 import (
+	"errors"
 	"math"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -572,8 +574,11 @@ func TestOrbitFitsUseTheBuiltInOrientationBitExact(t *testing.T) {
 		}
 		if model == "earth_phase_b" {
 			options.Base.MuKm3PerS2Enabled, options.Base.MuKm3PerS2 = true, 4e5
-			report, degraded, err = FitSP3PreciseOrbitWithValidity(product, "G08", &options, PropagationEnvironment{}, permissive)
-			check("ignored gravitational parameter", report, degraded, err)
+			report, _, err = FitSP3PreciseOrbitWithValidity(product, "G08", &options, PropagationEnvironment{}, permissive)
+			if report != nil {
+				t.Fatal("a refused fit returned a report")
+			}
+			requireRefusedMu(t, "orbit fit", err)
 		}
 	}
 }
@@ -609,15 +614,28 @@ func TestParameterFitsUseTheBuiltInOrientationBitExact(t *testing.T) {
 			mu := 4e5
 			options.MuKm3S2 = &mu
 			fit, err = FitSP3ECEFOrbitParametersWithValidity(product, nil, "G01", nil, options, permissive)
-			check("ignored gravitational parameter", fit, err)
+			if fit != nil {
+				t.Fatal("a refused fit returned a result")
+			}
+			requireRefusedMu(t, "parameter fit", err)
 		}
 	}
 }
 
-// TestEarthForceModelsKeepTheirGravitationalParameter checks that a caller's
-// gravitational parameter has no effect with the Earth force models, and that
-// it has one in a composite.
-func TestEarthForceModelsKeepTheirGravitationalParameter(t *testing.T) {
+// requireRefusedMu checks that a call refused a gravitational parameter that
+// its force model does not use.
+func requireRefusedMu(t *testing.T, label string, err error) {
+	t.Helper()
+	var status *StatusError
+	if !errors.As(err, &status) || status.Code != StatusInvalidArgument || !strings.Contains(status.Detail, "mu") {
+		t.Fatalf("%s: %T %v, want the gravitational parameter refused", label, err, err)
+	}
+}
+
+// TestEarthForceModelsRefuseAGravitationalParameter checks that a caller's
+// gravitational parameter is refused with the Earth force models, and that it
+// has an effect with the others.
+func TestEarthForceModelsRefuseAGravitationalParameter(t *testing.T) {
 	fx := jsonAt(t, loadEngineFixture(t, "orbit_models.json"), "propagation")
 	config := orbitalResult[PropagationConfig](t)(DefaultPropagationConfig())
 	config.EpochTDBSeconds = jsonFloat(t, jsonAt(t, fx, "initial", "epoch"))
@@ -632,9 +650,13 @@ func TestEarthForceModelsKeepTheirGravitationalParameter(t *testing.T) {
 	for _, row := range jsonAt(t, fx, "models").([]any) {
 		model := jsonAt(t, row, "model").(string)
 		config.ForceModel, config.ForceComponents = orientedForces(t, model)
-		for _, mu := range []float64{0, 4e5} {
-			requireCartesian(t, model, propagate(mu), jsonAt(t, row, "state"))
+		requireCartesian(t, model, propagate(0), jsonAt(t, row, "state"))
+		config.MuEnabled, config.MuKm3S2 = true, 4e5
+		ephemeris, err := PropagateState(config, []float64{config.EpochTDBSeconds + 3600})
+		if ephemeris != nil {
+			t.Fatalf("%s: a refused propagation returned states", model)
 		}
+		requireRefusedMu(t, model, err)
 	}
 	config.ForceModel, config.ForceComponents = PropagationForceModelComposite, ForceModelComponents{HasTwoBody: true, HasZonal: true, ZonalMaxDegree: 2}
 	if propagate(4e5) == propagate(0) {
@@ -650,23 +672,27 @@ func TestEarthForceModelsKeepTheirGravitationalParameter(t *testing.T) {
 	options.Integrator, options.AbsTol, options.RelTol = PropagationIntegratorDP54, 1e-9, 1e-9
 	options.InitialStepSeconds, options.MinStepSeconds, options.MaxStepSeconds, options.MaxSteps = 1, 1e-3, 60, 100_000
 	start, end := JulianDate{Whole: 2459025}, JulianDate{Whole: 2459025, Fraction: 0.25}
-	encounter := func(mu float64) []TCAConjunction {
-		t.Helper()
+	encounter := func(mu float64) ([]TCAConjunction, error) {
 		options.MuKm3PerS2Enabled, options.MuKm3PerS2 = mu != 0, mu
-		return orbitalResult[[]TCAConjunction](t)(FindTCAConjunctionsWithPropagatedCovarianceFromTLEs(
-			requestOptionsTCAP1, requestOptionsTCAP2, requestOptionsTCAS1, requestOptionsTCAS2, start, end, nil, options))
+		return FindTCAConjunctionsWithPropagatedCovarianceFromTLEs(
+			requestOptionsTCAP1, requestOptionsTCAP2, requestOptionsTCAS1, requestOptionsTCAS2, start, end, nil, options)
 	}
-	for model, ignored := range map[PropagationForceModel]bool{
+	for model, refused := range map[PropagationForceModel]bool{
 		PropagationForceModelTwoBody:     false,
 		PropagationForceModelEarthPhaseA: true,
 	} {
 		options.ForceModel = model
-		without, with := encounter(0), encounter(4e5)
+		without := orbitalResult[[]TCAConjunction](t)(encounter(0))
 		if len(without) == 0 {
 			t.Fatalf("no encounter: %+v", without)
 		}
-		if reflect.DeepEqual(without, with) != ignored {
-			t.Fatalf("force model %v: gravitational parameter ignored = %v, want %v", model, !ignored, ignored)
+		with, err := encounter(4e5)
+		if refused {
+			requireRefusedMu(t, "encounter", err)
+			continue
+		}
+		if err != nil || reflect.DeepEqual(without, with) {
+			t.Fatalf("force model %v: the gravitational parameter has no effect (%v)", model, err)
 		}
 	}
 }

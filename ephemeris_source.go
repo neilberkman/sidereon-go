@@ -677,9 +677,9 @@ func (s *SPPSolutionHandle) RAIM(options FDEOptions) (RAIMResult, error) {
 	if s == nil || s.handle == nil {
 		return RAIMResult{}, ErrClosed
 	}
-	pfa := options.PFA
-	if pfa == 0 {
-		pfa = 1e-3
+	pfa, err := raimPFA(options.PFA, options.HasPFA)
+	if err != nil {
+		return RAIMResult{}, err
 	}
 	v, err := s.handle.RAIM(pfa, uint32(options.WeightsMode), nativeFDEOptions(options).Weights, options.SystemsEnabled, options.Systems)
 	if err != nil {

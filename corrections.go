@@ -1,6 +1,7 @@
 package sidereon
 
 import (
+	"errors"
 	"os"
 
 	"sidereon.dev/go/v4/internal/native"
@@ -441,14 +442,29 @@ func (s *SBASCorrectionStore) CorrectedState(b *BroadcastEphemeris, geo string, 
 	return p, c, present, publicError(e)
 }
 
+// solveCorrectedBroadcast solves with the models and limits that the first
+// corrected solves do not take.
+func solveCorrectedBroadcast(source EphemerisSourceRef, config SPPConfig) (SPPSolution, error) {
+	handle, err := SolveSPPV3(source, SPPInputsV3{Base: SPPInputsV2{Base: config}})
+	if err != nil {
+		return SPPSolution{}, err
+	}
+	solution, solveErr := handle.Solution()
+	return solution, errors.Join(solveErr, handle.Close())
+}
+
 // SolveBroadcast solves one epoch through the native SBAS-corrected broadcast
-// route and returns a detached, value-oriented SPP solution.
+// route and returns a detached, value-oriented SPP solution. config.Models and
+// the limits of config.Validation apply.
 func (s *SBASCorrectionStore) SolveBroadcast(b *BroadcastEphemeris, geo string, mode SBASSolveMode, config SPPConfig) (SPPSolution, error) {
 	if s == nil || s.handle == nil || b == nil || b.handle == nil {
 		return SPPSolution{}, ErrClosed
 	}
 	if err := validateSBASSolveMode(mode); err != nil {
 		return SPPSolution{}, err
+	}
+	if config.Models != (SPPModelOptions{}) || config.Validation != nil {
+		return solveCorrectedBroadcast(EphemerisSourceFromSBAS(b, s, geo, mode), config)
 	}
 	v, err := s.handle.SolveBroadcast(b.handle, geo, uint32(mode), nativeSPPConfig(config))
 	if err != nil {
@@ -834,13 +850,17 @@ func (s *SSRCorrectionStore) CorrectedState(b *BroadcastEphemeris, satellite str
 }
 
 // SolveBroadcast solves one epoch through the native SSR-corrected broadcast
-// route and returns a detached, value-oriented SPP solution.
+// route and returns a detached, value-oriented SPP solution. config.Models and
+// the limits of config.Validation apply.
 func (s *SSRCorrectionStore) SolveBroadcast(b *BroadcastEphemeris, config SPPConfig, stalenessS float64, missing SSRMissingCorrectionAction, allowRegionalProvider bool, regionalProviderID uint16) (SPPSolution, error) {
 	if s == nil || s.handle == nil || b == nil || b.handle == nil {
 		return SPPSolution{}, ErrClosed
 	}
 	if err := validateSSRMissingAction(missing); err != nil {
 		return SPPSolution{}, err
+	}
+	if config.Models != (SPPModelOptions{}) || config.Validation != nil {
+		return solveCorrectedBroadcast(EphemerisSourceFromSSR(b, s, stalenessS, missing, allowRegionalProvider, regionalProviderID, SSRCorrectionSizeStrict), config)
 	}
 	v, err := s.handle.SolveBroadcast(b.handle, nativeSPPConfig(config), stalenessS, uint32(missing), allowRegionalProvider, regionalProviderID)
 	if err != nil {

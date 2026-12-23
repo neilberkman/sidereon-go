@@ -29,7 +29,8 @@ type SPPSolvePolicy struct {
 type SPPInputsV2 struct {
 	// Base carries metre/second SPP observations and atmospheric settings.
 	Base SPPConfig
-	// Models selects QZSS clock and troposphere variants for model-aware solves.
+	// Models selects QZSS clock and troposphere variants. Base.Models means the
+	// same; two different values return StatusInvalidArgument.
 	Models SPPModelOptions
 	// BeidouKlobucharEnabled controls the optional BeiDou alpha/beta arrays.
 	BeidouKlobucharEnabled bool
@@ -214,6 +215,12 @@ func nativeSppV2(v SPPInputsV2) (native.SppInputsV2, error) {
 			v.Policy.Validation = *v.Base.Validation
 		}
 		v.Base.Validation = nil
+	}
+	if inner := v.Base.Models; inner != (SPPModelOptions{}) {
+		if v.Models != (SPPModelOptions{}) && v.Models != inner {
+			return native.SppInputsV2{}, &StatusError{Code: StatusInvalidArgument, Text: "invalid argument", Detail: "conflicting model options in SPPInputsV2.Models and Base.Models"}
+		}
+		v.Models = inner
 	}
 	channels := make([]native.NativeGlonassChannel, len(v.GLONASSChannels))
 	for i, x := range v.GLONASSChannels {
@@ -691,28 +698,39 @@ func SolveSPPBatchParallel(sp3 *SP3, inputs []SPPInputsV2, withGeodetic bool, po
 	return &SPPBatch{handle: v}, nil
 }
 
-// SolveSPPWithDopplerVelocity solves SPP and Doppler velocity together.
+func hasModels(input native.SppInputsV2) bool {
+	return input.Models != (native.NativeSPPModelOptions{})
+}
+
+// nativeSppV3FromV2 passes V2 inputs to a call that also takes the models.
+func nativeSppV3FromV2(input native.SppInputsV2) native.SppInputsV3 {
+	return native.SppInputsV3{Base: input, PseudorangeCode: input.Base.PseudorangeCode}
+}
+
+// SolveSPPWithDopplerVelocity solves SPP and Doppler velocity together with
+// the native default Earth rotation of the Doppler rows. input.Models, the
+// limits of input.Policy and its coarse search apply to the position; a
+// position they refuse returns an error and no solution. A policy equal to
+// that of SPPInputsV2Init states nothing, and every fix is returned.
 func SolveSPPWithDopplerVelocity(sp3 *SP3, input SPPInputsV2, rows []SPPDopplerObservation) (SPPDopplerSolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return SPPDopplerSolution{}, ErrClosed
 	}
-	values := make([]native.NativeSppDopplerObservation, len(rows))
-	for i, x := range rows {
-		values[i] = native.NativeSppDopplerObservation{SatelliteID: x.SatelliteID, DopplerHz: x.DopplerHz, CarrierHz: x.CarrierHz, SatelliteClockDriftSS: x.SatelliteClockDriftSPerS}
-	}
+	values := nativeDopplerRows(rows)
 	ninput, e := nativeSppV2(input)
 	if e != nil {
 		return SPPDopplerSolution{}, publicError(e)
 	}
-	v, e := native.SolveSPPWithDoppler(sp3.handle, ninput, values)
+	var v native.NativeSppDopplerResult
+	if hasModels(ninput) {
+		v, e = native.SolveSPPWithDopplerV3(sp3.handle, nativeSppV3FromV2(ninput), values, nil, native.NequickGArithmeticExact)
+	} else {
+		v, e = native.SolveSPPWithDoppler(sp3.handle, ninput, values)
+	}
 	if e != nil {
 		return SPPDopplerSolution{}, publicError(e)
 	}
-	out := SPPDopplerSolution{Receiver: publicSPPSolution(v.Receiver), HasVelocity: v.HasVelocity, VelocityErrorKind: SPPDopplerVelocityErrorKind(v.VelocityErrorKind), VelocityError: publicEngineError(v.VelocityError)}
-	if v.Velocity != nil {
-		out.Velocity = &SPPDopplerVelocitySolution{VelocityMPerS: v.Velocity.VelocityMPerS, ClockDriftSPerS: v.Velocity.ClockDriftSPerS, SpeedMPerS: v.Velocity.SpeedMPerS, StateCovariance: v.Velocity.StateCovariance, UsedSatelliteCount: v.Velocity.UsedSatelliteCount, UsedSatelliteIDs: append([]string(nil), v.Velocity.UsedSatelliteIDs...), ResidualsMPerS: append([]float64(nil), v.Velocity.ResidualsMPerS...)}
-	}
-	return out, nil
+	return publicSPPDopplerSolution(v), nil
 }
 
 // SolveSPPFromRINEXObs assembles and solves native RINEX SPP epochs.
@@ -782,25 +800,6 @@ func sppInputsFromRINEXObs(obs *RINEXObservation, broadcast *BroadcastEphemeris,
 		return nil, publicError(e)
 	}
 	return &RINEXSPPInputs{handle: v}, nil
-}
-
-// SolveWithFallback tries precise and broadcast native SPP routes in policy order.
-func SolveWithFallback(precise []*SP3, broadcast *BroadcastEphemeris, input SPPConfig, policy StalenessPolicy) (*SourcedSolution, error) {
-	if broadcast == nil || broadcast.handle == nil {
-		return nil, ErrClosed
-	}
-	products := make([]*native.SP3, len(precise))
-	for i, x := range precise {
-		if x == nil || x.handle == nil {
-			return nil, ErrClosed
-		}
-		products[i] = x.handle
-	}
-	v, e := native.SolveWithFallback(products, broadcast.handle, nativeSPPConfig(input), native.StalenessPolicy{MaxStalenessS: policy.MaxStalenessS})
-	if e != nil {
-		return nil, publicError(e)
-	}
-	return &SourcedSolution{handle: v}, nil
 }
 
 // Policy contains native validation and coarse-search options.

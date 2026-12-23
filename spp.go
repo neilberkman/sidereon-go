@@ -80,7 +80,7 @@ type SPPConfig struct {
 	TemperatureK float64
 	// RelativeHumidity is the relative humidity fraction.
 	RelativeHumidity float64
-	// Models selects QZSS clock and troposphere variants for model-aware routes.
+	// Models selects QZSS clock and troposphere variants.
 	Models SPPModelOptions
 	// Validation optionally applies C's receiver plausibility gates before the
 	// detached solution is returned.

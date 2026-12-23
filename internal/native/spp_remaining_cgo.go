@@ -107,28 +107,11 @@ type SPPBatch struct {
 	handle *surfaceHandle
 }
 
-// FallbackError retains the distinct status namespace returned by the
-// fallback ABI. Detail is copied from the same-thread native error slot.
-type FallbackError struct {
-	Status uint32
-	Detail string
-}
-
-func (e *FallbackError) Error() string {
-	if e == nil {
-		return "sidereon: fallback solve failed"
-	}
-	if e.Detail == "" {
-		return fmt.Sprintf("sidereon: fallback solve failed (%d)", e.Status)
-	}
-	return fmt.Sprintf("sidereon: fallback solve failed (%d): %s", e.Status, e.Detail)
-}
-
 func fallbackStatusErrorLocked(status C.enum_SidereonFallbackStatus) error {
 	if status == C.SIDEREON_FALLBACK_STATUS_OK {
 		return nil
 	}
-	if uint32(status) > uint32(C.SIDEREON_FALLBACK_STATUS_BROADCAST_SOLVE) {
+	if uint32(status) > uint32(C.SIDEREON_FALLBACK_STATUS_UT1_OUTSIDE_COVERAGE) {
 		return invalidArgument("invalid fallback status returned by native code")
 	}
 	required := C.sidereon_last_error_message(nil, 0)
@@ -152,7 +135,11 @@ func fallbackStatusErrorLocked(status C.enum_SidereonFallbackStatus) error {
 		}
 		detail = string(buffer[:count])
 	}
-	return &FallbackError{Status: uint32(status), Detail: detail}
+	engineErr, captureErr := currentEngineErrorLocked()
+	if captureErr != nil {
+		detail = appendDiagnostic(detail, "engine error capture failed: "+captureErr.Error())
+	}
+	return &FallbackError{Status: uint32(status), Detail: detail, Engine: engineErr}
 }
 
 func newSppHandle(pointer *C.SidereonSppSolution) (*SppSolutionHandle, error) {
@@ -1683,57 +1670,75 @@ func SPPInputsFromRINEXObs(obs *RinexObs, broadcast *BroadcastEphemeris, options
 	return newRinexSPPInputs(out)
 }
 
-func SolveWithFallback(precise []*SP3, broadcast *BroadcastEphemeris, input SPPConfig, policy StalenessPolicy) (*SourcedSolution, error) {
+// FallbackOptionsInit returns the native defaults of the fallback solve.
+func FallbackOptionsInit() (FallbackOptions, error) {
+	var raw C.SidereonFallbackOptions
+	if err := callStatus(func() uint32 {
+		return uint32(C.sidereon_fallback_options_init(&raw))
+	}); err != nil {
+		return FallbackOptions{}, err
+	}
+	return FallbackOptions{
+		Staleness:          StalenessPolicy{MaxStalenessS: float64(raw.staleness.max_staleness_s)},
+		NequickGArithmetic: uint32(raw.nequick_g_arithmetic),
+	}, nil
+}
+
+// solveFallback resolves the products and calls the native solve that solve
+// selects, with the SBAS grids of grids locked.
+func solveFallback(precise []*SP3, broadcast *BroadcastEphemeris, grids []SppInputsV3, alloc *cRtkAlloc, solve func(array **C.SidereonSp3, count C.size_t, nav *C.SidereonBroadcastEphemeris, resolved map[uintptr]unsafe.Pointer, out **C.SidereonSourcedSolution) (C.enum_SidereonFallbackStatus, error)) (*SourcedSolution, error) {
 	if broadcast == nil || broadcast.resource == nil {
 		return nil, ErrClosed
 	}
-	handles := make([]*positioningHandle, len(precise))
+	targets, err := sbasGridLockTargets(grids)
+	if err != nil {
+		return nil, err
+	}
+	keys := make([]uintptr, len(precise))
 	for i, item := range precise {
 		if item == nil || item.handle == nil {
 			return nil, ErrClosed
 		}
-		handles[i] = item.handle
+		keys[i] = uintptr(unsafe.Pointer(item.handle))
+		targets = append(targets, lockTarget{key: keys[i], lock: item.handle.with})
 	}
-	preciseCount, err := checkedNativeSize(len(handles))
+	broadcastKey := uintptr(unsafe.Pointer(broadcast.resource))
+	targets = append(targets, lockTarget{key: broadcastKey, lock: broadcast.resource.with})
+	count, err := checkedNativeSize(len(precise))
 	if err != nil {
 		return nil, err
 	}
-	alloc := new(cRtkAlloc)
-	defer alloc.close()
-	cinput, err := makeLegacySpp(input, alloc)
-	if err != nil {
-		return nil, err
+	var array **C.SidereonSp3
+	if len(precise) != 0 {
+		bytes, err := checkedNativeAllocationSize(len(precise), unsafe.Sizeof((*C.SidereonSp3)(nil)))
+		if err != nil {
+			return nil, err
+		}
+		memory, err := alloc.malloc(bytes, "precise SP3 pointers")
+		if err != nil {
+			return nil, err
+		}
+		array = (**C.SidereonSp3)(memory)
 	}
 	var out *C.SidereonSourcedSolution
-	inputs := make([]nativeHandleInput, 0, len(handles)+1)
-	for _, handle := range handles {
-		inputs = append(inputs, nativeHandleInput{positioning: handle})
-	}
-	inputs = append(inputs, nativeHandleInput{resource: broadcast.resource})
-	err = withNativeHandles(inputs, func(pointers []unsafe.Pointer) error {
-		bytes, e := checkedNativeAllocationSize(len(handles), unsafe.Sizeof((*C.SidereonSp3)(nil)))
-		if e != nil {
-			return e
-		}
-		var array **C.SidereonSp3
-		if len(handles) != 0 {
-			memory, e := alloc.malloc(bytes, "precise SP3 pointers")
-			if e != nil {
-				return e
+	err = withDeduplicatedLocks(targets, func(resolved map[uintptr]unsafe.Pointer) error {
+		if array != nil {
+			rows := unsafe.Slice(array, len(keys))
+			for i, key := range keys {
+				rows[i] = (*C.SidereonSp3)(resolved[key])
 			}
-			rows := unsafe.Slice((**C.SidereonSp3)(memory), len(handles))
-			for i, p := range pointers[:len(handles)] {
-				rows[i] = (*C.SidereonSp3)(p)
-			}
-			array = (**C.SidereonSp3)(memory)
 		}
-		var operationErr error
-		withCThread(func() {
-			status := C.sidereon_solve_with_fallback(array, preciseCount, (*C.SidereonBroadcastEphemeris)(pointers[len(handles)]), cinput, C.SidereonStalenessPolicy{max_staleness_s: C.double(policy.MaxStalenessS)}, &out)
-			operationErr = fallbackStatusErrorLocked(status)
+		return withCThreadError(func() error {
+			status, err := solve(array, count, (*C.SidereonBroadcastEphemeris)(resolved[broadcastKey]), resolved, &out)
+			if err != nil {
+				return err
+			}
+			return fallbackStatusErrorLocked(status)
 		})
-		return operationErr
 	})
+	runtime.KeepAlive(precise)
+	runtime.KeepAlive(broadcast)
+	keepSppV3Alive(grids)
 	if err != nil {
 		if out != nil {
 			withCThread(func() { C.sidereon_sourced_solution_free(out) })
@@ -1744,6 +1749,76 @@ func SolveWithFallback(precise []*SP3, broadcast *BroadcastEphemeris, input SPPC
 		return nil, missingNativeHandle("fallback solution")
 	}
 	return &SourcedSolution{handle: newPositioningHandle(unsafe.Pointer(out), releaseSourcedSolution)}, nil
+}
+
+// SolveWithFallback solves with the ordinary inputs and no solve policy.
+func SolveWithFallback(precise []*SP3, broadcast *BroadcastEphemeris, input SPPConfig, policy StalenessPolicy) (*SourcedSolution, error) {
+	alloc := new(cRtkAlloc)
+	defer alloc.close()
+	cinput, err := makeLegacySpp(input, alloc)
+	if err != nil {
+		return nil, err
+	}
+	return solveFallback(precise, broadcast, nil, alloc, func(array **C.SidereonSp3, count C.size_t, nav *C.SidereonBroadcastEphemeris, _ map[uintptr]unsafe.Pointer, out **C.SidereonSourcedSolution) (C.enum_SidereonFallbackStatus, error) {
+		return C.sidereon_solve_with_fallback(array, count, nav, cinput, C.SidereonStalenessPolicy{max_staleness_s: C.double(policy.MaxStalenessS)}, out), nil
+	})
+}
+
+// SolveWithFallbackV2 solves with the complete inputs and options. Nil options
+// are the native defaults.
+func SolveWithFallbackV2(precise []*SP3, broadcast *BroadcastEphemeris, input SppInputsV3, options *FallbackOptions) (*SourcedSolution, error) {
+	alloc := new(cRtkAlloc)
+	defer alloc.close()
+	grids := []SppInputsV3{input}
+	if options != nil && options.BroadcastInputs != nil {
+		grids = append(grids, *options.BroadcastInputs)
+	}
+	return solveFallback(precise, broadcast, grids, alloc, func(array **C.SidereonSp3, count C.size_t, nav *C.SidereonBroadcastEphemeris, resolved map[uintptr]unsafe.Pointer, out **C.SidereonSourcedSolution) (C.enum_SidereonFallbackStatus, error) {
+		cinput, err := makeSppV3(input, resolvedSBASGrid(input, resolved), alloc)
+		if err != nil {
+			return 0, err
+		}
+		coptions, err := makeFallbackOptions(options, resolved, alloc)
+		if err != nil {
+			return 0, err
+		}
+		return C.sidereon_solve_with_fallback_v2(array, count, nav, cinput, coptions, out), nil
+	})
+}
+
+func makeFallbackOptions(options *FallbackOptions, resolved map[uintptr]unsafe.Pointer, alloc *cRtkAlloc) (*C.SidereonFallbackOptions, error) {
+	if options == nil {
+		return nil, nil
+	}
+	memory, err := alloc.malloc(unsafe.Sizeof(C.SidereonFallbackOptions{}), "fallback options")
+	if err != nil {
+		return nil, err
+	}
+	dst := (*C.SidereonFallbackOptions)(memory)
+	if err := statusErrorLocked(uint32(C.sidereon_fallback_options_init(dst))); err != nil {
+		return nil, err
+	}
+	dst.staleness.max_staleness_s = C.double(options.Staleness.MaxStalenessS)
+	dst.nequick_g_arithmetic = C.uint32_t(options.NequickGArithmetic)
+	if options.Policy != nil {
+		memory, err := alloc.malloc(unsafe.Sizeof(C.SidereonSppSolvePolicy{}), "fallback solve policy")
+		if err != nil {
+			return nil, err
+		}
+		policy := (*C.SidereonSppSolvePolicy)(memory)
+		if err := nativePolicy(*options.Policy, policy); err != nil {
+			return nil, err
+		}
+		dst.policy = policy
+	}
+	if options.BroadcastInputs != nil {
+		inputs, err := makeSppV3(*options.BroadcastInputs, resolvedSBASGrid(*options.BroadcastInputs, resolved), alloc)
+		if err != nil {
+			return nil, err
+		}
+		dst.broadcast_inputs = inputs
+	}
+	return dst, nil
 }
 
 func sppValidationPolicy(v NativeSolutionValidationOptions) NativeSPPSolvePolicy {

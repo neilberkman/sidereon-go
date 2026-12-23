@@ -1,6 +1,10 @@
 package sidereon
 
-import "sidereon.dev/go/v4/internal/native"
+import (
+	"fmt"
+
+	"sidereon.dev/go/v4/internal/native"
+)
 
 // StaticPositionEpoch is one pseudorange epoch in a static-position solve.
 // Weights, when present, are positive multipliers aligned with Observations.
@@ -241,12 +245,19 @@ type StaticPositionSolution struct {
 	handle *native.StaticPositionSolution
 }
 
-func nativeStaticEpochs(values []StaticPositionEpoch) ([]native.StaticPositionEpochInput, error) {
+func nativeStaticEpochs(values []StaticPositionEpoch, options *StaticPositionOptions) ([]native.StaticPositionEpochInput, error) {
 	result := make([]native.StaticPositionEpochInput, len(values))
+	var models native.NativeSPPModelOptions
+	if options != nil {
+		models = native.NativeSPPModelOptions{QZSSClock: uint32(options.Models.QZSSClock), TroposphereModel: uint32(options.Models.TroposphereModel)}
+	}
 	for i, value := range values {
 		inputs, err := nativeSppV2(value.Inputs)
 		if err != nil {
 			return nil, err
+		}
+		if hasModels(inputs) && inputs.Models != models {
+			return nil, &StatusError{Code: StatusInvalidArgument, Text: "invalid argument", Detail: fmt.Sprintf("epochs[%d]: the models differ from StaticPositionOptions.Models, which holds for the whole solve", i)}
 		}
 		result[i] = native.StaticPositionEpochInput{Inputs: inputs, Weights: append([]float64(nil), value.Weights...)}
 	}
@@ -285,7 +296,7 @@ func solveStaticPositionBroadcast(source *BroadcastEphemeris, epochs []StaticPos
 	if err != nil {
 		return nil, 0, err
 	}
-	nativeEpochs, err := nativeStaticEpochs(epochs)
+	nativeEpochs, err := nativeStaticEpochs(epochs, options)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -310,7 +321,7 @@ func SolveStaticPositionSP3(source *SP3, epochs []StaticPositionEpoch, options *
 	if err != nil {
 		return nil, 0, err
 	}
-	nativeEpochs, err := nativeStaticEpochs(epochs)
+	nativeEpochs, err := nativeStaticEpochs(epochs, options)
 	if err != nil {
 		return nil, 0, err
 	}

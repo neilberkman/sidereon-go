@@ -1,0 +1,118 @@
+package sidereon
+
+import "sidereon.dev/go/v4/internal/native"
+
+// FallbackOptions configures SolveWithFallbackV2.
+type FallbackOptions struct {
+	// Staleness limits the age of a precise product.
+	Staleness StalenessPolicy
+	// NequickGArithmetic is the NeQuick-G arithmetic on both sources. It applies
+	// where the solve evaluates NeQuick-G.
+	NequickGArithmetic NequickGArithmetic
+	// Policy holds the limits and the coarse search of the solve on either
+	// source. Nil returns every fix. With UseValidationOptions false the
+	// engine's default limits apply, which is not the same as nil.
+	Policy *SPPSolvePolicy
+	// BroadcastInputs replaces the inputs for the solve on broadcast, for models
+	// that depend on the source such as ionosphere coefficients. Observations,
+	// pseudorange code, times and Base.Base.WithGeodetic must equal those of the
+	// precise inputs. Nil uses the precise inputs for both.
+	BroadcastInputs *SPPInputsV3
+}
+
+// DefaultFallbackOptions returns the native defaults: the default staleness
+// limit, exact NeQuick-G, no policy and no separate broadcast inputs.
+func DefaultFallbackOptions() (FallbackOptions, error) {
+	value, err := native.FallbackOptionsInit()
+	if err != nil {
+		return FallbackOptions{}, publicError(err)
+	}
+	return FallbackOptions{Staleness: StalenessPolicy{MaxStalenessS: value.Staleness.MaxStalenessS}, NequickGArithmetic: NequickGArithmetic(value.NequickGArithmetic)}, nil
+}
+
+func nativeFallbackProducts(precise []*SP3) ([]*native.SP3, error) {
+	products := make([]*native.SP3, len(precise))
+	for i, x := range precise {
+		if x == nil || x.handle == nil {
+			return nil, ErrClosed
+		}
+		products[i] = x.handle
+	}
+	return products, nil
+}
+
+// SolveWithFallback solves with the best precise product and, if none gives a
+// fix, with broadcast. input.Models applies on either source. With
+// input.Validation set, its limits apply to the fix of either source; a fix
+// they refuse returns a FallbackError and broadcast is not tried in place of a
+// refused precise fix. With input.Validation nil every fix is returned.
+func SolveWithFallback(precise []*SP3, broadcast *BroadcastEphemeris, input SPPConfig, policy StalenessPolicy) (*SourcedSolution, error) {
+	if input.Models == (SPPModelOptions{}) && input.Validation == nil {
+		if broadcast == nil || broadcast.handle == nil {
+			return nil, ErrClosed
+		}
+		products, err := nativeFallbackProducts(precise)
+		if err != nil {
+			return nil, err
+		}
+		v, err := native.SolveWithFallback(products, broadcast.handle, nativeSPPConfig(input), native.StalenessPolicy{MaxStalenessS: policy.MaxStalenessS})
+		if err != nil {
+			return nil, publicError(err)
+		}
+		return &SourcedSolution{handle: v}, nil
+	}
+	options, err := DefaultFallbackOptions()
+	if err != nil {
+		return nil, err
+	}
+	options.Staleness = policy
+	if input.Validation != nil {
+		options.Policy = &SPPSolvePolicy{UseValidationOptions: true, Validation: *input.Validation}
+		input.Validation = nil
+	}
+	return SolveWithFallbackV2(precise, broadcast, SPPInputsV3{Base: SPPInputsV2{Base: input}}, &options)
+}
+
+// SolveWithFallbackV2 is SolveWithFallback with the complete SPPInputsV3 and
+// with options: limits and a coarse search for the solve on either source, and
+// separate inputs for the solve on broadcast. Nil options are the defaults.
+//
+// The source is chosen by whether a product can give a fix, not by whether the
+// policy accepts it. A policy or limits inside the inputs return a
+// FallbackError with FallbackInvalidArgument: state them in options.Policy.
+func SolveWithFallbackV2(precise []*SP3, broadcast *BroadcastEphemeris, input SPPInputsV3, options *FallbackOptions) (*SourcedSolution, error) {
+	if broadcast == nil || broadcast.handle == nil {
+		return nil, ErrClosed
+	}
+	products, err := nativeFallbackProducts(precise)
+	if err != nil {
+		return nil, err
+	}
+	ninput, err := nativeSppV3(input)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	var noptions *native.FallbackOptions
+	if options != nil {
+		noptions = &native.FallbackOptions{Staleness: native.StalenessPolicy{MaxStalenessS: options.Staleness.MaxStalenessS}, NequickGArithmetic: uint32(options.NequickGArithmetic)}
+		if options.Policy != nil {
+			npolicy, err := nativeSolvePolicy(*options.Policy)
+			if err != nil {
+				return nil, publicError(err)
+			}
+			noptions.Policy = &npolicy
+		}
+		if options.BroadcastInputs != nil {
+			nbroadcast, err := nativeSppV3(*options.BroadcastInputs)
+			if err != nil {
+				return nil, publicError(err)
+			}
+			noptions.BroadcastInputs = &nbroadcast
+		}
+	}
+	v, err := native.SolveWithFallbackV2(products, broadcast.handle, ninput, noptions)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return &SourcedSolution{handle: v}, nil
+}

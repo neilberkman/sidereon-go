@@ -587,16 +587,20 @@ func TestSBASIonoGridSPPV3FDEV2AndRAIMForSolution(t *testing.T) {
 		}
 	}
 
-	// All six FDE V2/source entry points reject enabled max_gdop in Policy.Validation.
+	// All six FDE V2/source entry points apply the limits of Base.Policy and
+	// refuse its coarse search.
 	v3MaxGDOP := v3NoSBAS
 	v3MaxGDOP.Base.Policy.UseValidationOptions = true
 	v3MaxGDOP.Base.Policy.Validation.HasMaxGDOP = true
-	v3MaxGDOP.Base.Policy.Validation.MaxGDOP = 10.0
+	v3MaxGDOP.Base.Policy.Validation.MaxGDOP = 0.01
 
 	v3SP3MaxGDOP := v3SP3
 	v3SP3MaxGDOP.Base.Policy.UseValidationOptions = true
 	v3SP3MaxGDOP.Base.Policy.Validation.HasMaxGDOP = true
-	v3SP3MaxGDOP.Base.Policy.Validation.MaxGDOP = 10.0
+	v3SP3MaxGDOP.Base.Policy.Validation.MaxGDOP = 0.01
+	limits := orbitalResult[SolutionValidationOptions](t)(SolutionValidationOptionsInit())
+	limits.HasMaxGDOP, limits.MaxGDOP = true, 0.01
+	v3MaxGDOP.Base.Policy.Validation, v3SP3MaxGDOP.Base.Policy.Validation = limits, limits
 
 	maxGDOPCases := []struct {
 		name string
@@ -618,9 +622,15 @@ func TestSBASIonoGridSPPV3FDEV2AndRAIMForSolution(t *testing.T) {
 	for _, tc := range maxGDOPCases {
 		err := tc.call()
 		var statusErr *StatusError
-		if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument {
-			t.Fatalf("%s(max_gdop) = %v, want StatusInvalidArgument", tc.name, err)
+		if !errors.As(err, &statusErr) || statusErr.Code != StatusSolve {
+			t.Fatalf("%s(max_gdop) = %v, want StatusSolve", tc.name, err)
 		}
+		assertFDEGDOPRefusal(t, err)
+	}
+	v3MaxGDOP.Base.Policy = SPPSolvePolicy{CoarseSearchEnabled: true, CoarseSearchSeeds: 4}
+	v3SP3MaxGDOP.Base.Policy = v3MaxGDOP.Base.Policy
+	for _, tc := range maxGDOPCases {
+		requireStatusCode(t, tc.name+" coarse search", tc.call(), StatusInvalidArgument)
 	}
 	_ = sp3
 }

@@ -140,8 +140,8 @@ func nativeDopplerRows(rows []SPPDopplerObservation) []native.NativeSppDopplerOb
 
 // SolveSPPWithDopplerVelocityV3 solves SPP and Doppler velocity against an
 // SP3 product with the complete SPPInputsV3. Passing nil options selects
-// RTKLIB resdop. A Base.Policy other than the default returns
-// StatusInvalidArgument.
+// RTKLIB resdop. The limits and coarse search of Base.Policy apply to the
+// position; a position they refuse returns StatusSolve.
 func SolveSPPWithDopplerVelocityV3(sp3 *SP3, input SPPInputsV3, rows []SPPDopplerObservation, options *DopplerVelocityOptions) (SPPDopplerSolution, error) {
 	return SolveSPPWithDopplerVelocityV3WithNequickGArithmetic(sp3, input, rows, options, NequickGArithmeticExact)
 }
@@ -169,8 +169,8 @@ func SolveSPPWithDopplerVelocityV3WithNequickGArithmetic(sp3 *SP3, input SPPInpu
 
 // SolveBroadcastWithDopplerVelocityV3 solves SPP and Doppler velocity against
 // broadcast ephemerides with the complete SPPInputsV3. Passing nil options
-// selects RTKLIB resdop. A Base.Policy other than the default returns
-// StatusInvalidArgument.
+// selects RTKLIB resdop. The limits and coarse search of Base.Policy apply to the
+// position; a position they refuse returns StatusSolve.
 func SolveBroadcastWithDopplerVelocityV3(broadcast *BroadcastEphemeris, input SPPInputsV3, rows []SPPDopplerObservation, options *DopplerVelocityOptions) (SPPDopplerSolution, error) {
 	return SolveBroadcastWithDopplerVelocityV3WithNequickGArithmetic(broadcast, input, rows, options, NequickGArithmeticExact)
 }

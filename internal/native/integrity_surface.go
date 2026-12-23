@@ -392,6 +392,7 @@ type RangeFDEResult struct {
 }
 type NativeRangeFDEOptions struct {
 	PFA              float64
+	HasPFA           bool
 	MaxExclusions    *uint64
 	MinRedundancy    *uint64
 	MaxExclusionRMSM *float64
@@ -702,7 +703,7 @@ func RangeFDE(rows []NativeRangeFDERow, options NativeRangeFDEOptions) (*RangeFD
 	if err := callStatus(func() uint32 { return uint32(C.sidereon_range_fde_options_init(&optionsC)) }); err != nil {
 		return nil, err
 	}
-	if options.PFA != 0 {
+	if options.HasPFA || options.PFA != 0 {
 		optionsC.p_fa = C.double(options.PFA)
 	}
 	if options.MinRedundancy != nil {
