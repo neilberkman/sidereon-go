@@ -2,6 +2,53 @@
 
 All notable changes to this module are documented here.
 
+## [Unreleased]
+
+### Added
+
+- Add conversions between time representations: instants from and to Unix
+  counts, calendar fields, days of the year, two-part Julian dates and
+  Modified Julian Dates, GNSS weeks and J2000 seconds (`InstantFromTime`,
+  `InstantFromUnixSeconds`, `InstantFromUnixMicroseconds`,
+  `InstantFromUnixNanoseconds`, `InstantFromUnixTime`,
+  `InstantFromUTCUnixSeconds`, `InstantFromUTCUnixMicroseconds`,
+  `InstantFromUTCUnixNanoseconds`, `InstantFromUTCUnixTime`,
+  `InstantFromCalendar`, `InstantFromDayOfYear`, `InstantFromJulianDate`,
+  `InstantFromModifiedJulianDate`, `InstantFromGNSSWeekTow`,
+  `InstantFromJ2000Seconds`, `InstantFromWholeJ2000Seconds`, the
+  `ClockEpoch` methods `UnixSeconds`, `UnixMicroseconds`, `UnixNanoseconds`,
+  `UTCUnixSeconds`, `UTCUnixMicroseconds`, `UTCUnixNanoseconds`,
+  `RoundedUnixSeconds`, `RoundedUnixMicroseconds`, `RoundedUTCUnixSeconds`,
+  `RoundedUTCUnixMicroseconds`, `RoundedWholeJ2000Seconds`,
+  `WholeJ2000Seconds`, `J2000Seconds`, `JulianDate`, `ModifiedJulianDate`,
+  `GNSSWeekTow`, `DayOfYear` and `Calendar`, and `TimeRounding`,
+  `LeapSecondHandling` and `CalendarDateTime`). Leap seconds and the last
+  digit are handled by the native library.
+- Add `NormalizeJulianDate`, `NormalizeModifiedJulianDate`,
+  `J2000SecondsToJulianDate`, `JulianDateToModified`,
+  `(ModifiedJulianDateSplit).JulianDate`, `TimeScalesFromTime`,
+  `TimeScalesFromUTCUnixSeconds` and `TimeScalesFromUTCUnixMicroseconds`.
+- Add the error families `EngineErrorFamilyTimeConversion`,
+  `EngineErrorFamilyProductRequest` and `EngineErrorFamilyCommonIssue` with
+  `TimeConversionError`, `ProductRequestError` and `CommonIssueError`.
+
+### Changed
+
+- `EpochJ2000S` of the states that `(*TLE).Propagate`, `PropagateTLEBatch`
+  and `(*SatelliteConstellation).Propagate` return is the `float64` nearest to
+  the epoch. It could be one unit in the last place away. Positions and
+  velocities are unchanged.
+- A `time.Time` that does not fit in Unix microseconds is refused with a
+  `StatusError` and a `TimeConversionError` of kind `out_of_range`, not with
+  an untyped error.
+- SP3 epochs in seconds since J2000 are the nearest `float64`; about one in
+  5,000 epochs with a fraction changes in the last bit. An SP3 record labelled
+  `:60` counts as the second that follows: 2016-12-31T23:59:60.25 is
+  536500800.25 and was 536500799.25.
+- Two-part Julian dates in broadcast comparison and troposphere calls have
+  their whole days carried before use. A day number above 2^50 is refused with
+  another error family.
+
 ## [4.7.0] - 2026-12-22
 
 This release uses sidereon-c v4.7.0 and the Sidereon engine 4.7.0 (`sidereon`

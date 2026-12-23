@@ -117,6 +117,15 @@ type BodyObserveError struct{ orbitalError }
 // RINEXNavError reports a RINEX navigation modern record parsing, writing, or missing group-delay failure.
 type RINEXNavError struct{ orbitalError }
 
+// TimeConversionError reports a refused conversion between time representations.
+type TimeConversionError struct{ orbitalError }
+
+// ProductRequestError reports a refused address of a product request or of its redirect. No part of the address is in it.
+type ProductRequestError struct{ orbitalError }
+
+// CommonIssueError reports a refused common-issue plan or recorded outcome.
+type CommonIssueError struct{ orbitalError }
+
 // Equal compares the RTKLIB SPP failure kinds.
 func (err *RTKLIBSPPError) Equal(other *RTKLIBSPPError) bool {
 	if err == nil || other == nil {
@@ -199,6 +208,12 @@ func orbitEngineError(engine *EngineError, detail string) error {
 		return &BodyObserveError{value}
 	case EngineErrorFamilyRINEXNav:
 		return &RINEXNavError{value}
+	case EngineErrorFamilyTimeConversion:
+		return &TimeConversionError{value}
+	case EngineErrorFamilyProductRequest:
+		return &ProductRequestError{value}
+	case EngineErrorFamilyCommonIssue:
+		return &CommonIssueError{value}
 	default:
 		return nil
 	}

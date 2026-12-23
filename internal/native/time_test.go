@@ -4,6 +4,7 @@ package native
 
 import (
 	"errors"
+	"math"
 	"testing"
 	"time"
 )
@@ -22,12 +23,12 @@ func TestUnixMicrosecondsPreservesFloorSemantics(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := unixMicroseconds(test.when)
+			got, err := UnixMicroseconds(test.when)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if got != test.want {
-				t.Fatalf("unixMicroseconds(%v) = %d, want %d", test.when, got, test.want)
+				t.Fatalf("UnixMicroseconds(%v) = %d, want %d", test.when, got, test.want)
 			}
 		})
 	}
@@ -35,24 +36,24 @@ func TestUnixMicrosecondsPreservesFloorSemantics(t *testing.T) {
 
 func TestUnixMicrosecondsBoundaries(t *testing.T) {
 	maxTime := time.Unix(9223372036854, 775807000)
-	if got, err := unixMicroseconds(maxTime); err != nil || got != maxInt64 {
-		t.Fatalf("maximum Unix microseconds = %d, %v; want %d, nil", got, err, maxInt64)
+	if got, err := UnixMicroseconds(maxTime); err != nil || got != int64(math.MaxInt64) {
+		t.Fatalf("maximum Unix microseconds = %d, %v; want %d, nil", got, err, int64(math.MaxInt64))
 	}
-	if _, err := unixMicroseconds(time.Unix(9223372036854, 775808000)); err == nil {
+	if _, err := UnixMicroseconds(time.Unix(9223372036854, 775808000)); err == nil {
 		t.Fatal("positive Unix-microsecond overflow was accepted")
 	}
 
 	minTime := time.Unix(-9223372036855, 224192000)
-	if got, err := unixMicroseconds(minTime); err != nil || got != minInt64 {
-		t.Fatalf("minimum Unix microseconds = %d, %v; want %d, nil", got, err, minInt64)
+	if got, err := UnixMicroseconds(minTime); err != nil || got != int64(math.MinInt64) {
+		t.Fatalf("minimum Unix microseconds = %d, %v; want %d, nil", got, err, int64(math.MinInt64))
 	}
-	if _, err := unixMicroseconds(time.Unix(-9223372036855, 224191000)); err == nil {
+	if _, err := UnixMicroseconds(time.Unix(-9223372036855, 224191000)); err == nil {
 		t.Fatal("negative Unix-microsecond overflow was accepted")
 	}
 }
 
-func TestCheckedCivilTimeRejectsYearNarrowing(t *testing.T) {
-	if _, err := checkedCivilTime(time.Date(maxInt32+1, time.January, 1, 0, 0, 0, 0, time.UTC)); err == nil {
+func TestUnixMicrosecondsRejectsYearBeyondInt32(t *testing.T) {
+	if _, err := UnixMicroseconds(time.Date(maxInt32+1, time.January, 1, 0, 0, 0, 0, time.UTC)); err == nil {
 		t.Fatal("civil year outside int32 was accepted")
 	}
 	if _, err := checkedInt32(minInt32, "year"); err != nil {

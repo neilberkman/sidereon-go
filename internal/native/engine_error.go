@@ -128,6 +128,9 @@ const (
 	EngineErrorFamilyPCK                 EngineErrorFamily = 108
 	EngineErrorFamilyBodyObserve         EngineErrorFamily = 109
 	EngineErrorFamilyRINEXNav            EngineErrorFamily = 110
+	EngineErrorFamilyTimeConversion      EngineErrorFamily = 111
+	EngineErrorFamilyProductRequest      EngineErrorFamily = 112
+	EngineErrorFamilyCommonIssue         EngineErrorFamily = 113
 )
 
 func (f EngineErrorFamily) Name() string {
@@ -352,6 +355,12 @@ func (f EngineErrorFamily) Name() string {
 		return "body_observe"
 	case EngineErrorFamilyRINEXNav:
 		return "rinex_nav"
+	case EngineErrorFamilyTimeConversion:
+		return "time_conversion"
+	case EngineErrorFamilyProductRequest:
+		return "product_request"
+	case EngineErrorFamilyCommonIssue:
+		return "common_issue"
 	case EngineErrorFamilyPppKinematic:
 		return "ppp_kinematic"
 	case EngineErrorFamilyUnknown:
@@ -587,6 +596,12 @@ func EngineErrorFamilyFromName(name string) EngineErrorFamily {
 		return EngineErrorFamilyBodyObserve
 	case "rinex_nav":
 		return EngineErrorFamilyRINEXNav
+	case "time_conversion":
+		return EngineErrorFamilyTimeConversion
+	case "product_request":
+		return EngineErrorFamilyProductRequest
+	case "common_issue":
+		return EngineErrorFamilyCommonIssue
 	case "ppp_kinematic":
 		return EngineErrorFamilyPppKinematic
 	default:

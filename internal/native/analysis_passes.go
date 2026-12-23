@@ -85,7 +85,7 @@ func unixEpochs(values []time.Time) ([]C.int64_t, error) {
 	if _, err := checkedNativeAllocationSize(len(values), unsafe.Sizeof(C.int64_t(0))); err != nil {
 		return nil, err
 	}
-	converted, err := unixMicrosecondsSlice(values)
+	converted, err := UnixMicrosecondsSlice(values)
 	if err != nil {
 		return nil, err
 	}
@@ -102,11 +102,11 @@ func (t *TLE) FindPasses(station GroundStation, start, end time.Time, options *P
 	if t == nil || t.handle == nil {
 		return nil, ErrClosed
 	}
-	startUnixUS, err := unixMicroseconds(start)
+	startUnixUS, err := UnixMicroseconds(start)
 	if err != nil {
 		return nil, err
 	}
-	endUnixUS, err := unixMicroseconds(end)
+	endUnixUS, err := UnixMicroseconds(end)
 	if err != nil {
 		return nil, err
 	}

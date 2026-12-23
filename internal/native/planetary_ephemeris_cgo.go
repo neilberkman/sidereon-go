@@ -148,7 +148,7 @@ func SunMoonGCRS(ttJulianCenturies float64) (SunMoon, error) {
 }
 
 func SunMoonGCRSAt(epoch time.Time) (SunMoon, error) {
-	epochUnixUs, err := unixMicroseconds(epoch)
+	epochUnixUs, err := UnixMicroseconds(epoch)
 	if err != nil {
 		return SunMoon{}, err
 	}
