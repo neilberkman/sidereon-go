@@ -1,7 +1,6 @@
 package sidereon
 
 import (
-	"fmt"
 	"go/ast"
 	"go/constant"
 	"go/parser"
@@ -11,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -44,10 +44,18 @@ var timeConstants = map[string]string{
 	"946728000": "J2000 in Unix seconds", "946727935": "J2000 in Unix seconds",
 	"315964800": "GPS epoch in Unix seconds", "630763200": "J2000 in GPS seconds",
 	"719162": "days before the Unix epoch", "719163": "days before the Unix epoch",
+	"32.184": "TT minus TAI", "51.184": "TT minus GPS time",
 }
 
+// scaleOffsets are whole seconds between time scales. They are ordinary
+// numbers, so they count only beside the name of a time scale.
+var scaleOffsets = map[float64]bool{14: true, 18: true, 19: true, 33: true, 37: true}
+
 var (
-	datePartName  = regexp.MustCompile(`^(?i:.*(jd|julian)(whole|fraction)|(ut1|tt|tdb)fraction)$`)
+	datePartName  = regexp.MustCompile(`^(?i:.*(jd|julian)(whole|fraction)|(ut1|tt|tdb|day)?fraction|whole)$`)
+	numberType    = regexp.MustCompile(`^(u?int|float)\d*$`)
+	counterName   = regexp.MustCompile(`^(us|ns|ms|(?i:unix.*|.*(micros|nanos|millis|micro|nano|milli)(seconds)?))$|[a-z\d](US|NS|MS|Us|Ns|Ms)$`)
+	scaleName     = regexp.MustCompile(`^(?i:(tai|tt|tdb|utc|gps|gpst|gst|bdt|glonasst|qzsst|unix)(s|sec|secs|seconds?|jd|time)?)$`)
 	goTimeCounter = map[string]bool{"Unix": true, "UnixNano": true, "UnixMicro": true, "UnixMilli": true, "Nanosecond": true, "YearDay": true}
 )
 
@@ -55,9 +63,24 @@ func timeLiteral(node ast.Expr, names map[string]constant.Value) constant.Value 
 	switch value := node.(type) {
 	case *ast.ParenExpr:
 		return timeLiteral(value.X, names)
-	case *ast.CallExpr: // a conversion such as float64(1e6)
-		if name, ok := value.Fun.(*ast.Ident); ok && len(value.Args) == 1 && regexp.MustCompile(`^(u?int|float)\d*$`).MatchString(name.Name) {
+	case *ast.CallExpr: // a conversion such as float64(1e6), or a power of ten
+		if name, ok := value.Fun.(*ast.Ident); ok && len(value.Args) == 1 && numberType.MatchString(name.Name) {
 			return timeLiteral(value.Args[0], names)
+		}
+		if function, ok := value.Fun.(*ast.SelectorExpr); ok && (function.Sel.Name == "Pow10" && len(value.Args) == 1 || function.Sel.Name == "Pow" && len(value.Args) == 2) {
+			if function.Sel.Name == "Pow" {
+				base := timeLiteral(value.Args[0], names)
+				if base == nil || !constant.Compare(base, token.EQL, constant.MakeInt64(10)) {
+					return nil
+				}
+			}
+			if power := timeLiteral(value.Args[len(value.Args)-1], names); power != nil {
+				return constant.ToFloat(constant.MakeFromLiteral("1e"+power.ExactString(), token.FLOAT, 0))
+			}
+		}
+	case *ast.BinaryExpr:
+		if factor, whole := constantFactor(value, names); whole {
+			return factor
 		}
 	case *ast.Ident:
 		return names[value.Name]
@@ -67,6 +90,50 @@ func timeLiteral(node ast.Expr, names map[string]constant.Value) constant.Value 
 		}
 	}
 	return nil
+}
+
+// constantFactor multiplies the constants of a chain of products and
+// quotients. whole reports that the chain holds nothing else.
+func constantFactor(node ast.Expr, names map[string]constant.Value) (factor constant.Value, whole bool) {
+	one := constant.ToFloat(constant.MakeInt64(1))
+	switch value := node.(type) {
+	case *ast.ParenExpr:
+		return constantFactor(value.X, names)
+	case *ast.BinaryExpr:
+		if value.Op != token.MUL && value.Op != token.QUO {
+			return one, false
+		}
+		left, leftWhole := constantFactor(value.X, names)
+		right, rightWhole := constantFactor(value.Y, names)
+		if value.Op == token.QUO && constant.Sign(right) == 0 {
+			return one, false
+		}
+		return constant.BinaryOp(left, value.Op, right), leftWhole && rightWhole
+	}
+	if value := timeLiteral(node, names); value != nil && value.Kind() != constant.Unknown {
+		return value, true
+	}
+	return one, false
+}
+
+func timeConstant(value constant.Value) string {
+	number, _ := constant.Float64Val(value)
+	return timeConstants[strconv.FormatFloat(number, 'f', -1, 64)]
+}
+
+// named reports whether an identifier in the expression matches the pattern.
+func named(node ast.Expr, pattern *regexp.Regexp) (found bool) {
+	ast.Inspect(node, func(node ast.Node) bool {
+		if name, ok := node.(*ast.Ident); ok && pattern.MatchString(name.Name) {
+			found = true
+		}
+		return !found
+	})
+	return found
+}
+
+func isThousand(value constant.Value) bool {
+	return value != nil && (constant.Compare(value, token.EQL, constant.MakeInt64(1000)) || constant.Compare(value, token.EQL, constant.MakeFromLiteral("1e-3", token.FLOAT, 0)))
 }
 
 func isUnitStep(value constant.Value) bool {
@@ -141,13 +208,10 @@ func timeFindings(source []byte) ([]timeFinding, error) {
 			if number == nil {
 				return true
 			}
-			if form := timeConstants[number.ExactString()]; form != "" {
+			if form := timeConstant(number); form != "" {
 				add(value, form)
 			}
 			if quotient, exact := constant.Float64Val(number); exact {
-				if form := timeConstants[fmt.Sprint(quotient)]; form != "" {
-					add(value, form)
-				}
 				// 1957 to 2100; a multiple of a half is a day boundary or noon.
 				if quotient >= 2.4e6 && quotient < 2.5e6 && quotient*2 == float64(int64(quotient*2)) {
 					add(value, "Julian date")
@@ -156,20 +220,48 @@ func timeFindings(source []byte) ([]timeFinding, error) {
 		case *ast.BinaryExpr:
 			switch value.Op {
 			case token.MUL, token.QUO, token.REM:
-				if isUnitStep(timeLiteral(value.X, names)) || isUnitStep(timeLiteral(value.Y, names)) {
+				left, right := timeLiteral(value.X, names), timeLiteral(value.Y, names)
+				if isUnitStep(left) || isUnitStep(right) {
 					add(value, "step of 1e6 or 1e9")
+				}
+				if isThousand(left) && named(value.Y, counterName) || isThousand(right) && named(value.X, counterName) {
+					add(value, "step of 1000 on a count")
+				}
+				if factor, _ := constantFactor(value, names); constant.Sign(factor) != 0 {
+					inverse := constant.BinaryOp(constant.ToFloat(constant.MakeInt64(1)), token.QUO, factor)
+					if form := timeConstant(factor) + timeConstant(inverse); form != "" {
+						add(value, form)
+					} else if isUnitStep(factor) {
+						add(value, "step of 1e6 or 1e9")
+					}
 				}
 				fallthrough
 			case token.ADD, token.SUB:
 				if partOfDate(value.X) || partOfDate(value.Y) {
 					add(value, "arithmetic on a two-part date")
 				}
+				if value.Op == token.ADD || value.Op == token.SUB {
+					for _, side := range [][2]ast.Expr{{value.X, value.Y}, {value.Y, value.X}} {
+						if number := timeLiteral(side[0], names); number != nil && named(side[1], scaleName) {
+							if offset, _ := constant.Float64Val(number); scaleOffsets[offset] {
+								add(value, "seconds between time scales")
+							}
+						}
+					}
+				}
 			}
 		case *ast.AssignStmt:
 			switch value.Tok {
 			case token.MUL_ASSIGN, token.QUO_ASSIGN, token.REM_ASSIGN:
-				if isUnitStep(timeLiteral(value.Rhs[0], names)) {
+				right := timeLiteral(value.Rhs[0], names)
+				if isUnitStep(right) {
 					add(value, "step of 1e6 or 1e9")
+				}
+				if right != nil && timeConstant(right) != "" {
+					add(value, timeConstant(right))
+				}
+				if isThousand(right) && named(value.Lhs[0], counterName) {
+					add(value, "step of 1000 on a count")
 				}
 				fallthrough
 			case token.ADD_ASSIGN, token.SUB_ASSIGN:
@@ -180,6 +272,28 @@ func timeFindings(source []byte) ([]timeFinding, error) {
 		case *ast.CallExpr:
 			if method, ok := value.Fun.(*ast.SelectorExpr); ok && len(value.Args) == 0 && goTimeCounter[method.Sel.Name] {
 				add(method.Sel, "count of a Go time")
+			}
+			function, ok := value.Fun.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			switch function.Sel.Name {
+			case "Seconds", "Milliseconds", "Microseconds", "Nanoseconds", "Hours":
+				if inner, ok := function.X.(*ast.CallExpr); ok {
+					if difference, ok := inner.Fun.(*ast.SelectorExpr); ok && (difference.Sel.Name == "Sub" || difference.Sel.Name == "Since") {
+						add(function.Sel, "count since a Go time")
+					}
+				}
+			case "Date":
+				if len(value.Args) == 8 && timeLiteral(value.Args[0], names) != nil {
+					add(value, "epoch as a Go time")
+				}
+			case "Mul64", "Div64", "Mul32", "Div32":
+				for _, argument := range value.Args {
+					if number := timeLiteral(argument, names); isUnitStep(number) || isThousand(number) {
+						add(value, "step of 1000, 1e6 or 1e9")
+					}
+				}
 			}
 		}
 		return true
@@ -269,6 +383,40 @@ func TestTimeConversionCheckFindsPlantedCases(t *testing.T) {
 		"_ = 0.5 + epoch.JulianWhole",
 		"_ = scales.TTFraction * day",
 		"jdFraction -= 0.5",
+		"_ = seconds / (24.0 * 3600.0)",
+		"_ = hours * 60 * 60 * 24",
+		"_ = 24 * hours * 60 * 60",
+		"_ = seconds / 3600 / 24",
+		"_ = weeks * 7 * 24 * 3600",
+		"_ = us * 1_000",
+		"_ = us / 1_000",
+		"_ = unixMillis * 1e3",
+		"_ = valueNS / 1000",
+		"_ = seconds * 1000 * 1000",
+		"us *= 1_000",
+		"hi, lo := bits.Mul64(us, 1_000)",
+		"_ = ns / int64(math.Pow(10, 9))",
+		"_ = ns / int64(math.Pow10(9))",
+		"_ = 8.64e4 * d",
+		"_ = t - 9.46728e8",
+		"_ = 2.451545e6 + x",
+		"_ = 2.4515445e6 + x",
+		"_ = tai + 32.184",
+		"_ = gps - 51.184",
+		"_ = unix + 18",
+		"_ = gpsSeconds - 18",
+		"_ = tai - 37",
+		"_ = gps + 19",
+		"_ = bdt + 14",
+		"_ = whole + fraction",
+		"_ = (whole - 2) + fraction",
+		"_ = day + dayFraction",
+		"const day = 24 * 3600\n_ = seconds / day",
+		"_ = value.Sub(epoch).Seconds()",
+		"_ = time.Date(1980, time.January, 6, 0, 0, 0, 0, time.UTC)",
+		"_ = time.Date(2000, 1, 1, 12, 0, 0, 0, time.UTC)",
+		"_ = value.UnixMilli()",
+		"_ = time.Unix(seconds, nanos*1000)",
 	}
 	for _, code := range planted {
 		found, err := timeFindings([]byte("package p\nfunc f() {\n" + code + "\n}\n"))
@@ -287,6 +435,12 @@ func TestTimeConversionCheckFindsPlantedCases(t *testing.T) {
 		"_ = time.UnixMicro(count)",
 		"_ = pair{date.Whole, date.Fraction}",
 		"_ = angle * 1e-3",
+		"_ = heightM / 1000",
+		"_ = angle * 3600",
+		"_ = count + 18",
+		"_ = satellites - 19",
+		"_ = 60 * time.Second",
+		"_ = elapsed.Seconds()",
 	} {
 		found, err := timeFindings([]byte("package p\nfunc f() {\n" + code + "\n}\n"))
 		if err != nil {
