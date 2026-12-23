@@ -64,7 +64,9 @@ type AcquiredProduct struct {
 }
 
 // HTTPAcquirer owns HTTP transport policy. The supplied Client is cloned for
-// each operation so its redirect policy cannot bypass the catalog allowlist.
+// each operation. Its CheckRedirect is not used: each address, the first one and
+// each redirect, has to pass the engine's rule for the source, which allows only
+// https and the hosts of the source.
 type HTTPAcquirer struct {
 	// Client is the HTTP client to clone for requests; nil uses http.DefaultClient.
 	Client *http.Client
@@ -95,8 +97,8 @@ type HTTPAcquirer struct {
 	HasTimeout bool
 	// Earthdata, when non-nil, follows the login of NASA CDDIS downloads: each
 	// request goes over https to cddis.nasa.gov or urs.earthdata.nasa.gov, with
-	// the stated credential and cookies that live for one attempt. The Jar and
-	// CheckRedirect of Client are not used for them. With nil such a download
+	// the stated credential and cookies that live for one attempt. The Jar of
+	// Client is not used for them. With nil such a download
 	// may be redirected only within the host of the catalog address.
 	Earthdata *EarthdataAuth
 	// Now supplies the retry/retrieval clock; nil defaults to time.Now.
@@ -135,24 +137,26 @@ func (e *SizeLimitError) Error() string {
 	return fmt.Sprintf("sidereon: %s exceeds %d bytes", e.Kind, e.Limit)
 }
 
-// RedirectPolicyError reports a redirect to a host not returned by the C
-// catalog for this operation, or one the engine's rule for NASA CDDIS refuses.
+// RedirectPolicyError reports an address that the engine's rule for the source
+// refuses, or a CDDIS download that leads to the login without
+// HTTPAcquirer.Earthdata.
 type RedirectPolicyError struct {
 	// URL is the refused address without its query, user name and password.
 	URL string
-	// Err is the ProductRequestError of a refused CDDIS address, nil otherwise.
+	// Err is the ProductRequestError with the reason, or nil for a login that
+	// was not asked for.
 	Err error
 }
 
-// Error returns the redirect URL rejected by the catalog allowlist.
+// Error returns the refused address and the reason.
 func (e *RedirectPolicyError) Error() string {
 	if e.Err != nil {
 		return fmt.Sprintf("sidereon: refused redirect target %q: %v", e.URL, e.Err)
 	}
-	return fmt.Sprintf("sidereon: redirect target is not catalog-allowlisted: %s", e.URL)
+	return fmt.Sprintf("sidereon: the download leads to a login, and HTTPAcquirer.Earthdata is not set: %s", e.URL)
 }
 
-// Unwrap returns the reason of a refused CDDIS address.
+// Unwrap returns the reason of a refused address.
 func (e *RedirectPolicyError) Unwrap() error { return e.Err }
 
 // UnsupportedHTTPSourceError reports a C-approved source that this net/http
@@ -242,7 +246,7 @@ func (a *HTTPAcquirer) Acquire(ctx context.Context, request AcquireRequest) (Acq
 	if request.Source != DistributionSourceDirect && request.Source != DistributionSourceNASACDDIS {
 		return AcquiredProduct{}, &UnsupportedHTTPSourceError{Source: request.Source}
 	}
-	return acquirer.acquireAt(ctx, request.Source, identity, identity, location, nil)
+	return acquirer.acquireAt(ctx, request.Source, identity, identity, location)
 }
 
 // AcquireLatest obtains at most the bounded listing URL set returned by C,
@@ -270,17 +274,14 @@ func (a *HTTPAcquirer) AcquireLatest(ctx context.Context, request CatalogRequest
 	if len(urls) > 2 {
 		return AcquiredProduct{}, errors.New("sidereon: C returned more than two listing URLs")
 	}
-	allowed := make(map[string]bool, len(urls))
 	for _, value := range urls {
-		parsed, parseErr := catalogHTTPURL(value)
-		if parseErr != nil {
-			return AcquiredProduct{}, parseErr
+		if err := catalogHTTPURL(value); err != nil {
+			return AcquiredProduct{}, err
 		}
-		allowed[parsed.Scheme+"://"+parsed.Host] = true
 	}
 	var lastErr error
 	for _, listingURL := range urls {
-		body, _, fetchErr := acquirer.fetch(ctx, listingURL, allowed, false)
+		body, _, fetchErr := acquirer.fetch(ctx, DistributionSourceDirect, listingURL)
 		if fetchErr != nil {
 			lastErr = fetchErr
 			continue
@@ -306,12 +307,7 @@ func (a *HTTPAcquirer) AcquireLatest(ctx context.Context, request CatalogRequest
 		if locationErr != nil {
 			return AcquiredProduct{}, locationErr
 		}
-		if parsed, parseErr := catalogHTTPURL(location.OriginalURL); parseErr != nil {
-			return AcquiredProduct{}, parseErr
-		} else {
-			allowed[parsed.Scheme+"://"+parsed.Host] = true
-		}
-		return acquirer.acquireAt(ctx, source, requested, identity, location, allowed)
+		return acquirer.acquireAt(ctx, source, requested, identity, location)
 	}
 	if lastErr != nil {
 		return AcquiredProduct{}, lastErr
@@ -319,19 +315,11 @@ func (a *HTTPAcquirer) AcquireLatest(ctx context.Context, request CatalogRequest
 	return AcquiredProduct{}, ErrProductNotPublished
 }
 
-func (a *HTTPAcquirer) acquireAt(ctx context.Context, source DistributionSource, requested, resolved ProductIdentity, location DistributionLocation, allowed map[string]bool) (AcquiredProduct, error) {
+func (a *HTTPAcquirer) acquireAt(ctx context.Context, source DistributionSource, requested, resolved ProductIdentity, location DistributionLocation) (AcquiredProduct, error) {
 	if location.OriginalURL == "" {
 		return AcquiredProduct{}, &UnsupportedHTTPSourceError{Source: source}
 	}
-	parsed, err := catalogHTTPURL(location.OriginalURL)
-	if err != nil {
-		return AcquiredProduct{}, err
-	}
-	if allowed == nil {
-		allowed = map[string]bool{parsed.Scheme + "://" + parsed.Host: true}
-	}
-	login := a.Earthdata != nil && source == DistributionSourceNASACDDIS
-	body, finalURL, err := a.fetch(ctx, location.OriginalURL, allowed, login)
+	body, finalURL, err := a.fetch(ctx, source, location.OriginalURL)
 	if err != nil {
 		return AcquiredProduct{}, err
 	}
@@ -358,11 +346,10 @@ func (a *HTTPAcquirer) acquireAt(ctx context.Context, source DistributionSource,
 	}}, nil
 }
 
-// fetch returns the body and the last address without its query. login selects
-// the CDDIS rule; every other download follows only the allowed hosts.
-func (a *HTTPAcquirer) fetch(ctx context.Context, rawURL string, allowed map[string]bool, login bool) ([]byte, string, error) {
-	parsed, err := catalogHTTPURL(rawURL)
-	if err != nil {
+// fetch returns the body and the last address without its query. source selects
+// the hosts that the download may reach.
+func (a *HTTPAcquirer) fetch(ctx context.Context, source DistributionSource, address string) ([]byte, string, error) {
+	if err := catalogHTTPURL(address); err != nil {
 		return nil, "", err
 	}
 	client := *a.Client
@@ -379,7 +366,7 @@ func (a *HTTPAcquirer) fetch(ctx context.Context, rawURL string, allowed map[str
 		if err := ctx.Err(); err != nil {
 			return nil, "", err
 		}
-		body, finalURL, err := a.fetchOnce(ctx, client, parsed.String(), allowed, login)
+		body, finalURL, err := a.fetchOnce(ctx, client, source, address)
 		if err == nil {
 			return body, finalURL, nil
 		}
@@ -408,7 +395,7 @@ func anotherAttemptMayHelp(err error) bool {
 	return !errors.As(err, &redirect) && !errors.As(err, &credential) && !errors.As(err, &size)
 }
 
-func (a *HTTPAcquirer) fetchOnce(ctx context.Context, client http.Client, address string, allowed map[string]bool, login bool) (body []byte, finalURL string, err error) {
+func (a *HTTPAcquirer) fetchOnce(ctx context.Context, client http.Client, source DistributionSource, address string) (body []byte, finalURL string, err error) {
 	attempt, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	progress := func() {}
@@ -423,24 +410,7 @@ func (a *HTTPAcquirer) fetchOnce(ctx context.Context, client http.Client, addres
 			}
 		}()
 	}
-	var response *http.Response
-	if login {
-		response, err = a.fetchEarthdata(attempt, client, address, progress)
-	} else {
-		client.Transport = locationTransport{next: client.Transport}
-		client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
-			progress()
-			if len(via) > MaxProductRedirects || !allowed[request.URL.Scheme+"://"+request.URL.Host] {
-				return &RedirectPolicyError{URL: urlWithoutSecrets(request.URL)}
-			}
-			return nil
-		}
-		request, requestErr := http.NewRequestWithContext(attempt, http.MethodGet, address, nil)
-		if requestErr != nil {
-			return nil, "", requestErr
-		}
-		response, err = client.Do(request)
-	}
+	response, err := a.request(attempt, client, source, address, progress)
 	if err != nil {
 		if closeErr := closeResponseBody(response); closeErr != nil {
 			err = errors.Join(err, closeErr)
@@ -495,12 +465,12 @@ func closeResponseBody(response *http.Response) error {
 	return response.Body.Close()
 }
 
-func catalogHTTPURL(raw string) (*url.URL, error) {
+func catalogHTTPURL(raw string) error {
 	parsed, err := url.Parse(raw)
 	if err != nil || parsed.Scheme != "http" && parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil {
-		return nil, fmt.Errorf("sidereon: catalog returned a non-HTTP URL %q", raw)
+		return fmt.Errorf("sidereon: catalog returned a non-HTTP URL %q", raw)
 	}
-	return parsed, nil
+	return nil
 }
 
 func waitContext(ctx context.Context, delay time.Duration, attempt int) error {

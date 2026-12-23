@@ -120,27 +120,31 @@ func (auth EarthdataAuth) netrc() (login, password string, err error) {
 	return login, password, nil
 }
 
-// fetchEarthdata makes one attempt at a CDDIS download. Every address comes from
-// the engine's redirect rule, and every request gets new headers.
-func (a *HTTPAcquirer) fetchEarthdata(ctx context.Context, client http.Client, rawURL string, progress func()) (*http.Response, error) {
-	target, err := ProductRequestTargetFor(DistributionSourceNASACDDIS, rawURL)
+// request makes one attempt at a download. Every address comes from the
+// engine's rule for the source, and every request gets new headers.
+func (a *HTTPAcquirer) request(ctx context.Context, client http.Client, source DistributionSource, address string, progress func()) (*http.Response, error) {
+	target, err := ProductRequestTargetFor(source, address)
 	if err != nil {
-		return nil, &RedirectPolicyError{URL: addressWithoutSecrets(rawURL), Err: err}
+		return nil, &RedirectPolicyError{URL: addressWithoutSecrets(address), Err: err}
 	}
-	jar, err := cookiejar.New(nil)
-	if err != nil {
-		return nil, err
+	login := a.Earthdata != nil && source == DistributionSourceNASACDDIS
+	if login {
+		if client.Jar, err = cookiejar.New(nil); err != nil {
+			return nil, err
+		}
 	}
-	client.Jar = jar
+	archive := target.Host
 	var location string
-	client.Transport = locationTransport{next: client.Transport, taken: &location}
+	client.Transport = locationTransport{next: client.Transport, location: &location}
 	for followed := 0; ; followed++ {
 		request, err := http.NewRequestWithContext(ctx, http.MethodGet, target.URL, nil)
 		if err != nil {
 			return nil, errors.New("sidereon: the checked address cannot be requested")
 		}
-		if err := a.Earthdata.authorize(request, target.Credentials); err != nil {
-			return nil, err
+		if login {
+			if err := a.Earthdata.authorize(request, target.Credentials); err != nil {
+				return nil, err
+			}
 		}
 		response, err := client.Do(request)
 		if err != nil {
@@ -155,20 +159,23 @@ func (a *HTTPAcquirer) fetchEarthdata(ctx context.Context, client http.Client, r
 		if err := closeResponseBody(response); err != nil {
 			return nil, err
 		}
-		next, err := ResolveProductRedirect(DistributionSourceNASACDDIS, target.URL, location, followed)
+		next, err := ResolveProductRedirect(source, target.URL, location, followed)
 		if err != nil {
 			return nil, &RedirectPolicyError{URL: addressWithoutSecrets(location), Err: err}
+		}
+		if source == DistributionSourceNASACDDIS && !login && next.Host != archive {
+			// The login page is not the product.
+			return nil, &RedirectPolicyError{URL: addressWithoutSecrets(location)}
 		}
 		target = next
 	}
 }
 
 // locationTransport takes the Location out of each response, so that the client
-// neither follows it nor puts it into the text of an error. Without taken it
-// refuses only an address that the client could not read.
+// neither follows it nor puts it into the text of an error.
 type locationTransport struct {
-	next  http.RoundTripper
-	taken *string
+	next     http.RoundTripper
+	location *string
 }
 
 // RoundTrip forwards the request and takes the Location of its response.
@@ -181,15 +188,8 @@ func (t locationTransport) RoundTrip(request *http.Request) (*http.Response, err
 	if err != nil || response == nil {
 		return response, err
 	}
-	location := response.Header.Get("Location")
-	if t.taken != nil {
-		*t.taken = location
-		response.Header.Del("Location")
-		return response, nil
-	}
-	if _, parseErr := url.Parse(location); parseErr != nil && response.StatusCode >= 300 && response.StatusCode < 400 {
-		return nil, errors.Join(&RedirectPolicyError{}, closeResponseBody(response))
-	}
+	*t.location = response.Header.Get("Location")
+	response.Header.Del("Location")
 	return response, nil
 }
 

@@ -499,6 +499,70 @@ func TestHTTPAcquirerRefusesAnUnreadableRedirect(t *testing.T) {
 	checkNoSecret(t, "error", err.Error())
 }
 
+// TestDirectDownloadRedirects plays the redirects of a direct source: they
+// follow the engine's rule and carry nothing from one request to the next.
+func TestDirectDownloadRedirects(t *testing.T) {
+	request := AcquireRequest{CatalogRequest: CatalogRequest{Center: "cod_rap", Family: ProductFamilyIONEX, Date: time.Date(2024, 1, 5, 0, 0, 0, 0, time.UTC)}, Source: DistributionSourceDirect}
+	location := orbitalResult[DistributionLocation](t)(DistributionLocationFor(request.CatalogRequest, request.Source))
+	const store = "https://aiub.s3.cloud.switch.ch/download/product?signature=" + stubCode
+	for name, tc := range map[string]struct {
+		hops   []string
+		reason string
+		sent   int
+	}{
+		"object store":               {hops: []string{store}, sent: 2},
+		"same host":                  {hops: []string{"/moved/product?signature=" + stubCode, store}, sent: 3},
+		"foreign host":               {hops: []string{"https://example.org/product?signature=" + stubCode}, reason: "host", sent: 1},
+		"http":                       {hops: []string{"http://aiub.s3.cloud.switch.ch/product?signature=" + stubCode}, reason: "insecure_scheme", sent: 1},
+		"back from the object store": {hops: []string{store, location.OriginalURL}, reason: "host", sent: 2},
+	} {
+		var requests []*http.Request
+		acquirer := NewHTTPAcquirer(&http.Client{Transport: roundTripFunc(func(sent *http.Request) (*http.Response, error) {
+			requests = append(requests, sent)
+			if len(requests) <= len(tc.hops) {
+				response := stubResponse(sent, http.StatusFound, io.NopCloser(strings.NewReader("")))
+				response.Header.Set("Location", tc.hops[len(requests)-1])
+				return response, nil
+			}
+			return stubResponse(sent, http.StatusOK, io.NopCloser(strings.NewReader(string(gzipBytes(t, []byte("product")))))), nil
+		})})
+		product, err := acquirer.Acquire(context.Background(), request)
+		if len(requests) != tc.sent {
+			t.Errorf("%s: %d requests", name, len(requests))
+		}
+		for _, sent := range requests {
+			if sent.URL.Scheme != "https" || sent.Header.Get("Referer") != "" || sent.Header.Get("Authorization") != "" || sent.Header.Get("Cookie") != "" {
+				t.Errorf("%s: request to %s with %v", name, sent.URL.Host, sent.Header)
+			}
+		}
+		if tc.reason == "" {
+			if err != nil || string(product.Bytes) != "product" || strings.Contains(product.Provenance.FinalURL, "?") {
+				t.Errorf("%s: %+v, %v", name, product.Provenance, err)
+			}
+			continue
+		}
+		var refused *RedirectPolicyError
+		var cause *ProductRequestError
+		if !errors.As(err, &refused) || !errors.As(err, &cause) || cause.Kind != tc.reason {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		checkNoSecret(t, name, err.Error())
+	}
+}
+
+// TestCredentialsWithoutAScope pins that no credential goes to an address whose
+// scope is none, even if the engine should allow such an address.
+func TestCredentialsWithoutAScope(t *testing.T) {
+	auth := EarthdataAuth{BearerToken: stubToken, UseNetrc: true, NetrcPath: "/nonexistent"}
+	for _, scope := range []ProductCredentialScope{ProductCredentialScopeNone, ProductCredentialScope(99)} {
+		request := orbitalResult[*http.Request](t)(http.NewRequest(http.MethodGet, "https://example.org/product", nil))
+		if err := auth.authorize(request, scope); err != nil || len(request.Header) != 0 {
+			t.Errorf("scope %d: headers %v, %v", scope, request.Header, err)
+		}
+	}
+}
+
 func TestHTTPAcquirerFollowsEightRedirects(t *testing.T) {
 	for redirects, ok := range map[int]bool{MaxProductRedirects: true, MaxProductRedirects + 1: false} {
 		requests := 0
