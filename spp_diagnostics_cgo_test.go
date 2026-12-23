@@ -130,15 +130,14 @@ func TestMaxGDOPForwardedOrRefused(t *testing.T) {
 	if err == nil {
 		t.Fatal("V2 GDOP ceiling silently ignored")
 	}
-	// The batch entry point accepts only its separate policy. A GDOP request
-	// embedded in a row must be refused by C, rather than ignored.
+	// The GDOP limit of a row applies to it.
 	batch, err := SolveSPPBatchSerial(sp3, []SPPInputsV2{input}, false, SPPSolvePolicy{})
-	if batch != nil {
-		_ = batch.Close()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if err == nil {
-		t.Fatal("batch row GDOP silently ignored")
-	}
+	closeAfterTest(t, batch)
+	_, err = batch.Solution(0)
+	requireStatusCode(t, "batch row GDOP", err, StatusSolve)
 	input = v2Fixture()
 	input.Base.Validation = &options
 	input.Policy.UseValidationOptions = true
@@ -181,10 +180,10 @@ func TestMaxGDOPForwardedOrRefused(t *testing.T) {
 	_, err = SolveSPPWithDopplerVelocity(sp3, input, nil)
 	assertGDOPRefusal(t, err)
 	_, _, err = SolveStaticPositionSP3(sp3, []StaticPositionEpoch{{Inputs: input}}, nil)
-	assertUnsupportedGDOP(t, err)
+	requireInvalidArgumentNaming(t, "static GDOP", err, "policy.validation")
 	base := dgnssObservations(legacy.Observations)
 	_, err = SolveDGNSSPosition(sp3, [3]float64{legacy.InitialGuess[0], legacy.InitialGuess[1], legacy.InitialGuess[2]}, base, base, legacy)
-	assertUnsupportedGDOP(t, err)
+	requireInvalidArgumentNaming(t, "DGNSS GDOP", err, "policy.validation")
 }
 
 func assertGDOPRefusal(t *testing.T, err error) {
@@ -289,7 +288,7 @@ func TestBroadcastGDOPPolicies(t *testing.T) {
 	assertGDOPRefusal(t, err)
 	input.Base.Models = SPPModelOptions{}
 	_, _, err = SolveStaticPositionBroadcast(b, []StaticPositionEpoch{{Inputs: input}}, nil)
-	assertUnsupportedGDOP(t, err)
+	requireInvalidArgumentNaming(t, "static GDOP", err, "policy.validation")
 }
 
 func assertFDEGDOPRefusal(t *testing.T, err error) {

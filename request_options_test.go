@@ -695,11 +695,12 @@ func TestSPPV3SolvesAndDefaultsBitExact(t *testing.T) {
 	defer func() { _ = staticNav.Close() }()
 	requireBitVec3(t, "static_nav", orbitalResult[[3]float64](t)(staticNav.Position()), jsonAt(t, fx, "static_nav"))
 
-	// Policy & cross-mode refusals straight from C.
+	// The policy of a row applies to it.
 	badPolicyIn := in1
 	badPolicyIn.Base.Policy.Validation.MaxPlausibleRadiusM = 1.0
-	_, err = SolveSPPBatchSerialV3(sp3, []SPPInputsV3{badPolicyIn}, true, defPolicy)
-	requireStatusCode(t, "batch V3 per-epoch policy", err, StatusInvalidArgument)
+	policyBatch := orbitalResource[*SPPBatch](t)(SolveSPPBatchSerialV3(sp3, []SPPInputsV3{badPolicyIn}, true, defPolicy))
+	_, err = policyBatch.Solution(0)
+	requireStatusCode(t, "batch V3 per-epoch policy", err, StatusSolve)
 	_, err = SolveSPPWithDopplerVelocityV3(sp3, badPolicyIn, parseDop("dop1"), &dopOpts)
 	requireStatusCode(t, "doppler SP3 V3 policy", err, StatusSolve)
 	_, err = SolveBroadcastWithDopplerVelocityV3(nav, badPolicyIn, parseDop("nav_dop"), &dopOpts)

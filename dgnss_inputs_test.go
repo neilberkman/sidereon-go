@@ -242,15 +242,15 @@ func TestDGNSSRefusesInputsItDoesNotApply(t *testing.T) {
 		t.Fatalf("v2 unread policy fields: %v", err)
 	}
 
-	// C refuses an enabled max GDOP before anything else is read.
+	// A GDOP limit is refused like every other stated limit.
 	maxGDOP := limits
 	maxGDOP.HasMaxGDOP, maxGDOP.MaxGDOP = true, 1e-6
 	maxGDOP.MaxPlausibleRadiusM = 1
 	gdopConfig := f.config
 	gdopConfig.Validation = &maxGDOP
 	gdopConfig.Models = SPPModelOptions{TroposphereModel: TroposphereSaastamoinenNiell}
-	requireInvalidArgumentNaming(t, "v1 max GDOP", solve(gdopConfig), "max_gdop")
-	requireInvalidArgumentNaming(t, "v2 max GDOP", solveV2(SPPInputsV2{Base: SPPConfig{Ionosphere: true}, Policy: SPPSolvePolicy{UseValidationOptions: true, Validation: maxGDOP}}), "max_gdop")
+	requireInvalidArgumentNaming(t, "v1 max GDOP", solve(gdopConfig), "policy.validation")
+	requireInvalidArgumentNaming(t, "v2 max GDOP", solveV2(SPPInputsV2{Base: SPPConfig{Ionosphere: true}, Policy: SPPSolvePolicy{UseValidationOptions: true, Validation: maxGDOP}}), "policy.validation")
 
 	withModels := f.config
 	withModels.Models = SPPModelOptions{TroposphereModel: TroposphereSaastamoinenNiell}

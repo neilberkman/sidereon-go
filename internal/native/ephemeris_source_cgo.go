@@ -743,29 +743,6 @@ func SolveSPPV3(src EphemerisSourceRef, input SppInputsV3, nequickGArithmetic ui
 	return newSppHandle(out)
 }
 
-// applyFDEPolicy moves the limits of input's solve policy into the FDE options,
-// where the native FDE solves read them, and refuses a coarse search, which
-// they do not have.
-func applyFDEPolicy(options *C.SidereonFdeOptions, input *SppInputsV3) error {
-	if input.Base.Base.Validation != nil {
-		input.Base.Policy = sppValidationPolicy(*input.Base.Base.Validation)
-		input.Base.Base.Validation = nil
-	}
-	if input.Base.Policy.CoarseSearchEnabled {
-		return invalidArgument("fault detection and exclusion takes no coarse search: policy.coarse_search_enabled must be false")
-	}
-	if input.Base.Policy.UseValidationOptions {
-		var policy C.SidereonSppSolvePolicy
-		if err := nativePolicy(input.Base.Policy, &policy); err != nil {
-			return err
-		}
-		options.use_validation_options = policy.use_validation_options
-		options.validation = policy.validation
-		input.Base.Policy = NativeSPPSolvePolicy{}
-	}
-	return nil
-}
-
 func SolveFDESPPV2(sp3 *SP3, input SppInputsV3, options NativeFDEOptions, nequickGArithmetic uint32) (*FDESolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
@@ -778,9 +755,6 @@ func SolveFDESPPV2(sp3 *SP3, input SppInputsV3, options NativeFDEOptions, nequic
 	}
 	defer C.free(weightMemory)
 	defer freeCStrings(weightIDs)
-	if err := applyFDEPolicy(&cOptions, &input); err != nil {
-		return nil, err
-	}
 	var out *C.SidereonFdeSolution
 	err = withOptionalSBASIonoGrid(input.SBASIono, func(gridPtr *C.SidereonSbasIonoGrid) error {
 		cInput, buildErr := makeSppV3(input, gridPtr, alloc)
@@ -822,9 +796,6 @@ func SolveFDEBroadcastV2(b *BroadcastEphemeris, input SppInputsV3, options Nativ
 	}
 	defer C.free(weightMemory)
 	defer freeCStrings(weightIDs)
-	if err := applyFDEPolicy(&cOptions, &input); err != nil {
-		return nil, err
-	}
 	var out *C.SidereonFdeSolution
 	err = withOptionalSBASIonoGrid(input.SBASIono, func(gridPtr *C.SidereonSbasIonoGrid) error {
 		cInput, buildErr := makeSppV3(input, gridPtr, alloc)
@@ -863,9 +834,6 @@ func SolveFDEWithSource(src EphemerisSourceRef, input SppInputsV3, options Nativ
 	}
 	defer C.free(weightMemory)
 	defer freeCStrings(weightIDs)
-	if err := applyFDEPolicy(&cOptions, &input); err != nil {
-		return nil, err
-	}
 	var out *C.SidereonFdeSolution
 	err = withOptionalSBASIonoGrid(input.SBASIono, func(gridPtr *C.SidereonSbasIonoGrid) error {
 		cInput, buildErr := makeSppV3(input, gridPtr, alloc)
@@ -910,9 +878,6 @@ func SolveRobustFDESPPV2(sp3 *SP3, input SppInputsV3, robust NativeSPPRobustConf
 	}
 	defer C.free(weightMemory)
 	defer freeCStrings(weightIDs)
-	if err := applyFDEPolicy(&cOptions, &input); err != nil {
-		return nil, err
-	}
 	var out *C.SidereonFdeSolution
 	err = withOptionalSBASIonoGrid(input.SBASIono, func(gridPtr *C.SidereonSbasIonoGrid) error {
 		cInput, buildErr := makeSppV3(input, gridPtr, alloc)
@@ -958,9 +923,6 @@ func SolveRobustFDEBroadcastV2(b *BroadcastEphemeris, input SppInputsV3, robust 
 	}
 	defer C.free(weightMemory)
 	defer freeCStrings(weightIDs)
-	if err := applyFDEPolicy(&cOptions, &input); err != nil {
-		return nil, err
-	}
 	var out *C.SidereonFdeSolution
 	err = withOptionalSBASIonoGrid(input.SBASIono, func(gridPtr *C.SidereonSbasIonoGrid) error {
 		cInput, buildErr := makeSppV3(input, gridPtr, alloc)
@@ -1003,9 +965,6 @@ func SolveRobustFDEWithSource(src EphemerisSourceRef, input SppInputsV3, robust 
 	}
 	defer C.free(weightMemory)
 	defer freeCStrings(weightIDs)
-	if err := applyFDEPolicy(&cOptions, &input); err != nil {
-		return nil, err
-	}
 	var out *C.SidereonFdeSolution
 	err = withOptionalSBASIonoGrid(input.SBASIono, func(gridPtr *C.SidereonSbasIonoGrid) error {
 		cInput, buildErr := makeSppV3(input, gridPtr, alloc)

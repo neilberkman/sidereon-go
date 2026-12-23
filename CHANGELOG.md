@@ -101,6 +101,10 @@ All notable changes to this module are documented here.
   step or with a context, and replace an entry that the caller refused or that
   cannot be read.
 - Add `NTRIPVersionAuto`, the zero value of `NTRIPVersion`.
+- Add `SolveWideLaneFixedRINEXRTKBaselineWithOptions`,
+  `RTKRINEXWideLaneOptions` and `DefaultRTKRINEXWideLaneOptions`: the wide-lane
+  fixed baseline with a choice of the cycle-slip search and of the wide-lane
+  estimate.
 
 ### Changed
 
@@ -132,6 +136,12 @@ All notable changes to this module are documented here.
   V2 and source forms apply the limits of `Base.Policy` and `Base.Validation`.
   They dropped them, except `MaxGDOP`, which they refused; a coarse search,
   which they also dropped, is refused.
+- `SolveSPPBatchSerial`, `SolveSPPBatchParallel`, `SolveSPPBatchSerialV3` and
+  `SolveSPPBatchParallelV3` solve an epoch with the limits and the coarse search
+  that it states. The first two dropped them, except `MaxGDOP`, which they
+  refused; the V3 forms refused them all with `StatusInvalidArgument`. The policy
+  of the batch applies to the epochs that state none. Two different policies for
+  an epoch are refused.
 - `SolveBroadcast` of `SBASCorrectionStore` and `SSRCorrectionStore` applies
   `SPPConfig.Models` and `Validation`, which it dropped.
 - `SPPInputsV2.Base.Models` applies when `SPPInputsV2.Models` is unset. It was
@@ -163,6 +173,8 @@ All notable changes to this module are documented here.
   - `RTKArcUpdateOptions`, `PPPFixedAmbiguityOptions` and
     `RTKFixedOptions.RatioThreshold`: 3; was 0.
   - `GeodesicPolygonOptions`: signed area; was unsigned.
+  - `ForceModel` of `DecayConfig` and `TCAPropagatedCovariancePCOptions`:
+    two-body with J2, as in the functions that return defaults; was two-body.
   - `StationTideOptions` without a term: the solid Earth tide; was no tide.
   - `TCAPCOptions` and `TCAPCOptionsV2` without a covariance: the engine's
     covariance of 1 km²; was a zero covariance.
@@ -238,6 +250,7 @@ All notable changes to this module are documented here.
   version, the one available identity that is equal in every other field. Such a
   set was refused, so a product requested from the catalog did not match its own
   download.
+
 
 ### Deprecated
 

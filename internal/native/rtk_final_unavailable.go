@@ -49,7 +49,19 @@ func SolveStaticRtkArc([]RtkArcEpochInput, RtkStaticArcConfigInput) (*RtkStaticA
 func SolveStaticRinexRtkBaseline(*SP3, *RinexObs, *RinexObs, RtkRinexStaticBaselineConfig) (*RtkStaticArcSolution, error) {
 	return nil, unavailable()
 }
-func SolveWideLaneFixedRinexRtkBaseline(*SP3, *RinexObs, *RinexObs, RtkRinexWideLaneFixedConfig) (*RtkWideLaneFixedRinexSolution, error) {
+
+type RtkRinexWideLaneOptions struct {
+	HasCycleSlip     bool
+	CycleSlipPolicy  uint32
+	CycleSlipOptions CycleSlipOptions
+	WideLane         RtkWideLaneOptions
+}
+
+func RtkRinexWideLaneOptionsInit() (RtkRinexWideLaneOptions, error) {
+	return RtkRinexWideLaneOptions{}, unavailable()
+}
+
+func SolveWideLaneFixedRinexRtkBaseline(*SP3, *RinexObs, *RinexObs, RtkRinexWideLaneFixedConfig, *RtkRinexWideLaneOptions) (*RtkWideLaneFixedRinexSolution, error) {
 	return nil, unavailable()
 }
 func (*RtkStaticArcSolution) AmbiguityIDs() ([]string, error) {

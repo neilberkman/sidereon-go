@@ -179,6 +179,7 @@ func publicRTKRINEXWideLaneFixedConfig(value native.RtkRinexWideLaneFixedConfig)
 	for _, pair := range value.ArcOptions.SignalPairs {
 		result.ArcOptions.SignalPairs = append(result.ArcOptions.SignalPairs, RTKRINEXDualSignalPair{System: GNSSSystem(pair.System), Code1Observable: pair.Code1Observable, Phase1Observable: pair.Phase1Observable, Code2Observable: pair.Code2Observable, Phase2Observable: pair.Phase2Observable})
 	}
+	result.ArcOptions.HasIncludePredictionTime = true
 	result.ArcOptions.HasMaxEpochs, result.ArcOptions.MaxEpochs, result.ArcOptions.MinCommonSatellites, result.ArcOptions.IncludePredictionTime = value.ArcOptions.HasMaxEpochs, value.ArcOptions.MaxEpochs, value.ArcOptions.MinCommonSatellites, value.ArcOptions.IncludePredictionTime
 	return result
 }
@@ -219,13 +220,72 @@ func SolveStaticRINEXRTKBaseline(sp3 *SP3, base, rover *RINEXObservation, config
 }
 
 // SolveWideLaneFixedRINEXRTKBaseline solves a static dual-frequency wide-lane
-// fixed baseline from RINEX OBS and SP3 handles.
-// SolveWideLaneFixedRINEXRTKBaseline solves a dual-frequency wide-lane-fixed RINEX baseline.
+// fixed baseline from RINEX OBS and SP3 handles. A satellite with a detected
+// cycle slip is left out; SolveWideLaneFixedRINEXRTKBaselineWithOptions takes
+// another choice.
 func SolveWideLaneFixedRINEXRTKBaseline(sp3 *SP3, base, rover *RINEXObservation, config RTKRINEXWideLaneFixedConfig) (*RTKWideLaneFixedRINEXSolution, error) {
 	if err := validateRTKRINEXDualArcOptions(config.ArcOptions); err != nil {
 		return nil, err
 	}
-	result, err := native.SolveWideLaneFixedRinexRtkBaseline(nativeSP3(sp3), nativeRinexObs(base), nativeRinexObs(rover), nativeRTKRINEXWideLaneFixedConfig(config))
+	return solveWideLaneFixedRINEX(sp3, base, rover, config, nil)
+}
+
+// RTKRINEXWideLaneOptions chooses the cycle-slip search and the wide-lane
+// estimate of SolveWideLaneFixedRINEXRTKBaselineWithOptions.
+type RTKRINEXWideLaneOptions struct {
+	// HasCycleSlip states CycleSlipPolicy when it is RTKCycleSlipError, the zero value.
+	// Otherwise zero is the engine's default.
+	HasCycleSlip bool
+	// CycleSlipPolicy says what happens to a satellite with a detected cycle slip.
+	CycleSlipPolicy RTKCycleSlipPolicy
+	// CycleSlipOptions contains the detection thresholds.
+	CycleSlipOptions CycleSlipOptions
+	// NoCycleSlipSearch turns the search for cycle slips off.
+	NoCycleSlipSearch bool
+	// WideLane contains the controls of the integer estimate. With
+	// RTKCycleSlipSplitArc an arc between two slips can have fewer epochs than
+	// MinEpochs, which is refused unless SkipShort leaves such arcs out.
+	WideLane RTKWideLaneOptions
+}
+
+// DefaultRTKRINEXWideLaneOptions returns the choices of SolveWideLaneFixedRINEXRTKBaseline.
+func DefaultRTKRINEXWideLaneOptions() (RTKRINEXWideLaneOptions, error) {
+	value, err := native.RtkRinexWideLaneOptionsInit()
+	if err != nil {
+		return RTKRINEXWideLaneOptions{}, publicError(err)
+	}
+	return RTKRINEXWideLaneOptions{
+		HasCycleSlip: true, CycleSlipPolicy: RTKCycleSlipPolicy(value.CycleSlipPolicy), NoCycleSlipSearch: !value.HasCycleSlip,
+		CycleSlipOptions: CycleSlipOptions{GFThresholdM: value.CycleSlipOptions.GFThresholdM, MWThresholdCycles: value.CycleSlipOptions.MWThresholdCycles, MinArcGapS: value.CycleSlipOptions.MinArcGapS},
+		WideLane:         RTKWideLaneOptions{MinEpochs: value.WideLane.MinEpochs, ToleranceCycles: value.WideLane.ToleranceCycles, SkipShort: value.WideLane.SkipShort},
+	}, nil
+}
+
+func nativeRTKRINEXWideLaneOptions(value RTKRINEXWideLaneOptions) native.RtkRinexWideLaneOptions {
+	value = rtkrinexWideLaneOptionsDefaults.complete(value)
+	return native.RtkRinexWideLaneOptions{
+		HasCycleSlip: !value.NoCycleSlipSearch, CycleSlipPolicy: uint32(value.CycleSlipPolicy),
+		CycleSlipOptions: native.CycleSlipOptions{GFThresholdM: value.CycleSlipOptions.GFThresholdM, MWThresholdCycles: value.CycleSlipOptions.MWThresholdCycles, MinArcGapS: value.CycleSlipOptions.MinArcGapS},
+		WideLane:         native.RtkWideLaneOptions{MinEpochs: value.WideLane.MinEpochs, ToleranceCycles: value.WideLane.ToleranceCycles, SkipShort: value.WideLane.SkipShort},
+	}
+}
+
+// SolveWideLaneFixedRINEXRTKBaselineWithOptions is
+// SolveWideLaneFixedRINEXRTKBaseline with a choice of the cycle-slip search and
+// of the wide-lane estimate. A nil options pointer selects the engine's defaults.
+func SolveWideLaneFixedRINEXRTKBaselineWithOptions(sp3 *SP3, base, rover *RINEXObservation, config RTKRINEXWideLaneFixedConfig, options *RTKRINEXWideLaneOptions) (*RTKWideLaneFixedRINEXSolution, error) {
+	if err := validateRTKRINEXDualArcOptions(config.ArcOptions); err != nil {
+		return nil, err
+	}
+	if options == nil {
+		options = &RTKRINEXWideLaneOptions{}
+	}
+	converted := nativeRTKRINEXWideLaneOptions(*options)
+	return solveWideLaneFixedRINEX(sp3, base, rover, config, &converted)
+}
+
+func solveWideLaneFixedRINEX(sp3 *SP3, base, rover *RINEXObservation, config RTKRINEXWideLaneFixedConfig, options *native.RtkRinexWideLaneOptions) (*RTKWideLaneFixedRINEXSolution, error) {
+	result, err := native.SolveWideLaneFixedRinexRtkBaseline(nativeSP3(sp3), nativeRinexObs(base), nativeRinexObs(rover), nativeRTKRINEXWideLaneFixedConfig(config), options)
 	if err != nil {
 		return nil, publicError(err)
 	}

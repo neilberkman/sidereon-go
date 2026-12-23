@@ -351,7 +351,7 @@ func TestSPPRINEXAssemblyFixture(t *testing.T) {
 	if len(inputValues.Base.Observations) != 39 || inputValues.Base.TRxJ2000S == 0 || inputValues.Base.Observations[0].SatelliteID != "G02" || inputValues.Base.Observations[38].SatelliteID != "C37" {
 		t.Fatalf("RINEX input values = %+v", inputValues)
 	}
-	if inputValues.Base.TRxJ2000S != 646315200 || inputValues.Base.TRxSecondOfDayS != 0 || inputValues.Base.DayOfYear != 177 || inputValues.Base.InitialGuess != [4]float64{3582105.291, 532589.7313, 5232754.8054, 0} || !inputValues.Base.Ionosphere || !inputValues.Base.Troposphere || inputValues.Base.WithGeodetic || inputValues.Base.PressureHPA != 1013.25 || inputValues.Base.TemperatureK != 288.15 || inputValues.Base.RelativeHumidity != 0.5 || math.Float64bits(inputValues.Base.Observations[0].PseudorangeM) != 0x4178a663dbeb851f {
+	if inputValues.Base.TRxJ2000S != 646315200 || inputValues.Base.TRxSecondOfDayS != 0 || inputValues.Base.DayOfYear != 177 || inputValues.Base.InitialGuess != [4]float64{3582105.291, 532589.7313, 5232754.8054, 0} || !inputValues.Base.Ionosphere || !inputValues.Base.Troposphere || !inputValues.Base.WithGeodetic || inputValues.Base.PressureHPA != 1013.25 || inputValues.Base.TemperatureK != 288.15 || inputValues.Base.RelativeHumidity != 0.5 || math.Float64bits(inputValues.Base.Observations[0].PseudorangeM) != 0x4178a663dbeb851f {
 		t.Fatalf("RINEX frozen input values = %+v", inputValues.Base)
 	}
 	inputEpoch1, err := inputs.Epoch(1)

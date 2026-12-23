@@ -254,6 +254,7 @@ var (
 	rtkrinexDualArcOptionsDefaults       = engineDefaults(DefaultRTKRINEXDualArcOptions)
 	rtkrinexStaticBaselineConfigDefaults = engineDefaults(DefaultRTKRINEXStaticBaselineConfig)
 	rtkrinexWideLaneFixedConfigDefaults  = engineDefaults(DefaultRTKRINEXWideLaneFixedConfig)
+	rtkrinexWideLaneOptionsDefaults      = engineDefaults(DefaultRTKRINEXWideLaneOptions)
 	seasonOptionsDefaults                = engineDefaults(DefaultSeasonOptions)
 	sgp4FitConfigDefaults                = engineDefaults(SGP4FitConfigDefaults)
 	siderealFilterOptionsDefaults        = engineDefaults(DefaultSiderealFilterOptions)

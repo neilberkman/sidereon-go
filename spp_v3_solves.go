@@ -35,9 +35,10 @@ func solveSPPBatchV3(sp3 *SP3, inputs []SPPInputsV3, withGeodetic, parallel bool
 
 // SolveSPPBatchSerialV3 solves independent epochs serially with the complete
 // SPPInputsV3 of each epoch: Galileo NeQuick-G, an SBAS ionospheric grid, and
-// the QZSS clock and troposphere models reach every epoch. policy is the
-// solve policy of the whole batch; a per-epoch Base.Policy other than the
-// default returns StatusInvalidArgument.
+// the QZSS clock and troposphere models reach every epoch. An
+// epoch that states limits or a coarse search, in Base.Policy or
+// Base.Base.Validation, is solved with them. policy applies to the epochs that
+// state none; two different policies for an epoch return StatusInvalidArgument.
 func SolveSPPBatchSerialV3(sp3 *SP3, inputs []SPPInputsV3, withGeodetic bool, policy SPPSolvePolicy) (*SPPBatch, error) {
 	return SolveSPPBatchSerialV3WithNequickGArithmetic(sp3, inputs, withGeodetic, policy, NequickGArithmeticExact)
 }
