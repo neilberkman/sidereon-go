@@ -661,18 +661,64 @@ func SolveStaticRinexRtkBaseline(sp3 *SP3, base, rover *RinexObs, config RtkRine
 	return newRtkStaticArcSolution(pointer)
 }
 
-func SolveWideLaneFixedRinexRtkBaseline(sp3 *SP3, base, rover *RinexObs, config RtkRinexWideLaneFixedConfig) (*RtkWideLaneFixedRinexSolution, error) {
+type RtkRinexWideLaneOptions struct {
+	HasCycleSlip     bool
+	CycleSlipPolicy  uint32
+	CycleSlipOptions CycleSlipOptions
+	WideLane         RtkWideLaneOptions
+}
+
+func RtkRinexWideLaneOptionsInit() (RtkRinexWideLaneOptions, error) {
+	var value C.SidereonRtkRinexWideLaneOptions
+	if err := callStatus(func() uint32 { return uint32(C.sidereon_rtk_rinex_wide_lane_options_init(&value)) }); err != nil {
+		return RtkRinexWideLaneOptions{}, err
+	}
+	minEpochs, err := sizeTToInt(value.wide_lane.min_epochs, "wide-lane minimum epochs")
+	return RtkRinexWideLaneOptions{
+		HasCycleSlip: bool(value.has_cycle_slip), CycleSlipPolicy: uint32(value.cycle_slip.policy),
+		CycleSlipOptions: CycleSlipOptions{GFThresholdM: float64(value.cycle_slip.options.gf_threshold_m), MWThresholdCycles: float64(value.cycle_slip.options.mw_threshold_cycles), MinArcGapS: float64(value.cycle_slip.options.min_arc_gap_s)},
+		WideLane:         RtkWideLaneOptions{MinEpochs: minEpochs, ToleranceCycles: float64(value.wide_lane.tolerance_cycles), SkipShort: bool(value.wide_lane.skip_short_fragments)},
+	}, err
+}
+
+func rtkRinexWideLaneOptionsToC(options RtkRinexWideLaneOptions) (value C.SidereonRtkRinexWideLaneOptions, err error) {
+	minEpochs, err := checkedNativeSize(options.WideLane.MinEpochs)
+	if err != nil {
+		return value, fmt.Errorf("sidereon: RTK wide-lane minimum epochs: %w", err)
+	}
+	if err := callStatus(func() uint32 { return uint32(C.sidereon_rtk_rinex_wide_lane_options_init(&value)) }); err != nil {
+		return value, err
+	}
+	value.has_cycle_slip = C.bool(options.HasCycleSlip)
+	value.cycle_slip.policy = C.uint32_t(options.CycleSlipPolicy)
+	value.cycle_slip.options = C.SidereonCycleSlipOptions{gf_threshold_m: C.double(options.CycleSlipOptions.GFThresholdM), mw_threshold_cycles: C.double(options.CycleSlipOptions.MWThresholdCycles), min_arc_gap_s: C.double(options.CycleSlipOptions.MinArcGapS)}
+	value.wide_lane = C.SidereonRtkWideLaneOptions{min_epochs: minEpochs, tolerance_cycles: C.double(options.WideLane.ToleranceCycles), skip_short_fragments: C.bool(options.WideLane.SkipShort)}
+	return value, nil
+}
+
+func SolveWideLaneFixedRinexRtkBaseline(sp3 *SP3, base, rover *RinexObs, config RtkRinexWideLaneFixedConfig, options *RtkRinexWideLaneOptions) (*RtkWideLaneFixedRinexSolution, error) {
 	alloc := new(cRtkAlloc)
 	defer alloc.close()
 	cConfig, err := copyRtkRinexWideLaneFixedConfig(config, alloc)
 	if err != nil {
 		return nil, err
 	}
+	var cOptions C.SidereonRtkRinexWideLaneOptions
+	if options != nil {
+		if cOptions, err = rtkRinexWideLaneOptionsToC(*options); err != nil {
+			return nil, err
+		}
+	}
 	var pointer *C.SidereonRtkWideLaneFixedRinexSolution
 	var operationErr error
 	err = withRtkRinexInputs(sp3, base, rover, func(sp3Pointer, basePointer, roverPointer unsafe.Pointer) error {
 		withCThread(func() {
-			status := C.sidereon_solve_wide_lane_fixed_rinex_rtk_baseline((*C.SidereonSp3)(sp3Pointer), (*C.SidereonRinexObs)(basePointer), (*C.SidereonRinexObs)(roverPointer), cConfig, &pointer)
+			var status C.enum_SidereonStatus
+			if options != nil {
+				status = C.sidereon_solve_wide_lane_fixed_rinex_rtk_baseline_with_options((*C.SidereonSp3)(sp3Pointer), (*C.SidereonRinexObs)(basePointer), (*C.SidereonRinexObs)(roverPointer), cConfig, &cOptions, &pointer)
+			} else {
+				status = C.sidereon_solve_wide_lane_fixed_rinex_rtk_baseline((*C.SidereonSp3)(sp3Pointer), (*C.SidereonRinexObs)(basePointer), (*C.SidereonRinexObs)(roverPointer), cConfig, &pointer)
+			}
 			operationErr = statusErrorLocked(uint32(status))
 			if operationErr != nil && pointer != nil {
 				C.sidereon_rtk_wide_lane_fixed_rinex_solution_free(pointer)

@@ -33,7 +33,30 @@ func testDefault[T any](t *testing.T, name string, load func() (T, error)) {
 		}
 		checkStatedFields(t, defaults, want)
 		checkSelections(t, reflect.TypeFor[T]().Name(), reflect.ValueOf(want))
+		checkFlagsSet(t, reflect.TypeFor[T]().Name(), reflect.ValueOf(want))
 	})
+}
+
+// checkFlagsSet requires the flag beside each returned value that is not zero.
+// A caller who sets such a field to zero would get the default back otherwise.
+func checkFlagsSet(t *testing.T, path string, value reflect.Value) {
+	t.Helper()
+	if value.Kind() != reflect.Struct {
+		return
+	}
+	for i := range value.NumField() {
+		field := value.Type().Field(i)
+		if !field.IsExported() {
+			continue
+		}
+		flag := value.FieldByName("Has" + field.Name)
+		// The flags of drag, solar radiation pressure and the explicit method turn them on.
+		enables := field.Type.Kind() == reflect.Struct || field.Name == "ExplicitMethod"
+		if !enables && flag.IsValid() && flag.Kind() == reflect.Bool && !flag.Bool() && !value.Field(i).IsZero() {
+			t.Errorf("%s.%s is %v without its flag", path, field.Name, value.Field(i))
+		}
+		checkFlagsSet(t, path+"."+field.Name, value.Field(i))
+	}
 }
 
 // compareDefaults reports the fields that differ, except those that the
@@ -293,6 +316,7 @@ func TestOptionDefaults(t *testing.T) {
 	testDefault(t, "DefaultRTKRINEXDualArcOptions", DefaultRTKRINEXDualArcOptions)
 	testDefault(t, "DefaultRTKRINEXStaticBaselineConfig", DefaultRTKRINEXStaticBaselineConfig)
 	testDefault(t, "DefaultRTKRINEXWideLaneFixedConfig", DefaultRTKRINEXWideLaneFixedConfig)
+	testDefault(t, "DefaultRTKRINEXWideLaneOptions", DefaultRTKRINEXWideLaneOptions)
 	testDefault(t, "DefaultRTKWideLaneFixedArcConfig", DefaultRTKWideLaneFixedArcConfig)
 	testDefault(t, "DefaultSatelliteSelection", DefaultSatelliteSelection)
 	testDefault(t, "DefaultSeasonOptions", DefaultSeasonOptions)
@@ -464,6 +488,7 @@ func TestEmptyOptionsConvertToDefaults(t *testing.T) {
 	requireSameConversion(t, "RTKFloatConfig", defaultRTKFloatConfig, passed(nativeRTKFloatConfig))
 	requireSameConversion(t, "RTKRINEXStaticBaselineConfig", DefaultRTKRINEXStaticBaselineConfig, passed(nativeRTKRINEXStaticConfig))
 	requireSameConversion(t, "RTKRINEXWideLaneFixedConfig", DefaultRTKRINEXWideLaneFixedConfig, passed(nativeRTKRINEXWideLaneFixedConfig))
+	requireSameConversion(t, "RTKRINEXWideLaneOptions", DefaultRTKRINEXWideLaneOptions, passed(nativeRTKRINEXWideLaneOptions))
 	requireSameConversion(t, "RTKArcUpdateOptions", DefaultRTKArcUpdateOptions, passed(nativeRTKUpdateOptions))
 	requireSameConversion(t, "RTKStaticArcConfig", defaultRTKStaticArcConfig, passed(nativeRTKStaticArcConfig))
 	requireSameConversion(t, "RTKFixedConfig", defaultRTKFixedConfig, passed(nativeRTKFixedConfig))

@@ -271,3 +271,173 @@ func TestStatedProbabilityIsUsedOrRefused(t *testing.T) {
 		}
 	}
 }
+
+// strictLimits returns policies that refuse any fix, by the limit they state.
+func strictLimits(t *testing.T) map[string]SPPSolvePolicy {
+	t.Helper()
+	result := map[string]SPPSolvePolicy{}
+	for name, change := range map[string]func(*SolutionValidationOptions){
+		"GDOP":     func(v *SolutionValidationOptions) { v.HasMaxGDOP, v.MaxGDOP = true, 0.01 },
+		"PDOP":     func(v *SolutionValidationOptions) { v.HasMaxPDOP, v.MaxPDOP = true, 0.01 },
+		"radius":   func(v *SolutionValidationOptions) { v.MinPlausibleRadiusM = 7.0e6 },
+		"residual": func(v *SolutionValidationOptions) { v.MaxConvergedResidualRMSM = 1e-15 },
+	} {
+		limits := orbitalResult[SolutionValidationOptions](t)(SolutionValidationOptionsInit())
+		change(&limits)
+		result[name] = SPPSolvePolicy{UseValidationOptions: true, Validation: limits}
+	}
+	return result
+}
+
+func TestFDEAppliesStatedLimits(t *testing.T) {
+	sp3, nav := statedOptionsSources(t)
+	options := orbitalResult[FDEOptions](t)(DefaultFDEOptions())
+	robust := SPPRobustConfig{HuberK: 1.345, ScaleFloorM: 1, MaxOuter: 100, OuterToleranceM: .0001}
+	broadcast, precise := broadcastEpoch(t, nav), usedSPPConfig()
+	for name, tc := range map[string]struct {
+		config SPPConfig
+		solve  func(SPPInputsV3, FDEOptions) (*FDEResult, error)
+	}{
+		"SP3":       {precise, func(v SPPInputsV3, o FDEOptions) (*FDEResult, error) { return SolveFDEV2(sp3, v, o) }},
+		"broadcast": {broadcast, func(v SPPInputsV3, o FDEOptions) (*FDEResult, error) { return SolveFDEBroadcastV2(nav, v, o) }},
+		"source": {broadcast, func(v SPPInputsV3, o FDEOptions) (*FDEResult, error) {
+			return SolveFDEWithSource(EphemerisSourceFromBroadcast(nav), v, o)
+		}},
+		"robust SP3": {precise, func(v SPPInputsV3, o FDEOptions) (*FDEResult, error) { return SolveRobustFDEV2(sp3, v, robust, o) }},
+		"robust broadcast": {broadcast, func(v SPPInputsV3, o FDEOptions) (*FDEResult, error) {
+			return SolveRobustFDEBroadcastV2(nav, v, robust, o)
+		}},
+		"robust source": {broadcast, func(v SPPInputsV3, o FDEOptions) (*FDEResult, error) {
+			return SolveRobustFDEWithSource(EphemerisSourceFromBroadcast(nav), v, robust, o)
+		}},
+	} {
+		fix := func(input SPPInputsV3, options FDEOptions) [3]float64 {
+			t.Helper()
+			return orbitalResult[SPPSolution](t)(orbitalResource[*FDEResult](t)(tc.solve(input, options)).Solution()).PositionM
+		}
+		plain := SPPInputsV3{Base: SPPInputsV2{Base: tc.config}}
+		want := fix(plain, options)
+		for limit, policy := range strictLimits(t) {
+			stated := plain
+			stated.Base.Policy = policy
+			_, err := tc.solve(stated, options)
+			requireStatusCode(t, name+": "+limit, err, StatusSolve)
+			stated = plain
+			stated.Base.Base.Validation = &policy.Validation
+			_, err = tc.solve(stated, options)
+			requireStatusCode(t, name+": Validation, "+limit, err, StatusSolve)
+		}
+		wide := plain
+		wide.Base.Policy.UseValidationOptions = true
+		wide.Base.Policy.Validation = orbitalResult[SolutionValidationOptions](t)(SolutionValidationOptionsInit())
+		wide.Base.Policy.Validation.HasMaxGDOP, wide.Base.Policy.Validation.MaxGDOP = true, 1000
+		if got := fix(wide, options); got != want {
+			t.Errorf("%s: a limit that accepts the fix changed it from %v to %v", name, want, got)
+		}
+		coarse := plain
+		coarse.Base.Policy = SPPSolvePolicy{CoarseSearchEnabled: true, CoarseSearchSeeds: 4}
+		_, err := tc.solve(coarse, options)
+		requireInvalidArgumentNaming(t, name+": coarse search", err, "coarse_search")
+	}
+}
+
+func TestBatchRowsApplyTheirPolicy(t *testing.T) {
+	sp3, _ := statedOptionsSources(t)
+	plain := SPPInputsV3{Base: SPPInputsV2{Base: usedSPPConfig()}}
+	row := func(policy SPPSolvePolicy) SPPInputsV3 {
+		input := plain
+		input.Base.Policy = policy
+		return input
+	}
+	rows, refused := []SPPInputsV3{plain}, []string{""}
+	for limit, policy := range strictLimits(t) {
+		rows, refused = append(rows, row(policy)), append(refused, limit)
+	}
+	rows = append(rows, row(SPPSolvePolicy{CoarseSearchEnabled: true, CoarseSearchSeeds: 4}), plain)
+	refused = append(refused, "", "")
+	rowsV2 := make([]SPPInputsV2, len(rows))
+	for i := range rows {
+		rowsV2[i] = rows[i].Base
+	}
+	loose := orbitalResult[SolutionValidationOptions](t)(SolutionValidationOptionsInit())
+	loose.HasMaxPDOP, loose.MaxPDOP = true, 1000
+	other := SPPSolvePolicy{UseValidationOptions: true, Validation: loose}
+	pdop := strictLimits(t)["PDOP"]
+
+	for name, solve := range map[string]func([]SPPInputsV3, SPPSolvePolicy) (*SPPBatch, error){
+		"serial": func(v []SPPInputsV3, p SPPSolvePolicy) (*SPPBatch, error) {
+			return SolveSPPBatchSerialV3(sp3, v, true, p)
+		},
+		"parallel": func(v []SPPInputsV3, p SPPSolvePolicy) (*SPPBatch, error) {
+			return SolveSPPBatchParallelV3(sp3, v, true, p)
+		},
+	} {
+		batch := orbitalResource[*SPPBatch](t)(solve(rows, SPPSolvePolicy{}))
+		want := orbitalResult[SPPSolution](t)(orbitalResource[*SPPSolutionHandle](t)(batch.Solution(0)).Solution())
+		for i, limit := range refused {
+			solution, err := batch.Solution(i)
+			switch {
+			case limit != "":
+				requireStatusCode(t, name+": "+limit, err, StatusSolve)
+			case err != nil:
+				t.Errorf("%s row %d: %v", name, i, err)
+			case i == len(refused)-1:
+				if got := orbitalResult[SPPSolution](t)(solution.Solution()); got.PositionM != want.PositionM {
+					t.Errorf("%s: the policy of a row reaches the next one", name)
+				}
+			}
+			if err == nil {
+				cleanupTestResource(t, solution.Close)
+			}
+		}
+
+		common := orbitalResource[*SPPBatch](t)(solve([]SPPInputsV3{plain}, pdop))
+		_, err := common.Solution(0)
+		requireStatusCode(t, name+": policy of the batch", err, StatusSolve)
+		_, err = solve([]SPPInputsV3{row(pdop)}, other)
+		requireStatusCode(t, name+": two policies", err, StatusInvalidArgument)
+		same := orbitalResource[*SPPBatch](t)(solve([]SPPInputsV3{row(other)}, other))
+		if solution := orbitalResult[SPPSolution](t)(orbitalResource[*SPPSolutionHandle](t)(same.Solution(0)).Solution()); solution.PositionM != want.PositionM {
+			t.Errorf("%s: the same policy twice changed the fix", name)
+		}
+	}
+}
+
+func TestWideLaneRINEXOptions(t *testing.T) {
+	sp3 := orbitalResource[*SP3](t)(LoadSP3(readPositioningFixture(t, "rtk/GBM0MGXRAP_20201770000_01D_05M_ORB_120epoch.sp3")))
+	base := orbitalResource[*RINEXObservation](t)(ParseRINEXObservation(readPositioningFixture(t, "rtk/WTZR00DEU_R_20201770000_01D_30S_MO_120epoch.rnx")))
+	rover := orbitalResource[*RINEXObservation](t)(ParseRINEXObservation(readPositioningFixture(t, "rtk/WTZZ00DEU_R_20201770000_01D_30S_MO_120epoch.rnx")))
+	config := orbitalResult[RTKRINEXWideLaneFixedConfig](t)(DefaultRTKRINEXWideLaneFixedConfig())
+	config.BaseM = [3]float64{4075580.3111, 931854.0543, 4801568.2808}
+	config.ArcOptions.HasMaxEpochs, config.ArcOptions.MaxEpochs, config.ArcOptions.MinCommonSatellites = true, 120, 4
+	config.ArcOptions.SignalPairs = []RTKRINEXDualSignalPair{{System: GNSSSystemGPS, Code1Observable: "C1C", Phase1Observable: "L1C", Code2Observable: "C2W", Phase2Observable: "L2W"}}
+	plain := orbitalResource[*RTKWideLaneFixedRINEXSolution](t)(SolveWideLaneFixedRINEXRTKBaseline(sp3, base, rover, config))
+	want := orbitalResult[[3]float64](t)(plain.FixedBaselineECEF())
+	defaults := orbitalResult[RTKRINEXWideLaneOptions](t)(DefaultRTKRINEXWideLaneOptions())
+	for name, options := range map[string]*RTKRINEXWideLaneOptions{"nil": nil, "empty": {}, "defaults": &defaults} {
+		solution := orbitalResource[*RTKWideLaneFixedRINEXSolution](t)(SolveWideLaneFixedRINEXRTKBaselineWithOptions(sp3, base, rover, config, options))
+		if got := orbitalResult[[3]float64](t)(solution.FixedBaselineECEF()); got != want {
+			t.Errorf("%s: %v, want %v", name, got, want)
+		}
+	}
+	dropped := orbitalResult[RTKWideLaneFixedRINEXMetadata](t)(plain.Metadata())
+	if dropped.DroppedCycleSlipCount == 0 {
+		t.Fatalf("the observations have no cycle slip: %+v", dropped)
+	}
+	if _, err := SolveWideLaneFixedRINEXRTKBaselineWithOptions(sp3, base, rover, config, &RTKRINEXWideLaneOptions{HasCycleSlip: true, CycleSlipPolicy: RTKCycleSlipError}); err == nil {
+		t.Error("a cycle slip was accepted with RTKCycleSlipError")
+	}
+	split := RTKRINEXWideLaneOptions{CycleSlipPolicy: RTKCycleSlipSplitArc}
+	if _, err := SolveWideLaneFixedRINEXRTKBaselineWithOptions(sp3, base, rover, config, &split); err == nil {
+		t.Error("an arc shorter than MinEpochs was accepted")
+	}
+	split.WideLane.SkipShort = true
+	solution := orbitalResource[*RTKWideLaneFixedRINEXSolution](t)(SolveWideLaneFixedRINEXRTKBaselineWithOptions(sp3, base, rover, config, &split))
+	if metadata := orbitalResult[RTKWideLaneFixedRINEXMetadata](t)(solution.Metadata()); metadata.SplitCycleSlipCount == 0 || metadata.DroppedCycleSlipCount >= dropped.DroppedCycleSlipCount && metadata.DroppedCycleSlipCount != 0 {
+		t.Errorf("split arcs: %+v, dropped satellites: %+v", metadata, dropped)
+	}
+	without := orbitalResource[*RTKWideLaneFixedRINEXSolution](t)(SolveWideLaneFixedRINEXRTKBaselineWithOptions(sp3, base, rover, config, &RTKRINEXWideLaneOptions{NoCycleSlipSearch: true}))
+	if metadata := orbitalResult[RTKWideLaneFixedRINEXMetadata](t)(without.Metadata()); metadata.DroppedCycleSlipCount != 0 || metadata.SplitCycleSlipCount != 0 {
+		t.Errorf("without a search: %+v", metadata)
+	}
+}

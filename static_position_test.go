@@ -102,8 +102,13 @@ func TestStaticPositionSP3PublicFixture(t *testing.T) {
 		}
 	}
 	geo, present, err := solution.Geodetic()
-	if err != nil || present || geo != (Geodetic{}) {
+	if err != nil || !present {
 		t.Fatalf("geodetic = %#v present=%v err=%v", geo, present, err)
+	}
+	fix := orbitalResult[[3]float64](t)(solution.Position())
+	wantGeodetic := orbitalResult[Geodetic](t)(ECEFToGeodetic(ECEF{X: fix[0], Y: fix[1], Z: fix[2]}))
+	if math.Abs(geo.LatitudeRad-wantGeodetic.LatitudeRad) > 1e-12 || math.Abs(geo.LongitudeRad-wantGeodetic.LongitudeRad) > 1e-12 || math.Abs(geo.HeightM-wantGeodetic.HeightM) > 1e-6 {
+		t.Fatalf("geodetic = %#v, position gives %#v", geo, wantGeodetic)
 	}
 	metadata, err := solution.Metadata()
 	if err != nil {
@@ -219,7 +224,7 @@ func TestStaticPositionInvalidAndClose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if defaults != (StaticPositionOptions{Robust: SPPRobustConfig{HuberK: 1.345, ScaleFloorM: 1, MaxOuter: 100, OuterToleranceM: 0.0001}}) {
+	if defaults != (StaticPositionOptions{WithGeodetic: true, Robust: SPPRobustConfig{HuberK: 1.345, ScaleFloorM: 1, MaxOuter: 100, OuterToleranceM: 0.0001}}) {
 		t.Fatalf("static defaults = %#v", defaults)
 	}
 	sp3, err := LoadSP3(readPositioningFixture(t, "trimmed.sp3"))

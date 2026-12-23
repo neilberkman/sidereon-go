@@ -502,7 +502,9 @@ func SolveSPPV3WithNequickGArithmetic(source EphemerisSourceRef, input SPPInputs
 }
 
 // SolveFDEV2 runs fault detection and exclusion against an SP3 product using
-// full SPPInputsV3 inputs.
+// full SPPInputsV3 inputs. The limits of Base.Policy and Base.Base.Validation
+// apply to the accepted position; a coarse search returns
+// StatusInvalidArgument.
 func SolveFDEV2(sp3 *SP3, input SPPInputsV3, options FDEOptions) (*FDEResult, error) {
 	return SolveFDEV2WithNequickGArithmetic(sp3, input, options, NequickGArithmeticExact)
 }
@@ -554,7 +556,8 @@ func SolveFDEBroadcastV2WithNequickGArithmetic(b *BroadcastEphemeris, input SPPI
 }
 
 // SolveFDEWithSource runs fault detection and exclusion against any ephemeris
-// source described by EphemerisSourceRef using full SPPInputsV3 inputs.
+// source described by EphemerisSourceRef using full SPPInputsV3 inputs. Limits
+// and a coarse search are treated as in SolveFDEV2.
 func SolveFDEWithSource(source EphemerisSourceRef, input SPPInputsV3, options FDEOptions) (*FDEResult, error) {
 	return SolveFDEWithSourceWithNequickGArithmetic(source, input, options, NequickGArithmeticExact)
 }

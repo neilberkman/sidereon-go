@@ -639,6 +639,8 @@ func SolveSPPV2(sp3 *SP3, input SPPInputsV2) (*SPPSolutionHandle, error) {
 }
 
 // SolveSPPBatchSerial solves SPP epochs serially through the native solver.
+// policy applies to the epochs that state no limits and no coarse search of
+// their own; two different policies for an epoch return StatusInvalidArgument.
 func SolveSPPBatchSerial(sp3 *SP3, inputs []SPPInputsV2, withGeodetic bool, policy SPPSolvePolicy) (*SPPBatch, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
@@ -682,7 +684,7 @@ func SolveSPPBatchV2Serial(sp3 *SP3, inputs []SPPInputsV2) (*SPPBatch, error) {
 	return &SPPBatch{handle: v}, nil
 }
 
-// SolveSPPBatchParallel solves SPP epochs in native parallel mode.
+// SolveSPPBatchParallel is SolveSPPBatchSerial solved in parallel.
 func SolveSPPBatchParallel(sp3 *SP3, inputs []SPPInputsV2, withGeodetic bool, policy SPPSolvePolicy) (*SPPBatch, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed

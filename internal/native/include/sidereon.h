@@ -499,6 +499,11 @@
 #define SIDEREON_RTKLIB_MAXSAT 221
 
 /**
+ * ABI version for SidereonRtkRinexWideLaneOptions.
+ */
+#define SIDEREON_RTK_RINEX_WIDE_LANE_OPTIONS_ABI_VERSION 1
+
+/**
  * ABI version for `SidereonRtkWideLaneFixedArcConfig`.
  */
 #define SIDEREON_RTK_WIDE_LANE_FIXED_ARC_CONFIG_ABI_VERSION 1
@@ -18024,8 +18029,7 @@ typedef struct SidereonSppInputs {
     double relative_humidity;
     /**
      * Also recover the geodetic (lat/lon/height) form of the position. The init
-     * functions set the engine's default; in a struct filled with zeros it is
-     * false.
+     * functions set it; in a struct filled with zeros it is false.
      */
     bool with_geodetic;
     /**
@@ -18170,8 +18174,11 @@ typedef struct SidereonSppInputsV2 {
      */
     struct SidereonSppRobustConfig robust;
     /**
-     * Solve policy controls. Operations without a core validation policy reject an enabled max_gdop.
-     * Batch serial/parallel use their separate policy and reject max_gdop in individual rows.
+     * Solve policy controls. A policy is stated by a coarse search or by a limit
+     * that differs from the engine's. An operation that cannot apply a stated
+     * policy refuses it with SIDEREON_STATUS_INVALID_ARGUMENT: the DGNSS, static
+     * and placement solves, and a coarse search in fault detection and exclusion.
+     * In a batch it applies to its row.
      */
     struct SidereonSppSolvePolicy policy;
     /**
@@ -34105,6 +34112,33 @@ typedef struct SidereonRtkRinexWideLaneFixedConfig {
 } SidereonRtkRinexWideLaneFixedConfig;
 
 /**
+ * Options of `sidereon_solve_wide_lane_fixed_rinex_rtk_baseline_with_options`.
+ * Initialize with `sidereon_rtk_rinex_wide_lane_options_init`.
+ */
+typedef struct SidereonRtkRinexWideLaneOptions {
+    /**
+     * Must remain the initialized `sizeof(SidereonRtkRinexWideLaneOptions)`.
+     */
+    uint32_t struct_size;
+    /**
+     * Must remain SIDEREON_RTK_RINEX_WIDE_LANE_OPTIONS_ABI_VERSION.
+     */
+    uint32_t abi_version;
+    /**
+     * Whether cycle slips are searched for. When false, `cycle_slip` is not read.
+     */
+    bool has_cycle_slip;
+    /**
+     * Policy and thresholds of the dual-frequency cycle-slip preprocessing.
+     */
+    struct SidereonRtkDualCycleSlipConfig cycle_slip;
+    /**
+     * Controls of the wide-lane integer estimate.
+     */
+    struct SidereonRtkWideLaneOptions wide_lane;
+} SidereonRtkRinexWideLaneOptions;
+
+/**
  * Static RTK arc driver configuration, mirroring
  * sidereon_core::rtk_filter::RtkStaticArcConfig. The arc field carries the raw
  * arc setup; the option fields carry the float, fixed, and residual-validation
@@ -36489,7 +36523,7 @@ typedef struct SidereonStaticPositionOptions {
     double initial_position_m[3];
     /**
      * Whether to include the geodetic position in the result. The init functions
-     * set the engine's default; in a struct filled with zeros it is false.
+     * set it; in a struct filled with zeros it is false.
      */
     bool with_geodetic;
     /**
@@ -46654,7 +46688,9 @@ void sidereon_dgnss_corrections_free(struct SidereonDgnssCorrections *correction
  * corrected rover position. Delegates to sidereon_core::dgnss::solve_position.
  * The SPP V2 input supplies receive-time scalars, initial guess, robust
  * settings, GLONASS channels, and the geodetic flag; its observation and
- * atmospheric-correction fields are replaced by the core DGNSS driver.
+ * atmospheric-correction fields are replaced by the core DGNSS driver. A stated
+ * `inputs->policy` (a coarse search, or a limit that differs from the engine's)
+ * is refused with `SIDEREON_STATUS_INVALID_ARGUMENT`.
  *
  * Duplicate base observations whose satellite tokens resolve to the same
  * satellite (including distinct spellings such as `"G05"` and `"G5"`) fail
@@ -69149,6 +69185,16 @@ enum SidereonStatus sidereon_rtk_rinex_static_baseline_config_init(struct Sidere
 enum SidereonStatus sidereon_rtk_rinex_wide_lane_fixed_config_init(struct SidereonRtkRinexWideLaneFixedConfig *config);
 
 /**
+ * Initialize `SidereonRtkRinexWideLaneOptions` with the choices of
+ * `sidereon_solve_wide_lane_fixed_rinex_rtk_baseline`: a satellite with a
+ * detected cycle slip is left out.
+ *
+ * Safety: out_options must point to writable storage for one
+ * SidereonRtkRinexWideLaneOptions.
+ */
+enum SidereonStatus sidereon_rtk_rinex_wide_lane_options_init(struct SidereonRtkRinexWideLaneOptions *out_options);
+
+/**
  * Fill *out with the engine's defaults: the arc and solve defaults. base_m and
  * the ambiguity maps are left empty.
  *
@@ -73587,10 +73633,10 @@ enum SidereonStatus sidereon_solve_spp_batch_parallel(const struct SidereonSp3 *
 /**
  * Solve a batch of independent SPP epochs in parallel over a shared ephemeris
  * using `SidereonSppInputsV3` (exposing Galileo NeQuick-G, SBAS iono grid,
- * QZSS clock model, and troposphere model per epoch). Per-epoch non-default
- * `inputs[i].base.policy` settings are refused with
- * `SIDEREON_STATUS_INVALID_ARGUMENT`; configure the batch solve policy through
- * the top-level `policy` argument instead. Element i is byte-for-byte
+ * QZSS clock model, and troposphere model per epoch). A policy stated in
+ * `inputs[i].base.policy` applies to its row, and `policy` to the rows that
+ * state none. If both are stated and differ, the call is refused with
+ * `SIDEREON_STATUS_INVALID_ARGUMENT`. Element i is byte-for-byte
  * identical to the serial element i. Release with `sidereon_spp_batch_free`.
  *
  * Safety: `sp3` is a live handle; `inputs` points to `input_count`
@@ -73646,10 +73692,10 @@ enum SidereonStatus sidereon_solve_spp_batch_serial(const struct SidereonSp3 *sp
 /**
  * Solve a batch of independent SPP epochs serially over a shared ephemeris
  * using `SidereonSppInputsV3` (exposing Galileo NeQuick-G, SBAS iono grid,
- * QZSS clock model, and troposphere model per epoch). Per-epoch non-default
- * `inputs[i].base.policy` settings are refused with
- * `SIDEREON_STATUS_INVALID_ARGUMENT`; configure the batch solve policy through
- * the top-level `policy` argument instead. On success writes a newly owned
+ * QZSS clock model, and troposphere model per epoch). A policy stated in
+ * `inputs[i].base.policy` applies to its row, and `policy` to the rows that
+ * state none. If both are stated and differ, the call is refused with
+ * `SIDEREON_STATUS_INVALID_ARGUMENT`. On success writes a newly owned
  * batch handle to `*out_batch`. Release with `sidereon_spp_batch_free`.
  *
  * Safety: `sp3` is a live handle; `inputs` points to `input_count`
@@ -74326,7 +74372,9 @@ enum SidereonStatus sidereon_solve_velocity_broadcast(const struct SidereonBroad
 
 /**
  * Solve one static dual-frequency wide-lane fixed RTK baseline directly from
- * parsed RINEX OBS plus SP3. Release the result with
+ * parsed RINEX OBS plus SP3. A satellite with a detected cycle slip is left
+ * out; `sidereon_solve_wide_lane_fixed_rinex_rtk_baseline_with_options` takes
+ * another choice. Release the result with
  * sidereon_rtk_wide_lane_fixed_rinex_solution_free.
  *
  * Safety: sp3, base_obs, rover_obs, and config must be live handles/pointers;
@@ -74337,6 +74385,26 @@ enum SidereonStatus sidereon_solve_wide_lane_fixed_rinex_rtk_baseline(const stru
                                                                       const struct SidereonRinexObs *rover_obs,
                                                                       const struct SidereonRtkRinexWideLaneFixedConfig *config,
                                                                       struct SidereonRtkWideLaneFixedRinexSolution **out_solution);
+
+/**
+ * `sidereon_solve_wide_lane_fixed_rinex_rtk_baseline` with a choice of the
+ * cycle-slip preprocessing and of the wide-lane estimate. NULL options are the
+ * defaults, those of the function without options.
+ *
+ * With `SIDEREON_RTK_CYCLE_SLIP_POLICY_SPLIT_ARC` an arc between two slips can
+ * have fewer epochs than `options->wide_lane.min_epochs`. The solve is then
+ * refused, unless `options->wide_lane.skip_short_fragments` leaves such arcs
+ * out.
+ *
+ * Safety: as `sidereon_solve_wide_lane_fixed_rinex_rtk_baseline`; options must
+ * be NULL or point to an initialized SidereonRtkRinexWideLaneOptions.
+ */
+enum SidereonStatus sidereon_solve_wide_lane_fixed_rinex_rtk_baseline_with_options(const struct SidereonSp3 *sp3,
+                                                                                   const struct SidereonRinexObs *base_obs,
+                                                                                   const struct SidereonRinexObs *rover_obs,
+                                                                                   const struct SidereonRtkRinexWideLaneFixedConfig *config,
+                                                                                   const struct SidereonRtkRinexWideLaneOptions *options,
+                                                                                   struct SidereonRtkWideLaneFixedRinexSolution **out_solution);
 
 /**
  * Run the combined wide-lane, ionosphere-free, and final RTK arc pipeline
@@ -77011,7 +77079,7 @@ enum SidereonStatus sidereon_spp_inputs_from_rtcm_msm_v2(const struct SidereonRt
  *
  * `with_geodetic` is an ordinary flag: in a struct filled with zeros it is
  * false, and the solution then has no geodetic coordinates. After this call it
- * has the engine's default.
+ * is true.
  *
  * Safety: out_inputs must point to a SidereonSppInputs.
  */
