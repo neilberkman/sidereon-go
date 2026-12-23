@@ -151,3 +151,25 @@ func TestNTRIPClientSecondConnectionFails(t *testing.T) {
 		t.Fatalf("failed second connection = %v", err)
 	}
 }
+
+// TestNTRIPLoginWithoutTheSwitch pins that a stated user name or password is
+// sent without HasCredentials, and that nothing is sent without a statement.
+func TestNTRIPLoginWithoutTheSwitch(t *testing.T) {
+	plain := NTRIPConfig{Host: "caster.example.test", Mountpoint: "MOUNT", Version: NTRIPVersionRev2}
+	for name, state := range map[string]func(*NTRIPConfig){
+		"both":     func(v *NTRIPConfig) { v.Username, v.Password = "user", "pass" },
+		"username": func(v *NTRIPConfig) { v.Username = "user" },
+		"password": func(v *NTRIPConfig) { v.Password = "pass" },
+	} {
+		config := plain
+		state(&config)
+		got := orbitalResult[[]byte](t)(NTRIPRequestBytes(config))
+		config.HasCredentials = true
+		if want := orbitalResult[[]byte](t)(NTRIPRequestBytes(config)); !bytes.Equal(got, want) || !bytes.Contains(got, []byte("Authorization: Basic ")) {
+			t.Errorf("%s: request %q, want %q", name, got, want)
+		}
+	}
+	if got := orbitalResult[[]byte](t)(NTRIPRequestBytes(plain)); bytes.Contains(got, []byte("Authorization")) {
+		t.Errorf("a login that was not stated: %q", got)
+	}
+}

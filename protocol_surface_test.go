@@ -404,6 +404,13 @@ func TestCommittedRTCMBuildersAnd1046(t *testing.T) {
 	if err := navic.Close(); err != nil {
 		t.Fatal(err)
 	}
+	for field, info := range map[string]RTCMMSMInfo{
+		"RTCMMSMInfo.SatelliteCount": {MessageNumber: 1077, System: GNSSSystemGPS, Kind: RTCMMSM7, SatelliteCount: 1},
+		"RTCMMSMInfo.SignalCount":    {MessageNumber: 1077, System: GNSSSystemGPS, Kind: RTCMMSM7, SignalCount: 1},
+	} {
+		_, err := BuildRTCMMSM(info, nil, nil)
+		requireInvalidArgumentNaming(t, "MSM without rows", err, field)
+	}
 	msm, err := BuildRTCMMSM(RTCMMSMInfo{MessageNumber: 1077, System: GNSSSystemGPS, Kind: RTCMMSM7, Header: RTCMMSMHeader{ReferenceStationID: 2003, EpochTime: 100000}}, []RTCMMSMSatellite{{ID: 8, RoughRangeMS: 75, RoughRangeMod1: 512, HasExtendedInfo: true, ExtendedInfo: 3, HasRoughPhaseRangeRate: true, RoughPhaseRangeRateMS: -100}}, []RTCMMSMSignal{{SatelliteID: 8, SignalID: 2, FinePseudorange: 1234, FinePhaseRange: -5678, LockTimeIndicator: 200, CNR: 720, HasFinePhaseRangeRate: true, FinePhaseRangeRate: 42}})
 	if err != nil {
 		t.Fatal(err)

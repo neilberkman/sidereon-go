@@ -273,6 +273,9 @@ func (config *PPPKinematicConfig) SetDynamics(dynamics PPPKinematicDynamics) err
 	if config == nil || config.handle == nil {
 		return ErrClosed
 	}
+	if err := checkModes(anyUse, dynamics); err != nil {
+		return err
+	}
 	motion := native.PppKinematicMotionModel{Kind: uint32(dynamics.Motion.Kind), VelocityMS: dynamics.Motion.VelocityMS}
 	noise := native.PppKinematicProcessNoise{Position: native.PppKinematicPositionProcessNoise{Kind: uint32(dynamics.ProcessNoise.Position.Kind), SpectralDensity: dynamics.ProcessNoise.Position.SpectralDensity}, ClockWhiteM2S: dynamics.ProcessNoise.ClockWhiteM2S, ZTDRandomWalkM2S: dynamics.ProcessNoise.ZTDRandomWalkM2S, AmbiguityHoldM2S: dynamics.ProcessNoise.AmbiguityHoldM2S}
 	return publicError(config.handle.SetDynamics(motion, noise, dynamics.NewAmbiguityVarianceM2))
@@ -293,6 +296,9 @@ func (config *PPPKinematicConfig) SetInitialState(state *PPPKinematicState) erro
 func (config *PPPKinematicConfig) SetMeasurementConfig(measurement PPPFloatConfig) error {
 	if config == nil || config.handle == nil {
 		return ErrClosed
+	}
+	if err := checkModes(kinematicMeasurement, measurement); err != nil {
+		return err
 	}
 	return publicError(config.handle.SetMeasurementConfig(nativePPPFloatConfig(measurement)))
 }

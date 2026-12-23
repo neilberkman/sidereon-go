@@ -344,12 +344,10 @@ func TestExactPassesAndInstantLookAnglesBitExact(t *testing.T) {
 	assertBitsEqual(t, "mfNiell.Dry", mfNiell.Dry, 0x4002d242509d65fa)
 	assertBitsEqual(t, "mfNiell.Wet", mfNiell.Wet, 0x4002e152c1488d89)
 
-	// Inactive VMF1 fields must not be checked when Model is Niell.
-	niellDirty := TropoMappingOptions{Model: TropoMappingModelNiell, VMF1Ah: math.NaN(), VMF1Aw: -99.0}
-	mfNiellDirty, err := TropoMappingFactorsAtRTKLIBEpoch(elRad, rxGeo, rtkCulm, &niellDirty)
-	if err != nil || mfNiellDirty != mfNiell {
-		t.Fatalf("Niell with inactive VMF1 values = (%+v, %v), want %+v", mfNiellDirty, err, mfNiell)
-	}
+	// VMF1 coefficients apply only with the VMF1 model.
+	niellVMF1 := TropoMappingOptions{Model: TropoMappingModelNiell, VMF1Aw: 6e-4}
+	_, err = TropoMappingFactorsAtRTKLIBEpoch(elRad, rxGeo, rtkCulm, &niellVMF1)
+	requireInvalidArgumentNaming(t, "Niell with a VMF1 coefficient", err, "TropoMappingOptions.VMF1Aw")
 
 	vmfOpts := TropoMappingOptions{Model: TropoMappingModelVMF1, VMF1Ah: 0.00123, VMF1Aw: 0.00055}
 	mfVMF1, err := TropoMappingFactorsAtRTKLIBEpoch(elRad, rxGeo, rtkCulm, &vmfOpts)

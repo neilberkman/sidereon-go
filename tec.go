@@ -20,6 +20,9 @@ const (
 
 // TECConfig is the thin-shell geometry of the TEC model. Set fields by name;
 // DefaultTECConfig returns the engine default.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type TECConfig struct {
 	_ struct{}
 

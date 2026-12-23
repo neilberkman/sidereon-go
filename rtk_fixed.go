@@ -121,6 +121,7 @@ func nativeRTKFixedConfig(value RTKFixedConfig) native.RtkFixedConfig {
 	}
 	result.Epochs = make([]native.RtkEpoch, len(value.Epochs))
 	for i, epoch := range value.Epochs {
+		epoch = stated(epoch)
 		result.Epochs[i] = native.RtkEpoch{HasVelocityMPS: epoch.HasVelocityMPS, VelocityMPS: epoch.VelocityMPS, DTS: epoch.DTS}
 		result.Epochs[i].References = make([]native.RtkSatMeasurement, len(epoch.References))
 		result.Epochs[i].NonReference = make([]native.RtkSatMeasurement, len(epoch.NonReference))
@@ -168,6 +169,9 @@ func nativeRTKReceiverAntennaCalibration(value RTKReceiverAntennaCalibration) na
 
 // SolveRTKFixed solves a static integer-fixed RTK baseline through the C ABI.
 func SolveRTKFixed(config RTKFixedConfig) (*RTKFixedSolution, error) {
+	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
+	}
 	handle, err := native.SolveRtkFixed(nativeRTKFixedConfig(config))
 	if err != nil {
 		return nil, publicError(err)

@@ -28,11 +28,11 @@ type RINEXSPPOptionsV3 struct {
 	ReplaceDefaultSignalPolicy bool
 	// SignalPolicy lists per-constellation observation-code priority lists.
 	SignalPolicy []SignalPolicyEntry
-	// SatellitesEnabled restricts assembly to Satellites when true; when false,
-	// all satellites participate and a non-empty Satellites slice is refused.
+	// SatellitesEnabled restricts assembly to Satellites, also when that is
+	// empty. Otherwise a non-empty Satellites does so, and with an empty one all
+	// satellites participate.
 	SatellitesEnabled bool
-	// Satellites lists allowed satellite tokens (such as "G01", "E05") when
-	// SatellitesEnabled is true.
+	// Satellites lists allowed satellite tokens (such as "G01", "E05").
 	Satellites []string
 }
 
@@ -79,9 +79,10 @@ func nativeRinexSppOptionsV3(options *RINEXSPPOptionsV3) (*native.NativeRinexSPP
 	if options == nil {
 		return nil, nil
 	}
-	if !options.SatellitesEnabled && len(options.Satellites) != 0 {
-		return nil, refusedArgument("RINEXSPPOptionsV3.Satellites requires SatellitesEnabled")
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
 	}
+	options = rinexSPPOptionsV3Defaults.statePointer(options)
 	base, err := nativeRinexSppOptions(options.Base.RINEXSPPOptions)
 	if err != nil {
 		return nil, publicError(err)
@@ -129,7 +130,8 @@ func SolveSPPFromRINEXObsV3(broadcast *BroadcastEphemeris, obs *RINEXObservation
 // SolveSPPFromRINEXObsV3WithNequickGArithmetic is SolveSPPFromRINEXObsV3 with
 // the NeQuick-G arithmetic given by nequickGArithmetic. The choice applies
 // where the solve evaluates NeQuick-G: with Base.GalileoIonosphere set to
-// GalileoNeQuickG and Base.Ionosphere set. Otherwise both values give the same
+// GalileoNeQuickG and Base.Ionosphere set. Without Ionosphere
+// NequickGArithmeticFast is refused; otherwise both values give the same
 // result. An unknown value returns StatusInvalidArgument.
 func SolveSPPFromRINEXObsV3WithNequickGArithmetic(broadcast *BroadcastEphemeris, obs *RINEXObservation, options *RINEXSPPOptionsV3, withGeodetic bool, policy *SPPSolvePolicy, nequickGArithmetic NequickGArithmetic) (*RINEXSPPSolutions, error) {
 	if broadcast == nil || broadcast.handle == nil || obs == nil || obs.handle == nil {
@@ -187,8 +189,8 @@ func SolveSPPFromRINEXObsWithSourceV3(source EphemerisSourceRef, obs *RINEXObser
 // SolveSPPFromRINEXObsWithSourceV3 with the NeQuick-G arithmetic given by
 // nequickGArithmetic. The choice applies where the solve evaluates NeQuick-G:
 // with Base.GalileoIonosphere set to GalileoNeQuickG and Base.Ionosphere set.
-// Otherwise both values give the same result. An unknown value returns
-// StatusInvalidArgument.
+// Without Ionosphere NequickGArithmeticFast is refused; otherwise both values
+// give the same result. An unknown value returns StatusInvalidArgument.
 func SolveSPPFromRINEXObsWithSourceV3WithNequickGArithmetic(source EphemerisSourceRef, obs *RINEXObservation, options *RINEXSPPOptionsV3, withGeodetic bool, policy *SPPSolvePolicy, nequickGArithmetic NequickGArithmetic) (*RINEXSPPSolutions, error) {
 	if obs == nil || obs.handle == nil {
 		return nil, ErrClosed

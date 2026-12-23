@@ -309,7 +309,10 @@ func TestAstrodynamicsSurfaceFixtureDeterministic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fitConfig.MaxNFEV = -1 // ignored by the C ABI while HasMaxNFEV is false
+	refusedConfig := fitConfig
+	refusedConfig.MaxNFEV = -1
+	_, err = FitSGP4TLE(fitSamples, refusedConfig)
+	requireStatusCode(t, "MaxNFEV without HasMaxNFEV", err, StatusInvalidArgument)
 	withHeaderConfig := fitConfig
 	withHeaderConfig.OMMHeader = &SGP4FitOMMHeader{CreationDate: "2026-04-06T00:00:00", Originator: "TEST"}
 	if *withHeaderConfig.OMMHeader != (SGP4FitOMMHeader{CreationDate: "2026-04-06T00:00:00", Originator: "TEST"}) {

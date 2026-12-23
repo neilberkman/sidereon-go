@@ -286,6 +286,7 @@ type IONEXBuildOutcome struct {
 }
 
 func headerMetadataToNative(v *IONEXHeaderMetadata) *native.IonexHeaderMetadata {
+	v = statedPointer(v)
 	if v == nil {
 		return nil
 	}
@@ -485,6 +486,7 @@ func ParseIONEXWithWarnings(data []byte) (*IONEX, []IONEXWarning, error) {
 
 // NewIONEXFromTECGridSamples builds an IONEX product from a complete grid.
 func NewIONEXFromTECGridSamples(v TECGridSamples) (*IONEX, error) {
+	v = stated(v)
 	x := native.TecGridSamples{TimeScale: uint32(v.TimeScale), MapEpochsJ2000S: append([]float64(nil), v.MapEpochsJ2000S...), LatNodesDeg: append([]float64(nil), v.LatNodesDeg...), LonNodesDeg: append([]float64(nil), v.LonNodesDeg...), DLatDeg: v.DLatDeg, DLonDeg: v.DLonDeg, ShellHeightKm: v.ShellHeightKm, BaseRadiusKm: v.BaseRadiusKm, Exponent: v.Exponent, TECMAPsTECU: append([]float64(nil), v.TECMAPsTECU...), TECMAPsPresent: append([]bool(nil), v.TECMAPsPresent...), RMSPresent: v.RMSPresent, RMSMAPsTECU: append([]float64(nil), v.RMSMAPsTECU...), RMSMAPsPresent: append([]bool(nil), v.RMSMAPsPresent...), HeightPresent: v.HeightPresent, HeightMapsKm: append([]float64(nil), v.HeightMapsKm...), HeightMapsPresent: append([]bool(nil), v.HeightMapsPresent...), Header: headerMetadataToNative(v.Header)}
 	out, e := native.BuildIONEXFromTECGridSamples(x)
 	if e != nil {
@@ -495,6 +497,7 @@ func NewIONEXFromTECGridSamples(v TECGridSamples) (*IONEX, error) {
 
 // NewIONEXFromTECGridSamplesWithOutcome returns typed sample refusals separately from call errors.
 func NewIONEXFromTECGridSamplesWithOutcome(v TECGridSamples) (*IONEX, IONEXBuildOutcome, error) {
+	v = stated(v)
 	x := native.TecGridSamples{TimeScale: uint32(v.TimeScale), MapEpochsJ2000S: append([]float64(nil), v.MapEpochsJ2000S...), LatNodesDeg: append([]float64(nil), v.LatNodesDeg...), LonNodesDeg: append([]float64(nil), v.LonNodesDeg...), DLatDeg: v.DLatDeg, DLonDeg: v.DLonDeg, ShellHeightKm: v.ShellHeightKm, BaseRadiusKm: v.BaseRadiusKm, Exponent: v.Exponent, TECMAPsTECU: append([]float64(nil), v.TECMAPsTECU...), TECMAPsPresent: append([]bool(nil), v.TECMAPsPresent...), RMSPresent: v.RMSPresent, RMSMAPsTECU: append([]float64(nil), v.RMSMAPsTECU...), RMSMAPsPresent: append([]bool(nil), v.RMSMAPsPresent...), HeightPresent: v.HeightPresent, HeightMapsKm: append([]float64(nil), v.HeightMapsKm...), HeightMapsPresent: append([]bool(nil), v.HeightMapsPresent...), Header: headerMetadataToNative(v.Header)}
 	product, outcome, err := native.BuildIONEXFromTECGridSamplesWithOutcome(x)
 	if err != nil {
@@ -507,6 +510,7 @@ func NewIONEXFromTECGridSamplesWithOutcome(v TECGridSamples) (*IONEX, IONEXBuild
 func NewIONEXFromTECSamples(v []TECSample, shellHeightKm, baseRadiusKm float64, exponent int32) (*IONEX, error) {
 	x := make([]native.TecSample, len(v))
 	for i, s := range v {
+		s = stated(s)
 		x[i] = native.TecSample{TimeScale: uint32(s.TimeScale), EpochJ2000S: s.EpochJ2000S, EpochJ2000WholeS: s.EpochJ2000WholeS, EpochJ2000WholeSPresent: s.EpochJ2000WholeSPresent, LatDeg: s.LatDeg, LonDeg: s.LonDeg, VTECTECU: s.VTECTECU, VTECPresent: s.VTECPresent, VTECPresenceKnown: s.VTECPresenceKnown, RMSPresent: s.RMSPresent, RMSTECU: s.RMSTECU, HeightOffsetKm: s.HeightOffsetKm, HeightOffsetPresent: s.HeightOffsetPresent}
 	}
 	out, e := native.BuildIONEXFromTECSamples(x, shellHeightKm, baseRadiusKm, exponent)
@@ -522,6 +526,7 @@ func NewIONEXFromTECSamples(v []TECSample, shellHeightKm, baseRadiusKm float64, 
 func NewIONEXFromTECSamplesWithHeader(v []TECSample, shellHeightKm, baseRadiusKm float64, exponent int32, header IONEXHeaderMetadata) (*IONEX, error) {
 	x := make([]native.TecSample, len(v))
 	for i, s := range v {
+		s = stated(s)
 		x[i] = native.TecSample{TimeScale: uint32(s.TimeScale), EpochJ2000S: s.EpochJ2000S, EpochJ2000WholeS: s.EpochJ2000WholeS, EpochJ2000WholeSPresent: s.EpochJ2000WholeSPresent, LatDeg: s.LatDeg, LonDeg: s.LonDeg, VTECTECU: s.VTECTECU, VTECPresent: s.VTECPresent, VTECPresenceKnown: s.VTECPresenceKnown, RMSPresent: s.RMSPresent, RMSTECU: s.RMSTECU, HeightOffsetKm: s.HeightOffsetKm, HeightOffsetPresent: s.HeightOffsetPresent}
 	}
 	h := headerMetadataToNative(&header)
@@ -559,6 +564,7 @@ func NewIONEXFromTECSamplesWithHeaderOutcome(v []TECSample, shellHeightKm, baseR
 func nativeTECSamples(v []TECSample) []native.TecSample {
 	x := make([]native.TecSample, len(v))
 	for i, s := range v {
+		s = stated(s)
 		x[i] = native.TecSample{TimeScale: uint32(s.TimeScale), EpochJ2000S: s.EpochJ2000S, EpochJ2000WholeS: s.EpochJ2000WholeS, EpochJ2000WholeSPresent: s.EpochJ2000WholeSPresent, LatDeg: s.LatDeg, LonDeg: s.LonDeg, VTECTECU: s.VTECTECU, VTECPresent: s.VTECPresent, VTECPresenceKnown: s.VTECPresenceKnown, RMSPresent: s.RMSPresent, RMSTECU: s.RMSTECU, HeightOffsetKm: s.HeightOffsetKm, HeightOffsetPresent: s.HeightOffsetPresent}
 	}
 	return x

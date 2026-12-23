@@ -52,14 +52,20 @@ type SP3ContinuityPolicy struct {
 	GapThresholdFactor float64
 }
 
-func nativeSP3ContinuityPolicy(value SP3ContinuityPolicy) native.Sp3ContinuityOptions {
+func completeSP3ContinuityPolicy(value SP3ContinuityPolicy) SP3ContinuityPolicy {
 	defaults, ok := engineDefaults(func() (SP3ContinuityPolicy, error) { return DefaultSP3ContinuityPolicy(value.OrbitClass) })()
 	if ok {
+		stateSwitches(reflect.ValueOf(&value).Elem(), reflect.ValueOf(&defaults).Elem(), true)
 		if !value.ResidualToleranceEnabled && !value.HasResidualToleranceEnabled && value.ResidualToleranceM == 0 {
 			value.ResidualToleranceM = defaults.ResidualToleranceM
 		}
 		completeOptions(reflect.ValueOf(&value).Elem(), reflect.ValueOf(&defaults).Elem())
 	}
+	return value
+}
+
+func nativeSP3ContinuityPolicy(value SP3ContinuityPolicy) native.Sp3ContinuityOptions {
+	value = completeSP3ContinuityPolicy(value)
 	return native.Sp3ContinuityOptions{SpeedBoundKind: sp3SpeedBoundNumbers.native(uint32(value.SpeedBoundKind)), OrbitClass: uint32(value.OrbitClass), ExplicitMaxSpeedMPS: value.ExplicitMaxSpeedMPS, ResidualToleranceEnabled: value.ResidualToleranceEnabled, ResidualToleranceM: value.ResidualToleranceM, GapThresholdFactor: value.GapThresholdFactor}
 }
 
@@ -81,6 +87,9 @@ func (s *SP3) ContinuityReportJSON(policy SP3ContinuityPolicy) ([]byte, error) {
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed
 	}
+	if err := checkModes(anyUse, policy); err != nil {
+		return nil, err
+	}
 	value, err := s.handle.ContinuityReportJSON(nativeSP3ContinuityPolicy(policy))
 	return append([]byte(nil), value...), publicError(err)
 }
@@ -89,6 +98,9 @@ func (s *SP3) ContinuityReportJSON(policy SP3ContinuityPolicy) ([]byte, error) {
 func (s *SP3) ContinuityVerdictJSONWithPolicy(policy SP3ContinuityPolicy, fromJ2000S, throughJ2000S float64) ([]byte, error) {
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed
+	}
+	if err := checkModes(anyUse, policy); err != nil {
+		return nil, err
 	}
 	value, err := s.handle.ContinuityVerdictJSONWithPolicy(nativeSP3ContinuityPolicy(policy), fromJ2000S, throughJ2000S)
 	return append([]byte(nil), value...), publicError(err)

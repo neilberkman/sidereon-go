@@ -64,6 +64,9 @@ const (
 
 // PPPRAIMConfig controls the PPP snapshot RAIM test. Start from
 // DefaultPPPRAIMConfig and set fields by name.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type PPPRAIMConfig struct {
 	_ struct{}
 
@@ -292,6 +295,9 @@ func PPPRAIMFDEFloatEpoch(sp3 *SP3, config PPPFloatConfig, raim PPPRAIMConfig) (
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
 	}
+	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
+	}
 	handle, err := native.PppRaimFdeFloatEpoch(sp3.handle, nativePPPFloatConfig(config), nativePPPRAIMConfig(raim))
 	if err != nil {
 		return nil, publicError(err)
@@ -304,6 +310,9 @@ func PPPRAIMFDEFloatEpoch(sp3 *SP3, config PPPFloatConfig, raim PPPRAIMConfig) (
 func SolvePPPFloatEpochWithRAIM(sp3 *SP3, config PPPFloatConfig, raim PPPRAIMConfig) (*PPPRAIMFDEResult, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
+	}
+	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
 	}
 	handle, err := native.PppSolveFloatEpochWithRaim(sp3.handle, nativePPPFloatConfig(config), nativePPPRAIMConfig(raim))
 	if err != nil {

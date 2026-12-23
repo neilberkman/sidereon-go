@@ -23,7 +23,7 @@ func TestModelSelectorDefaultsAndVariants(t *testing.T) {
 
 func TestModelSelectorsSurviveInputAdapters(t *testing.T) {
 	models := SPPModelOptions{QZSSClock: QZSSClockSeparate, TroposphereModel: TroposphereSaastamoinenNiell}
-	input, err := nativeSppV2(SPPInputsV2{Models: models})
+	input, err := nativeSppV2(SPPInputsV2{Base: SPPConfig{Troposphere: true}, Models: models})
 	if err != nil {
 		t.Fatalf("convert SPP V2 options: %v", err)
 	}

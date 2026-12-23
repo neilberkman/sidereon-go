@@ -85,6 +85,9 @@ type FDEDiagnostics struct {
 // scale_floor_m and outer tolerance are metres, and max_outer includes the
 // warm-start solve.
 // SPPRobustConfig configures robust weighting for SPP residuals.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type SPPRobustConfig struct {
 	HuberK, ScaleFloorM float64
 	MaxOuter            int
@@ -103,6 +106,7 @@ func raimPFA(value float64, stated bool) (float64, error) {
 }
 
 func nativeFDEOptions(v FDEOptions) native.NativeFDEOptions {
+	v = fdeOptionsDefaults.state(v)
 	return native.NativeFDEOptions{PFA: v.PFA, HasPFA: v.HasPFA, MaxExclusions: v.MaxExclusions, MaxExclusionRMSM: v.MaxExclusionRMSM, WeightsMode: uint32(v.WeightsMode), Weights: nativeWeightMap(v.Weights), SystemsEnabled: v.SystemsEnabled, Systems: v.Systems, UseValidation: v.UseValidationOptions, HasUseValidation: v.HasUseValidationOptions}
 }
 
@@ -110,6 +114,9 @@ func nativeFDEOptions(v FDEOptions) native.NativeFDEOptions {
 func SolveFDE(sp3 *SP3, config SPPConfig, options FDEOptions) (*FDEResult, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
+	}
+	if err := checkModes(anyUse, config, options); err != nil {
+		return nil, err
 	}
 	if config.Models != (SPPModelOptions{}) {
 		return SolveFDEV2(sp3, SPPInputsV3{Base: SPPInputsV2{Base: config}}, options)
@@ -125,6 +132,9 @@ func SolveFDE(sp3 *SP3, config SPPConfig, options FDEOptions) (*FDEResult, error
 func SolveFDEBroadcast(b *BroadcastEphemeris, config SPPConfig, options FDEOptions) (*FDEResult, error) {
 	if b == nil || b.handle == nil {
 		return nil, ErrClosed
+	}
+	if err := checkModes(anyUse, config, options); err != nil {
+		return nil, err
 	}
 	if config.Models != (SPPModelOptions{}) {
 		return SolveFDEBroadcastV2(b, SPPInputsV3{Base: SPPInputsV2{Base: config}}, options)
@@ -149,6 +159,9 @@ func SolveRobustFDE(sp3 *SP3, config SPPConfig, robust SPPRobustConfig, options 
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
 	}
+	if err := checkModes(anyUse, config, options); err != nil {
+		return nil, err
+	}
 	r, err := nativeRobustConfig(robust)
 	if err != nil {
 		return nil, err
@@ -167,6 +180,9 @@ func SolveRobustFDE(sp3 *SP3, config SPPConfig, robust SPPRobustConfig, options 
 func SolveRobustFDEBroadcast(b *BroadcastEphemeris, config SPPConfig, robust SPPRobustConfig, options FDEOptions) (*FDEResult, error) {
 	if b == nil || b.handle == nil {
 		return nil, ErrClosed
+	}
+	if err := checkModes(anyUse, config, options); err != nil {
+		return nil, err
 	}
 	r, err := nativeRobustConfig(robust)
 	if err != nil {
@@ -200,6 +216,10 @@ func (f *FDEResult) RAIM(options FDEOptions) (RAIMResult, error) {
 	if f == nil || f.handle == nil {
 		return RAIMResult{}, ErrClosed
 	}
+	if err := checkModes(anyUse, options); err != nil {
+		return RAIMResult{}, err
+	}
+	options = fdeOptionsDefaults.state(options)
 	pfa, err := raimPFA(options.PFA, options.HasPFA)
 	if err != nil {
 		return RAIMResult{}, err

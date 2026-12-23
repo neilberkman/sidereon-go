@@ -44,6 +44,9 @@ type DenseLinearProblem struct {
 }
 
 // LinearLeastSquaresOptions configures tolerance, iteration budget, and optional warm start for SolveBVLS.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type LinearLeastSquaresOptions struct {
 	// Tolerance is the absolute optimality and relative cost tolerance of the steps
 	// in binary64. It does not change the minimum.
@@ -439,6 +442,9 @@ type DenseQPProblem struct {
 }
 
 // DenseQPOptions configures the relaxation of contradicting constraints and the step budget for SolveDenseQP.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type DenseQPOptions struct {
 	// Tolerance relaxes the right-hand sides of all equalities and inequalities, relative to the size of
 	// their numbers, if these and the bounds have no common point. Bounds stay as they are. It is at
@@ -772,6 +778,9 @@ func nativeTRLSSolveOptions(options *TRLSSolveOptions) *native.TRLSSolveOptions 
 // minimum is in range. Scale the residuals and the parameters of such a problem to ordinary sizes.
 // Passing nil options uses the engine defaults.
 func SolveTRLSWithOptions(problem TRLSProblem, options *TRLSSolveOptions) (*TRLSSolution, error) {
+	if err := checkModes(anyUse, problem, options); err != nil {
+		return nil, err
+	}
 	if err := validateTRLSProblem(problem); err != nil {
 		return nil, err
 	}
@@ -785,6 +794,9 @@ func SolveTRLSWithOptions(problem TRLSProblem, options *TRLSSolveOptions) (*TRLS
 // SolveTRLSDropOneWithOptions computes leave-one-out TRLS diagnostics using the same solver options for every solve.
 // Passing nil options uses the engine defaults. It returns finite numbers only, as SolveTRLSWithOptions.
 func SolveTRLSDropOneWithOptions(problem TRLSProblem, options *TRLSSolveOptions) (*TRLSDropOne, error) {
+	if err := checkModes(anyUse, problem, options); err != nil {
+		return nil, err
+	}
 	if err := validateTRLSProblem(problem); err != nil {
 		return nil, err
 	}

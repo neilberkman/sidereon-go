@@ -67,6 +67,9 @@ type CacheFiles struct {
 // ExactCacheSingleFlightOptions is the bounded timing policy for miss
 // coalescing. Every duration must be positive and HeartbeatInterval must be
 // shorter than LivenessTimeout.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type ExactCacheSingleFlightOptions struct {
 	// All durations bound cross-process polling/liveness and must be positive.
 	PollInterval      time.Duration
@@ -296,6 +299,7 @@ func copyAndCloseExactCacheEntry(entry *native.ExactCacheEntry) (*CacheFiles, er
 }
 
 func nativeProductIdentity(value ProductIdentity) (native.ProductIdentity, error) {
+	value = stated(value)
 	year, month, day := value.Date.UTC().Date()
 	if year < -1<<31 || year > 1<<31-1 {
 		return native.ProductIdentity{}, fmt.Errorf("sidereon: product identity year %d does not fit in the C ABI", year)

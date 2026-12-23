@@ -7,7 +7,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -777,6 +776,7 @@ func TestRINEXObsSPPWithSourceAndPPPAutoInitWithSource(t *testing.T) {
 
 	// PPP auto-init with polymorphic sources (SP3 vs PreciseEphemerisInterpolant) bit-for-bit.
 	pppSP3, floatCfg, fixedCfg, auto := pppFixture(t)
+	floatCfg.InitialState = PPPFloatState{}
 	interp, err := BuildPreciseEphemerisInterpolantFromSP3(pppSP3)
 	if err != nil {
 		t.Fatal(err)
@@ -861,8 +861,11 @@ func TestSolveWideLaneFixedRTKArcStaticAndSequential(t *testing.T) {
 	cfg.SequentialConfig.BaseM = base
 	cfg.SequentialConfig.InitialBaselineM = [3]float64{1, -1, 2}
 
+	// Each branch takes only its own configuration.
+	sequential := cfg.SequentialConfig
+
 	// Static branch (V1 epochs).
-	cfg.SolveBranch = RTKWideLaneFixedArcBranchStatic
+	cfg.SolveBranch, cfg.SequentialConfig = RTKWideLaneFixedArcBranchStatic, RTKArcConfig{}
 	staticSol, err := SolveWideLaneFixedRTKArc(epochs, cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -912,7 +915,7 @@ func TestSolveWideLaneFixedRTKArcStaticAndSequential(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = exactEp.Close() })
 	epochsV2[0].PredictionEpoch = exactEp
-	cfg.SolveBranch = RTKWideLaneFixedArcBranchSequential
+	cfg.SolveBranch, cfg.StaticConfig, cfg.SequentialConfig = RTKWideLaneFixedArcBranchSequential, RTKStaticArcConfig{}, sequential
 	seqSol, err := SolveWideLaneFixedRTKArc(epochsV2, cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -945,13 +948,12 @@ func TestSolveWideLaneFixedRTKArcStaticAndSequential(t *testing.T) {
 	}
 }
 
-func TestSolveWideLaneFixedRTKArcIgnoresInactiveBranchConfig(t *testing.T) {
+// TestSolveWideLaneFixedRTKArcRefusesTheOtherBranch pins that each branch takes
+// its own configuration and refuses values stated for the other one by name.
+func TestSolveWideLaneFixedRTKArcRefusesTheOtherBranch(t *testing.T) {
 	epochs := syntheticRTKDualArcEpochs(t)
 	base := [3]float64{4_000_000, 1_000_000, 4_500_000}
-	valid, err := DefaultRTKWideLaneFixedArcConfig()
-	if err != nil {
-		t.Fatal(err)
-	}
+	valid := orbitalResult[RTKWideLaneFixedArcConfig](t)(DefaultRTKWideLaneFixedArcConfig())
 	valid.WideLane.BaseM = base
 	valid.WideLane.Options = RTKWideLaneOptions{MinEpochs: 1, ToleranceCycles: 0.5}
 	valid.IonosphereFree.BaseM = base
@@ -960,52 +962,6 @@ func TestSolveWideLaneFixedRTKArcIgnoresInactiveBranchConfig(t *testing.T) {
 	valid.StaticConfig.Arc.InitialBaselineM = [3]float64{1, -1, 2}
 	valid.SequentialConfig.BaseM = base
 	valid.SequentialConfig.InitialBaselineM = [3]float64{1, -1, 2}
-
-	// result returns the final numbers of a solve as IEEE-754 bits.
-	result := func(config RTKWideLaneFixedArcConfig) ([]uint64, error) {
-		solution, err := SolveWideLaneFixedRTKArc(epochs, config)
-		if err != nil {
-			return nil, err
-		}
-		defer func() { _ = solution.Close() }()
-		var values []float64
-		if config.SolveBranch == RTKWideLaneFixedArcBranchStatic {
-			static, ok, err := solution.Static()
-			if err != nil || !ok {
-				t.Fatalf("Static() = %v, %v", ok, err)
-			}
-			defer func() { _ = static.Close() }()
-			float, err := static.FloatBaselineECEF()
-			if err != nil {
-				t.Fatal(err)
-			}
-			fixed, err := static.FixedBaselineECEF()
-			if err != nil {
-				t.Fatal(err)
-			}
-			values = append(float[:], fixed[:]...)
-		} else {
-			sequential, ok, err := solution.Sequential()
-			if err != nil || !ok {
-				t.Fatalf("Sequential() = %v, %v", ok, err)
-			}
-			defer func() { _ = sequential.Close() }()
-			final, err := sequential.FinalBaseline()
-			if err != nil {
-				t.Fatal(err)
-			}
-			covariance, err := sequential.MeasurementCovariance()
-			if err != nil {
-				t.Fatal(err)
-			}
-			values = append(final[:], covariance...)
-		}
-		bits := make([]uint64, len(values))
-		for i, value := range values {
-			bits[i] = math.Float64bits(value)
-		}
-		return bits, nil
-	}
 
 	// Each change is invalid for the branch it belongs to.
 	changes := []struct {
@@ -1018,27 +974,36 @@ func TestSolveWideLaneFixedRTKArcIgnoresInactiveBranchConfig(t *testing.T) {
 		{"sequential iterations", RTKWideLaneFixedArcBranchSequential, func(c *RTKWideLaneFixedArcConfig) { c.SequentialConfig.UpdateOptions.MaxIterations = -1 }},
 		{"sequential reference mode", RTKWideLaneFixedArcBranchSequential, func(c *RTKWideLaneFixedArcConfig) { c.SequentialConfig.ReferenceMode = RTKArcReferenceMode(99) }},
 	}
-	for _, branch := range []RTKWideLaneFixedArcSolveBranch{RTKWideLaneFixedArcBranchStatic, RTKWideLaneFixedArcBranchSequential} {
+	solve := func(config RTKWideLaneFixedArcConfig) error {
+		solution, err := SolveWideLaneFixedRTKArc(epochs, config)
+		if err == nil {
+			cleanupTestResource(t, solution.Close)
+		}
+		return err
+	}
+	for _, branch := range []struct {
+		value RTKWideLaneFixedArcSolveBranch
+		other string
+		clear func(*RTKWideLaneFixedArcConfig)
+	}{
+		{RTKWideLaneFixedArcBranchStatic, "SequentialConfig", func(c *RTKWideLaneFixedArcConfig) { c.SequentialConfig = RTKArcConfig{} }},
+		{RTKWideLaneFixedArcBranchSequential, "StaticConfig", func(c *RTKWideLaneFixedArcConfig) { c.StaticConfig = RTKStaticArcConfig{} }},
+	} {
 		config := valid
-		config.SolveBranch = branch
-		want, err := result(config)
-		if err != nil {
-			t.Fatalf("branch %d: %v", branch, err)
+		config.SolveBranch = branch.value
+		requireInvalidArgumentNaming(t, "both branches stated", solve(config), "RTKWideLaneFixedArcConfig."+branch.other)
+		branch.clear(&config)
+		if err := solve(config); err != nil {
+			t.Fatalf("branch %d: %v", branch.value, err)
 		}
 		for _, change := range changes {
 			changed := config
 			change.apply(&changed)
-			got, err := result(changed)
-			if change.branch == branch {
-				if err == nil {
-					t.Errorf("branch %d accepted an invalid %s", branch, change.name)
-				}
-				continue
-			}
-			if err != nil {
-				t.Errorf("branch %d refused the inactive %s: %v", branch, change.name, err)
-			} else if !slices.Equal(got, want) {
-				t.Errorf("branch %d changed its result with the inactive %s", branch, change.name)
+			err := solve(changed)
+			if change.branch != branch.value {
+				requireInvalidArgumentNaming(t, change.name, err, "RTKWideLaneFixedArcConfig."+branch.other)
+			} else if err == nil {
+				t.Errorf("branch %d accepted an invalid %s", branch.value, change.name)
 			}
 		}
 	}

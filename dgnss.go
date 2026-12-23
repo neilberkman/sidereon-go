@@ -146,9 +146,9 @@ func (a *DGNSSApplied) Dropped(index int) (string, error) {
 //
 // The DGNSS solve applies no atmospheric correction: the differential removes
 // the common path delays, and the corrected rover is solved with the
-// ionosphere and troposphere off. config.Ionosphere, Troposphere,
-// KlobucharAlpha, KlobucharBeta, PressureHPA, TemperatureK, and
-// RelativeHumidity are therefore not used. config.PseudorangeCode applies to
+// ionosphere and troposphere off. config.Ionosphere, Troposphere and stated
+// Klobuchar or meteorology values therefore return StatusInvalidArgument with
+// the name of the field. config.PseudorangeCode applies to
 // the base corrections and to the rover solve. The DGNSS solve takes no solve
 // policy: a config.Validation with HasMaxGDOP set, or with any other limit
 // that differs from SPPInputsV2Init's Policy.Validation, returns
@@ -157,6 +157,9 @@ func (a *DGNSSApplied) Dropped(index int) (string, error) {
 func SolveDGNSSPosition(sp3 *SP3, basePosition [3]float64, base, rover []DGNSSObservation, config SPPConfig) (*DGNSSSolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
+	}
+	if err := checkModes(differentialSolve, config); err != nil {
+		return nil, err
 	}
 	handle, err := native.SolveDgnssPosition(sp3.handle, basePosition, nativeDGNSSObservations(base), nativeDGNSSObservations(rover), nativeSPPConfig(config))
 	if err != nil {
@@ -175,9 +178,9 @@ func SolveDGNSSPosition(sp3 *SP3, basePosition [3]float64, base, rover []DGNSSOb
 // input.Base.Ionosphere, input.Base.Troposphere, BeidouKlobucharEnabled, a
 // Policy (or input.Base.Validation) with coarse search enabled or with a
 // validation limit that differs from SPPInputsV2Init's, and non-zero Models in
-// input or input.Base. Validation limits are read only when
-// Policy.UseValidationOptions is set, and Klobuchar and meteorology values
-// only by the switches above, so values left in unused fields are not checked.
+// input or input.Base, and Klobuchar or meteorology values, which only those
+// switches would apply. Validation limits count as stated without
+// Policy.UseValidationOptions too.
 func SolveDGNSSPositionV2(sp3 *SP3, basePosition [3]float64, base, rover []DGNSSObservation, input SPPInputsV2) (*DGNSSSolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed

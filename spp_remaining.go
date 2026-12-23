@@ -17,7 +17,9 @@ type GLONASSChannel struct {
 
 // SPPSolvePolicy controls native validation and coarse-search behavior.
 type SPPSolvePolicy struct {
-	// UseValidationOptions controls Validation; CoarseSearchSeeds is a native count.
+	// UseValidationOptions states a Validation that is zero. One that is not zero
+	// applies without it; to have no limits of your own leave both at zero.
+	// A CoarseSearchSeeds count that is not zero turns the coarse search on.
 	UseValidationOptions bool
 	Validation           SolutionValidationOptions
 	CoarseSearchEnabled  bool
@@ -32,15 +34,18 @@ type SPPInputsV2 struct {
 	// Models selects QZSS clock and troposphere variants. Base.Models means the
 	// same; two different values return StatusInvalidArgument.
 	Models SPPModelOptions
-	// BeidouKlobucharEnabled controls the optional BeiDou alpha/beta arrays.
+	// BeidouKlobucharEnabled states BeiDou coefficients that are zero; others apply without it.
 	BeidouKlobucharEnabled bool
 	// BeidouKlobucharAlpha and BeidouKlobucharBeta are optional coefficients.
 	BeidouKlobucharAlpha, BeidouKlobucharBeta [4]float64
-	// RobustEnabled controls the Robust policy fields.
+	// RobustEnabled selects robust weights with the defaults of a zero Robust. A
+	// Robust that is not zero applies without it.
 	RobustEnabled bool
 	// Robust contains native robust-loss parameters in metres and iteration counts.
-	Robust          SPPRobustConfig
-	Policy          SPPSolvePolicy
+	Robust SPPRobustConfig
+	Policy SPPSolvePolicy
+	// GLONASSChannels gives the carriers of the GLONASS satellites. They count for
+	// the ionosphere, or without Ionosphere for its share of the variances.
 	GLONASSChannels []GLONASSChannel
 }
 
@@ -73,6 +78,9 @@ func (e *UnsupportedGalileoIonosphereError) Unwrap() error {
 }
 
 // RINEXSPPOptions controls native assembly and solving of RINEX epochs.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type RINEXSPPOptions struct {
 	// Ionosphere, Troposphere, and InitialGuessEnabled select optional corrections.
 	Ionosphere, Troposphere, InitialGuessEnabled bool
@@ -205,6 +213,7 @@ type SPPBatch struct {
 }
 
 func nativeSolvePolicy(v SPPSolvePolicy) (native.NativeSPPSolvePolicy, error) {
+	v = sppSolvePolicyDefaults.state(v)
 	v.Validation = solutionValidationOptionsDefaults.complete(v.Validation)
 	seeds, err := nativeCountToInt(v.CoarseSearchSeeds, "SPP coarse-search seeds")
 	if err != nil {
@@ -213,13 +222,20 @@ func nativeSolvePolicy(v SPPSolvePolicy) (native.NativeSPPSolvePolicy, error) {
 	return native.NativeSPPSolvePolicy{UseValidationOptions: v.UseValidationOptions, Validation: native.NativeSPPValidationOptions{MaxGDOPEnabled: v.Validation.HasMaxGDOP, MaxGDOP: v.Validation.MaxGDOP, MaxPDOPEnabled: v.Validation.HasMaxPDOP, MaxPDOP: v.Validation.MaxPDOP, MinPlausibleRadiusM: v.Validation.MinPlausibleRadiusM, MaxPlausibleRadiusM: v.Validation.MaxPlausibleRadiusM, MaxConvergedResidualRMSM: v.Validation.MaxConvergedResidualRMSM}, CoarseSearchEnabled: v.CoarseSearchEnabled, CoarseSearchSeeds: seeds}, nil
 }
 func nativeSppV2(v SPPInputsV2) (native.SppInputsV2, error) {
+	if err := checkModes(anyUse, v); err != nil {
+		return native.SppInputsV2{}, err
+	}
+	v = sppInputsV2Defaults.state(v)
 	if v.Base.Validation != nil {
-		if v.Base.Validation.HasMaxGDOP && v.Policy.UseValidationOptions && (!v.Policy.Validation.HasMaxGDOP || v.Policy.Validation.MaxGDOP != v.Base.Validation.MaxGDOP) {
-			return native.SppInputsV2{}, &StatusError{Code: StatusInvalidArgument, Text: "invalid argument", Detail: "conflicting max_gdop validation policies"}
+		validation := solutionValidationOptionsDefaults.complete(*v.Base.Validation)
+		policy := solutionValidationOptionsDefaults.complete(v.Policy.Validation)
+		defaults, _ := sppSolvePolicyDefaults()
+		if v.Policy.UseValidationOptions && *v.Base.Validation != (SolutionValidationOptions{}) && policy != validation && policy != solutionValidationOptionsDefaults.complete(defaults.Validation) {
+			return native.SppInputsV2{}, refusedArgument("conflicting validation limits in SPPInputsV2.Policy.Validation and Base.Validation")
 		}
-		if !v.Policy.UseValidationOptions {
+		if !v.Policy.UseValidationOptions || *v.Base.Validation != (SolutionValidationOptions{}) {
 			v.Policy.UseValidationOptions = true
-			v.Policy.Validation = *v.Base.Validation
+			v.Policy.Validation = validation
 		}
 		v.Base.Validation = nil
 	}
@@ -260,6 +276,9 @@ func SolveSPPV2AtExactEpoch(sp3 *SP3, input SPPInputsV2, receiveEpoch *ExactEpoc
 	return &SPPSolutionHandle{handle: result}, nil
 }
 func nativeRinexSppOptions(v RINEXSPPOptions) (native.NativeRinexSPPOptions, error) {
+	if err := checkModes(anyUse, v); err != nil {
+		return native.NativeRinexSPPOptions{}, err
+	}
 	v = rinexsppOptionsDefaults.complete(v)
 	robust, err := nativeRobustConfig(v.Robust)
 	if err != nil {
@@ -339,7 +358,24 @@ func (r *RINEXSPPInputs) Epoch(i int) (RINEXSPPEpoch, error) {
 	return publicRinexEpoch(v), publicError(e)
 }
 
-// EpochInputs returns detached V2 inputs for one assembled RINEX epoch.
+// withoutUnusedData clears the data and the models of a correction that is off.
+func withoutUnusedData(v SPPInputsV2) SPPInputsV2 {
+	var none SPPInputsV2
+	if !v.Base.Ionosphere {
+		v.Base.KlobucharAlpha, v.Base.KlobucharBeta = none.Base.KlobucharAlpha, none.Base.KlobucharBeta
+		v.BeidouKlobucharEnabled, v.BeidouKlobucharAlpha, v.BeidouKlobucharBeta = false, none.BeidouKlobucharAlpha, none.BeidouKlobucharBeta
+	}
+	if !v.Base.Troposphere {
+		v.Base.PressureHPA, v.Base.TemperatureK, v.Base.RelativeHumidity = 0, 0, 0
+		v.Models.TroposphereModel = none.Models.TroposphereModel
+	}
+	return v
+}
+
+// EpochInputs returns detached V2 inputs for one assembled RINEX epoch. They
+// hold no ionosphere coefficients when the epoch was assembled without the
+// ionosphere correction, and no weather or troposphere model when it was
+// assembled without the troposphere correction.
 // Read retained Galileo NeQuick-G coefficients with GalileoNeQuick and
 // apply them with Solve.
 func (r *RINEXSPPInputs) EpochInputs(i int) (SPPInputsV2, error) {
@@ -350,14 +386,16 @@ func (r *RINEXSPPInputs) EpochInputs(i int) (SPPInputsV2, error) {
 	if e != nil {
 		return SPPInputsV2{}, publicError(e)
 	}
-	return publicSppV2(v)
+	out, e := publicSppV2(v)
+	return withoutUnusedData(out), e
 }
 
 // EpochInputsV3 returns detached V3 inputs for one assembled RINEX epoch: the
 // fields of EpochInputs together with the epoch's Galileo NeQuick-G
 // coefficients (GalileoNeQuickEnabled and GalileoNeQuick), and the QZSS clock
-// and troposphere model of the assembly options in Base.Models. Models and
-// SBASIono are nil. Passing the result to SolveSPPV3 solves the epoch as the
+// and troposphere model of the assembly options in Base.Models. As in
+// EpochInputs, the data and the model of a correction that is off are left out.
+// Models and SBASIono are nil. Passing the result to SolveSPPV3 solves the epoch as the
 // assembly configured it. An index outside the assembled epochs returns
 // StatusInvalidArgument; a closed handle returns ErrClosed.
 func (r *RINEXSPPInputs) EpochInputsV3(i int) (SPPInputsV3, error) {
@@ -368,7 +406,12 @@ func (r *RINEXSPPInputs) EpochInputsV3(i int) (SPPInputsV3, error) {
 	if e != nil {
 		return SPPInputsV3{}, publicError(e)
 	}
-	return publicSppV3(v)
+	out, e := publicSppV3(v)
+	out.Base = withoutUnusedData(out.Base)
+	if !out.Base.Base.Ionosphere {
+		out.GalileoNeQuickEnabled, out.GalileoNeQuick = false, GalileoNeQuickCoeffs{}
+	}
+	return out, e
 }
 
 // Close releases RINEX SPP solutions and is idempotent.
@@ -638,26 +681,39 @@ func SolveSPPV2(sp3 *SP3, input SPPInputsV2) (*SPPSolutionHandle, error) {
 	return &SPPSolutionHandle{handle: v}, nil
 }
 
-// SolveSPPBatchSerial solves SPP epochs serially through the native solver.
+// SolveSPPBatchSerial solves SPP epochs serially through the native solver, each
+// with its own models.
 // policy applies to the epochs that state no limits and no coarse search of
 // their own; two different policies for an epoch return StatusInvalidArgument.
 func SolveSPPBatchSerial(sp3 *SP3, inputs []SPPInputsV2, withGeodetic bool, policy SPPSolvePolicy) (*SPPBatch, error) {
+	return solveSPPBatch(sp3, inputs, withGeodetic, false, policy)
+}
+
+func solveSPPBatch(sp3 *SP3, inputs []SPPInputsV2, withGeodetic, parallel bool, policy SPPSolvePolicy) (*SPPBatch, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
 	}
-	values := make([]native.SppInputsV2, len(inputs))
+	values, complete, models := make([]native.SppInputsV2, len(inputs)), make([]native.SppInputsV3, len(inputs)), false
 	for i, x := range inputs {
 		value, e := nativeSppV2(x)
 		if e != nil {
 			return nil, publicError(e)
 		}
-		values[i] = value
+		values[i], complete[i], models = value, nativeSppV3FromV2(value), models || hasModels(value)
 	}
 	npolicy, e := nativeSolvePolicy(policy)
 	if e != nil {
 		return nil, publicError(e)
 	}
-	v, e := native.SolveSPPBatchSerial(sp3.handle, values, withGeodetic, npolicy)
+	var v *native.SPPBatch
+	switch {
+	case models: // only the V3 calls take them
+		v, e = native.SolveSPPBatchV3(sp3.handle, complete, withGeodetic, parallel, npolicy, native.NequickGArithmeticExact)
+	case parallel:
+		v, e = native.SolveSPPBatchParallel(sp3.handle, values, withGeodetic, npolicy)
+	default:
+		v, e = native.SolveSPPBatchSerial(sp3.handle, values, withGeodetic, npolicy)
+	}
 	if e != nil {
 		return nil, publicError(e)
 	}
@@ -686,26 +742,7 @@ func SolveSPPBatchV2Serial(sp3 *SP3, inputs []SPPInputsV2) (*SPPBatch, error) {
 
 // SolveSPPBatchParallel is SolveSPPBatchSerial solved in parallel.
 func SolveSPPBatchParallel(sp3 *SP3, inputs []SPPInputsV2, withGeodetic bool, policy SPPSolvePolicy) (*SPPBatch, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
-	values := make([]native.SppInputsV2, len(inputs))
-	for i, x := range inputs {
-		value, e := nativeSppV2(x)
-		if e != nil {
-			return nil, publicError(e)
-		}
-		values[i] = value
-	}
-	npolicy, e := nativeSolvePolicy(policy)
-	if e != nil {
-		return nil, publicError(e)
-	}
-	v, e := native.SolveSPPBatchParallel(sp3.handle, values, withGeodetic, npolicy)
-	if e != nil {
-		return nil, publicError(e)
-	}
-	return &SPPBatch{handle: v}, nil
+	return solveSPPBatch(sp3, inputs, withGeodetic, true, policy)
 }
 
 func hasModels(input native.SppInputsV2) bool {
@@ -756,9 +793,13 @@ func SolveSPPFromRINEXObsV2(broadcast *BroadcastEphemeris, obs *RINEXObservation
 // SolveSPPFromRINEXObsV2WithNequickGArithmetic is SolveSPPFromRINEXObsV2 with
 // the NeQuick-G arithmetic given by nequickGArithmetic. The choice applies
 // where the solve evaluates NeQuick-G: with GalileoIonosphere set to
-// GalileoNeQuickG and Ionosphere set. Otherwise both values give the same
-// result. An unknown value returns StatusInvalidArgument.
+// GalileoNeQuickG and Ionosphere set. Without Ionosphere NequickGArithmeticFast
+// is refused; otherwise both values give the same result. An unknown value
+// returns StatusInvalidArgument.
 func SolveSPPFromRINEXObsV2WithNequickGArithmetic(broadcast *BroadcastEphemeris, obs *RINEXObservation, options *RINEXSPPOptionsV2, withGeodetic bool, policy *SPPSolvePolicy, nequickGArithmetic NequickGArithmetic) (*RINEXSPPSolutions, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	base, model := options.split()
 	return solveSPPFromRINEXObs(broadcast, obs, base, model, withGeodetic, policy, nequickGArithmetic)
 }
@@ -766,6 +807,9 @@ func SolveSPPFromRINEXObsV2WithNequickGArithmetic(broadcast *BroadcastEphemeris,
 func solveSPPFromRINEXObs(broadcast *BroadcastEphemeris, obs *RINEXObservation, options *RINEXSPPOptions, model *GalileoIonosphereModel, withGeodetic bool, policy *SPPSolvePolicy, nequickGArithmetic NequickGArithmetic) (*RINEXSPPSolutions, error) {
 	if broadcast == nil || broadcast.handle == nil || obs == nil || obs.handle == nil {
 		return nil, ErrClosed
+	}
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
 	}
 	no, err := options.nativeOptions()
 	if err != nil {
@@ -793,6 +837,9 @@ func SPPInputsFromRINEXObs(obs *RINEXObservation, broadcast *BroadcastEphemeris,
 
 // SPPInputsFromRINEXObsV2 assembles epochs with the selected Galileo model.
 func SPPInputsFromRINEXObsV2(obs *RINEXObservation, broadcast *BroadcastEphemeris, options *RINEXSPPOptionsV2) (*RINEXSPPInputs, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	base, model := options.split()
 	return sppInputsFromRINEXObs(obs, broadcast, base, model)
 }
@@ -800,6 +847,9 @@ func SPPInputsFromRINEXObsV2(obs *RINEXObservation, broadcast *BroadcastEphemeri
 func sppInputsFromRINEXObs(obs *RINEXObservation, broadcast *BroadcastEphemeris, options *RINEXSPPOptions, model *GalileoIonosphereModel) (*RINEXSPPInputs, error) {
 	if broadcast == nil || broadcast.handle == nil || obs == nil || obs.handle == nil {
 		return nil, ErrClosed
+	}
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
 	}
 	no, err := options.nativeOptions()
 	if err != nil {
@@ -813,7 +863,8 @@ func sppInputsFromRINEXObs(obs *RINEXObservation, broadcast *BroadcastEphemeris,
 }
 
 // Policy contains native validation and coarse-search options.
-// GLONASSChannels is copied channel metadata for GLONASS corrections.
+// GLONASSChannels gives the carriers of the GLONASS satellites, also without
+// Ionosphere, where they count for the variances.
 // InitialGuess is an ECEF/geodetic native initial state in metres as configured.
 // PressureHPA, TemperatureK, and RelativeHumidity are atmospheric inputs.
-// RobustEnabled controls Robust.
+// A Robust that is not zero applies without RobustEnabled.

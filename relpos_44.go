@@ -99,6 +99,9 @@ const (
 // RelposOptions configures one baseline. Systems is a mask with bit
 // 1 << system for each GNSSSystem. Antenna arrays put the rover first,
 // the base second and ENU metres on the last axis.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type RelposOptions struct {
 	_ struct{}
 
@@ -351,6 +354,9 @@ type RTKLIBRelpos struct {
 
 // NewRTKLIBRelpos creates a filter for the configured baseline.
 func NewRTKLIBRelpos(v RelposOptions) (*RTKLIBRelpos, error) {
+	if err := checkModes(anyUse, v); err != nil {
+		return nil, err
+	}
 	h, err := native.NewRTKLIBRelpos(relposOptionsToNative(v))
 	if err != nil {
 		return nil, publicError(err)

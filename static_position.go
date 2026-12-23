@@ -24,9 +24,10 @@ type StaticPositionOptions struct {
 	//
 	// Deprecated: the field is not read.
 	WithGeodetic bool
-	// RobustEnabled reports whether robust estimation is enabled.
+	// RobustEnabled selects robust estimation. A Robust that is not zero applies without it.
 	RobustEnabled bool
-	// Robust contains Huber/IRLS scale, iteration, and tolerance settings when RobustEnabled is true.
+	// Robust contains Huber/IRLS scale, iteration, and tolerance settings;
+	// RobustEnabled states it when it is zero.
 	Robust SPPRobustConfig
 	// Models selects QZSS clock and troposphere variants for every epoch.
 	Models SPPModelOptions
@@ -249,6 +250,9 @@ type StaticPositionSolution struct {
 }
 
 func nativeStaticEpochs(values []StaticPositionEpoch, options *StaticPositionOptions) ([]native.StaticPositionEpochInput, error) {
+	if err := checkStaticModels(options, len(values), func(i int) bool { return values[i].Inputs.Base.Troposphere }); err != nil {
+		return nil, err
+	}
 	result := make([]native.StaticPositionEpochInput, len(values))
 	var models native.NativeSPPModelOptions
 	if options != nil {
@@ -271,6 +275,7 @@ func nativeStaticOptions(value *StaticPositionOptions) (*native.StaticPositionOp
 	if value == nil {
 		return nil, nil
 	}
+	value = staticPositionOptionsDefaults.statePointer(value)
 	robust, err := nativeRobustConfig(value.Robust)
 	if err != nil {
 		return nil, err
@@ -294,6 +299,9 @@ func DefaultStaticPositionOptions() (StaticPositionOptions, error) {
 func solveStaticPositionBroadcast(source *BroadcastEphemeris, epochs []StaticPositionEpoch, options *StaticPositionOptions) (*StaticPositionSolution, StaticPositionErrorKind, error) {
 	if source == nil || source.handle == nil {
 		return nil, 0, ErrClosed
+	}
+	if err := checkModes(anyUse, epochs); err != nil {
+		return nil, 0, err
 	}
 	cOptions, err := nativeStaticOptions(options)
 	if err != nil {
@@ -319,6 +327,9 @@ func SolveStaticPositionBroadcast(source *BroadcastEphemeris, epochs []StaticPos
 func SolveStaticPositionSP3(source *SP3, epochs []StaticPositionEpoch, options *StaticPositionOptions) (*StaticPositionSolution, StaticPositionErrorKind, error) {
 	if source == nil || source.handle == nil {
 		return nil, 0, ErrClosed
+	}
+	if err := checkModes(anyUse, epochs); err != nil {
+		return nil, 0, err
 	}
 	cOptions, err := nativeStaticOptions(options)
 	if err != nil {
@@ -636,6 +647,9 @@ func DefaultStaticReferenceStationRinexConfig() (StaticReferenceStationRinexConf
 
 // SolveStaticReferenceStationRINEX solves a static reference-station coordinate.
 func SolveStaticReferenceStationRINEX(sp3 *SP3, reference, rover *RINEXObservation, config StaticReferenceStationRinexConfig) (*StaticReferenceStationSolution, error) {
+	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
+	}
 	config = staticReferenceStationRinexConfigDefaults.complete(config)
 	if err := validateRTKRINEXArcOptions(config.Carrier.ArcOptions); err != nil {
 		return nil, err

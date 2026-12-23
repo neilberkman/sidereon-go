@@ -157,6 +157,9 @@ const (
 )
 
 // PseudorangeVarianceOptions selects pseudorange variance coefficients and model.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type PseudorangeVarianceOptions struct {
 	// AM and BM are native variance-model coefficients.
 	AM, BM float64
@@ -202,6 +205,7 @@ func nativeVarianceOptions(value PseudorangeVarianceOptions) native.NativePseudo
 func nativeWeightEntries(values []WeightEntry) []native.NativeWeightEntry {
 	result := make([]native.NativeWeightEntry, len(values))
 	for index, value := range values {
+		value = stated(value)
 		result[index] = native.NativeWeightEntry{SatelliteID: value.SatelliteID, ElevationDeg: value.ElevationDeg, HasCN0: value.HasCN0, CN0DBHz: value.CN0DBHz}
 	}
 	return result
@@ -220,8 +224,21 @@ func nativeWeightMap(values map[string]float64) []native.NativeFDERaimWeight {
 	return result
 }
 
+// useOfEntries tells whether an entry has a carrier-to-noise density.
+func useOfEntries(entries []WeightEntry) string {
+	for _, entry := range entries {
+		if stated(entry).HasCN0 {
+			return entriesWithCN0
+		}
+	}
+	return anyUse
+}
+
 // WeightVector computes C's pseudorange weight vector and presence flags.
 func WeightVector(entries []WeightEntry, options PseudorangeVarianceOptions) ([]SigmaValue, error) {
+	if err := checkModes(useOfEntries(entries), options); err != nil {
+		return nil, err
+	}
 	values, present, err := native.WeightVector(nativeWeightEntries(entries), nativeVarianceOptions(options))
 	if err != nil {
 		return nil, publicError(err)
@@ -235,6 +252,9 @@ func WeightVector(entries []WeightEntry, options PseudorangeVarianceOptions) ([]
 
 // PseudorangeSigmas computes C's pseudorange standard deviations and presence flags.
 func PseudorangeSigmas(entries []WeightEntry, options PseudorangeVarianceOptions) ([]SigmaValue, error) {
+	if err := checkModes(useOfEntries(entries), options); err != nil {
+		return nil, err
+	}
 	values, present, err := native.Sigmas(nativeWeightEntries(entries), nativeVarianceOptions(options))
 	if err != nil {
 		return nil, publicError(err)
@@ -346,7 +366,8 @@ type RAIMInput struct {
 	// ResidualsM contains residuals in metres in matching order.
 	ResidualsM []float64
 	// VariancesM2 contains the estimator variances aligned with SatelliteIDs.
-	// Nil means unavailable and is rejected by Solution weighting.
+	// Nil means unavailable and is rejected by Solution weighting. The other
+	// weightings do not read them.
 	VariancesM2 []float64
 }
 
@@ -388,6 +409,10 @@ type RAIMNormalizedResidual struct {
 
 // RAIM performs the C standalone receiver-autonomous integrity test.
 func RAIM(input RAIMInput, options RAIMOptions) (RAIMResult, []RAIMNormalizedResidual, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return RAIMResult{}, nil, err
+	}
+	options = stated(options)
 	pfa, err := raimPFA(options.PFA, options.HasPFA)
 	if err != nil {
 		return RAIMResult{}, nil, err
@@ -415,7 +440,7 @@ func RAIM(input RAIMInput, options RAIMOptions) (RAIMResult, []RAIMNormalizedRes
 	}
 	weights := nativeWeightMap(options.Weights)
 	variances := input.VariancesM2
-	if options.WeightsMode != FDEWeightsSolution {
+	if options.WeightsMode == FDEWeightsUnit || options.WeightsMode == FDEWeightsBySatellite {
 		variances = nil
 	}
 	value, rows, err := native.RAIM(input.SatelliteIDs, input.ResidualsM, variances, weights, pfa, uint32(options.WeightsMode), options.SystemsEnabled, options.Systems)

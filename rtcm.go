@@ -482,7 +482,9 @@ func BuildRTCMAntennaDescriptor(messageNumber, referenceStationID uint16, setup 
 	return &RTCMMessages{handle: h}, nil
 }
 
-// BuildRTCMMSM builds a detached RTCM MSM message from copied cell arrays.
+// BuildRTCMMSM builds a detached RTCM MSM message from copied cell arrays. The
+// message holds the counts of satellites and signals; a count in info that is
+// neither zero nor the same returns StatusInvalidArgument.
 func BuildRTCMMSM(info RTCMMSMInfo, satellites []RTCMMSMSatellite, signals []RTCMMSMSignal) (*RTCMMessages, error) {
 	if err := validateGNSSSystem(info.System); err != nil {
 		return nil, err
@@ -490,12 +492,20 @@ func BuildRTCMMSM(info RTCMMSMInfo, satellites []RTCMMSMSatellite, signals []RTC
 	if err := validateRTCMMSMKind(info.Kind); err != nil {
 		return nil, err
 	}
+	if err := checkCount("RTCMMSMInfo.SatelliteCount", info.SatelliteCount, len(satellites)); err != nil {
+		return nil, err
+	}
+	if err := checkCount("RTCMMSMInfo.SignalCount", info.SignalCount, len(signals)); err != nil {
+		return nil, err
+	}
 	nativeSatellites := make([]native.NativeRTCMMSMSatellite, len(satellites))
 	for i, value := range satellites {
+		value = stated(value)
 		nativeSatellites[i] = native.NativeRTCMMSMSatellite{ID: value.ID, RoughRangeMS: value.RoughRangeMS, RoughRangeMod1: value.RoughRangeMod1, HasExtendedInfo: value.HasExtendedInfo, ExtendedInfo: value.ExtendedInfo, HasRoughPhaseRangeRate: value.HasRoughPhaseRangeRate, RoughPhaseRangeRateMS: value.RoughPhaseRangeRateMS}
 	}
 	nativeSignals := make([]native.NativeRTCMMSMSignal, len(signals))
 	for i, value := range signals {
+		value = stated(value)
 		nativeSignals[i] = native.NativeRTCMMSMSignal{SatelliteID: value.SatelliteID, SignalID: value.SignalID, FinePseudorange: value.FinePseudorange, FinePhaseRange: value.FinePhaseRange, LockTimeIndicator: value.LockTimeIndicator, HalfCycleAmbiguity: value.HalfCycleAmbiguity, CNR: value.CNR, HasFinePhaseRangeRate: value.HasFinePhaseRangeRate, FinePhaseRangeRate: value.FinePhaseRangeRate}
 	}
 	nativeInfo := native.NativeRTCMMSMInfo{MessageNumber: info.MessageNumber, System: uint32(info.System), Kind: uint32(info.Kind), Header: native.NativeRTCMMSMHeader{ReferenceStationID: info.Header.ReferenceStationID, EpochTime: info.Header.EpochTime, MultipleMessage: info.Header.MultipleMessage, IODS: info.Header.IODS, Reserved: info.Header.Reserved, ClockSteering: info.Header.ClockSteering, ExternalClock: info.Header.ExternalClock, DivergenceFreeSmoothing: info.Header.DivergenceFreeSmoothing, SmoothingInterval: info.Header.SmoothingInterval}, SatelliteCount: len(satellites), SignalCount: len(signals)}
@@ -509,6 +519,7 @@ func BuildRTCMMSM(info RTCMMSMInfo, satellites []RTCMMSMSatellite, signals []RTC
 // BuildRTCMStationCoordinates builds a detached RTCM station-coordinate
 // message with ECEF coordinates in metres.
 func BuildRTCMStationCoordinates(value RTCMStationCoordinates) (*RTCMMessages, error) {
+	value = stated(value)
 	h, err := native.BuildRTCMStation(native.NativeRTCMStationCoordinates{MessageNumber: value.MessageNumber, ReferenceStationID: value.ReferenceStationID, ITRFRealizationYear: value.ITRFRealizationYear, GPS: value.GPS, GLONASS: value.GLONASS, Galileo: value.Galileo, ReferenceStation: value.ReferenceStation, SingleReceiverOscillator: value.SingleReceiverOscillator, Reserved: value.Reserved, QuarterCycleIndicator: value.QuarterCycleIndicator, ECEFX: value.ECEFX, ECEFY: value.ECEFY, ECEFZ: value.ECEFZ, XM: value.XM, YM: value.YM, ZM: value.ZM, HasAntennaHeight: value.HasAntennaHeight, AntennaHeight: value.AntennaHeight, AntennaHeightM: value.AntennaHeightM})
 	if err != nil {
 		return nil, publicError(err)
@@ -1288,6 +1299,7 @@ func MinimumLockTimeMS(kind RTCMMSMKind, indicator uint16) (uint32, bool, error)
 // DeriveRTCMILLI derives the standard RTCM loss-of-lock indicator. Nil
 // pointers preserve absent previous/current lock times.
 func DeriveRTCMILLI(previous *RTCMPreviousLock, currentMinLockTimeMS *uint32, halfCycle bool) (uint8, error) {
+	previous = statedPointer(previous)
 	var p *native.NativeRTCMPreviousLock
 	if previous != nil {
 		p = &native.NativeRTCMPreviousLock{HasMinLockTime: previous.HasMinLockTime, MinLockTimeMS: previous.MinLockTimeMS, ElapsedMS: previous.ElapsedMS}

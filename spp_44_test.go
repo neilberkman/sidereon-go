@@ -105,7 +105,7 @@ func TestGalileoIonosphereFixture(t *testing.T) {
 			t.Fatalf("missing GAL fields = %s", engine.Fields)
 		}
 	}
-	options.Ionosphere = false
+	options.Ionosphere, options.GalileoIonosphere = false, 0
 	uncorrected := orbitalResource[*RINEXSPPInputs](t)(SPPInputsFromRINEXObsV2(obs, missing, &options))
 	_, ok, err := uncorrected.GalileoNeQuick(0)
 	orbitalEqual(t, false)(ok, err)

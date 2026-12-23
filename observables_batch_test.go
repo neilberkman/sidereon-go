@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -98,9 +99,11 @@ func TestPredictObservablesBatchAndMediaBitExact(t *testing.T) {
 	optNK.IonosphereKind = ObservableIonosphereBroadcastKlobuchar
 	optNK.KlobucharAlpha = [4]float64{1.0e-8, 2.0e-8, -5.0e-8, 0.0}
 	optNK.KlobucharBeta = [4]float64{9.0e4, 0.0, -1.0e5, 0.0}
-	// Inactive VMF1 fields must be ignored when Niell is active.
-	optNK.TropoVMF1Ah = math.NaN()
-	optNK.TropoVMF1Aw = -10.0
+	// VMF1 coefficients apply only with the VMF1 mapping.
+	withVMF1 := optNK
+	withVMF1.TropoVMF1Aw = 6e-4
+	_, err = sp3.PredictObservablesBatchWithMedia(reqsSP3, &withVMF1)
+	requireInvalidArgumentNaming(t, "Niell with a VMF1 coefficient", err, "MediaPredictOptions.TropoVMF1Aw")
 
 	sp3NK, err := sp3.PredictObservablesBatchWithMedia(reqsSP3, &optNK)
 	if err != nil {
@@ -169,18 +172,34 @@ func TestPredictObservablesBatchAndMediaBitExact(t *testing.T) {
 		t.Fatalf("interpVN OK flags = (%v, %v, %v)", interpVN[0].OK, interpVN[1].OK, interpVN[2].OK)
 	}
 
-	// IONEXWithPolicy (Hold + Renormalize + SingleLayer); inactive troposphere fields ignored.
+	// IONEXWithPolicy (Hold + Renormalize + SingleLayer).
 	optIX := defOpts
-	optIX.TroposphereEnabled = false
-	optIX.Met.PressureHPa = -1.0
-	optIX.TropoMappingModel = TropoMappingModel(77)
 	optIX.IonosphereKind = ObservableIonosphereIONEXWithPolicy
 	optIX.IONEX = ionex
 	optIX.IONEXPolicy = NewIONEXSlantPolicy(IONEXCoveragePolicyHold, IONEXMissingNodesRenormalize, IONEXMappingSingleLayer)
 
+	for field, state := range map[string]func(*MediaPredictOptions){
+		"Met":               func(v *MediaPredictOptions) { v.Met.PressureHPa = 900 },
+		"TropoMappingModel": func(v *MediaPredictOptions) { v.TropoMappingModel = TropoMappingModelVMF1 },
+		"KlobucharAlpha":    func(v *MediaPredictOptions) { v.KlobucharAlpha[0] = 1e-8 },
+		"GalileoNeQuickAI0": func(v *MediaPredictOptions) { v.GalileoNeQuickAI0 = 80 },
+	} {
+		stated := optIX
+		state(&stated)
+		_, err := sp3.PredictObservablesBatchWithMedia(reqsSP3, &stated)
+		requireInvalidArgumentNaming(t, "IONEX without a troposphere", err, "MediaPredictOptions."+field)
+	}
+
 	sp3IX, err := sp3.PredictObservablesBatchWithMedia(reqsSP3, &optIX)
 	if err != nil {
 		t.Fatal(err)
+	}
+	// The product alone selects the same model.
+	byProduct := optIX
+	byProduct.IonosphereKind = ObservableIonosphereNone
+	selected, err := sp3.PredictObservablesBatchWithMedia(reqsSP3, &byProduct)
+	if err != nil || !reflect.DeepEqual(selected[:2], sp3IX[:2]) {
+		t.Fatalf("IONEX selected by its product = %+v, %v", selected, err)
 	}
 	assertBitsEqual(t, "sp3IX[0].RangeM", sp3IX[0].Observables.RangeM, 0x4176ae9fccd82078)
 	assertBitsEqual(t, "sp3IX[0].TroposphereM", sp3IX[0].Observables.Media.TroposphereM, 0x0000000000000000)
@@ -191,7 +210,7 @@ func TestPredictObservablesBatchAndMediaBitExact(t *testing.T) {
 
 	// Strict IONEX mode (out-of-coverage epoch for synthetic_2map_7x7.20i) produces per-row failures.
 	optIXStrict := optIX
-	optIXStrict.IonosphereKind = ObservableIonosphereIONEX
+	optIXStrict.IonosphereKind, optIXStrict.IONEXPolicy = ObservableIonosphereIONEX, defOpts.IONEXPolicy
 	strictRows, err := sp3.PredictObservablesBatchWithMedia(reqsSP3[:1], &optIXStrict)
 	if err != nil {
 		t.Fatal(err)

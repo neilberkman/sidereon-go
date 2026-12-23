@@ -36,6 +36,9 @@ type MoonIllumination struct {
 }
 
 // MoonElevationOptions configures a Moon elevation search with degree and second tolerances.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type MoonElevationOptions struct {
 	// ElevationThresholdDeg is the elevation threshold deg in degrees.
 	ElevationThresholdDeg float64
@@ -250,21 +253,27 @@ type Refraction struct {
 }
 
 // ObserveOptions configures polar motion, refraction, deflection, and aberration corrections.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type ObserveOptions struct {
-	// HasPolarMotion reports whether the has polar motion field is present.
+	// HasPolarMotion states XPRad and YPRad when both are zero.
 	HasPolarMotion bool
-	// XPRad is the xp rad in radians; YPRad is the yp rad in radians.
+	// XPRad and YPRad are the polar motion in radians. The analytic Sun and Moon of
+	// ObserveBody take none; with them a stated polar motion is refused.
 	XPRad, YPRad float64
-	// HasRefraction reports whether the has refraction field is present.
+	// HasRefraction selects the refraction correction.
 	HasRefraction bool
 	// Refraction supplies pressure and temperature for the refraction correction.
 	Refraction Refraction
-	// Deflection reports whether deflection correction is enabled.
+	// Deflection applies the deflection of light by the Sun and the Earth.
+	// It has no effect on the analytic Sun and Moon of ObserveBody.
 	Deflection bool
 	// HasDeflection reports that Deflection is stated, also when it is false.
 	// Otherwise the engine's default applies unless it is true.
 	HasDeflection bool
-	// Aberration reports whether aberration correction is enabled.
+	// Aberration applies the stellar aberration, except to the analytic Sun and
+	// Moon.
 	Aberration bool
 	// HasAberration reports that Aberration is stated, also when it is false.
 	// Otherwise the engine's default applies unless it is true.
@@ -504,6 +513,13 @@ func publicObservation(value native.BodyObservation) BodyObservation {
 // copied before entering C and may be nil when the selected target does not
 // use them.
 func ObserveBody(station AlmanacStation, epoch time.Time, target ObserveTargetKind, spk *SPK, naifID int32, positionKm, velocityKmPerS *[3]float64, options *ObserveOptions) (BodyObservation, error) {
+	use := anyUse
+	if target == ObserveSun || target == ObserveMoon {
+		use = analyticBody
+	}
+	if err := checkModes(use, options); err != nil {
+		return BodyObservation{}, err
+	}
 	options = observeOptionsDefaults.completePointer(options)
 	var nativeOptions *native.ObserveOptions
 	if options != nil {

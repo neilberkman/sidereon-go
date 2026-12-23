@@ -530,6 +530,11 @@ func TestConjunctionAndTCADeterministic(t *testing.T) {
 	if err != nil || len(candidates) == 0 {
 		t.Fatalf("TCA candidates = %d, %v", len(candidates), err)
 	}
+	covariance := [3][3]float64{{1e-4}, {0, 1e-4}, {0, 0, 1e-4}}
+	_, err = TCACollisionProbability(candidates[0], TCAPCOptions{HardBodyRadiusKm: 0.02, UseDefaultCovariance: true, SecondaryCovarianceKm2: covariance})
+	requireInvalidArgumentNaming(t, "covariance beside the default", err, "TCAPCOptions.SecondaryCovarianceKm2 conflicts with UseDefaultCovariance")
+	_, err = TCACollisionProbabilityV2(candidates[0], TCAPCOptionsV2{HardBodyRadiusKm: 0.02, UseDefaultPrimaryCovariance: true, PrimaryCovarianceKm2: covariance, SecondaryCovarianceKm2: covariance})
+	requireInvalidArgumentNaming(t, "covariance beside the default", err, "TCAPCOptionsV2.PrimaryCovarianceKm2 conflicts with UseDefaultPrimaryCovariance")
 	conjunction, err := TCACollisionProbability(candidates[0], TCAPCOptions{HardBodyRadiusKm: 0.02, Method: PCMethodFosterEqualArea, UseDefaultCovariance: true})
 	if err != nil || conjunction.Candidate.MissDistanceKm < 0 || conjunction.CollisionProbability.RelativeSpeedKmPerS <= 0 {
 		t.Fatalf("TCA conjunction = %+v, %v", conjunction, err)

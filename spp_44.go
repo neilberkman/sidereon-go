@@ -32,6 +32,9 @@ func SPPInputsFromRTCMMSM(messages *RTCMMessages, broadcast *BroadcastEphemeris,
 	if messages == nil || messages.handle == nil || broadcast == nil || broadcast.handle == nil {
 		return nil, ErrClosed
 	}
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	base, model := options.split()
 	opts, err := base.nativeOptions()
 	if err != nil {
@@ -60,13 +63,21 @@ type GalileoNeQuickCoeffs struct {
 }
 
 // GalileoNeQuick returns the coefficients retained for a zero-based epoch
-// and whether that epoch uses NeQuick-G.
+// and whether that epoch uses NeQuick-G. An epoch that was assembled without the
+// ionosphere correction uses none.
 func (inputs *RINEXSPPInputs) GalileoNeQuick(index int) (GalileoNeQuickCoeffs, bool, error) {
 	if inputs == nil || inputs.handle == nil {
 		return GalileoNeQuickCoeffs{}, false, ErrClosed
 	}
 	v, ok, err := inputs.handle.GalileoNeQuick(index)
-	return GalileoNeQuickCoeffs{AI0: v[0], AI1: v[1], AI2: v[2]}, ok, publicError(err)
+	if err != nil || !ok {
+		return GalileoNeQuickCoeffs{}, false, publicError(err)
+	}
+	epoch, err := inputs.handle.EpochInputs(index)
+	if err != nil || !epoch.Base.Ionosphere {
+		return GalileoNeQuickCoeffs{}, false, publicError(err)
+	}
+	return GalileoNeQuickCoeffs{AI0: v[0], AI1: v[1], AI2: v[2]}, true, nil
 }
 
 // Solve evaluates all assembled epochs with their retained corrections.

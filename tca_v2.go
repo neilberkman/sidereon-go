@@ -4,8 +4,8 @@ import "sidereon.dev/go/v4/internal/native"
 
 // TCAPCOptionsV2 supplies TCA collision-probability options with independent
 // per-side default-covariance flags. When UseDefaultPrimaryCovariance is true,
-// PrimaryCovarianceKm2 is ignored and the engine uses I_3 km^2 for the primary
-// object; likewise for UseDefaultSecondaryCovariance. Caller-supplied
+// the engine uses I_3 km^2 for the primary object and a stated
+// PrimaryCovarianceKm2 is refused; likewise for UseDefaultSecondaryCovariance. Caller-supplied
 // covariances are read in GCRS (km^2).
 type TCAPCOptionsV2 struct {
 	// HardBodyRadiusKm is the combined hard-body radius in kilometres.
@@ -90,6 +90,9 @@ func DefaultTCAPropagatedCovariancePCOptionsV2() (TCAPropagatedCovariancePCOptio
 // TCACollisionProbabilityV2 computes Pc in GCRS for a refined TEME candidate
 // using independent per-side default-covariance flags.
 func TCACollisionProbabilityV2(candidate TCACandidate, options TCAPCOptionsV2) (TCAConjunction, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return TCAConjunction{}, err
+	}
 	value, err := native.TCACollisionProbabilityV2(
 		native.TCACandidate{
 			TCATimeJDWhole:             candidate.TCATimeJDWhole,
@@ -107,6 +110,9 @@ func TCACollisionProbabilityV2(candidate TCACandidate, options TCAPCOptionsV2) (
 // FindTCAConjunctionsV2 combines TCA refinement and GCRS collision-probability
 // evaluation with independent per-side default-covariance flags.
 func FindTCAConjunctionsV2(primaryLine1, primaryLine2, secondaryLine1, secondaryLine2 string, start, end JulianDate, tcaOptions *TCAFinderOptions, pcOptions TCAPCOptionsV2) ([]TCAConjunction, error) {
+	if err := checkModes(anyUse, pcOptions); err != nil {
+		return nil, err
+	}
 	var nativeOptions *native.TCAFinderOptions
 	if tcaOptions != nil {
 		nativeOptions = &native.TCAFinderOptions{CoarseStepSeconds: tcaOptions.CoarseStepSeconds, TimeToleranceSeconds: tcaOptions.TimeToleranceSeconds}
@@ -131,6 +137,9 @@ func FindTCAConjunctionsV2(primaryLine1, primaryLine2, secondaryLine1, secondary
 // a secondary TLE catalog and computes Pc in GCRS using independent per-side
 // default-covariance flags.
 func ScreenTCAConjunctionsFromTLECatalogV2(primaryLine1, primaryLine2 string, secondaries []TCATLEPair, start, end JulianDate, missDistanceThresholdKm float64, tcaOptions *TCAFinderOptions, pcOptions TCAPCOptionsV2) ([]TCAScreeningConjunctionHit, error) {
+	if err := checkModes(anyUse, pcOptions); err != nil {
+		return nil, err
+	}
 	nativeSecondaries := make([]native.TCATLEPair, len(secondaries))
 	for i, pair := range secondaries {
 		nativeSecondaries[i] = native.TCATLEPair{Line1: pair.Line1, Line2: pair.Line2}

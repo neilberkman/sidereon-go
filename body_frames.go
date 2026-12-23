@@ -539,7 +539,8 @@ type BodySurfaceDirectStates struct {
 	TargetVelocityKmS [3]float64
 	// HasSunPosition reports whether SunPositionKm is supplied; without it the engine applies no solar deflection.
 	HasSunPosition bool
-	// SunPositionKm is the Sun position relative to the solar-system barycenter in kilometres when HasSunPosition is true.
+	// SunPositionKm is the Sun position relative to the solar-system barycenter in kilometres;
+	// HasSunPosition states it when it is zero.
 	SunPositionKm [3]float64
 }
 
@@ -1519,6 +1520,7 @@ func ObserveFromBodySurfaceBarycentricState(observer BodySurfaceObserver, orient
 // SSB-centered ICRF/J2000 states of the host body, the target, and optionally
 // the Sun, without a kernel. A nil options uses DefaultBodyObserveOptions.
 func ObserveFromBodySurfaceDirect(observer BodySurfaceObserver, orientation *BodyOrientation, states BodySurfaceDirectStates, options *BodyObserveOptions) (BodySurfaceObservation, error) {
+	states = stated(states)
 	if orientation == nil || orientation.handle == nil {
 		return BodySurfaceObservation{}, ErrClosed
 	}

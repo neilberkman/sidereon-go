@@ -1199,6 +1199,9 @@ func TerrainGeoidModelLabel(model TerrainGeoidModel) (string, error) {
 // Domain limits: DayOfYear in 1..=366, AltitudeKm in [0, 1000] km,
 // LatitudeDeg in [-90, 90] degrees, and F107, F107A, Ap, and every element of
 // ApArray (when HasApArray is true) finite and nonnegative.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type AtmosphereInput struct {
 	// Year is the calendar year.
 	Year int
@@ -1215,7 +1218,8 @@ type AtmosphereInput struct {
 	LongitudeDeg float64
 	// HasLST reports whether LST is supplied verbatim instead of derived from Second and LongitudeDeg.
 	HasLST bool
-	// LST is the local apparent solar time in hours when HasLST is true.
+	// LST is the local apparent solar time in hours;
+	// HasLST states it when it is zero.
 	LST float64
 	// F107 is the daily F10.7 solar flux (finite and nonnegative).
 	F107 float64
@@ -1227,7 +1231,8 @@ type AtmosphereInput struct {
 	// (evaluating gtd7d in Ap-history mode with switch 9 set to -1).
 	HasApArray bool
 	// ApArray contains the seven 3-hour geomagnetic Ap history values (finite
-	// and nonnegative), used when HasApArray is true.
+	// and nonnegative);
+	// HasApArray states it when it is zero.
 	ApArray [7]float64
 }
 
@@ -1273,6 +1278,9 @@ func NRLMSISE00(input AtmosphereInput) (AtmosphereOutput, error) {
 }
 
 // Met is surface meteorology for troposphere calculations.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type Met struct {
 	PressureHPa      float64
 	TemperatureK     float64

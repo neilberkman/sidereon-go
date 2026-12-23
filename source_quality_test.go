@@ -175,6 +175,15 @@ func TestSourceQualityFixture(t *testing.T) {
 	if !uraPresent || ura != 2 {
 		t.Fatalf("unexpected NED URA: %v present=%v", ura, uraPresent)
 	}
+	for system, accepted := range map[TimeScale]bool{GPST: true, QZSST: true, GST: false, BDT: false, GLONASST: false, TAI: false} {
+		cn.Top.System = system
+		value, _, err := CNAVUraNedM(cn, 2000, 0)
+		if accepted {
+			orbitalEqual(t, ura)(value, err)
+			continue
+		}
+		requireInvalidArgumentNaming(t, "scale of the CNAV epoch", err, "BroadcastCNAV.Top.System")
+	}
 	nominal, nominalPresent, err := CNAVURANominalM(0)
 	if err != nil {
 		t.Fatal(err)

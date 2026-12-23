@@ -32,6 +32,9 @@ const (
 )
 
 // SeasonOptions configures eclipse-season and yaw-turn-season searches.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type SeasonOptions struct {
 	// LimitKind selects the season boundary criterion.
 	LimitKind EclipseSeasonLimitKind
@@ -45,7 +48,8 @@ type SeasonOptions struct {
 	HasEarthModel bool
 	// HasScanStepS reports whether ScanStepS overrides the default scan step.
 	HasScanStepS bool
-	// ScanStepS is the scan step in seconds when HasScanStepS is true.
+	// ScanStepS is the scan step in seconds;
+	// HasScanStepS states it when it is zero.
 	ScanStepS float64
 	// TimeToleranceS is the root-finding time tolerance in seconds.
 	TimeToleranceS float64
@@ -255,6 +259,9 @@ func EclipseSeasonGNSSTurnLimits(law *GNSSAttitudeLaw) (GNSSTurnLimits, error) {
 // EclipseSeasonGeometry evaluates orbit and shadow geometry at one attitude
 // sample. Passing nil for options uses DefaultSeasonOptions.
 func EclipseSeasonGeometry(sample AttitudeSample, options *SeasonOptions) (SeasonGeometry, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return SeasonGeometry{}, err
+	}
 	var nOpts *native.SeasonOptions
 	if options != nil {
 		converted := seasonOptionsToNative(*options)
@@ -273,6 +280,9 @@ func EclipseSeasonGeometry(sample AttitudeSample, options *SeasonOptions) (Seaso
 func FindEclipseSeasons(trajectory *OrbitAttitudeTrajectory, startS, endS float64, options *SeasonOptions) (*EclipseSeasons, error) {
 	if trajectory == nil {
 		return nil, ErrClosed
+	}
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
 	}
 	var nOpts *native.SeasonOptions
 	if options != nil {
@@ -344,6 +354,9 @@ func (s *EclipseSeasons) LongestPass(index int) (ShadowPass, bool, error) {
 func FindGNSSTurnSeasons(law *GNSSAttitudeLaw, trajectory *OrbitAttitudeTrajectory, startS, endS float64, options *SeasonOptions) (*GNSSTurnSeasons, error) {
 	if law == nil || trajectory == nil {
 		return nil, ErrClosed
+	}
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
 	}
 	var nOpts *native.SeasonOptions
 	if options != nil {
@@ -441,6 +454,9 @@ func nativeConstellationSeasonHandles(laws []*GNSSAttitudeLaw, trajectories []*O
 // laws may be nil (no attitude laws) or match len(trajectories) with optional
 // nil entries. Passing nil for options uses DefaultSeasonOptions.
 func ConstellationSeasonsSerial(laws []*GNSSAttitudeLaw, trajectories []*OrbitAttitudeTrajectory, startS, endS float64, options *SeasonOptions) (*ConstellationSeasons, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	nLaws, nTrajs, err := nativeConstellationSeasonHandles(laws, trajectories)
 	if err != nil {
 		return nil, err
@@ -462,6 +478,9 @@ func ConstellationSeasonsSerial(laws []*GNSSAttitudeLaw, trajectories []*OrbitAt
 // J2000. laws may be nil (no attitude laws) or match len(trajectories) with
 // optional nil entries. Passing nil for options uses DefaultSeasonOptions.
 func ConstellationSeasonsParallel(laws []*GNSSAttitudeLaw, trajectories []*OrbitAttitudeTrajectory, startS, endS float64, options *SeasonOptions) (*ConstellationSeasons, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	nLaws, nTrajs, err := nativeConstellationSeasonHandles(laws, trajectories)
 	if err != nil {
 		return nil, err

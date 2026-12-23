@@ -15,6 +15,9 @@ const (
 )
 
 // SiderealFilterOptions controls phase stacking and template estimation.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type SiderealFilterOptions struct {
 	// SampleIntervalS and EWMAAlpha use seconds and a dimensionless gain.
 	SampleIntervalS float64
@@ -52,6 +55,9 @@ func DefaultSiderealFilterOptions() (SiderealFilterOptions, error) {
 // range of binary64. A system can grant more memory than it can provide; a long
 // period below the limit can then still end the process.
 func FilterSidereal(series []float64, periodSeconds float64, options *SiderealFilterOptions) (*SiderealFilterOutput, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	var nativeOptions *native.SiderealFilterOptions
 	if options != nil {
 		copy := nativeSiderealOptions(*options)

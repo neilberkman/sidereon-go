@@ -8,7 +8,8 @@ import (
 // A field of an option type that is left at its zero value has the engine's
 // default. Where zero or false is a choice of its own, a field HasX beside the
 // field X reports that X is stated; the functions that return the defaults set
-// it. The values come from the native library and are read once.
+// it. In a field without such a switch zero is never a valid choice. The values
+// come from the native library and are read once.
 
 // fieldGroups are fields that are given together. They have their defaults
 // only when all of them are zero, because one of them may be zero on purpose.
@@ -68,6 +69,7 @@ func engineDefaults[T any](load func() (T, error)) optionDefaults[T] {
 
 func (defaults optionDefaults[T]) complete(value T) T {
 	if values, ok := defaults(); ok {
+		stateSwitches(reflect.ValueOf(&value).Elem(), reflect.ValueOf(&values).Elem(), true)
 		completeOptions(reflect.ValueOf(&value).Elem(), reflect.ValueOf(&values).Elem())
 	}
 	return value
@@ -292,4 +294,19 @@ var (
 	ntripConfigDefaults                       = engineDefaults(DefaultNTRIPConfig)
 	nmeaParseOptionsDefaults                  = engineDefaults(DefaultNMEAParseOptions)
 	mediaPredictOptionsDefaults               = engineDefaults(DefaultMediaPredictOptions)
+	// These complete no field; they are read for the switches.
+	sppInputsV2Defaults               = engineDefaults(SPPInputsV2Init)
+	sppInputsV3Defaults               = engineDefaults(SPPInputsV3Init)
+	rinexSPPOptionsV3Defaults         = engineDefaults(RINEXSPPOptionsV3Init)
+	staticPositionOptionsDefaults     = engineDefaults(DefaultStaticPositionOptions)
+	sp3MergeOptionsDefaults           = engineDefaults(NewSP3MergeOptions)
+	rinexRepairOptionsDefaults        = engineDefaults(NewRINEXRepairOptions)
+	fdeOptionsDefaults                = engineDefaults(DefaultFDEOptions)
+	emissionMediaOptionsDefaults      = engineDefaults(NewEmissionMediaOptions)
+	rtkWideLaneFixedArcConfigDefaults = engineDefaults(DefaultRTKWideLaneFixedArcConfig)
+	rangeFDEOptionsDefaults           = engineDefaults(DefaultRangeFDEOptions)
+	sppSolvePolicyDefaults            = optionDefaults[SPPSolvePolicy](func() (SPPSolvePolicy, bool) {
+		inputs, ok := sppInputsV2Defaults()
+		return inputs.Policy, ok
+	})
 )

@@ -127,11 +127,14 @@ func (r *RINEXLintReport) Findings() ([]RINEXLintFinding, error) {
 type RINEXRepairOptions struct {
 	// HasFileStamp reports whether FileStamp identifies the affected file location.
 	HasFileStamp bool
-	// Program is the program name written to the RINEX header when HasFileStamp is true.
+	// Program is the program name written to the RINEX header;
+	// HasFileStamp states it when it is zero.
 	Program string
-	// RunBy is the operator or agency written to the RINEX header when HasFileStamp is true.
+	// RunBy is the operator or agency written to the RINEX header;
+	// HasFileStamp states it when it is zero.
 	RunBy string
-	// Date is the file-stamp date written to the RINEX header when HasFileStamp is true.
+	// Date is the file-stamp date written to the RINEX header;
+	// HasFileStamp states it when it is zero.
 	Date string
 	// SetInterval enables replacement of the observation interval header.
 	SetInterval bool
@@ -171,6 +174,7 @@ type RINEXRepair struct {
 func RepairRINEXObservation(data []byte, options *RINEXRepairOptions) (*RINEXRepair, error) {
 	var o *native.NativeRINEXRepairOptions
 	if options != nil {
+		options = rinexRepairOptionsDefaults.statePointer(options)
 		o = &native.NativeRINEXRepairOptions{HasFileStamp: options.HasFileStamp, Program: options.Program, RunBy: options.RunBy, Date: options.Date, SetInterval: options.SetInterval, SetTimeOfLastObs: options.SetTimeOfLastObs, SetObservationCounts: options.SetObservationCounts, DropEmptyRecords: options.DropEmptyRecords, SortRecords: options.SortRecords, DropUnsupported: options.DropUnsupported}
 	}
 	h, e := native.ParseRINEXRepair(data, true, o)
@@ -184,6 +188,7 @@ func RepairRINEXObservation(data []byte, options *RINEXRepairOptions) (*RINEXRep
 func RepairRINEXNav(data []byte, options *RINEXRepairOptions) (*RINEXRepair, error) {
 	var o *native.NativeRINEXRepairOptions
 	if options != nil {
+		options = rinexRepairOptionsDefaults.statePointer(options)
 		o = &native.NativeRINEXRepairOptions{HasFileStamp: options.HasFileStamp, Program: options.Program, RunBy: options.RunBy, Date: options.Date, SetInterval: options.SetInterval, SetTimeOfLastObs: options.SetTimeOfLastObs, SetObservationCounts: options.SetObservationCounts, DropEmptyRecords: options.DropEmptyRecords, SortRecords: options.SortRecords, DropUnsupported: options.DropUnsupported}
 	}
 	h, e := native.ParseRINEXRepair(data, false, o)

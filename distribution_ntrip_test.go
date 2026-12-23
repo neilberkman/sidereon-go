@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/tls"
 	"errors"
 	"io"
 	"net"
@@ -295,6 +296,9 @@ func TestNTRIPClientValidatesTransportOptionsBeforeDial(t *testing.T) {
 			t.Fatalf("invalid read size %d connected", readSize)
 		}
 	}
+	client := NTRIPClient{TLSConfig: &tls.Config{ServerName: "caster.example.test"}, Dialer: dialer}
+	_, err := client.Connect(context.Background())
+	requireInvalidArgumentNaming(t, "TLSConfig without TLS", err, "NTRIPClient.TLSConfig")
 	if dials != 0 {
 		t.Fatalf("invalid options dialed %d times", dials)
 	}

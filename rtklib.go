@@ -136,6 +136,9 @@ type RTKLIBSPPSolution struct {
 // SolveRTKLIB estimates a receiver state from single-frequency broadcast pseudoranges at the split GPS receive epoch.
 // Pass nil options to use DefaultRTKLIBSPPOptions.
 func SolveRTKLIB(source *BroadcastEphemeris, inputs RTKLIBSPPInputs, receiveEpoch RTKLIBEpoch, options *RTKLIBSPPOptions) (RTKLIBSPPSolution, error) {
+	if err := checkModes(anyUse, inputs); err != nil {
+		return RTKLIBSPPSolution{}, err
+	}
 	options = rtklibsppOptionsDefaults.completePointer(options)
 	config := native.RTKLIBSPPInputs{
 		Observations:     orbitMap(inputs.Observations, func(value SPPObservation) native.SPPObservation { return native.SPPObservation(value) }),

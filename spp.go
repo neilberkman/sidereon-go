@@ -53,6 +53,9 @@ func DefaultSPPModelOptions() (SPPModelOptions, error) {
 
 // SPPConfig is the legacy C SPP input surface. Domain validation and all
 // numerical behavior remain in the C library.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type SPPConfig struct {
 	// Observations contains a detached copy; nil means this field is absent.
 	Observations []SPPObservation
@@ -77,11 +80,14 @@ type SPPConfig struct {
 	KlobucharAlpha [4]float64
 	// KlobucharBeta contains the four Klobuchar beta coefficients [b0, b1, b2, b3].
 	KlobucharBeta [4]float64
-	// PressureHPA is the atmospheric pressure in hectopascals.
+	// PressureHPA is the atmospheric pressure in hectopascals. PressureHPA,
+	// TemperatureK and RelativeHumidity have an effect only with Models.TroposphereModel
+	// TroposphereSaastamoinenNiell; the default model TroposphereRTKLIB has its own
+	// atmosphere. Without Troposphere they are refused.
 	PressureHPA float64
-	// TemperatureK is the temperature k in kelvin.
+	// TemperatureK is the temperature in kelvin; see PressureHPA.
 	TemperatureK float64
-	// RelativeHumidity is the relative humidity fraction.
+	// RelativeHumidity is the relative humidity fraction; see PressureHPA.
 	RelativeHumidity float64
 	// Models selects QZSS clock and troposphere variants.
 	Models SPPModelOptions
@@ -211,6 +217,9 @@ func publicSPPSolution(result native.SPPSolution) SPPSolution {
 func SolveSPP(sp3 *SP3, config SPPConfig) (SPPSolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return SPPSolution{}, ErrClosed
+	}
+	if err := checkModes(anyUse, config); err != nil {
+		return SPPSolution{}, err
 	}
 	if config.Models != (SPPModelOptions{}) {
 		input := SPPInputsV2{Base: config, Models: config.Models}

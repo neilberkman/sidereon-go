@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"reflect"
 	"strings"
@@ -37,7 +38,7 @@ func TestSPPV2BatchPreservesPerRowModelOptions(t *testing.T) {
 	}
 	closeAfterTest(t, sp3)
 	inputs := []SPPInputsV2{v2Fixture(), v2Fixture()}
-	inputs[1].Models.TroposphereModel = TroposphereSaastamoinenNiell
+	inputs[1].Models.TroposphereModel, inputs[1].Base.Troposphere = TroposphereSaastamoinenNiell, true
 	validation, err := SolutionValidationOptionsInit()
 	if err != nil {
 		t.Fatal(err)
@@ -854,5 +855,256 @@ func TestSPPBatchOwnedRowEngineErrors(t *testing.T) {
 	var invStatusErr *StatusError
 	if _, err := liveBatch.EngineError(999); !errors.As(err, &invStatusErr) || invStatusErr.Code != StatusInvalidArgument {
 		t.Errorf("expected StatusInvalidArgument on out-of-range index 999, got %v", err)
+	}
+}
+
+// TestEpochOptionsCountInEachSolve states one option at a time and compares the
+// single solve, the batches and the static solve of one epoch. An option that
+// moves the single position moves the others too, or they refuse it. The GLONASS
+// channels count without the ionosphere: they give the carrier for its variance.
+func TestEpochOptionsCountInEachSolve(t *testing.T) {
+	names := strings.NewReplacer("G20", "R20", "G21", "R21", "G26", "C26", "G27", "C27", "G16", "E16", "G18", "E18")
+	sp3 := orbitalResource[*SP3](t)(LoadSP3([]byte(names.Replace(string(readPositioningFixture(t, "trimmed.sp3"))))))
+	epoch := func(change func(*SPPInputsV3)) SPPInputsV3 {
+		input := orbitalResult[SPPInputsV3](t)(SPPInputsV3Init())
+		base := usedSPPConfig()
+		for i := range base.Observations {
+			base.Observations[i].SatelliteID = names.Replace(base.Observations[i].SatelliteID)
+			base.Observations[i].PseudorangeM += float64(i%3) * 20
+		}
+		input.Base.Base = base
+		change(&input)
+		return input
+	}
+	alpha, beta := [4]float64{1e-8, 1e-8, -6e-8, -6e-8}, [4]float64{9e4, 1e5, -7e4, -5e5}
+	ionosphere := func(input *SPPInputsV3) {
+		input.Base.Base.Ionosphere = true
+		input.Base.Base.KlobucharAlpha, input.Base.Base.KlobucharBeta = alpha, beta
+		input.Base.GLONASSChannels = []GLONASSChannel{{Slot: 20, Channel: 2}, {Slot: 21, Channel: 4}}
+	}
+	troposphere := func(input *SPPInputsV3) {
+		input.Base.Base.Troposphere = true
+		input.Base.Base.Models.TroposphereModel = TroposphereSaastamoinenNiell
+		input.Base.Models.TroposphereModel = TroposphereSaastamoinenNiell
+	}
+	plain := func(*SPPInputsV3) {}
+	cases := []struct {
+		name          string
+		start, change func(*SPPInputsV3)
+	}{
+		{"channels without the ionosphere", plain, func(v *SPPInputsV3) {
+			v.Base.GLONASSChannels = []GLONASSChannel{{Slot: 20, Channel: -7}, {Slot: 21, Channel: 6}}
+		}},
+		{"channels with the ionosphere", ionosphere, func(v *SPPInputsV3) { v.Base.GLONASSChannels[0].Channel = -7 }},
+		{"Klobuchar", ionosphere, func(v *SPPInputsV3) { v.Base.Base.KlobucharAlpha[0] = 4e-8 }},
+		{"BeiDou Klobuchar", ionosphere, func(v *SPPInputsV3) {
+			v.Base.BeidouKlobucharAlpha, v.Base.BeidouKlobucharBeta = [4]float64{5e-8}, beta
+		}},
+		{"NeQuick-G", ionosphere, func(v *SPPInputsV3) { v.GalileoNeQuick = GalileoNeQuickCoeffs{AI0: 120} }},
+		{"meteorology", troposphere, func(v *SPPInputsV3) {
+			v.Base.Base.PressureHPA, v.Base.Base.TemperatureK, v.Base.Base.RelativeHumidity = 850, 270, 0.9
+		}},
+		{"troposphere model", func(v *SPPInputsV3) { v.Base.Base.Troposphere = true }, troposphere},
+		{"robust weights", plain, func(v *SPPInputsV3) { v.Base.RobustEnabled = true }},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			before := epoch(test.start)
+			after := epoch(func(v *SPPInputsV3) { test.start(v); test.change(v) })
+			inputs := []SPPInputsV3{before, after}
+			position := func(handle *SPPSolutionHandle, err error) [3]float64 {
+				t.Helper()
+				return orbitalResult[SPPSolution](t)(orbitalResource[*SPPSolutionHandle](t)(handle, err).Solution()).PositionM
+			}
+			var want [2][3]float64
+			for i := range inputs {
+				want[i] = position(SolveSPPV3(EphemerisSourceRef{Kind: EphemerisSourceSP3, SP3: sp3}, inputs[i]))
+			}
+			if want[0] == want[1] {
+				t.Fatal("the option does not move the single position")
+			}
+			v2 := []SPPInputsV2{before.Base, after.Base}
+			batches := map[string]func() (*SPPBatch, error){
+				"serial V3":   func() (*SPPBatch, error) { return SolveSPPBatchV3Serial(sp3, inputs) },
+				"parallel V3": func() (*SPPBatch, error) { return SolveSPPBatchParallelV3(sp3, inputs, false, SPPSolvePolicy{}) },
+			}
+			if after.GalileoNeQuick == before.GalileoNeQuick {
+				batches["serial"] = func() (*SPPBatch, error) { return SolveSPPBatchSerial(sp3, v2, false, SPPSolvePolicy{}) }
+				batches["serial V2"] = func() (*SPPBatch, error) { return SolveSPPBatchV2Serial(sp3, v2) }
+				batches["parallel"] = func() (*SPPBatch, error) { return SolveSPPBatchParallel(sp3, v2, false, SPPSolvePolicy{}) }
+			}
+			for name, solve := range batches {
+				batch := orbitalResource[*SPPBatch](t)(solve())
+				for i := range inputs {
+					if got := position(batch.Solution(i)); got != want[i] {
+						t.Errorf("%s epoch %d: %v, single %v", name, i, got, want[i])
+					}
+				}
+			}
+			var static [2][3]float64
+			var err error
+			for i := range inputs {
+				var solution *StaticPositionSolution
+				options := StaticPositionOptions{Models: inputs[i].Base.Models}
+				if solution, _, err = SolveStaticPositionSP3V3(sp3, []StaticPositionEpochV3{{Inputs: inputs[i]}}, &options); err != nil {
+					break
+				}
+				closeAfterTest(t, solution)
+				static[i] = orbitalResult[[3]float64](t)(solution.Position())
+			}
+			if err != nil {
+				requireStatusCode(t, "static", err, StatusInvalidArgument)
+			} else if static[0] == static[1] {
+				t.Error("the option does not move the static position")
+			}
+			t.Logf("moved by %.3g m, static %v %v", math.Hypot(want[0][0]-want[1][0], want[0][2]-want[1][2]), static[0] != static[1], err)
+		})
+	}
+}
+
+// TestModelsOfACorrectionThatIsOff covers what the field table does not: the
+// arithmetic is an argument, and the models of a static solve are its options.
+func TestModelsOfACorrectionThatIsOff(t *testing.T) {
+	sp3 := orbitalResource[*SP3](t)(LoadSP3(readPositioningFixture(t, "trimmed.sp3")))
+	source := EphemerisSourceRef{Kind: EphemerisSourceSP3, SP3: sp3}
+	input := orbitalResult[SPPInputsV3](t)(SPPInputsV3Init())
+	input.Base.Base = usedSPPConfig()
+	const fast, arithmetic, model = NequickGArithmeticFast, "NequickGArithmeticFast applies only with Ionosphere", "Models.TroposphereModel applies only with Troposphere"
+	epochs := []StaticPositionEpochV3{{Inputs: input}}
+	niell := StaticPositionOptions{Models: SPPModelOptions{TroposphereModel: TroposphereSaastamoinenNiell}}
+	calls := map[string]func() error{
+		"single": func() error { _, err := SolveSPPV3WithNequickGArithmetic(source, input, fast); return err },
+		"batch": func() error {
+			_, err := SolveSPPBatchV3SerialWithNequickGArithmetic(sp3, []SPPInputsV3{input}, fast)
+			return err
+		},
+		"static": func() error {
+			_, _, err := SolveStaticPositionSP3V3WithNequickGArithmetic(sp3, epochs, nil, fast)
+			return err
+		},
+	}
+	for name, call := range calls {
+		requireInvalidArgumentNaming(t, name, call(), arithmetic)
+	}
+	_, _, err := SolveStaticPositionSP3V3(sp3, epochs, &niell)
+	requireInvalidArgumentNaming(t, "static V3 models", err, model)
+	_, _, err = SolveStaticPositionSP3(sp3, []StaticPositionEpoch{{Inputs: input.Base}}, &niell)
+	requireInvalidArgumentNaming(t, "static models", err, model)
+
+	corrected := input
+	corrected.Base.Base.Ionosphere = true
+	orbitalResource[*SPPBatch](t)(SolveSPPBatchV3SerialWithNequickGArithmetic(sp3, []SPPInputsV3{input, corrected}, fast))
+}
+
+// TestAssembledEpochsAreAcceptedUnchanged sends the epochs of each assembly
+// through the solves as they are, with each combination of the two corrections.
+func TestAssembledEpochsAreAcceptedUnchanged(t *testing.T) {
+	broadcast := orbitalResource[*BroadcastEphemeris](t)(ParseBroadcastEphemeris(readPositioningFixture(t, "nav/ESBC00DNK_R_20201770000_01D_MN.rnx")))
+	obs := orbitalResource[*RINEXObservation](t)(ParseRINEXObservation(readPositioningFixture(t, "obs/ESBC00DNK_R_20201770000_01D_30S_MO_trim.rnx")))
+	sp3 := orbitalResource[*SP3](t)(LoadSP3(readPositioningFixture(t, "trimmed.sp3")))
+	source := EphemerisSourceFromBroadcast(broadcast)
+	const tag = 345600000
+	messages := orbitalResource[*RTCMMessages](t)(BuildRTCMMSM(
+		RTCMMSMInfo{MessageNumber: 1094, System: GNSSSystemGalileo, Kind: RTCMMSM4, Header: RTCMMSMHeader{ReferenceStationID: 17, EpochTime: tag}},
+		[]RTCMMSMSatellite{{ID: 1, RoughRangeMS: 70, RoughRangeMod1: 512}},
+		[]RTCMMSMSignal{{SatelliteID: 1, SignalID: 2, FinePseudorange: 10, FinePhaseRange: 20, LockTimeIndicator: 3, CNR: 40}},
+	))
+	times := []RTCMSPPEpochTime{{System: GNSSSystemGalileo, EpochTime: tag, TRxJ2000S: 646315200, Epoch: CalendarEpoch{Year: 2020, Month: 6, Day: 25}}}
+	assemblies := map[string]func(RINEXSPPOptionsV3) (*RINEXSPPInputs, error){
+		"RINEX": func(o RINEXSPPOptionsV3) (*RINEXSPPInputs, error) {
+			return SPPInputsFromRINEXObs(obs, broadcast, &o.Base.RINEXSPPOptions)
+		},
+		"RINEX V2": func(o RINEXSPPOptionsV3) (*RINEXSPPInputs, error) {
+			return SPPInputsFromRINEXObsV2(obs, broadcast, &o.Base)
+		},
+		"RINEX V3": func(o RINEXSPPOptionsV3) (*RINEXSPPInputs, error) {
+			return SPPInputsFromRINEXObsV3(obs, broadcast, &o)
+		},
+		"source": func(o RINEXSPPOptionsV3) (*RINEXSPPInputs, error) {
+			return SPPInputsFromRINEXObsWithSource(obs, source, &o.Base.RINEXSPPOptions)
+		},
+		"source V2": func(o RINEXSPPOptionsV3) (*RINEXSPPInputs, error) {
+			return SPPInputsFromRINEXObsWithSourceV2(obs, source, &o.Base)
+		},
+		"source V3": func(o RINEXSPPOptionsV3) (*RINEXSPPInputs, error) {
+			return SPPInputsFromRINEXObsWithSourceV3(obs, source, &o)
+		},
+		"RTCM": func(o RINEXSPPOptionsV3) (*RINEXSPPInputs, error) {
+			return SPPInputsFromRTCMMSM(messages, broadcast, &o.Base, times)
+		},
+		"RTCM V2": func(o RINEXSPPOptionsV3) (*RINEXSPPInputs, error) {
+			return SPPInputsFromRTCMMSMV2(messages, broadcast, &o, times)
+		},
+	}
+	for name, assemble := range assemblies {
+		for _, on := range [][2]bool{{false, false}, {true, false}, {false, true}, {true, true}} {
+			t.Run(fmt.Sprintf("%s/ionosphere %t, troposphere %t", name, on[0], on[1]), func(t *testing.T) {
+				options := orbitalResult[RINEXSPPOptionsV3](t)(RINEXSPPOptionsV3Init())
+				options.Base.Ionosphere, options.Base.Troposphere = on[0], on[1]
+				options.Base.GalileoIonosphere = GalileoNeQuickG
+				options.Base.PressureHPA, options.Base.TemperatureK, options.Base.RelativeHumidity = 990, 280, 0.3
+				options.Base.Models = SPPModelOptions{TroposphereModel: TroposphereSaastamoinenNiell}
+				assembled := orbitalResource[*RINEXSPPInputs](t)(assemble(options))
+				v2 := orbitalResult[SPPInputsV2](t)(assembled.EpochInputs(0))
+				v3 := orbitalResult[SPPInputsV3](t)(assembled.EpochInputsV3(0))
+				if has := v3.Base.Base.KlobucharAlpha != [4]float64{}; has != on[0] {
+					t.Errorf("Klobuchar coefficients are there: %t", has)
+				}
+				if has := v3.Base.Base.PressureHPA == 990; has != on[1] {
+					t.Errorf("weather is there: %t", has)
+				}
+				// The parts, put together by the caller.
+				parts := SPPInputsV3{Base: v2}
+				coefficients, uses, err := assembled.GalileoNeQuick(0)
+				if err != nil || uses != v3.GalileoNeQuickEnabled {
+					t.Fatalf("GalileoNeQuick = %t, %v; epoch %t", uses, err, v3.GalileoNeQuickEnabled)
+				}
+				parts.GalileoNeQuickEnabled, parts.GalileoNeQuick = uses, coefficients
+				inputs := []SPPInputsV3{v3, parts}
+
+				accepted := func(call string, err error) {
+					t.Helper()
+					var status *StatusError
+					if errors.As(err, &status) && status.Code == StatusInvalidArgument {
+						t.Errorf("%s: %v", call, err)
+					}
+				}
+				for _, input := range inputs {
+					_, err := nativeSppV3(input)
+					accepted("V3 conversion", err)
+				}
+				_, err = nativeSppV2(v2)
+				accepted("V2 conversion", err)
+				if !on[0] && !on[1] {
+					accepted("DGNSS", checkModes(differentialSolve, v3))
+				}
+				if strings.HasPrefix(name, "RTCM") { // one satellite
+					return
+				}
+				want := orbitalResult[SPPSolution](t)(orbitalResource[*SPPSolutionHandle](t)(
+					orbitalResource[*RINEXSPPSolutions](t)(assembled.Solve(broadcast, false, nil)).Solution(0)).Solution())
+				got := orbitalResult[SPPSolution](t)(orbitalResource[*SPPSolutionHandle](t)(SolveSPPV3(source, v3)).Solution())
+				if got.PositionM != want.PositionM || got.ReceiverClockS != want.ReceiverClockS {
+					t.Errorf("SolveSPPV3 = %v, the assembly solves to %v", got.PositionM, want.PositionM)
+				}
+				orbitalResource[*SPPSolutionHandle](t)(SolveBroadcastV2AtExactEpoch(broadcast, v2, orbitalResource[*ExactEpoch](t)(ExactEpochFromJ2000Seconds(v2.Base.TRxJ2000S))))
+				_, err = SolveBroadcast(broadcast, v2.Base)
+				accepted("SolveBroadcast", err)
+				// The models of a static solve hold for all its epochs.
+				static, _, err := SolveStaticPositionBroadcastV3(broadcast, []StaticPositionEpochV3{{Inputs: v3}}, &StaticPositionOptions{Models: v3.Base.Models})
+				accepted("SolveStaticPositionBroadcastV3", err)
+				if static != nil {
+					closeAfterTest(t, static)
+				}
+				if name == "RINEX V3" { // the other calls take the same conversion
+					batch, err := SolveSPPBatchSerial(sp3, []SPPInputsV2{v2}, false, SPPSolvePolicy{})
+					accepted("SolveSPPBatchSerial", err)
+					if batch != nil {
+						closeAfterTest(t, batch)
+					}
+					orbitalResource[*FDEResult](t)(SolveFDEBroadcastV2(broadcast, v3, FDEOptions{}))
+				}
+			})
+		}
 	}
 }

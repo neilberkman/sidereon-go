@@ -22,6 +22,9 @@ func solveSPPBatchV3(sp3 *SP3, inputs []SPPInputsV3, withGeodetic, parallel bool
 	if err != nil {
 		return nil, err
 	}
+	if err := checkArithmetic(nequickGArithmetic, inputs...); err != nil {
+		return nil, err
+	}
 	npolicy, err := nativeSolvePolicy(policy)
 	if err != nil {
 		return nil, publicError(err)
@@ -43,12 +46,12 @@ func SolveSPPBatchSerialV3(sp3 *SP3, inputs []SPPInputsV3, withGeodetic bool, po
 	return SolveSPPBatchSerialV3WithNequickGArithmetic(sp3, inputs, withGeodetic, policy, NequickGArithmeticExact)
 }
 
-// SolveSPPBatchSerialV3WithNequickGArithmetic is SolveSPPBatchSerialV3 with
-// the NeQuick-G arithmetic given by nequickGArithmetic. One choice holds for
-// the whole batch. It applies where an epoch evaluates NeQuick-G: with
-// GalileoNeQuickEnabled and Base.Base.Ionosphere set and SBASIono nil.
-// Otherwise both values give the same result. An unknown value returns
-// StatusInvalidArgument.
+// SolveSPPBatchSerialV3WithNequickGArithmetic is SolveSPPBatchSerialV3 with the
+// NeQuick-G arithmetic given by nequickGArithmetic. One choice holds for the
+// whole batch. It applies where an epoch evaluates NeQuick-G: with
+// GalileoNeQuickEnabled and Base.Base.Ionosphere set and SBASIono nil. Without
+// Ionosphere NequickGArithmeticFast is refused; otherwise both values give the
+// same result. An unknown value returns StatusInvalidArgument.
 func SolveSPPBatchSerialV3WithNequickGArithmetic(sp3 *SP3, inputs []SPPInputsV3, withGeodetic bool, policy SPPSolvePolicy, nequickGArithmetic NequickGArithmetic) (*SPPBatch, error) {
 	return solveSPPBatchV3(sp3, inputs, withGeodetic, false, policy, nequickGArithmetic)
 }
@@ -64,18 +67,21 @@ func SolveSPPBatchV3Serial(sp3 *SP3, inputs []SPPInputsV3) (*SPPBatch, error) {
 	return SolveSPPBatchV3SerialWithNequickGArithmetic(sp3, inputs, NequickGArithmeticExact)
 }
 
-// SolveSPPBatchV3SerialWithNequickGArithmetic is SolveSPPBatchV3Serial with
-// the NeQuick-G arithmetic given by nequickGArithmetic. One choice holds for
-// the whole batch. It applies where an epoch evaluates NeQuick-G: with
-// GalileoNeQuickEnabled and Base.Base.Ionosphere set and SBASIono nil.
-// Otherwise both values give the same result. An unknown value returns
-// StatusInvalidArgument.
+// SolveSPPBatchV3SerialWithNequickGArithmetic is SolveSPPBatchV3Serial with the
+// NeQuick-G arithmetic given by nequickGArithmetic. One choice holds for the
+// whole batch. It applies where an epoch evaluates NeQuick-G: with
+// GalileoNeQuickEnabled and Base.Base.Ionosphere set and SBASIono nil. Without
+// Ionosphere NequickGArithmeticFast is refused; otherwise both values give the
+// same result. An unknown value returns StatusInvalidArgument.
 func SolveSPPBatchV3SerialWithNequickGArithmetic(sp3 *SP3, inputs []SPPInputsV3, nequickGArithmetic NequickGArithmetic) (*SPPBatch, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
 	}
 	values, err := nativeSppV3s(inputs)
 	if err != nil {
+		return nil, err
+	}
+	if err := checkArithmetic(nequickGArithmetic, inputs...); err != nil {
 		return nil, err
 	}
 	v, err := native.SolveSPPBatchV3Serial(sp3.handle, values, uint32(nequickGArithmetic))
@@ -90,12 +96,12 @@ func SolveSPPBatchParallelV3(sp3 *SP3, inputs []SPPInputsV3, withGeodetic bool, 
 	return SolveSPPBatchParallelV3WithNequickGArithmetic(sp3, inputs, withGeodetic, policy, NequickGArithmeticExact)
 }
 
-// SolveSPPBatchParallelV3WithNequickGArithmetic is SolveSPPBatchParallelV3
-// with the NeQuick-G arithmetic given by nequickGArithmetic. One choice holds
-// for the whole batch. It applies where an epoch evaluates NeQuick-G: with
-// GalileoNeQuickEnabled and Base.Base.Ionosphere set and SBASIono nil.
-// Otherwise both values give the same result. An unknown value returns
-// StatusInvalidArgument.
+// SolveSPPBatchParallelV3WithNequickGArithmetic is SolveSPPBatchParallelV3 with
+// the NeQuick-G arithmetic given by nequickGArithmetic. One choice holds for
+// the whole batch. It applies where an epoch evaluates NeQuick-G: with
+// GalileoNeQuickEnabled and Base.Base.Ionosphere set and SBASIono nil. Without
+// Ionosphere NequickGArithmeticFast is refused; otherwise both values give the
+// same result. An unknown value returns StatusInvalidArgument.
 func SolveSPPBatchParallelV3WithNequickGArithmetic(sp3 *SP3, inputs []SPPInputsV3, withGeodetic bool, policy SPPSolvePolicy, nequickGArithmetic NequickGArithmetic) (*SPPBatch, error) {
 	return solveSPPBatchV3(sp3, inputs, withGeodetic, true, policy, nequickGArithmetic)
 }
@@ -109,8 +115,9 @@ func SolveSPPV3AtExactEpoch(source EphemerisSourceRef, input SPPInputsV3, receiv
 // SolveSPPV3AtExactEpochWithNequickGArithmetic is SolveSPPV3AtExactEpoch with
 // the NeQuick-G arithmetic given by nequickGArithmetic. The choice applies
 // where the solve evaluates NeQuick-G: with GalileoNeQuickEnabled and
-// Base.Base.Ionosphere set and SBASIono nil. Otherwise both values give the
-// same result. An unknown value returns StatusInvalidArgument.
+// Base.Base.Ionosphere set and SBASIono nil. Without Ionosphere
+// NequickGArithmeticFast is refused; otherwise both values give the same
+// result. An unknown value returns StatusInvalidArgument.
 func SolveSPPV3AtExactEpochWithNequickGArithmetic(source EphemerisSourceRef, input SPPInputsV3, receiveEpoch *ExactEpoch, nequickGArithmetic NequickGArithmetic) (*SPPSolutionHandle, error) {
 	if receiveEpoch == nil || receiveEpoch.handle == nil {
 		return nil, ErrClosed
@@ -122,6 +129,9 @@ func SolveSPPV3AtExactEpochWithNequickGArithmetic(source EphemerisSourceRef, inp
 	ni, err := nativeSppV3(input)
 	if err != nil {
 		return nil, publicError(err)
+	}
+	if err := checkArithmetic(nequickGArithmetic, input); err != nil {
+		return nil, err
 	}
 	h, err := native.SolveSPPV3AtExactEpoch(src, ni, receiveEpoch.handle, uint32(nequickGArithmetic))
 	if err != nil {
@@ -150,8 +160,8 @@ func SolveSPPWithDopplerVelocityV3(sp3 *SP3, input SPPInputsV3, rows []SPPDopple
 // SolveSPPWithDopplerVelocityV3 with the NeQuick-G arithmetic given by
 // nequickGArithmetic. The choice applies where the solve evaluates NeQuick-G:
 // with GalileoNeQuickEnabled and Base.Base.Ionosphere set and SBASIono nil.
-// Otherwise both values give the same result. An unknown value returns
-// StatusInvalidArgument.
+// Without Ionosphere NequickGArithmeticFast is refused; otherwise both values
+// give the same result. An unknown value returns StatusInvalidArgument.
 func SolveSPPWithDopplerVelocityV3WithNequickGArithmetic(sp3 *SP3, input SPPInputsV3, rows []SPPDopplerObservation, options *DopplerVelocityOptions, nequickGArithmetic NequickGArithmetic) (SPPDopplerSolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return SPPDopplerSolution{}, ErrClosed
@@ -159,6 +169,9 @@ func SolveSPPWithDopplerVelocityV3WithNequickGArithmetic(sp3 *SP3, input SPPInpu
 	ninput, err := nativeSppV3(input)
 	if err != nil {
 		return SPPDopplerSolution{}, publicError(err)
+	}
+	if err := checkArithmetic(nequickGArithmetic, input); err != nil {
+		return SPPDopplerSolution{}, err
 	}
 	v, err := native.SolveSPPWithDopplerV3(sp3.handle, ninput, nativeDopplerRows(rows), nativeDopplerVelocityOptions(options), uint32(nequickGArithmetic))
 	if err != nil {
@@ -179,8 +192,8 @@ func SolveBroadcastWithDopplerVelocityV3(broadcast *BroadcastEphemeris, input SP
 // SolveBroadcastWithDopplerVelocityV3 with the NeQuick-G arithmetic given by
 // nequickGArithmetic. The choice applies where the solve evaluates NeQuick-G:
 // with GalileoNeQuickEnabled and Base.Base.Ionosphere set and SBASIono nil.
-// Otherwise both values give the same result. An unknown value returns
-// StatusInvalidArgument.
+// Without Ionosphere NequickGArithmeticFast is refused; otherwise both values
+// give the same result. An unknown value returns StatusInvalidArgument.
 func SolveBroadcastWithDopplerVelocityV3WithNequickGArithmetic(broadcast *BroadcastEphemeris, input SPPInputsV3, rows []SPPDopplerObservation, options *DopplerVelocityOptions, nequickGArithmetic NequickGArithmetic) (SPPDopplerSolution, error) {
 	if broadcast == nil || broadcast.handle == nil {
 		return SPPDopplerSolution{}, ErrClosed
@@ -188,6 +201,9 @@ func SolveBroadcastWithDopplerVelocityV3WithNequickGArithmetic(broadcast *Broadc
 	ninput, err := nativeSppV3(input)
 	if err != nil {
 		return SPPDopplerSolution{}, publicError(err)
+	}
+	if err := checkArithmetic(nequickGArithmetic, input); err != nil {
+		return SPPDopplerSolution{}, err
 	}
 	v, err := native.SolveBroadcastWithDopplerV3(broadcast.handle, ninput, nativeDopplerRows(rows), nativeDopplerVelocityOptions(options), uint32(nequickGArithmetic))
 	if err != nil {
@@ -251,7 +267,17 @@ func StaticPositionEpochV3Init() (StaticPositionEpochV3, error) {
 	}}, nil
 }
 
-func nativeStaticEpochsV3(values []StaticPositionEpochV3) ([]native.StaticPositionEpochV3Input, error) {
+func nativeStaticEpochsV3(values []StaticPositionEpochV3, options *StaticPositionOptions, arithmetic NequickGArithmetic) ([]native.StaticPositionEpochV3Input, error) {
+	if err := checkStaticModels(options, len(values), func(i int) bool { return values[i].Inputs.Base.Base.Troposphere }); err != nil {
+		return nil, err
+	}
+	inputs := make([]SPPInputsV3, len(values))
+	for i := range values {
+		inputs[i] = values[i].Inputs
+	}
+	if err := checkArithmetic(arithmetic, inputs...); err != nil {
+		return nil, err
+	}
 	result := make([]native.StaticPositionEpochV3Input, len(values))
 	for i, value := range values {
 		inputs, err := nativeSppV3(value.Inputs)
@@ -272,18 +298,21 @@ func SolveStaticPositionSP3V3(source *SP3, epochs []StaticPositionEpochV3, optio
 // SolveStaticPositionSP3V3WithNequickGArithmetic is SolveStaticPositionSP3V3
 // with the NeQuick-G arithmetic given by nequickGArithmetic. One choice holds
 // for the whole solve. It applies where an epoch evaluates NeQuick-G: with
-// GalileoNeQuickEnabled and Base.Base.Ionosphere set and SBASIono nil.
-// Otherwise both values give the same result. An unknown value returns
-// StatusInvalidArgument.
+// GalileoNeQuickEnabled and Base.Base.Ionosphere set and SBASIono nil. Without
+// Ionosphere NequickGArithmeticFast is refused; otherwise both values give the
+// same result. An unknown value returns StatusInvalidArgument.
 func SolveStaticPositionSP3V3WithNequickGArithmetic(source *SP3, epochs []StaticPositionEpochV3, options *StaticPositionOptions, nequickGArithmetic NequickGArithmetic) (*StaticPositionSolution, StaticPositionErrorKind, error) {
 	if source == nil || source.handle == nil {
 		return nil, 0, ErrClosed
+	}
+	if err := checkModes(anyUse, epochs); err != nil {
+		return nil, 0, err
 	}
 	cOptions, err := nativeStaticOptions(options)
 	if err != nil {
 		return nil, 0, err
 	}
-	nativeEpochs, err := nativeStaticEpochsV3(epochs)
+	nativeEpochs, err := nativeStaticEpochsV3(epochs, options, nequickGArithmetic)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -302,19 +331,23 @@ func SolveStaticPositionBroadcastV3(source *BroadcastEphemeris, epochs []StaticP
 
 // SolveStaticPositionBroadcastV3WithNequickGArithmetic is
 // SolveStaticPositionBroadcastV3 with the NeQuick-G arithmetic given by
-// nequickGArithmetic. One choice holds for the whole solve. It applies where
-// an epoch evaluates NeQuick-G: with GalileoNeQuickEnabled and
-// Base.Base.Ionosphere set and SBASIono nil. Otherwise both values give the
-// same result. An unknown value returns StatusInvalidArgument.
+// nequickGArithmetic. One choice holds for the whole solve. It applies where an
+// epoch evaluates NeQuick-G: with GalileoNeQuickEnabled and
+// Base.Base.Ionosphere set and SBASIono nil. Without Ionosphere
+// NequickGArithmeticFast is refused; otherwise both values give the same
+// result. An unknown value returns StatusInvalidArgument.
 func SolveStaticPositionBroadcastV3WithNequickGArithmetic(source *BroadcastEphemeris, epochs []StaticPositionEpochV3, options *StaticPositionOptions, nequickGArithmetic NequickGArithmetic) (*StaticPositionSolution, StaticPositionErrorKind, error) {
 	if source == nil || source.handle == nil {
 		return nil, 0, ErrClosed
+	}
+	if err := checkModes(anyUse, epochs); err != nil {
+		return nil, 0, err
 	}
 	cOptions, err := nativeStaticOptions(options)
 	if err != nil {
 		return nil, 0, err
 	}
-	nativeEpochs, err := nativeStaticEpochsV3(epochs)
+	nativeEpochs, err := nativeStaticEpochsV3(epochs, options, nequickGArithmetic)
 	if err != nil {
 		return nil, 0, err
 	}

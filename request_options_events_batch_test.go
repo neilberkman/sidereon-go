@@ -190,12 +190,13 @@ func TestSP3OrbitEventsGeometryThresholdsBitExact(t *testing.T) {
 		}
 	}
 
-	// Inactive modes leave the thresholds unchecked and the report unchanged.
+	// A stated fit applies without UseCustomFit. Without gap fits it is not read.
 	invalid := GeometryQualityThresholds{CondCutoff: -1.0, GDOPCutoff: math.NaN()}
 	inactiveFit := base
 	inactiveFit.GapFit.UseCustomFit = false
 	inactiveFit.GapFit.Fit.GeometryThresholds = &invalid
-	run("UseCustomFit=false", &inactiveFit)
+	_, err = SP3OrbitEvents(sp3s, &inactiveFit)
+	requireInvalidArgumentNaming(t, "Fit without UseCustomFit", err, "geometry_thresholds")
 	inactiveGap := base
 	inactiveGap.EnableGapFit = false
 	inactiveGap.GapFit.Fit.GeometryThresholds = &invalid
@@ -385,7 +386,7 @@ func TestSolveSPPBatchV3SerialBitExact(t *testing.T) {
 
 	// One field changed in one epoch per row.
 	noNeQuick := e0
-	noNeQuick.GalileoNeQuickEnabled = false
+	noNeQuick.GalileoNeQuickEnabled, noNeQuick.GalileoNeQuick = false, GalileoNeQuickCoeffs{}
 	qzssGPS := e0
 	qzssGPS.Base.Models.QZSSClock = QZSSClockGPS
 	rtklibTropo := e0
@@ -547,7 +548,7 @@ func TestRINEXSPPEpochInputsV3BitExact(t *testing.T) {
 	full := solve("full", v3)
 	checkSol("full", full, "full")
 	noNeQuick := v3
-	noNeQuick.GalileoNeQuickEnabled = false
+	noNeQuick.GalileoNeQuickEnabled, noNeQuick.GalileoNeQuick = false, GalileoNeQuickCoeffs{}
 	checkSol("no NeQuick-G", solve("no NeQuick-G", noNeQuick), "no_nequick")
 	rtklib := v3
 	rtklib.Base.Models.TroposphereModel = TroposphereRTKLIB

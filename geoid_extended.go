@@ -223,6 +223,7 @@ func GeoidGridFromISG(data []byte) (*GeoidGrid, error) {
 
 // GeoidGridFromSamples constructs a node- or cell-centred GeoidGrid from caller-provided samples.
 func GeoidGridFromSamples(spec GeoidGridSpec, values []float64) (*GeoidGrid, error) {
+	spec = stated(spec)
 	value, err := native.GeoidGridFromSamples(native.GeoidGridSpec{
 		LatMinDeg:    spec.LatMinDeg,
 		LonMinDeg:    spec.LonMinDeg,
@@ -311,6 +312,9 @@ func (g *GeoidGrid) Reference() (GeoidReference, error) {
 func (g *GeoidGrid) Query(query GeoidQuery) (GeoidQueryResult, error) {
 	if g == nil || g.native == nil {
 		return GeoidQueryResult{}, ErrClosed
+	}
+	if err := checkModes(anyUse, query); err != nil {
+		return GeoidQueryResult{}, err
 	}
 	v, err := g.native.Query(native.GeoidQuery{
 		Kind:            uint32(query.Kind),

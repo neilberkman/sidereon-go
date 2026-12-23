@@ -34,6 +34,9 @@ type ReceiverGrid struct {
 
 // PredictionQualityOptions configures AssessPrediction and
 // AssessPredictionContinuity.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type PredictionQualityOptions struct {
 	// Triad selects inertial or Earth-fixed velocity for the RTN triad.
 	Triad TriadVelocity
@@ -41,7 +44,8 @@ type PredictionQualityOptions struct {
 	VelocityHalfStepS float64
 	// UseCustomSISREWeights switches from Montenbruck 2018 weights to SISREWeights.
 	UseCustomSISREWeights bool
-	// SISREWeights supplies custom radial and transverse/normal weights when UseCustomSISREWeights is true.
+	// SISREWeights supplies custom radial and transverse/normal weights;
+	// UseCustomSISREWeights states it when it is zero.
 	SISREWeights SISREWeights
 	// ClockDatum selects per-epoch system median alignment or unadjusted clock errors.
 	ClockDatum ClockDatum

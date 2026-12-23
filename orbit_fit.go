@@ -6,6 +6,9 @@ import "sidereon.dev/go/v4/internal/native"
 // in residual diagnostics are metres; the fitted state uses km and km/s.
 // OrbitFitOptions configures force model, integrator, tolerances, and residual-ledger limits.
 // Use Equal to compare values.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type OrbitFitOptions struct {
 	ForceModel      PropagationForceModel
 	ForceComponents ForceModelComponents
@@ -50,6 +53,7 @@ type OrbitFitOptions struct {
 
 // Equal compares fit settings and the settings of enabled forces.
 func (value OrbitFitOptions) Equal(other OrbitFitOptions) bool {
+	value, other = stated(value), stated(other)
 	if !value.ForceComponents.Equal(other.ForceComponents) ||
 		!equalOptionalValue(value.MuKm3PerS2Enabled, value.MuKm3PerS2, other.MuKm3PerS2Enabled, other.MuKm3PerS2) ||
 		!equalOptionalValue(value.HasDrag, value.Drag, other.HasDrag, other.Drag) {
@@ -72,7 +76,8 @@ type PreciseEphemerisSample struct {
 	PositionECEFM [3]float64
 	// HasClock reports whether a clock value is supplied.
 	HasClock bool
-	// ClockS is the optional satellite-clock value in seconds when HasClock is true.
+	// ClockS is the optional satellite-clock value in seconds;
+	// HasClock states it when it is zero.
 	ClockS float64
 	// ClockEvent reports whether the sample marks a clock event.
 	ClockEvent bool
@@ -194,6 +199,7 @@ func publicOrbitFitOptions(value native.OrbitFitOptions) OrbitFitOptions {
 }
 
 func nativePreciseSample(value PreciseEphemerisSample) native.PreciseEphemerisSample {
+	value = stated(value)
 	return native.PreciseEphemerisSample{Satellite: value.Satellite, TimeScale: uint32(value.TimeScale), EpochJ2000S: value.EpochJ2000S, PositionECEFM: value.PositionECEFM, HasClock: value.HasClock, ClockS: value.ClockS, ClockEvent: value.ClockEvent}
 }
 
@@ -212,6 +218,9 @@ func OrbitFitOptionsDefaults() (OrbitFitOptions, error) {
 
 // FitSP3PreciseOrbit fits a propagated Cartesian orbit to the supplied SP3 samples.
 func FitSP3PreciseOrbit(sp3 *SP3, satellite string, options *OrbitFitOptions) (*OrbitFitReport, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	if options != nil && hasRadiationOptions(options.ForceComponents) {
 		return FitSP3PreciseOrbitWithContext(sp3, satellite, options, PropagationEnvironment{})
 	}
@@ -235,6 +244,9 @@ func FitSP3PreciseOrbit(sp3 *SP3, satellite string, options *OrbitFitOptions) (*
 
 // FitSP3ECEFPreciseOrbit fits a precise ECEF orbit to one SP3 satellite.
 func FitSP3ECEFPreciseOrbit(sp3 *SP3, satellite string, options *OrbitFitOptions) (*OrbitFitReport, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	if options != nil && hasRadiationOptions(options.ForceComponents) {
 		return FitSP3ECEFPreciseOrbitWithContext(sp3, satellite, options, PropagationEnvironment{})
 	}
@@ -267,6 +279,9 @@ func FitAllSP3ECEFPreciseOrbits(sp3 *SP3, options *OrbitFitOptions) (*OrbitFitRe
 }
 
 func fitSP3ECEFPreciseOrbits(sp3 *SP3, satellites []string, options *OrbitFitOptions, all bool) (*OrbitFitReport, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	if options != nil && hasRadiationOptions(options.ForceComponents) {
 		return fitSP3ECEFPreciseOrbitsWithContext(sp3, satellites, options, all, PropagationEnvironment{})
 	}
@@ -290,6 +305,9 @@ func fitSP3ECEFPreciseOrbits(sp3 *SP3, satellites []string, options *OrbitFitOpt
 
 // FitPreciseEphemerisSamples fits a propagated Cartesian orbit to precise ephemeris samples.
 func FitPreciseEphemerisSamples(samples []PreciseEphemerisSample, satellite string, options *OrbitFitOptions) (*OrbitFitReport, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	if options != nil && hasRadiationOptions(options.ForceComponents) {
 		return FitPreciseEphemerisSamplesWithContext(samples, satellite, options, PropagationEnvironment{})
 	}
@@ -391,6 +409,9 @@ func orbitFitEnvironment(options *OrbitFitOptions, environment PropagationEnviro
 
 // FitSP3PreciseOrbitWithContext fits a propagated Cartesian orbit with an explicit force environment.
 func FitSP3PreciseOrbitWithContext(sp3 *SP3, satellite string, options *OrbitFitOptions, environment PropagationEnvironment) (*OrbitFitReport, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	input, forceEnvironment := orbitFitEnvironment(options, environment)
 	value, err := native.FitSP3PreciseOrbitWithContext(nativeSP3Handle(sp3), satellite, input, false, forceEnvironment)
 	return publicOrbitFit(value), publicError(err)
@@ -398,6 +419,9 @@ func FitSP3PreciseOrbitWithContext(sp3 *SP3, satellite string, options *OrbitFit
 
 // FitSP3ECEFPreciseOrbitWithContext fits an orbit from Earth-fixed SP3 positions with an explicit force environment.
 func FitSP3ECEFPreciseOrbitWithContext(sp3 *SP3, satellite string, options *OrbitFitOptions, environment PropagationEnvironment) (*OrbitFitReport, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	input, forceEnvironment := orbitFitEnvironment(options, environment)
 	value, err := native.FitSP3PreciseOrbitWithContext(nativeSP3Handle(sp3), satellite, input, true, forceEnvironment)
 	return publicOrbitFit(value), publicError(err)
@@ -414,6 +438,9 @@ func FitAllSP3ECEFPreciseOrbitsWithContext(sp3 *SP3, options *OrbitFitOptions, e
 }
 
 func fitSP3ECEFPreciseOrbitsWithContext(sp3 *SP3, satellites []string, options *OrbitFitOptions, all bool, environment PropagationEnvironment) (*OrbitFitReport, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	input, forceEnvironment := orbitFitEnvironment(options, environment)
 	value, err := native.FitSP3ECEFPreciseOrbitsWithContext(nativeSP3Handle(sp3), satellites, input, all, forceEnvironment)
 	return publicOrbitFit(value), publicError(err)
@@ -421,6 +448,9 @@ func fitSP3ECEFPreciseOrbitsWithContext(sp3 *SP3, satellites []string, options *
 
 // FitPreciseEphemerisSamplesWithContext fits an orbit to sampled positions with an explicit force environment.
 func FitPreciseEphemerisSamplesWithContext(samples []PreciseEphemerisSample, satellite string, options *OrbitFitOptions, environment PropagationEnvironment) (*OrbitFitReport, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	input, forceEnvironment := orbitFitEnvironment(options, environment)
 	value, err := native.FitPreciseEphemerisSamplesWithContext(orbitMap(samples, nativePreciseSample), satellite, input, forceEnvironment)
 	return publicOrbitFit(value), publicError(err)
@@ -480,15 +510,17 @@ type OrbitFitOptionsV2 struct {
 	HasLinearSolve bool
 	// HasExplicitMethod reports whether ExplicitMethod overrides Base.Integrator.
 	HasExplicitMethod bool
-	// ExplicitMethod selects the numerical integration method when HasExplicitMethod is true.
+	// ExplicitMethod selects the numerical integration method;
+	// HasExplicitMethod states it when it is zero.
 	ExplicitMethod IntegrationMethod
 	// GeometryThresholds optionally overrides the engine's geometry-quality
 	// classification thresholds (CondCutoff and GDOPCutoff). Nil uses engine defaults.
 	GeometryThresholds *GeometryQualityThresholds
 }
 
-// Equal compares extended orbit-fit settings, ignoring ExplicitMethod when HasExplicitMethod is false.
+// Equal compares extended orbit-fit settings.
 func (value OrbitFitOptionsV2) Equal(other OrbitFitOptionsV2) bool {
+	value, other = stated(value), stated(other)
 	return value.Base.Equal(other.Base) &&
 		value.Estimator == other.Estimator &&
 		value.LinearSolve == other.LinearSolve && value.HasLinearSolve == other.HasLinearSolve &&
@@ -577,6 +609,9 @@ func orbitFitEnvironmentV2(options *OrbitFitOptionsV2, environment PropagationEn
 // FitSP3PreciseOrbitV2 fits one satellite from a parsed SP3 product using
 // extended orbit-fit options and an optional force environment.
 func FitSP3PreciseOrbitV2(sp3 *SP3, satellite string, options *OrbitFitOptionsV2, environment PropagationEnvironment) (*OrbitFitReport, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	input, forceEnvironment := orbitFitEnvironmentV2(options, environment)
 	value, err := native.FitSP3PreciseOrbitV2(nativeSP3Handle(sp3), satellite, input, false, forceEnvironment)
 	return publicOrbitFit(value), publicError(err)
@@ -585,6 +620,9 @@ func FitSP3PreciseOrbitV2(sp3 *SP3, satellite string, options *OrbitFitOptionsV2
 // FitSP3ECEFPreciseOrbitV2 fits one satellite from a parsed ECEF SP3 product
 // using extended orbit-fit options and an optional force environment.
 func FitSP3ECEFPreciseOrbitV2(sp3 *SP3, satellite string, options *OrbitFitOptionsV2, environment PropagationEnvironment) (*OrbitFitReport, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	input, forceEnvironment := orbitFitEnvironmentV2(options, environment)
 	value, err := native.FitSP3PreciseOrbitV2(nativeSP3Handle(sp3), satellite, input, true, forceEnvironment)
 	return publicOrbitFit(value), publicError(err)
@@ -603,6 +641,9 @@ func FitAllSP3ECEFPreciseOrbitsV2(sp3 *SP3, options *OrbitFitOptionsV2, environm
 }
 
 func fitSP3ECEFPreciseOrbitsV2(sp3 *SP3, satellites []string, options *OrbitFitOptionsV2, all bool, environment PropagationEnvironment) (*OrbitFitReport, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	input, forceEnvironment := orbitFitEnvironmentV2(options, environment)
 	value, err := native.FitSP3ECEFPreciseOrbitsV2(nativeSP3Handle(sp3), satellites, input, all, forceEnvironment)
 	return publicOrbitFit(value), publicError(err)
@@ -611,6 +652,9 @@ func fitSP3ECEFPreciseOrbitsV2(sp3 *SP3, satellites []string, options *OrbitFitO
 // FitPreciseEphemerisSamplesV2 fits one satellite from canonical precise-ephemeris
 // samples using extended orbit-fit options and an optional force environment.
 func FitPreciseEphemerisSamplesV2(samples []PreciseEphemerisSample, satellite string, options *OrbitFitOptionsV2, environment PropagationEnvironment) (*OrbitFitReport, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	input, forceEnvironment := orbitFitEnvironmentV2(options, environment)
 	value, err := native.FitPreciseEphemerisSamplesV2(orbitMap(samples, nativePreciseSample), satellite, input, forceEnvironment)
 	return publicOrbitFit(value), publicError(err)

@@ -6,6 +6,9 @@ import "sidereon.dev/go/v4/internal/native"
 const MaxLambdaSearchIterations uint64 = native.MaxLambdaSearchIterationsValue
 
 // LambdaSearchOptions configures a bounded iteration budget for LambdaILSWithOptions.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type LambdaSearchOptions struct {
 	// IterationLimit sets the total LAMBDA search iteration budget including recovery (defaults to 1,000,000).
 	IterationLimit uint64
@@ -63,6 +66,9 @@ func DefaultRelposOptionsV2() (RelposOptionsV2, error) {
 
 // NewRTKLIBRelposV2 creates a relative positioning filter supporting the explicit hydrostatic troposphere switch.
 func NewRTKLIBRelposV2(options RelposOptionsV2) (*RTKLIBRelpos, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	options = relposOptionsV2Defaults.complete(options)
 	h, err := native.NewRTKLIBRelposV2(native.RelposOptionsV2{
 		Base:                   relposOptionsToNative(options.Base),

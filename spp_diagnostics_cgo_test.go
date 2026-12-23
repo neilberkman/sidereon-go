@@ -7,7 +7,6 @@ import (
 	"errors"
 	"math"
 	"os"
-	"strings"
 	"testing"
 )
 
@@ -142,8 +141,11 @@ func TestMaxGDOPForwardedOrRefused(t *testing.T) {
 	input.Base.Validation = &options
 	input.Policy.UseValidationOptions = true
 	_, err = SolveSPPV2(sp3, input)
-	assertUnsupportedGDOP(t, err)
-	input.Policy.UseValidationOptions = false
+	assertGDOPRefusal(t, err)
+	input.Policy.Validation.MaxPDOP = 5
+	_, err = SolveSPPV2(sp3, input)
+	requireInvalidArgumentNaming(t, "two sets of limits", err, "conflicting validation limits")
+	input.Policy = SPPSolvePolicy{}
 	_, err = SolveSPPV2(sp3, input)
 	assertGDOPRefusal(t, err)
 	for _, models := range []SPPModelOptions{{}, {QZSSClock: 1}} {
@@ -207,14 +209,6 @@ func assertGDOPRefusal(t *testing.T, err error) {
 	v, e := (EngineFloat{BitsHex: field.Object["bits_hex"].String, Decimal: field.Object["decimal"].String}).Float64()
 	if e != nil || math.IsNaN(v) || v <= .01 {
 		t.Fatalf("gdop=%g: %v", v, e)
-	}
-}
-
-func assertUnsupportedGDOP(t *testing.T, err error) {
-	t.Helper()
-	var status *StatusError
-	if !errors.As(err, &status) || status.Code != StatusInvalidArgument || !strings.Contains(status.Detail, "max_gdop") {
-		t.Fatalf("expected typed max_gdop refusal: %T %v", err, err)
 	}
 }
 

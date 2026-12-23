@@ -178,6 +178,9 @@ func validateTRLSProblem(problem TRLSProblem) error {
 // SolveTRLS solves a checked TRLS problem. A final cost beyond the range of
 // binary64 is reported as +Inf; SolveTRLSWithOptions refuses it.
 func SolveTRLS(problem TRLSProblem) (*TRLSSolution, error) {
+	if err := checkModes(anyUse, problem); err != nil {
+		return nil, err
+	}
 	if err := validateTRLSProblem(problem); err != nil {
 		return nil, err
 	}
@@ -190,6 +193,9 @@ func SolveTRLS(problem TRLSProblem) (*TRLSSolution, error) {
 
 // SolveTRLSDropOne computes native leave-one-out TRLS diagnostics.
 func SolveTRLSDropOne(problem TRLSProblem) (*TRLSDropOne, error) {
+	if err := checkModes(anyUse, problem); err != nil {
+		return nil, err
+	}
 	if err := validateTRLSProblem(problem); err != nil {
 		return nil, err
 	}

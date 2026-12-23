@@ -311,11 +311,13 @@ type CCSDSCUCTime struct {
 type CCSDSCUCDecodeOptions struct {
 	// HasImplicitPField supplies ImplicitPField when true so the T-field starts at byte 0.
 	HasImplicitPField bool
-	// ImplicitPField is the CUC P-field used when HasImplicitPField is true.
+	// ImplicitPField is the CUC P-field;
+	// HasImplicitPField states it when it is zero.
 	ImplicitPField CCSDSCUCPField
 	// HasAgencyEpoch supplies AgencyScale and AgencyEpochMJD for Level 2 agency epochs when true.
 	HasAgencyEpoch bool
-	// AgencyScale is the continuous TimeScale when HasAgencyEpoch is true.
+	// AgencyScale is the continuous TimeScale;
+	// HasAgencyEpoch states it when it is zero.
 	AgencyScale TimeScale
 	// AgencyEpochMJD is the integer MJD of the Level 2 agency epoch.
 	AgencyEpochMJD int32
@@ -472,6 +474,9 @@ func (e ClockEpoch) ToISO8601FullPrecision() (string, error) {
 // explicit layout, separator, precision, and UTC suffix options. Passing nil
 // options uses full-precision defaults.
 func (e ClockEpoch) ToISO8601WithOptions(options *ISO8601FormatOptions) (string, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return "", err
+	}
 	v, err := native.InstantToISO8601WithOptions(nativeClockEpoch(e), nativeISO8601FormatOptions(options))
 	return v, publicError(err)
 }
@@ -724,6 +729,7 @@ func (p CCSDSCDSPField) ToByte() (uint8, error) {
 // code. Passing nil options expects an explicit P-field with the standard 1958
 // epoch. Errors carry EngineErrorFamilyCCSDSTime.
 func DecodeCCSDSCDS(data []byte, options *CCSDSCDSDecodeOptions) (CCSDSCDSTime, error) {
+	options = statedPointer(options)
 	var nOpts *native.CCSDSCDSDecodeOptions
 	if options != nil {
 		v := native.CCSDSCDSDecodeOptions(*options)
@@ -736,18 +742,27 @@ func DecodeCCSDSCDS(data []byte, options *CCSDSCDSDecodeOptions) (CCSDSCDSTime, 
 // EncodeCCSDSCDS encodes a CCSDS 301.0-B-4 Day Segmented (CDS) timestamp to
 // big-endian wire bytes.
 func EncodeCCSDSCDS(value CCSDSCDSTime, includePField bool) ([]byte, error) {
+	if err := checkModes(anyUse, value); err != nil {
+		return nil, err
+	}
 	v, err := native.EncodeCCSDSCDS(nativeCCSDSCDSTime(value), includePField)
 	return v, publicError(err)
 }
 
 // InstantFromCCSDSCDS converts a CCSDS CDS timestamp into a UTC ClockEpoch.
 func InstantFromCCSDSCDS(value CCSDSCDSTime) (ClockEpoch, error) {
+	if err := checkModes(anyUse, value); err != nil {
+		return ClockEpoch{}, err
+	}
 	v, err := native.InstantFromCCSDSCDS(nativeCCSDSCDSTime(value))
 	return publicClockEpoch(v), publicError(err)
 }
 
 // ToCCSDSCDS converts this UTC ClockEpoch into a CCSDSCDSTime.
 func (e ClockEpoch) ToCCSDSCDS(epoch CCSDSCDSEpoch, dayWidth CCSDSCDSDayWidth, resolution CCSDSCDSSubmillisResolution) (CCSDSCDSTime, error) {
+	if err := checkModes(anyUse, epoch); err != nil {
+		return CCSDSCDSTime{}, err
+	}
 	v, err := native.InstantToCCSDSCDS(nativeClockEpoch(e), nativeCCSDSCDSEpoch(epoch), uint32(dayWidth), uint32(resolution))
 	return publicCCSDSCDSTime(v), publicError(err)
 }
@@ -782,6 +797,7 @@ func (p CCSDSCUCPField) ToBytes() ([]byte, error) {
 // Passing nil options expects an explicit P-field with the standard 1958 TAI
 // epoch. Errors carry EngineErrorFamilyCCSDSTime.
 func DecodeCCSDSCUC(data []byte, options *CCSDSCUCDecodeOptions) (CCSDSCUCTime, error) {
+	options = statedPointer(options)
 	var nOpts *native.CCSDSCUCDecodeOptions
 	if options != nil {
 		v := native.CCSDSCUCDecodeOptions{
@@ -800,6 +816,9 @@ func DecodeCCSDSCUC(data []byte, options *CCSDSCUCDecodeOptions) (CCSDSCUCTime, 
 // EncodeCCSDSCUC encodes a CCSDS 301.0-B-4 Unsegmented (CUC) timestamp to
 // big-endian wire bytes.
 func EncodeCCSDSCUC(value CCSDSCUCTime, includePField bool) ([]byte, error) {
+	if err := checkModes(anyUse, value); err != nil {
+		return nil, err
+	}
 	v, err := native.EncodeCCSDSCUC(nativeCCSDSCUCTime(value), includePField)
 	return v, publicError(err)
 }
@@ -807,6 +826,9 @@ func EncodeCCSDSCUC(value CCSDSCUCTime, includePField bool) ([]byte, error) {
 // InstantFromCCSDSCUC converts a CCSDS CUC timestamp into a continuous-scale
 // ClockEpoch.
 func InstantFromCCSDSCUC(value CCSDSCUCTime) (ClockEpoch, error) {
+	if err := checkModes(anyUse, value); err != nil {
+		return ClockEpoch{}, err
+	}
 	v, err := native.InstantFromCCSDSCUC(nativeCCSDSCUCTime(value))
 	return publicClockEpoch(v), publicError(err)
 }
@@ -814,6 +836,9 @@ func InstantFromCCSDSCUC(value CCSDSCUCTime) (ClockEpoch, error) {
 // ToCCSDSCUC converts this continuous-scale ClockEpoch into a CCSDSCUCTime.
 // UTC and GLONASST scales are refused with EngineErrorFamilyCCSDSTime.
 func (e ClockEpoch) ToCCSDSCUC(epoch CCSDSCUCEpoch, coarseOctets, fineOctets uint8) (CCSDSCUCTime, error) {
+	if err := checkModes(anyUse, epoch); err != nil {
+		return CCSDSCUCTime{}, err
+	}
 	v, err := native.InstantToCCSDSCUC(nativeClockEpoch(e), nativeCCSDSCUCEpoch(epoch), coarseOctets, fineOctets)
 	return publicCCSDSCUCTime(v), publicError(err)
 }

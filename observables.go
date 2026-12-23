@@ -19,6 +19,9 @@ type ObservableRowError struct {
 // ObservablesOptions controls satellite-state to observable prediction.
 // CarrierHz is in hertz; LightTime and Sagnac enable the corresponding
 // Earth-fixed propagation corrections.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type ObservablesOptions struct {
 	// CarrierHz is the carrier frequency in hertz.
 	CarrierHz float64
@@ -56,7 +59,8 @@ type EmissionMediaOptions struct {
 	IONEX *IONEX
 	// IONEXPolicyEnabled applies IONEXPolicy to the IONEX evaluation; without IONEX it is refused.
 	IONEXPolicyEnabled bool
-	// IONEXPolicy is the coverage, missing-node, and mapping policy used when IONEXPolicyEnabled is true.
+	// IONEXPolicy is the coverage, missing-node, and mapping policy;
+	// IONEXPolicyEnabled states it when it is zero.
 	IONEXPolicy IONEXSlantPolicy
 	// TropoMappingModel selects Niell (the zero value) or VMF1 mapping of the
 	// tropospheric delay. A model other than Niell requires TroposphereEnabled.
@@ -80,66 +84,15 @@ type EmissionMediaOptions struct {
 	GalileoNeQuickAI0, GalileoNeQuickAI1, GalileoNeQuickAI2 float64
 }
 
-func emissionMediaRefusal(field, reason string) error {
-	return refusedArgument("EmissionMediaOptions." + field + " " + reason)
-}
-
-// emissionMediaModels checks the fields of inactive modes, which the engine
-// does not read, and fills the versioned fields of out.
-func emissionMediaModels(options *EmissionMediaOptions, out *native.NativeEmissionMediaOptions) error {
-	if !options.TroposphereEnabled && options.TropoMappingModel != TropoMappingModelNiell {
-		return emissionMediaRefusal("TropoMappingModel", "applies only when TroposphereEnabled is true")
-	}
-	if (options.TropoVMF1Ah != 0 || options.TropoVMF1Aw != 0) && (!options.TroposphereEnabled || options.TropoMappingModel != TropoMappingModelVMF1) {
-		return emissionMediaRefusal("TropoVMF1Ah and TropoVMF1Aw", "apply only to VMF1 mapping of an enabled troposphere")
-	}
-	kind := options.IonosphereKind
-	knownKind := kind == ObservableIonosphereNone ||
-		kind == ObservableIonosphereBroadcastKlobuchar ||
-		kind == ObservableIonosphereBroadcastGalileoNeQuickG ||
-		kind == ObservableIonosphereIONEX ||
-		kind == ObservableIonosphereIONEXWithPolicy
-	if knownKind && kind != ObservableIonosphereBroadcastKlobuchar && (options.KlobucharAlpha != [4]float64{} || options.KlobucharBeta != [4]float64{}) {
-		return emissionMediaRefusal("KlobucharAlpha and KlobucharBeta", "apply only to ObservableIonosphereBroadcastKlobuchar")
-	}
-	if knownKind && kind != ObservableIonosphereBroadcastGalileoNeQuickG && (options.GalileoNeQuickAI0 != 0 || options.GalileoNeQuickAI1 != 0 || options.GalileoNeQuickAI2 != 0) {
-		return emissionMediaRefusal("GalileoNeQuickAI0, AI1 and AI2", "apply only to ObservableIonosphereBroadcastGalileoNeQuickG")
-	}
-	switch kind {
-	case ObservableIonosphereNone:
-		if options.IONEX != nil {
-			kind = ObservableIonosphereIONEX
-			if options.IONEXPolicyEnabled {
-				kind = ObservableIonosphereIONEXWithPolicy
-			}
-		} else if options.IONEXPolicyEnabled {
-			return emissionMediaRefusal("IONEXPolicyEnabled", "requires an IONEX product")
-		}
-	case ObservableIonosphereBroadcastKlobuchar, ObservableIonosphereBroadcastGalileoNeQuickG:
-		if options.IONEX != nil || options.IONEXPolicyEnabled {
-			return emissionMediaRefusal("IONEX", "does not apply to a broadcast ionosphere model")
-		}
-	case ObservableIonosphereIONEX:
-		if options.IONEXPolicyEnabled {
-			return emissionMediaRefusal("IONEXPolicyEnabled", "conflicts with ObservableIonosphereIONEX; select ObservableIonosphereIONEXWithPolicy")
-		}
-	case ObservableIonosphereIONEXWithPolicy:
-		out.IONEXPolicyEnabled = true
-		out.IONEXPolicy = nativeIONEXPolicy(options.IONEXPolicy)
-	}
-	out.V2 = options.TropoMappingModel != TropoMappingModelNiell || options.IonosphereKind != ObservableIonosphereNone
-	out.TropoMappingModel = uint32(options.TropoMappingModel)
-	out.TropoVMF1Ah, out.TropoVMF1Aw = options.TropoVMF1Ah, options.TropoVMF1Aw
-	out.IonosphereKind = uint32(kind)
-	out.KlobucharAlpha, out.KlobucharBeta = options.KlobucharAlpha, options.KlobucharBeta
-	out.GalileoNeQuickAI0, out.GalileoNeQuickAI1, out.GalileoNeQuickAI2 = options.GalileoNeQuickAI0, options.GalileoNeQuickAI1, options.GalileoNeQuickAI2
-	return nil
-}
-
 func nativeEmissionMediaOptions(options *EmissionMediaOptions) (*native.NativeEmissionMediaOptions, error) {
 	if options == nil {
 		return nil, nil
 	}
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
+	options = emissionMediaOptionsDefaults.statePointer(options)
+	kind := ionosphereOf(options.IonosphereKind, options.IONEX, options.IONEXPolicyEnabled)
 	out := &native.NativeEmissionMediaOptions{CarrierHz: options.CarrierHz, MinElevationEnabled: options.MinElevationEnabled, MinElevationRad: options.MinElevationRad, TroposphereEnabled: options.TroposphereEnabled, PressureHPA: options.PressureHPA, TemperatureK: options.TemperatureK, RelativeHumidity: options.RelativeHumidity, IONEXPolicyEnabled: options.IONEXPolicyEnabled}
 	if options.IONEX != nil {
 		if options.IONEX.handle == nil {
@@ -150,9 +103,16 @@ func nativeEmissionMediaOptions(options *EmissionMediaOptions) (*native.NativeEm
 	if options.IONEXPolicyEnabled {
 		out.IONEXPolicy = nativeIONEXPolicy(options.IONEXPolicy)
 	}
-	if err := emissionMediaModels(options, out); err != nil {
-		return nil, err
+	if kind == ObservableIonosphereIONEXWithPolicy {
+		out.IONEXPolicyEnabled = true
+		out.IONEXPolicy = nativeIONEXPolicy(options.IONEXPolicy)
 	}
+	out.V2 = options.TropoMappingModel != TropoMappingModelNiell || options.IonosphereKind != ObservableIonosphereNone
+	out.TropoMappingModel = uint32(options.TropoMappingModel)
+	out.TropoVMF1Ah, out.TropoVMF1Aw = options.TropoVMF1Ah, options.TropoVMF1Aw
+	out.IonosphereKind = uint32(kind)
+	out.KlobucharAlpha, out.KlobucharBeta = options.KlobucharAlpha, options.KlobucharBeta
+	out.GalileoNeQuickAI0, out.GalileoNeQuickAI1, out.GalileoNeQuickAI2 = options.GalileoNeQuickAI0, options.GalileoNeQuickAI1, options.GalileoNeQuickAI2
 	return out, nil
 }
 

@@ -27,10 +27,10 @@ func TestRAIMPreservesQualityErrorKinds(t *testing.T) {
 	}
 	invalidVariances := []float64{math.NaN()}
 	if _, _, err := RAIM(RAIMInput{SatelliteIDs: ids, ResidualsM: residuals, VariancesM2: invalidVariances}, RAIMOptions{WeightsMode: FDEWeightsUnit}); err != nil {
-		t.Fatalf("unit-weight RAIM should ignore variance input: %v", err)
+		t.Fatalf("unit-weight RAIM with variances: %v", err)
 	}
 	if _, _, err := RAIM(RAIMInput{SatelliteIDs: ids, ResidualsM: residuals, VariancesM2: invalidVariances}, RAIMOptions{WeightsMode: FDEWeightsBySatellite, Weights: map[string]float64{"G01": 1}}); err != nil {
-		t.Fatalf("by-satellite RAIM should ignore variance input: %v", err)
+		t.Fatalf("by-satellite RAIM with variances: %v", err)
 	}
 	_, _, err = RAIM(RAIMInput{SatelliteIDs: ids, ResidualsM: residuals, VariancesM2: invalidVariances}, RAIMOptions{WeightsMode: FDEWeightsSolution})
 	if !errors.As(err, &quality) || quality.Kind != QualityErrorInvalidVariance {

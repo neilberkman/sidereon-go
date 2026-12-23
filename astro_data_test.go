@@ -106,18 +106,18 @@ func TestIONEXInvalidGridShape(t *testing.T) {
 	}
 }
 
-func TestIONEXDisabledHeightStackIsIgnored(t *testing.T) {
-	product, err := NewIONEXFromTECGridSamples(TECGridSamples{
+func TestIONEXHeightStackWithoutTheSwitchIsRead(t *testing.T) {
+	samples := TECGridSamples{
 		TimeScale: UTC, MapEpochsJ2000S: []float64{0}, LatNodesDeg: []float64{1, -1}, LonNodesDeg: []float64{0, 1},
 		DLatDeg: -2, DLonDeg: 1, ShellHeightKm: 450, BaseRadiusKm: 6371, TECMAPsTECU: []float64{1, 2, 3, 4},
-		HeightMapsKm: []float64{123}, HeightMapsPresent: []bool{false, true},
-	})
-	if err != nil {
-		t.Fatalf("disabled malformed height stack should be ignored: %v", err)
+		HeightMapsKm: []float64{123},
 	}
-	closeAfterTest(t, product)
-	if present, err := product.HeightMapPresence(); err != nil || len(present) != 0 {
-		t.Fatalf("disabled height stack presence = %#v, %v", present, err)
+	_, err := NewIONEXFromTECGridSamples(samples)
+	requireStatusCode(t, "height stack of the wrong size", err, StatusInvalidArgument)
+	samples.HeightMapsKm = []float64{123, 123, 123, 123}
+	product := orbitalResource[*IONEX](t)(NewIONEXFromTECGridSamples(samples))
+	if present, err := product.HeightMapPresence(); err != nil || len(present) != 4 {
+		t.Fatalf("height stack presence = %#v, %v", present, err)
 	}
 }
 

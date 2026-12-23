@@ -24,6 +24,9 @@ type ExactSatellitePass struct {
 
 // ExactPassOptions configures full-precision pass search and UT1 validity.
 // Initialize with DefaultExactPassOptions before overriding fields.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type ExactPassOptions struct {
 	// ElevationMaskDeg is the minimum elevation threshold in degrees.
 	ElevationMaskDeg float64
@@ -605,6 +608,9 @@ func nativeTropoMappingOptions(options *TropoMappingOptions) *native.TropoMappin
 // TropoMappingFactorsAtRTKLIBEpoch returns hydrostatic and wet troposphere
 // mapping factors at a UTC RTKLIBEpoch. Passing nil options selects Niell mapping.
 func TropoMappingFactorsAtRTKLIBEpoch(elevationRad float64, receiver Geodetic, epoch RTKLIBEpoch, options *TropoMappingOptions) (MappingFactors, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return MappingFactors{}, err
+	}
 	v, err := native.TropoMappingFactorsAtRTKLIBEpoch(
 		elevationRad,
 		native.Geodetic{LatitudeRad: receiver.LatitudeRad, LongitudeRad: receiver.LongitudeRad, HeightM: receiver.HeightM},
@@ -618,6 +624,9 @@ func TropoMappingFactorsAtRTKLIBEpoch(elevationRad float64, receiver Geodetic, e
 // troposphere mapping factors at a UTC RTKLIBEpoch together with typed
 // low-elevation error details. Passing nil options selects Niell mapping.
 func TropoMappingFactorsCheckedAtRTKLIBEpoch(elevationRad float64, receiver Geodetic, epoch RTKLIBEpoch, options *TropoMappingOptions) (MappingFactors, TropoMappingError, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return MappingFactors{}, TropoMappingError{}, err
+	}
 	v, detail, err := native.TropoMappingFactorsCheckedAtRTKLIBEpoch(
 		elevationRad,
 		native.Geodetic{LatitudeRad: receiver.LatitudeRad, LongitudeRad: receiver.LongitudeRad, HeightM: receiver.HeightM},

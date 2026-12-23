@@ -452,7 +452,7 @@ func gapFitOptions(t *testing.T, model string) SP3OrbitEventOptions {
 	options.GapFit.Fit = orbitalResult[OrbitFitOptionsV2](t)(OrbitFitOptionsV3Defaults())
 	base := &options.GapFit.Fit.Base
 	base.ForceModel, base.ForceComponents = orientedForces(t, model)
-	base.Integrator, base.InitialStepS, base.MaxStepS = PropagationIntegratorRK4, 600, 600
+	base.Integrator, base.InitialStepS = PropagationIntegratorRK4, 600
 	return options
 }
 

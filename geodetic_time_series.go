@@ -84,6 +84,9 @@ type GeodeticPositionSeries struct {
 }
 
 // MIDASOptions configures the MIDAS velocity estimator.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type MIDASOptions struct {
 	// DominantPeriodYears and PeriodToleranceYears are the dominant periodicity in years, the periodicity tolerance in years.
 	DominantPeriodYears, PeriodToleranceYears float64
@@ -114,6 +117,9 @@ type MIDASVelocity struct {
 }
 
 // GeodeticStepDetectionOptions configures displacement-step detection.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type GeodeticStepDetectionOptions struct {
 	// WindowYears and ScoreThreshold and MinOffsetM are the step-detection window in years, the step score threshold, the minimum step offset in metres.
 	WindowYears, ScoreThreshold, MinOffsetM float64
@@ -142,6 +148,9 @@ type GeodeticStepCandidate struct {
 }
 
 // GeodeticTrajectoryModel describes the terms fitted to a position series.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type GeodeticTrajectoryModel struct {
 	// ReferenceEpochPresent reports whether ReferenceEpochYear is supplied.
 	ReferenceEpochPresent            bool
@@ -157,6 +166,9 @@ type GeodeticTrajectoryModel struct {
 }
 
 // GeodeticTrajectoryFitOptions configures trajectory fitting.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type GeodeticTrajectoryFitOptions struct {
 	Loss GeodeticTrajectoryLoss
 	// FScaleM contains metres.
@@ -250,6 +262,7 @@ type GeodeticMotionField struct {
 func nativePositionSeries(v GeodeticPositionSeries) native.GeodeticPositionSeries {
 	out := native.GeodeticPositionSeries{Frame: uint32(v.Frame), Reference: native.Geodetic{LatitudeRad: v.Reference.LatitudeRad, LongitudeRad: v.Reference.LongitudeRad, HeightM: v.Reference.HeightM}, Samples: make([]native.GeodeticPositionSample, len(v.Samples))}
 	for i, s := range v.Samples {
+		s = stated(s)
 		out.Samples[i] = native.GeodeticPositionSample{EpochYear: s.EpochYear, PositionM: s.PositionM, CovariancePresent: s.CovariancePresent, CovarianceM2: s.CovarianceM2}
 	}
 	return out
@@ -316,6 +329,9 @@ func DetectGeodeticSteps(v GeodeticPositionSeries, o *GeodeticStepDetectionOptio
 
 // FitGeodeticTrajectory fits and returns a native trajectory handle.
 func FitGeodeticTrajectory(v GeodeticPositionSeries, m GeodeticTrajectoryModel, o *GeodeticTrajectoryFitOptions) (*GeodeticTrajectory, error) {
+	if err := checkModes(anyUse, o); err != nil {
+		return nil, err
+	}
 	o = geodeticTrajectoryFitOptionsDefaults.completePointer(o)
 	m = geodeticTrajectoryModelDefaults.complete(m)
 	nm := native.TrajectoryModel{ReferenceEpochPresent: m.ReferenceEpochPresent, ReferenceEpochYear: m.ReferenceEpochYear, IncludeAnnual: m.IncludeAnnual, IncludeSemiannual: m.IncludeSemiannual, OffsetEpochsYear: append([]float64(nil), m.OffsetEpochsYear...)}

@@ -48,6 +48,9 @@ func nativeConfiguredEarthRadiation(components ForceModelComponents) *native.Ear
 // sums additionalForces in slice order. Pass nil to use only the configured
 // forces and drag.
 func PropagateStateWithForceModel(config PropagationConfig, epochs []float64, environment PropagationEnvironment, additionalForces []Force) (*Ephemeris, error) {
+	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
+	}
 	value, err := native.PropagateStateWithForceModel(nativePropagationConfig(config), epochs, nativePropagationEnvironment(config.ForceComponents, environment), orbitMap(additionalForces, nativeForceHandle))
 	if err != nil {
 		return nil, publicError(err)
@@ -57,6 +60,9 @@ func PropagateStateWithForceModel(config PropagationConfig, epochs []float64, en
 
 // PropagateCovarianceWithContext propagates the state and covariance at the requested TDB epochs.
 func PropagateCovarianceWithContext(config PropagationConfig, covariance Covariance6, epochs []float64, inputFrame, outputFrame CovarianceFrame, noise ProcessNoise, environment PropagationEnvironment) (*CovarianceEphemeris, error) {
+	if err := checkModes(anyUse, config, noise); err != nil {
+		return nil, err
+	}
 	value, err := native.PropagateCovarianceWithContext(nativePropagationConfig(config), covariance.Values, epochs,
 		uint32(inputFrame), uint32(outputFrame), nativeProcessNoise(noise), nativePropagationEnvironment(config.ForceComponents, environment))
 	if err != nil {
@@ -76,12 +82,18 @@ type StateWithCovariance struct {
 
 // PropagateStateWithCovarianceWithContext propagates an inertial state and covariance by a TDB duration in seconds.
 func PropagateStateWithCovarianceWithContext(config PropagationConfig, covariance Covariance6, spanSeconds float64, environment PropagationEnvironment) (StateWithCovariance, error) {
+	if err := checkModes(anyUse, config); err != nil {
+		return StateWithCovariance{}, err
+	}
 	value, err := native.PropagateStateWithCovarianceWithContext(nativePropagationConfig(config), covariance.Values, spanSeconds, nativePropagationEnvironment(config.ForceComponents, environment))
 	return StateWithCovariance{State: publicCartesian(value.State), Covariance: Covariance6{Values: value.Covariance}}, publicError(err)
 }
 
 // StateTransitionMatrixToWithContext returns the numerical state transition matrix at an absolute TDB epoch.
 func StateTransitionMatrixToWithContext(config PropagationConfig, epochTDBSeconds float64, environment PropagationEnvironment) ([6][6]float64, error) {
+	if err := checkModes(anyUse, config); err != nil {
+		return [6][6]float64{}, err
+	}
 	value, err := native.StateTransitionMatrixToWithContext(nativePropagationConfig(config), epochTDBSeconds, nativePropagationEnvironment(config.ForceComponents, environment))
 	return value, publicError(err)
 }
@@ -110,6 +122,9 @@ func estimateDecayWithContext(initial CartesianState, config DecayConfig, table 
 // returns an empty output. It sums additionalForces in slice order after
 // the configured forces and drag.
 func PropagateStateWithDenseOutput(config PropagationConfig, targetTDBSeconds float64, environment PropagationEnvironment, additionalForces []Force) (CartesianState, *DenseOutput, error) {
+	if err := checkModes(anyUse, config); err != nil {
+		return CartesianState{}, nil, err
+	}
 	state, dense, err := native.PropagateStateWithDenseOutput(nativePropagationConfig(config), targetTDBSeconds, nativePropagationEnvironment(config.ForceComponents, environment), orbitMap(additionalForces, nativeForceHandle))
 	if err != nil || dense == nil {
 		return publicCartesian(state), nil, publicError(err)
@@ -119,6 +134,9 @@ func PropagateStateWithDenseOutput(config PropagationConfig, targetTDBSeconds fl
 
 // PropagateStateWithMethod computes a GCRF ephemeris at absolute TDB seconds past J2000 using the explicit integration method.
 func PropagateStateWithMethod(config PropagationConfig, method IntegrationMethod, epochs []float64, environment PropagationEnvironment, additionalForces []Force) (*Ephemeris, error) {
+	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
+	}
 	value, err := native.PropagateStateWithMethod(nativePropagationConfig(config), uint32(method), epochs,
 		nativePropagationEnvironment(config.ForceComponents, environment), orbitMap(additionalForces, nativeForceHandle))
 	if err != nil {
@@ -133,6 +151,9 @@ func PropagateStateWithMethod(config PropagationConfig, method IntegrationMethod
 // propagation error for this request. Use PropagateStateWithMethod to sample
 // the Dormand–Prince 8(5,3) trajectory at selected epochs.
 func PropagateStateWithDenseOutputAndMethod(config PropagationConfig, method IntegrationMethod, targetTDBSeconds float64, environment PropagationEnvironment, additionalForces []Force) (CartesianState, *DenseOutput, error) {
+	if err := checkModes(anyUse, config); err != nil {
+		return CartesianState{}, nil, err
+	}
 	state, dense, err := native.PropagateStateWithDenseOutputAndMethod(nativePropagationConfig(config), uint32(method), targetTDBSeconds,
 		nativePropagationEnvironment(config.ForceComponents, environment), orbitMap(additionalForces, nativeForceHandle))
 	if err != nil || dense == nil {

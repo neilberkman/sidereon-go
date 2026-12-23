@@ -202,7 +202,7 @@ func FindTCACandidates(primaryLine1, primaryLine2, secondaryLine1, secondaryLine
 }
 
 // TCAPCOptions supplies the C TCA collision-probability inputs. When
-// UseDefaultCovariance is true, the two covariance matrices are ignored.
+// UseDefaultCovariance is true, a stated covariance matrix is refused.
 // Caller-supplied PrimaryCovarianceKm2 and SecondaryCovarianceKm2 are read in
 // GCRS (km^2), matching the frame into which TCACollisionProbability rotates
 // the TEME relative state; rotate TEME position covariances at the TCA epoch
@@ -226,6 +226,9 @@ type TCAPCOptions struct {
 // row-major position/velocity state covariances in the C km-based convention;
 // tolerances are dimensionless, integration steps are seconds, and MaxSteps
 // is a count. When MuKm3PerS2Enabled is false, C uses its Earth default.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type TCAPropagatedCovariancePCOptions struct {
 	// HardBodyRadiusKm is the hard body radius km in kilometres.
 	HardBodyRadiusKm float64
@@ -316,6 +319,9 @@ func nativeTCAPCOptions(value TCAPCOptions) native.TCAPCOptions {
 // are read in GCRS (km^2), not TEME; rotate TEME covariances at candidate.TCA()
 // with TCATEMEToGCRSPositionCovariance (or FrameTEMEToGCRSMatrix) first.
 func TCACollisionProbability(candidate TCACandidate, options TCAPCOptions) (TCAConjunction, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return TCAConjunction{}, err
+	}
 	value, err := native.TCACollisionProbability(native.TCACandidate{TCATimeJDWhole: candidate.TCATimeJDWhole, TCATimeJDFraction: candidate.TCATimeJDFraction, TCASecondsSinceWindowStart: candidate.TCASecondsSinceWindowStart, MissDistanceKm: candidate.MissDistanceKm, RelativePositionKm: candidate.RelativePositionKm, RelativeVelocityKmPerS: candidate.RelativeVelocityKmPerS}, nativeTCAPCOptions(options))
 	return publicTCAConjunction(value), publicError(err)
 }
@@ -324,6 +330,9 @@ func TCACollisionProbability(candidate TCACandidate, options TCAPCOptions) (TCAC
 // evaluation for every local minimum in a TLE pair's search window.
 // pcOptions covariances are read in GCRS (km^2), not TEME.
 func FindTCAConjunctions(primaryLine1, primaryLine2, secondaryLine1, secondaryLine2 string, start, end JulianDate, tcaOptions *TCAFinderOptions, pcOptions TCAPCOptions) ([]TCAConjunction, error) {
+	if err := checkModes(anyUse, pcOptions); err != nil {
+		return nil, err
+	}
 	var nativeOptions *native.TCAFinderOptions
 	if tcaOptions != nil {
 		nativeOptions = &native.TCAFinderOptions{CoarseStepSeconds: tcaOptions.CoarseStepSeconds, TimeToleranceSeconds: tcaOptions.TimeToleranceSeconds}
@@ -342,11 +351,10 @@ func FindTCAConjunctions(primaryLine1, primaryLine2, secondaryLine1, secondaryLi
 // FindTCAConjunctionsWithPropagatedCovarianceFromTLEs combines C TCA
 // refinement with covariance propagation to each candidate TCA.
 func FindTCAConjunctionsWithPropagatedCovarianceFromTLEs(primaryLine1, primaryLine2, secondaryLine1, secondaryLine2 string, start, end JulianDate, tcaOptions *TCAFinderOptions, pcOptions TCAPropagatedCovariancePCOptions) ([]TCAConjunction, error) {
-	pcOptions = tcaPropagatedCovariancePCOptionsDefaults.complete(pcOptions)
-	if pcOptions.ProcessNoise != nil && pcOptions.ProcessNoise.Kind == ProcessNoiseNone &&
-		(pcOptions.ProcessNoise.RadialKm2S3 != 0 || pcOptions.ProcessNoise.TransverseKm2S3 != 0 || pcOptions.ProcessNoise.NormalKm2S3 != 0) {
-		return nil, refusedArgument("ProcessNoise PSD values apply only to ProcessNoiseRTNAccelerationPSD")
+	if err := checkModes(anyUse, pcOptions); err != nil {
+		return nil, err
 	}
+	pcOptions = tcaPropagatedCovariancePCOptionsDefaults.complete(pcOptions)
 	var nativeOptions *native.TCAFinderOptions
 	if tcaOptions != nil {
 		nativeOptions = &native.TCAFinderOptions{CoarseStepSeconds: tcaOptions.CoarseStepSeconds, TimeToleranceSeconds: tcaOptions.TimeToleranceSeconds}
@@ -412,6 +420,9 @@ func ScreenTCACandidatesFromTLECatalog(primaryLine1, primaryLine2 string, second
 // threshold breaches. pcOptions covariances are read in GCRS (km^2), not TEME.
 // Secondary indices and result ordering are preserved.
 func ScreenTCAConjunctionsFromTLECatalog(primaryLine1, primaryLine2 string, secondaries []TCATLEPair, start, end JulianDate, missDistanceThresholdKm float64, tcaOptions *TCAFinderOptions, pcOptions TCAPCOptions) ([]TCAScreeningConjunctionHit, error) {
+	if err := checkModes(anyUse, pcOptions); err != nil {
+		return nil, err
+	}
 	nativeSecondaries := make([]native.TCATLEPair, len(secondaries))
 	for i, pair := range secondaries {
 		nativeSecondaries[i] = native.TCATLEPair{Line1: pair.Line1, Line2: pair.Line2}

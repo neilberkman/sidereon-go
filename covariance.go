@@ -138,6 +138,9 @@ type ProcessNoise struct {
 // PropagationConfig describes an ECI/TDB propagation request. Position is km,
 // velocity is km/s, EpochTDBSeconds is seconds since J2000 TDB, tolerances are
 // dimensionless, and step limits are seconds. Use Equal to compare values.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type PropagationConfig struct {
 	// EpochTDBSeconds is seconds since J2000 TDB.
 	EpochTDBSeconds float64
@@ -172,6 +175,7 @@ type PropagationConfig struct {
 
 // Equal compares propagation settings and the settings of enabled forces.
 func (value PropagationConfig) Equal(other PropagationConfig) bool {
+	value, other = stated(value), stated(other)
 	if !value.ForceComponents.Equal(other.ForceComponents) ||
 		!equalOptionalValue(value.MuEnabled, value.MuKm3S2, other.MuEnabled, other.MuKm3S2) ||
 		!equalOptionalValue(value.HasDrag, value.Drag, other.HasDrag, other.Drag) {
@@ -212,6 +216,9 @@ func DefaultPropagationConfig() (PropagationConfig, error) {
 
 // PropagateCovariance propagates covariance samples at TDB seconds since J2000.
 func PropagateCovariance(config PropagationConfig, covariance Covariance6, epochs []float64, inputFrame, outputFrame CovarianceFrame, noise ProcessNoise) (*CovarianceEphemeris, error) {
+	if err := checkModes(anyUse, config, noise); err != nil {
+		return nil, err
+	}
 	if hasRadiationOptions(config.ForceComponents) {
 		return PropagateCovarianceWithContext(config, covariance, epochs, inputFrame, outputFrame, noise, PropagationEnvironment{})
 	}
@@ -225,6 +232,9 @@ func PropagateCovariance(config PropagationConfig, covariance Covariance6, epoch
 // PropagateCovarianceWithTideSystem propagates covariance with an explicit
 // Earth gravity tide convention. PropagateCovariance retains the legacy default.
 func PropagateCovarianceWithTideSystem(config PropagationConfig, covariance Covariance6, epochs []float64, inputFrame, outputFrame CovarianceFrame, noise ProcessNoise, tideSystem GravityTideSystem) (*CovarianceEphemeris, error) {
+	if err := checkModes(anyUse, config, noise); err != nil {
+		return nil, err
+	}
 	if hasRadiationOptions(config.ForceComponents) {
 		return PropagateCovarianceWithContext(config, covariance, epochs, inputFrame, outputFrame, noise, PropagationEnvironment{GravityTideSystem: tideSystem})
 	}
@@ -279,6 +289,9 @@ func (e *CovarianceEphemeris) Nodes() ([]CovarianceNode, error) {
 
 // CovarianceTransport applies state-transition segments and optional process noise.
 func CovarianceTransport(c Covariance6, segments []CovarianceTransportSegment, noise ProcessNoise) ([][6][6]float64, error) {
+	if err := checkModes(anyUse, noise); err != nil {
+		return nil, err
+	}
 	s := make([]native.NativeCovarianceTransportSegment, len(segments))
 	for i, x := range segments {
 		s[i] = native.NativeCovarianceTransportSegment{STM: x.STM, DTSeconds: x.DTSeconds, QRotationState: native.NativeCartesianState{EpochS: x.QRotationState.EpochTDBSeconds, PositionKm: x.QRotationState.PositionKm, VelocityKmS: x.QRotationState.VelocityKmPerS}}

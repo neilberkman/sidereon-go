@@ -4,6 +4,9 @@ import "sidereon.dev/go/v4/internal/native"
 
 // PPPVelocityRobustConfig controls Huber/MAD reweighting. Values are comparable
 // with Go's == operator.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type PPPVelocityRobustConfig struct {
 	// HuberK is the Huber tuning constant.
 	HuberK float64
@@ -18,6 +21,9 @@ type PPPVelocityRobustConfig struct {
 // PPPVelocityConfig controls the low-level precise-positioning velocity solve.
 // A value with a nil Robust field is comparable to another value by comparing
 // its fields; non-nil Robust values can be compared by dereferencing the field.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type PPPVelocityConfig struct {
 	// MinimumObservations is the requested minimum observation count; the engine
 	// always requires at least four.

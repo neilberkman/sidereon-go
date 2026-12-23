@@ -50,7 +50,7 @@ func TestARAIMAlgorithmsFixture(t *testing.T) {
 	}{
 		{"conservative", ARAIMAlgorithmConservative, 2, 8e-8},
 		{"add_first_pass", ARAIMAlgorithmAddFirstPass, 2, 8e-8},
-		{"maast_automatic", ARAIMAlgorithmMAASTAutomatic, 1, 1e-9},
+		{"maast_automatic", ARAIMAlgorithmMAASTAutomatic, 0, 1e-9},
 		{"conservative_order_one", ARAIMAlgorithmConservative, 1, 1e-9},
 	} {
 		want := referenceField[referenceFields](t, fx, entry.key)

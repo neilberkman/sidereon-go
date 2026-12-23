@@ -242,8 +242,8 @@ func SolveSPPWithPlacementPseudoranges(source EphemerisSourceRef, input SPPInput
 // SolveSPPWithPlacementPseudoranges with the NeQuick-G arithmetic given by
 // nequickGArithmetic. The choice applies where the solve evaluates NeQuick-G:
 // with GalileoNeQuickEnabled and Base.Base.Ionosphere set and SBASIono nil.
-// Otherwise both values give the same result. An unknown value returns
-// StatusInvalidArgument.
+// Without Ionosphere NequickGArithmeticFast is refused; otherwise both values
+// give the same result. An unknown value returns StatusInvalidArgument.
 func SolveSPPWithPlacementPseudorangesWithNequickGArithmetic(source EphemerisSourceRef, input SPPInputsV3, placement SPPPlacementOptions, nequickGArithmetic NequickGArithmetic) (*SPPSolutionHandle, error) {
 	src, err := nativeEphemerisSourceRef(source)
 	if err != nil {
@@ -252,6 +252,9 @@ func SolveSPPWithPlacementPseudorangesWithNequickGArithmetic(source EphemerisSou
 	ni, err := nativeSppV3(input)
 	if err != nil {
 		return nil, publicError(err)
+	}
+	if err := checkArithmetic(nequickGArithmetic, input); err != nil {
+		return nil, err
 	}
 	placement = sppPlacementOptionsDefaults.complete(placement)
 	nRows := make([]native.SPPPlacementPseudorange, len(placement.Pseudoranges))

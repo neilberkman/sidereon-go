@@ -291,6 +291,7 @@ func (sample TrajectorySample) Equal(other TrajectorySample) (bool, error) {
 }
 
 func nativeTrajectorySample(value TrajectorySample) native.TrajectorySample {
+	value = stated(value)
 	return native.TrajectorySample{
 		Satellite: value.Satellite, Epoch: nativeClockEpoch(value.Epoch),
 		PositionECEFM: value.PositionECEFM, ClockS: nativeOptionalOrbitScalar(value.ClockS),
