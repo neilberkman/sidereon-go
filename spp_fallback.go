@@ -7,7 +7,8 @@ type FallbackOptions struct {
 	// Staleness limits the age of a precise product.
 	Staleness StalenessPolicy
 	// NequickGArithmetic is the NeQuick-G arithmetic on both sources. It applies
-	// where the solve evaluates NeQuick-G.
+	// where the solve evaluates NeQuick-G; without Ionosphere in any inputs
+	// NequickGArithmeticFast is refused.
 	NequickGArithmetic NequickGArithmetic
 	// Policy holds the limits and the coarse search of the solve on either
 	// source. Nil returns every fix. With UseValidationOptions false the
@@ -46,6 +47,9 @@ func nativeFallbackProducts(precise []*SP3) ([]*native.SP3, error) {
 // they refuse returns a FallbackError and broadcast is not tried in place of a
 // refused precise fix. With input.Validation nil every fix is returned.
 func SolveWithFallback(precise []*SP3, broadcast *BroadcastEphemeris, input SPPConfig, policy StalenessPolicy) (*SourcedSolution, error) {
+	if err := checkModes(anyUse, input); err != nil {
+		return nil, err
+	}
 	policy = stalenessPolicyDefaults.complete(policy)
 	if input.Models == (SPPModelOptions{}) && input.Validation == nil {
 		if broadcast == nil || broadcast.handle == nil {
@@ -84,6 +88,9 @@ func SolveWithFallbackV2(precise []*SP3, broadcast *BroadcastEphemeris, input SP
 	if broadcast == nil || broadcast.handle == nil {
 		return nil, ErrClosed
 	}
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	products, err := nativeFallbackProducts(precise)
 	if err != nil {
 		return nil, err
@@ -94,6 +101,13 @@ func SolveWithFallbackV2(precise []*SP3, broadcast *BroadcastEphemeris, input SP
 	}
 	var noptions *native.FallbackOptions
 	if options != nil {
+		inputs := []SPPInputsV3{input}
+		if options.BroadcastInputs != nil {
+			inputs = append(inputs, *options.BroadcastInputs)
+		}
+		if err := checkArithmetic(options.NequickGArithmetic, inputs...); err != nil {
+			return nil, err
+		}
 		noptions = &native.FallbackOptions{Staleness: native.StalenessPolicy{MaxStalenessS: stalenessPolicyDefaults.complete(options.Staleness).MaxStalenessS}, NequickGArithmetic: uint32(options.NequickGArithmetic)}
 		if options.Policy != nil {
 			npolicy, err := nativeSolvePolicy(*options.Policy)

@@ -27,6 +27,9 @@ const (
 
 // BroadcastFitOptions configures FitBroadcastEphemeris and
 // BroadcastRecordFitAccuracy.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type BroadcastFitOptions struct {
 	// Message selects the GPS navigation message family to fit.
 	Message BroadcastFitMessage

@@ -13,6 +13,9 @@ const (
 )
 
 // GNSSAlmanacParseOptions configures constellation defaults and week rollover handling for ParseGNSSAlmanac.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type GNSSAlmanacParseOptions struct {
 	// DefaultSystem selects the constellation assigned to standard PRNs.
 	DefaultSystem GNSSSystem

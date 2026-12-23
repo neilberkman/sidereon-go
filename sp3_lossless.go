@@ -45,6 +45,7 @@ func publicPreciseSampleV2(value native.PreciseEphemerisSampleV2) PreciseEphemer
 }
 
 func nativePreciseSampleV2(value PreciseEphemerisSampleV2) native.PreciseEphemerisSampleV2 {
+	value = stated(value)
 	return native.PreciseEphemerisSampleV2{
 		Satellite: value.Satellite, Epoch: nativeClockEpoch(value.Epoch),
 		PositionECEFM: value.PositionECEFM, HasClock: value.HasClock,

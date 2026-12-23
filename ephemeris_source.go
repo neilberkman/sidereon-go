@@ -110,6 +110,9 @@ func (r EphemerisSourceRef) WithRINEXBroadcastContext(broadcast *BroadcastEpheme
 }
 
 func nativeEphemerisSourceRef(src EphemerisSourceRef) (native.EphemerisSourceRef, error) {
+	if err := checkModes(anyUse, src); err != nil {
+		return native.EphemerisSourceRef{}, err
+	}
 	out := native.EphemerisSourceRef{
 		Kind:                     uint32(src.Kind),
 		SBASGeoSat:               src.SBASGeoSatellite,
@@ -300,6 +303,7 @@ type SBASIonoGrid struct {
 func NewSBASIonoGrid(iodi uint8, igps []SBASIGPV2) (*SBASIonoGrid, error) {
 	rows := make([]native.NativeSBASIGPV2, len(igps))
 	for i, row := range igps {
+		row = stated(row)
 		rows[i] = native.NativeSBASIGPV2{
 			Base: native.NativeSBASIGP{
 				LatDeg:          row.Base.LatitudeDeg,
@@ -403,7 +407,8 @@ type SPPInputsV3 struct {
 	PseudorangeCode PseudorangeCode
 	// GalileoNeQuickEnabled enables Galileo NeQuick-G using GalileoNeQuick.
 	GalileoNeQuickEnabled bool
-	// GalileoNeQuick holds broadcast Galileo NeQuick-G coefficients when GalileoNeQuickEnabled is true.
+	// GalileoNeQuick holds broadcast Galileo NeQuick-G coefficients;
+	// GalileoNeQuickEnabled states it when it is zero.
 	GalileoNeQuick GalileoNeQuickCoeffs
 	// SBASIono optionally supplies an owned SBAS ionospheric grid for the solve.
 	SBASIono *SBASIonoGrid
@@ -436,6 +441,10 @@ func publicSppV3(v native.SppInputsV3) (SPPInputsV3, error) {
 }
 
 func nativeSppV3(v SPPInputsV3) (native.SppInputsV3, error) {
+	if err := checkModes(anyUse, v); err != nil {
+		return native.SppInputsV3{}, err
+	}
+	v = sppInputsV3Defaults.state(v)
 	code := v.PseudorangeCode
 	if inner := v.Base.Base.PseudorangeCode; inner != PseudorangeCodeSingleFrequency {
 		if code != PseudorangeCodeSingleFrequency && code != inner {
@@ -483,8 +492,9 @@ func SolveSPPV3(source EphemerisSourceRef, input SPPInputsV3) (*SPPSolutionHandl
 // SolveSPPV3WithNequickGArithmetic is SolveSPPV3 with the NeQuick-G arithmetic
 // given by nequickGArithmetic. The choice applies where the solve evaluates
 // NeQuick-G: with GalileoNeQuickEnabled and Base.Base.Ionosphere set and
-// SBASIono nil. Otherwise both values give the same result. An unknown value
-// returns StatusInvalidArgument.
+// SBASIono nil. Without Ionosphere NequickGArithmeticFast is refused; otherwise
+// both values give the same result. An unknown value returns
+// StatusInvalidArgument.
 func SolveSPPV3WithNequickGArithmetic(source EphemerisSourceRef, input SPPInputsV3, nequickGArithmetic NequickGArithmetic) (*SPPSolutionHandle, error) {
 	src, err := nativeEphemerisSourceRef(source)
 	if err != nil {
@@ -493,6 +503,9 @@ func SolveSPPV3WithNequickGArithmetic(source EphemerisSourceRef, input SPPInputs
 	ni, err := nativeSppV3(input)
 	if err != nil {
 		return nil, publicError(err)
+	}
+	if err := checkArithmetic(nequickGArithmetic, input); err != nil {
+		return nil, err
 	}
 	h, err := native.SolveSPPV3(src, ni, uint32(nequickGArithmetic))
 	if err != nil {
@@ -512,15 +525,22 @@ func SolveFDEV2(sp3 *SP3, input SPPInputsV3, options FDEOptions) (*FDEResult, er
 // SolveFDEV2WithNequickGArithmetic is SolveFDEV2 with the NeQuick-G arithmetic
 // given by nequickGArithmetic. The choice applies where the solve evaluates
 // NeQuick-G: with GalileoNeQuickEnabled and Base.Base.Ionosphere set and
-// SBASIono nil. Otherwise both values give the same result. An unknown value
-// returns StatusInvalidArgument.
+// SBASIono nil. Without Ionosphere NequickGArithmeticFast is refused; otherwise
+// both values give the same result. An unknown value returns
+// StatusInvalidArgument.
 func SolveFDEV2WithNequickGArithmetic(sp3 *SP3, input SPPInputsV3, options FDEOptions, nequickGArithmetic NequickGArithmetic) (*FDEResult, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
 	}
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	ni, err := nativeSppV3(input)
 	if err != nil {
 		return nil, publicError(err)
+	}
+	if err := checkArithmetic(nequickGArithmetic, input); err != nil {
+		return nil, err
 	}
 	h, err := native.SolveFDESPPV2(sp3.handle, ni, nativeFDEOptions(options), uint32(nequickGArithmetic))
 	if err != nil {
@@ -538,15 +558,22 @@ func SolveFDEBroadcastV2(b *BroadcastEphemeris, input SPPInputsV3, options FDEOp
 // SolveFDEBroadcastV2WithNequickGArithmetic is SolveFDEBroadcastV2 with the
 // NeQuick-G arithmetic given by nequickGArithmetic. The choice applies where
 // the solve evaluates NeQuick-G: with GalileoNeQuickEnabled and
-// Base.Base.Ionosphere set and SBASIono nil. Otherwise both values give the
-// same result. An unknown value returns StatusInvalidArgument.
+// Base.Base.Ionosphere set and SBASIono nil. Without Ionosphere
+// NequickGArithmeticFast is refused; otherwise both values give the same
+// result. An unknown value returns StatusInvalidArgument.
 func SolveFDEBroadcastV2WithNequickGArithmetic(b *BroadcastEphemeris, input SPPInputsV3, options FDEOptions, nequickGArithmetic NequickGArithmetic) (*FDEResult, error) {
 	if b == nil || b.handle == nil {
 		return nil, ErrClosed
 	}
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	ni, err := nativeSppV3(input)
 	if err != nil {
 		return nil, publicError(err)
+	}
+	if err := checkArithmetic(nequickGArithmetic, input); err != nil {
+		return nil, err
 	}
 	h, err := native.SolveFDEBroadcastV2(b.handle, ni, nativeFDEOptions(options), uint32(nequickGArithmetic))
 	if err != nil {
@@ -565,9 +592,13 @@ func SolveFDEWithSource(source EphemerisSourceRef, input SPPInputsV3, options FD
 // SolveFDEWithSourceWithNequickGArithmetic is SolveFDEWithSource with the
 // NeQuick-G arithmetic given by nequickGArithmetic. The choice applies where
 // the solve evaluates NeQuick-G: with GalileoNeQuickEnabled and
-// Base.Base.Ionosphere set and SBASIono nil. Otherwise both values give the
-// same result. An unknown value returns StatusInvalidArgument.
+// Base.Base.Ionosphere set and SBASIono nil. Without Ionosphere
+// NequickGArithmeticFast is refused; otherwise both values give the same
+// result. An unknown value returns StatusInvalidArgument.
 func SolveFDEWithSourceWithNequickGArithmetic(source EphemerisSourceRef, input SPPInputsV3, options FDEOptions, nequickGArithmetic NequickGArithmetic) (*FDEResult, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	src, err := nativeEphemerisSourceRef(source)
 	if err != nil {
 		return nil, err
@@ -575,6 +606,9 @@ func SolveFDEWithSourceWithNequickGArithmetic(source EphemerisSourceRef, input S
 	ni, err := nativeSppV3(input)
 	if err != nil {
 		return nil, publicError(err)
+	}
+	if err := checkArithmetic(nequickGArithmetic, input); err != nil {
+		return nil, err
 	}
 	h, err := native.SolveFDEWithSource(src, ni, nativeFDEOptions(options), uint32(nequickGArithmetic))
 	if err != nil {
@@ -589,18 +623,25 @@ func SolveRobustFDEV2(sp3 *SP3, input SPPInputsV3, robust SPPRobustConfig, optio
 	return SolveRobustFDEV2WithNequickGArithmetic(sp3, input, robust, options, NequickGArithmeticExact)
 }
 
-// SolveRobustFDEV2WithNequickGArithmetic is SolveRobustFDEV2 with the
-// NeQuick-G arithmetic given by nequickGArithmetic. The choice applies where
-// the solve evaluates NeQuick-G: with GalileoNeQuickEnabled and
-// Base.Base.Ionosphere set and SBASIono nil. Otherwise both values give the
-// same result. An unknown value returns StatusInvalidArgument.
+// SolveRobustFDEV2WithNequickGArithmetic is SolveRobustFDEV2 with the NeQuick-G
+// arithmetic given by nequickGArithmetic. The choice applies where the solve
+// evaluates NeQuick-G: with GalileoNeQuickEnabled and Base.Base.Ionosphere set
+// and SBASIono nil. Without Ionosphere NequickGArithmeticFast is refused;
+// otherwise both values give the same result. An unknown value returns
+// StatusInvalidArgument.
 func SolveRobustFDEV2WithNequickGArithmetic(sp3 *SP3, input SPPInputsV3, robust SPPRobustConfig, options FDEOptions, nequickGArithmetic NequickGArithmetic) (*FDEResult, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
 	}
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	ni, err := nativeSppV3(input)
 	if err != nil {
 		return nil, publicError(err)
+	}
+	if err := checkArithmetic(nequickGArithmetic, input); err != nil {
+		return nil, err
 	}
 	r, err := nativeRobustConfig(robust)
 	if err != nil {
@@ -620,17 +661,24 @@ func SolveRobustFDEBroadcastV2(b *BroadcastEphemeris, input SPPInputsV3, robust 
 }
 
 // SolveRobustFDEBroadcastV2WithNequickGArithmetic is SolveRobustFDEBroadcastV2
-// with the NeQuick-G arithmetic given by nequickGArithmetic. The choice
-// applies where the solve evaluates NeQuick-G: with GalileoNeQuickEnabled and
-// Base.Base.Ionosphere set and SBASIono nil. Otherwise both values give the
-// same result. An unknown value returns StatusInvalidArgument.
+// with the NeQuick-G arithmetic given by nequickGArithmetic. The choice applies
+// where the solve evaluates NeQuick-G: with GalileoNeQuickEnabled and
+// Base.Base.Ionosphere set and SBASIono nil. Without Ionosphere
+// NequickGArithmeticFast is refused; otherwise both values give the same
+// result. An unknown value returns StatusInvalidArgument.
 func SolveRobustFDEBroadcastV2WithNequickGArithmetic(b *BroadcastEphemeris, input SPPInputsV3, robust SPPRobustConfig, options FDEOptions, nequickGArithmetic NequickGArithmetic) (*FDEResult, error) {
 	if b == nil || b.handle == nil {
 		return nil, ErrClosed
 	}
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	ni, err := nativeSppV3(input)
 	if err != nil {
 		return nil, publicError(err)
+	}
+	if err := checkArithmetic(nequickGArithmetic, input); err != nil {
+		return nil, err
 	}
 	r, err := nativeRobustConfig(robust)
 	if err != nil {
@@ -651,11 +699,15 @@ func SolveRobustFDEWithSource(source EphemerisSourceRef, input SPPInputsV3, robu
 }
 
 // SolveRobustFDEWithSourceWithNequickGArithmetic is SolveRobustFDEWithSource
-// with the NeQuick-G arithmetic given by nequickGArithmetic. The choice
-// applies where the solve evaluates NeQuick-G: with GalileoNeQuickEnabled and
-// Base.Base.Ionosphere set and SBASIono nil. Otherwise both values give the
-// same result. An unknown value returns StatusInvalidArgument.
+// with the NeQuick-G arithmetic given by nequickGArithmetic. The choice applies
+// where the solve evaluates NeQuick-G: with GalileoNeQuickEnabled and
+// Base.Base.Ionosphere set and SBASIono nil. Without Ionosphere
+// NequickGArithmeticFast is refused; otherwise both values give the same
+// result. An unknown value returns StatusInvalidArgument.
 func SolveRobustFDEWithSourceWithNequickGArithmetic(source EphemerisSourceRef, input SPPInputsV3, robust SPPRobustConfig, options FDEOptions, nequickGArithmetic NequickGArithmetic) (*FDEResult, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	src, err := nativeEphemerisSourceRef(source)
 	if err != nil {
 		return nil, err
@@ -663,6 +715,9 @@ func SolveRobustFDEWithSourceWithNequickGArithmetic(source EphemerisSourceRef, i
 	ni, err := nativeSppV3(input)
 	if err != nil {
 		return nil, publicError(err)
+	}
+	if err := checkArithmetic(nequickGArithmetic, input); err != nil {
+		return nil, err
 	}
 	r, err := nativeRobustConfig(robust)
 	if err != nil {
@@ -680,6 +735,10 @@ func (s *SPPSolutionHandle) RAIM(options FDEOptions) (RAIMResult, error) {
 	if s == nil || s.handle == nil {
 		return RAIMResult{}, ErrClosed
 	}
+	if err := checkModes(anyUse, options); err != nil {
+		return RAIMResult{}, err
+	}
+	options = fdeOptionsDefaults.state(options)
 	pfa, err := raimPFA(options.PFA, options.HasPFA)
 	if err != nil {
 		return RAIMResult{}, err
@@ -694,11 +753,17 @@ func (s *SPPSolutionHandle) RAIM(options FDEOptions) (RAIMResult, error) {
 // RAIMForSolution evaluates RAIM over an existing SPP solution handle using the
 // supplied options.
 func RAIMForSolution(solution *SPPSolutionHandle, options FDEOptions) (RAIMResult, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return RAIMResult{}, err
+	}
 	return solution.RAIM(options)
 }
 
 // GeometryQualityThresholds holds condition-number and GDOP cutoffs for
 // ClassifyGeometryQuality.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type GeometryQualityThresholds struct {
 	// CondCutoff is the maximum accepted singular-value condition number.
 	CondCutoff float64
@@ -741,6 +806,9 @@ func ClassifyGeometryQuality(rank, nParams int, redundancy int32, conditionNumbe
 // SolvePPPAutoInitFloatWithSource solves a float PPP arc using SPP
 // auto-initialization against any ephemeris source described by source.
 func SolvePPPAutoInitFloatWithSource(source EphemerisSourceRef, config PPPFloatConfig, options PPPAutoInitOptions) (*PPPFloatSolution, error) {
+	if err := checkModes(automaticStart, config, options); err != nil {
+		return nil, err
+	}
 	src, err := nativeEphemerisSourceRef(source)
 	if err != nil {
 		return nil, err
@@ -755,6 +823,9 @@ func SolvePPPAutoInitFloatWithSource(source EphemerisSourceRef, config PPPFloatC
 // SolvePPPAutoInitFloatWithSourceAndStrategy solves a float PPP arc using the
 // selected auto-init strategy against any ephemeris source described by source.
 func SolvePPPAutoInitFloatWithSourceAndStrategy(source EphemerisSourceRef, config PPPFloatConfig, options PPPAutoInitOptions, strategy PPPAutoInitStrategy) (*PPPFloatSolution, error) {
+	if err := checkModes(automaticStart, config, options); err != nil {
+		return nil, err
+	}
 	src, err := nativeEphemerisSourceRef(source)
 	if err != nil {
 		return nil, err
@@ -773,6 +844,9 @@ func SolvePPPAutoInitFloatWithSourceAndStrategy(source EphemerisSourceRef, confi
 // SolvePPPAutoInitFixedWithSource solves an integer-fixed PPP arc using SPP
 // auto-initialization against any ephemeris source described by source.
 func SolvePPPAutoInitFixedWithSource(source EphemerisSourceRef, floatConfig PPPFloatConfig, fixedConfig PPPFixedConfig, options PPPAutoInitOptions) (*PPPFixedSolution, error) {
+	if err := checkModes(automaticStart, floatConfig, fixedConfig, options); err != nil {
+		return nil, err
+	}
 	src, err := nativeEphemerisSourceRef(source)
 	if err != nil {
 		return nil, err
@@ -788,6 +862,9 @@ func SolvePPPAutoInitFixedWithSource(source EphemerisSourceRef, floatConfig PPPF
 // using the selected auto-init strategy against any ephemeris source described
 // by source.
 func SolvePPPAutoInitFixedWithSourceAndStrategy(source EphemerisSourceRef, floatConfig PPPFloatConfig, fixedConfig PPPFixedConfig, options PPPAutoInitOptions, strategy PPPAutoInitStrategy) (*PPPFixedSolution, error) {
+	if err := checkModes(automaticStart, floatConfig, fixedConfig, options); err != nil {
+		return nil, err
+	}
 	src, err := nativeEphemerisSourceRef(source)
 	if err != nil {
 		return nil, err
@@ -810,6 +887,9 @@ func SPPInputsFromRINEXObsWithSource(obs *RINEXObservation, source EphemerisSour
 	if obs == nil || obs.handle == nil {
 		return nil, ErrClosed
 	}
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	src, err := nativeEphemerisSourceRef(source)
 	if err != nil {
 		return nil, err
@@ -830,6 +910,9 @@ func SPPInputsFromRINEXObsWithSource(obs *RINEXObservation, source EphemerisSour
 func SolveSPPFromRINEXObsWithSource(source EphemerisSourceRef, obs *RINEXObservation, options *RINEXSPPOptions, withGeodetic bool, policy *SPPSolvePolicy) (*RINEXSPPSolutions, error) {
 	if obs == nil || obs.handle == nil {
 		return nil, ErrClosed
+	}
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
 	}
 	src, err := nativeEphemerisSourceRef(source)
 	if err != nil {
@@ -861,6 +944,9 @@ func SolveSPPFromRINEXObsWithSource(source EphemerisSourceRef, obs *RINEXObserva
 func SPPInputsFromRINEXObsWithSourceV2(obs *RINEXObservation, source EphemerisSourceRef, options *RINEXSPPOptionsV2) (*RINEXSPPInputs, error) {
 	if obs == nil || obs.handle == nil {
 		return nil, ErrClosed
+	}
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
 	}
 	src, err := nativeEphemerisSourceRef(source)
 	if err != nil {
@@ -894,12 +980,15 @@ func SolveSPPFromRINEXObsWithSourceV2(source EphemerisSourceRef, obs *RINEXObser
 // SolveSPPFromRINEXObsWithSourceV2WithNequickGArithmetic is
 // SolveSPPFromRINEXObsWithSourceV2 with the NeQuick-G arithmetic given by
 // nequickGArithmetic. The choice applies where the solve evaluates NeQuick-G:
-// with GalileoIonosphere set to GalileoNeQuickG and Ionosphere set. Otherwise
-// both values give the same result. An unknown value returns
-// StatusInvalidArgument.
+// with GalileoIonosphere set to GalileoNeQuickG and Ionosphere set. Without
+// Ionosphere NequickGArithmeticFast is refused; otherwise both values give the
+// same result. An unknown value returns StatusInvalidArgument.
 func SolveSPPFromRINEXObsWithSourceV2WithNequickGArithmetic(source EphemerisSourceRef, obs *RINEXObservation, options *RINEXSPPOptionsV2, withGeodetic bool, policy *SPPSolvePolicy, nequickGArithmetic NequickGArithmetic) (*RINEXSPPSolutions, error) {
 	if obs == nil || obs.handle == nil {
 		return nil, ErrClosed
+	}
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
 	}
 	src, err := nativeEphemerisSourceRef(source)
 	if err != nil {
@@ -961,11 +1050,11 @@ type RTKWideLaneFixedArcConfig struct {
 	IonosphereFree RTKIonosphereFreeArcConfig
 	// SolveBranch selects Static or Sequential final solving.
 	SolveBranch RTKWideLaneFixedArcSolveBranch
-	// StaticConfig configures the static branch when SolveBranch is RTKWideLaneFixedArcBranchStatic,
-	// and is ignored otherwise.
+	// StaticConfig configures the static branch when SolveBranch is RTKWideLaneFixedArcBranchStatic.
+	// Values stated for the other branch are refused.
 	StaticConfig RTKStaticArcConfig
-	// SequentialConfig configures the sequential branch when SolveBranch is RTKWideLaneFixedArcBranchSequential,
-	// and is ignored otherwise.
+	// SequentialConfig configures the sequential branch when SolveBranch is RTKWideLaneFixedArcBranchSequential.
+	// Values stated for the other branch are refused.
 	SequentialConfig RTKArcConfig
 }
 
@@ -1063,6 +1152,9 @@ func DefaultRTKWideLaneFixedArcConfig() (RTKWideLaneFixedArcConfig, error) {
 // preparation, and Static or Sequential final RTK solve over caller-built
 // dual-frequency epochs.
 func SolveWideLaneFixedRTKArc(epochs []RTKDualFrequencyArcEpoch, config RTKWideLaneFixedArcConfig) (*RTKWideLaneFixedArcSolution, error) {
+	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
+	}
 	nativeEpochs, useExactEpochs := nativeRTKDualEpochsWithExactEpochs(epochs)
 	nc := native.RtkWideLaneFixedArcConfigInput{
 		WideLane:       nativeRTKWideConfig(config.WideLane),

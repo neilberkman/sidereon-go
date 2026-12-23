@@ -72,7 +72,8 @@ type RTKArcEpoch struct {
 	VelocityMPS [3]float64
 	// HasPredictionTime reports whether PredictionTimeS is valid.
 	HasPredictionTime bool
-	// PredictionTimeS is the epoch time coordinate in seconds when HasPredictionTime is true.
+	// PredictionTimeS is the epoch time coordinate in seconds;
+	// HasPredictionTime states it when it is zero.
 	PredictionTimeS float64
 	// PredictionEpoch optionally supplies an exact epoch for prediction deltas.
 	// When nil, the legacy scalar prediction-time behavior is unchanged.
@@ -105,6 +106,11 @@ type RTKArcPreprocessing struct {
 }
 
 // RTKArcConfig contains all inputs to a sequential RTK arc solve.
+// ReferenceSatellite applies only with RTKArcReferenceSatellite and
+// ReferencePerSystem only with RTKArcReferencePerSystem; otherwise they are refused.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type RTKArcConfig struct {
 	// BaseM contains metres.
 	BaseM         [3]float64
@@ -185,7 +191,8 @@ type RTKDualFrequencyArcEpoch struct {
 	VelocityMPS [3]float64
 	// HasPredictionTime reports whether PredictionTimeS is valid.
 	HasPredictionTime bool
-	// PredictionTimeS is the epoch time coordinate in seconds when HasPredictionTime is true.
+	// PredictionTimeS is the epoch time coordinate in seconds;
+	// HasPredictionTime states it when it is zero.
 	PredictionTimeS float64
 	// GapEpoch optionally supplies the exact epoch used for gap comparisons.
 	// When nil, the legacy split-Julian-day and scalar-gap behavior is unchanged.
@@ -276,6 +283,7 @@ func nativeExactEpoch(value *ExactEpoch) *native.ExactEpoch {
 }
 
 func nativeRTKArcEpoch(value RTKArcEpoch) native.RtkArcEpochInput {
+	value = stated(value)
 	result := native.RtkArcEpochInput{HasVelocityMPS: value.HasVelocityMPS, VelocityMPS: value.VelocityMPS, HasPredictionTime: value.HasPredictionTime, PredictionTimeS: value.PredictionTimeS, PredictionEpoch: nativeExactEpoch(value.PredictionEpoch)}
 	result.Base = append([]native.RtkArcObservationInput(nil), nativeRTKArcObservations(value.Base)...)
 	result.Rover = append([]native.RtkArcObservationInput(nil), nativeRTKArcObservations(value.Rover)...)
@@ -288,6 +296,7 @@ func nativeRTKArcEpoch(value RTKArcEpoch) native.RtkArcEpochInput {
 func nativeRTKArcObservations(values []RTKArcObservation) []native.RtkArcObservationInput {
 	result := make([]native.RtkArcObservationInput, len(values))
 	for index, value := range values {
+		value = stated(value)
 		result[index] = native.RtkArcObservationInput{SatelliteID: value.SatelliteID, AmbiguityID: value.AmbiguityID, CodeM: value.CodeM, PhaseM: value.PhaseM, HasLLI: value.HasLLI, LLI: value.LLI}
 	}
 	return result
@@ -357,6 +366,7 @@ func nativeRTKReceiverAntenna(value *RTKReceiverAntennaCorrections) *native.RtkR
 }
 
 func nativeRTKDualEpoch(value RTKDualFrequencyArcEpoch) native.RtkDualFrequencyArcEpochInput {
+	value = stated(value)
 	result := native.RtkDualFrequencyArcEpochInput{JDWhole: value.JDWhole, JDFraction: value.JDFraction, HasEpochSortKey: value.HasEpochSortKey, EpochSortKey: value.EpochSortKey, HasGapTimeS: value.HasGapTimeS, GapTimeS: value.GapTimeS, HasVelocityMPS: value.HasVelocityMPS, VelocityMPS: value.VelocityMPS, HasPredictionTime: value.HasPredictionTime, PredictionTimeS: value.PredictionTimeS, GapEpoch: nativeExactEpoch(value.GapEpoch), PredictionEpoch: nativeExactEpoch(value.PredictionEpoch), SatellitePositions: nativeRTKArcPositions(value.SatellitePositions), BaseSatellitePositions: nativeRTKArcPositions(value.BaseSatellitePositions), RoverSatellitePositions: nativeRTKArcPositions(value.RoverSatellitePositions)}
 	result.Observations = make([]native.RtkDualFrequencySatelliteObservationInput, len(value.Observations))
 	for index, observation := range value.Observations {
@@ -366,6 +376,7 @@ func nativeRTKDualEpoch(value RTKDualFrequencyArcEpoch) native.RtkDualFrequencyA
 }
 
 func nativeRTKDualObservation(value RTKDualFrequencyObservation) native.RtkDualFrequencyObservationInput {
+	value = stated(value)
 	return native.RtkDualFrequencyObservationInput{AmbiguityID: value.AmbiguityID, P1M: value.P1M, P2M: value.P2M, Phi1Cycles: value.Phi1Cycles, Phi2Cycles: value.Phi2Cycles, F1Hz: value.F1Hz, F2Hz: value.F2Hz, HasLLI1: value.HasLLI1, LLI1: value.LLI1, HasLLI2: value.HasLLI2, LLI2: value.LLI2}
 }
 
@@ -400,6 +411,9 @@ func nativeRTKDualEpochsWithExactEpochs(values []RTKDualFrequencyArcEpoch) ([]na
 
 // SolveRTKArc delegates sequential RTK solving to C.
 func SolveRTKArc(epochs []RTKArcEpoch, config RTKArcConfig) (*RTKArcSolution, error) {
+	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
+	}
 	nativeEpochs := make([]native.RtkArcEpochInput, len(epochs))
 	useExactEpochs := false
 	for index, value := range epochs {
@@ -422,6 +436,9 @@ func SolveRTKArc(epochs []RTKArcEpoch, config RTKArcConfig) (*RTKArcSolution, er
 
 // FixWideLaneRTKArc delegates wide-lane fixing to C.
 func FixWideLaneRTKArc(epochs []RTKDualFrequencyArcEpoch, config RTKWideLaneArcConfig) (*RTKWideLaneArcSolution, error) {
+	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
+	}
 	nativeEpochs, useExactEpochs := nativeRTKDualEpochsWithExactEpochs(epochs)
 	var result *native.RtkWideLaneArcSolution
 	var err error
@@ -438,6 +455,9 @@ func FixWideLaneRTKArc(epochs []RTKDualFrequencyArcEpoch, config RTKWideLaneArcC
 
 // PrepareIonosphereFreeRTKArc delegates ionosphere-free preparation to C.
 func PrepareIonosphereFreeRTKArc(epochs []RTKDualFrequencyArcEpoch, cycles []RTKWideLaneCycle, config RTKIonosphereFreeArcConfig) (*RTKIonosphereFreeArcSolution, error) {
+	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
+	}
 	nativeCycles := make([]native.RtkWideLaneCycleInput, len(cycles))
 	for index, value := range cycles {
 		nativeCycles[index] = native.RtkWideLaneCycleInput{ID: value.ID, Cycles: value.Cycles}

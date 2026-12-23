@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -828,12 +829,18 @@ func TestRINEXAndRTCMSPPV3OptionsBitExact(t *testing.T) {
 		requireBit(t, "rtcm.pr", o.PseudorangeM, jsonAt(t, fx, "rtcm_prs", i))
 	}
 
-	// Refusals: Satellites without SatellitesEnabled, duplicate system, invalid code, duplicate code, duplicate/invalid satellite.
-	badDisabled := v3Opts
-	badDisabled.SatellitesEnabled = false
-	_, err = SPPInputsFromRINEXObsV3(obs, nav, &badDisabled)
-	requireStatusCode(t, "Satellites without SatellitesEnabled", err, StatusInvalidArgument)
+	// Satellites restricts the assembly without SatellitesEnabled too.
+	impliedOpts := v3Opts
+	impliedOpts.SatellitesEnabled = false
+	implied := orbitalResource[*RINEXSPPInputs](t)(SPPInputsFromRINEXObsV3(obs, nav, &impliedOpts))
+	orbitalEqual(t, orbitalResult[int](t)(orbitalResource[*RINEXSPPInputs](t)(SPPInputsFromRINEXObsV3(obs, nav, &v3Opts)).Count()))(implied.Count())
+	for i, observation := range orbitalResult[SPPInputsV3](t)(implied.EpochInputsV3(0)).Base.Base.Observations {
+		if !slices.Contains(v3Opts.Satellites, observation.SatelliteID) {
+			t.Fatalf("observation %d is of %s, which is not in Satellites", i, observation.SatelliteID)
+		}
+	}
 
+	// Refusals: duplicate system, invalid code, duplicate code, duplicate/invalid satellite.
 	badDupSys := v3Opts
 	badDupSys.SignalPolicy = []SignalPolicyEntry{
 		{System: GNSSSystemGPS, Codes: []string{"C1C"}},

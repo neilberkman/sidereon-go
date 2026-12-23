@@ -121,6 +121,7 @@ type ARAIMResult struct {
 }
 
 func nativeARAIMModel(v ARAIMSatelliteModel) native.NativeARAIMSatelliteModel {
+	v = stated(v)
 	return native.NativeARAIMSatelliteModel{SigmaURA: v.SigmaURAM, SigmaURE: v.SigmaUREM, HasEffectiveInt: v.HasEffectiveIntegrity, EffectiveInt: v.EffectiveIntegrityM, HasEffectiveAcc: v.HasEffectiveAccuracy, EffectiveAcc: v.EffectiveAccuracyM, BNom: v.NominalBiasM, PSat: v.SatelliteFaultProbability}
 }
 func nativeARAIMGeometry(v ARAIMGeometry) native.NativeARAIMGeometry {
@@ -210,6 +211,9 @@ func RunARAIM(geometry ARAIMGeometry, ism ARAIMISM, allocation ARAIMAllocation) 
 	if allocation.MaxFaultOrder < 0 {
 		return nil, errors.New("sidereon: ARAIM max fault order must not be negative")
 	}
+	if err := checkModes(anyUse, allocation); err != nil {
+		return nil, err
+	}
 	h, e := native.RunARAIM(nativeARAIMGeometry(geometry), nativeARAIMISM(ism), nativeARAIMAllocation(allocation))
 	if e != nil {
 		return nil, publicError(e)
@@ -272,6 +276,9 @@ func (r *ARAIMResult) ExcludedSatellites(mode int) ([]string, error) {
 
 // ReliabilityOptions contains dimensionless false-alarm/missed-detection
 // probabilities and the optional noncentrality override.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type ReliabilityOptions struct {
 	// Alpha and Beta are the false-alarm and missed-detection probability thresholds.
 	Alpha, Beta float64
@@ -527,6 +534,7 @@ func DefaultRangeFDEOptions() (RangeFDEOptions, error) {
 
 // RunRangeFDE returns the range fault-detection and exclusion data.
 func RunRangeFDE(rows []RangeFDERow, options RangeFDEOptions) (*RangeFDEResult, error) {
+	options = rangeFDEOptionsDefaults.state(options)
 	r := make([]native.NativeRangeFDERow, len(rows))
 	for i, x := range rows {
 		r[i] = native.NativeRangeFDERow{ID: x.ID, Residual: x.ResidualM, Design: append([]float64(nil), x.DesignRow...), Weight: x.Weight}
@@ -598,6 +606,13 @@ const (
 	ARAIMAlgorithmMAASTAutomatic
 )
 
+func faultOrderUse(algorithm ARAIMAlgorithm) string {
+	if algorithm == ARAIMAlgorithmMAASTAutomatic {
+		return automaticFaultOrder
+	}
+	return anyUse
+}
+
 // DefaultARAIMAlgorithm returns the default two-pass WG-C Reference ADD v3.1
 // MHSS algorithm (ARAIMAlgorithmConservative).
 func DefaultARAIMAlgorithm() ARAIMAlgorithm {
@@ -640,6 +655,9 @@ func ARAIMWithAlgorithm(geometry ARAIMGeometry, ism ARAIMISM, allocation ARAIMAl
 	if allocation.MaxFaultOrder < 0 {
 		return nil, errors.New("sidereon: ARAIM max fault order must not be negative")
 	}
+	if err := checkModes(faultOrderUse(algorithm), allocation); err != nil {
+		return nil, err
+	}
 	value, err := native.ARAIMWithAlgorithm(nativeARAIMGeometry(geometry), nativeARAIMISM(ism), nativeARAIMAllocation(allocation), uint32(algorithm))
 	if err != nil {
 		return nil, publicError(err)
@@ -653,6 +671,9 @@ func ARAIMWithAlgorithm(geometry ARAIMGeometry, ism ARAIMISM, allocation ARAIMAl
 func ARAIMDetailed(geometry ARAIMGeometry, ism ARAIMISM, allocation ARAIMAllocation, algorithm ARAIMAlgorithm) (*ARAIMDetailedResult, error) {
 	if allocation.MaxFaultOrder < 0 {
 		return nil, errors.New("sidereon: ARAIM max fault order must not be negative")
+	}
+	if err := checkModes(faultOrderUse(algorithm), allocation); err != nil {
+		return nil, err
 	}
 	value, err := native.ARAIMDetailed(nativeARAIMGeometry(geometry), nativeARAIMISM(ism), nativeARAIMAllocation(allocation), uint32(algorithm))
 	if err != nil {

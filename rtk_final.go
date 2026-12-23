@@ -5,6 +5,12 @@ import "sidereon.dev/go/v4/internal/native"
 // RTKRINEXStaticBaselineConfig configures a static RTK solve from paired
 // RINEX observations and an SP3 product.
 // RTKRINEXStaticBaselineConfig configures static-baseline RTK processing from RINEX observations.
+// The static solve has no sequential update: a BaselinePriorSigmaM,
+// AmbiguityPriorSigmaM or an update option of the filter that differs from the
+// default is refused.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type RTKRINEXStaticBaselineConfig struct {
 	// BaseM contains metres.
 	BaseM         [3]float64
@@ -30,6 +36,12 @@ type RTKRINEXStaticBaselineConfig struct {
 // RTKRINEXWideLaneFixedConfig configures a static dual-frequency wide-lane
 // fixed solve from paired RINEX observations and an SP3 product.
 // RTKRINEXWideLaneFixedConfig configures wide-lane-fixed RTK processing from RINEX observations.
+// The static solve has no sequential update: a BaselinePriorSigmaM,
+// AmbiguityPriorSigmaM or an update option of the filter that differs from the
+// default is refused.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type RTKRINEXWideLaneFixedConfig struct {
 	// BaseM contains metres.
 	BaseM         [3]float64
@@ -57,6 +69,9 @@ type RTKRINEXWideLaneFixedConfig struct {
 }
 
 // RTKStaticArcConfig configures the static raw-arc float and fixed solve.
+// The static solve has no sequential update: a BaselinePriorSigmaM,
+// AmbiguityPriorSigmaM or an update option of the filter that differs from the
+// default is refused.
 type RTKStaticArcConfig struct {
 	Arc             RTKArcConfig
 	FloatOptions    RTKFloatOptions
@@ -186,6 +201,9 @@ func publicRTKRINEXWideLaneFixedConfig(value native.RtkRinexWideLaneFixedConfig)
 
 // SolveStaticRTKArc solves a static raw RTK arc through C.
 func SolveStaticRTKArc(epochs []RTKArcEpoch, config RTKStaticArcConfig) (*RTKStaticArcSolution, error) {
+	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
+	}
 	values := make([]native.RtkArcEpochInput, len(epochs))
 	useExactEpochs := false
 	for i, epoch := range epochs {
@@ -209,6 +227,9 @@ func SolveStaticRTKArc(epochs []RTKArcEpoch, config RTKStaticArcConfig) (*RTKSta
 // SP3 handles.
 // SolveStaticRINEXRTKBaseline solves a static RTK baseline from RINEX observations and SP3 positions.
 func SolveStaticRINEXRTKBaseline(sp3 *SP3, base, rover *RINEXObservation, config RTKRINEXStaticBaselineConfig) (*RTKStaticArcSolution, error) {
+	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
+	}
 	if err := validateRTKRINEXArcOptions(config.ArcOptions); err != nil {
 		return nil, err
 	}
@@ -274,6 +295,9 @@ func nativeRTKRINEXWideLaneOptions(value RTKRINEXWideLaneOptions) native.RtkRine
 // SolveWideLaneFixedRINEXRTKBaseline with a choice of the cycle-slip search and
 // of the wide-lane estimate. A nil options pointer selects the engine's defaults.
 func SolveWideLaneFixedRINEXRTKBaselineWithOptions(sp3 *SP3, base, rover *RINEXObservation, config RTKRINEXWideLaneFixedConfig, options *RTKRINEXWideLaneOptions) (*RTKWideLaneFixedRINEXSolution, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	if err := validateRTKRINEXDualArcOptions(config.ArcOptions); err != nil {
 		return nil, err
 	}
@@ -285,6 +309,9 @@ func SolveWideLaneFixedRINEXRTKBaselineWithOptions(sp3 *SP3, base, rover *RINEXO
 }
 
 func solveWideLaneFixedRINEX(sp3 *SP3, base, rover *RINEXObservation, config RTKRINEXWideLaneFixedConfig, options *native.RtkRinexWideLaneOptions) (*RTKWideLaneFixedRINEXSolution, error) {
+	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
+	}
 	result, err := native.SolveWideLaneFixedRinexRtkBaseline(nativeSP3(sp3), nativeRinexObs(base), nativeRinexObs(rover), nativeRTKRINEXWideLaneFixedConfig(config), options)
 	if err != nil {
 		return nil, publicError(err)

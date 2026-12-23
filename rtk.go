@@ -48,6 +48,9 @@ type RTKFixedOptions struct {
 }
 
 // RTKArcUpdateOptions configures iterative RTK arc updates and ratio testing.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type RTKArcUpdateOptions struct {
 	// HoldSigmaM, PositionTolM, and AmbiguityTolM are RTK update tolerances in metres.
 	HoldSigmaM, PositionTolM, AmbiguityTolM float64
@@ -169,6 +172,7 @@ func nativeRTKFloatConfig(value RTKFloatConfig) native.RtkFloatConfig {
 	result := native.RtkFloatConfig{BaseECEFM: value.BaseECEFM, AmbiguityIDs: append([]string(nil), value.AmbiguityIDs...), InitialBaselineM: value.InitialBaselineM, Model: native.RtkMeasurementModel{CodeSigmaM: value.Model.CodeSigmaM, PhaseSigmaM: value.Model.PhaseSigmaM, Sagnac: value.Model.Sagnac, Stochastic: value.Model.Stochastic, ElevationWeighting: value.Model.ElevationWeighting}, Options: native.RtkFloatOptions{PositionTolM: value.Options.PositionTolM, AmbiguityTolM: value.Options.AmbiguityTolM, MaxIterations: value.Options.MaxIterations}}
 	result.Epochs = make([]native.RtkEpoch, len(value.Epochs))
 	for i, epoch := range value.Epochs {
+		epoch = stated(epoch)
 		result.Epochs[i] = native.RtkEpoch{HasVelocityMPS: epoch.HasVelocityMPS, VelocityMPS: epoch.VelocityMPS, DTS: epoch.DTS}
 		result.Epochs[i].References = make([]native.RtkSatMeasurement, len(epoch.References))
 		result.Epochs[i].NonReference = make([]native.RtkSatMeasurement, len(epoch.NonReference))

@@ -56,6 +56,9 @@ const (
 
 // HorizonMaskOptions configures azimuth sampling, range stepping, antenna height, interpolation, coverage, and geoid model.
 // Supply at most one of GeoidGrid or EGM96FifteenMinute; leaving both nil uses the embedded one-degree EGM96 geoid.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type HorizonMaskOptions struct {
 	// AzimuthStepDeg is the angular width of each azimuth sector in degrees.
 	AzimuthStepDeg float64

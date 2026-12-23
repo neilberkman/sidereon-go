@@ -131,7 +131,18 @@ func TestPPPDeterministicSP3Fixture(t *testing.T) {
 			t.Errorf("zero-state solution Close() = %v", err)
 		}
 	})
-	floatSolution, err := SolvePPPAutoInitFloat(sp3, floatConfig, auto)
+	_, err = SolvePPPAutoInitFloat(sp3, floatConfig, auto)
+	requireInvalidArgumentNaming(t, "a start state beside the automatic start", err, "PPPFloatConfig.InitialState")
+	for name, state := range map[string]func(*PPPFloatConfig, *PPPFixedConfig){
+		"PPPFloatConfig.EstimateResidualIonosphere": func(float *PPPFloatConfig, _ *PPPFixedConfig) { float.EstimateResidualIonosphere = true },
+		"PPPFixedConfig.EstimateResidualIonosphere": func(_ *PPPFloatConfig, fixed *PPPFixedConfig) { fixed.EstimateResidualIonosphere = true },
+	} {
+		float, fixed := zeroStateConfig, fixedConfig
+		state(&float, &fixed)
+		_, err := SolvePPPAutoInitFixed(sp3, float, fixed, auto)
+		requireInvalidArgumentNaming(t, name, err, name)
+	}
+	floatSolution, err := SolvePPPAutoInitFloat(sp3, zeroStateConfig, auto)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,7 +287,7 @@ func TestPPPDeterministicSP3Fixture(t *testing.T) {
 	if values, err := corrections.Windup(); err != nil || len(values) != 0 {
 		t.Fatalf("windup corrections = %#v, err=%v", values, err)
 	}
-	autoFixed, err := SolvePPPAutoInitFixed(sp3, floatConfig, fixedConfig, auto)
+	autoFixed, err := SolvePPPAutoInitFixed(sp3, zeroStateConfig, fixedConfig, auto)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,6 +300,8 @@ func TestPPPDeterministicSP3Fixture(t *testing.T) {
 
 func TestPPPAutoInitTroposphereValidatesSeedMeteorology(t *testing.T) {
 	sp3, floatConfig, _, auto := pppFixture(t)
+	position := floatConfig.InitialState.PositionM
+	floatConfig.InitialState = PPPFloatState{}
 	auto.SPPTroposphere = true
 	auto.SPPPressureHPA = 0
 
@@ -308,7 +321,8 @@ func TestPPPAutoInitTroposphereValidatesSeedMeteorology(t *testing.T) {
 
 	explicit := auto
 	explicit.HasInitialGuess = true
-	explicit.InitialGuessPosition = floatConfig.InitialState.PositionM
+	explicit.SPPTroposphere = false
+	explicit.InitialGuessPosition = position
 	explicitSolution, err := SolvePPPAutoInitFloat(sp3, floatConfig, explicit)
 	if err != nil {
 		t.Fatalf("explicit PPP seed with invalid SPP meteorology: %v", err)
@@ -509,6 +523,7 @@ func TestPPPEmptyNestedInputs(t *testing.T) {
 
 func TestPPPSolutionsCloseReadRace(t *testing.T) {
 	sp3, config, _, auto := pppFixture(t)
+	config.InitialState = PPPFloatState{}
 	solution, err := SolvePPPAutoInitFloat(sp3, config, auto)
 	if err != nil {
 		t.Fatal(err)

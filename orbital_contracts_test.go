@@ -439,8 +439,6 @@ func TestOrbitalScoringValueEquality(t *testing.T) {
 	sample := TrajectorySample{Satellite: "G03", Epoch: orbitalClockEpoch(GPST, 60), PositionECEFM: [3]float64{1, 2, 3}}
 	other := sample
 	other.ClockS.Value = 1
-	orbitalEqual(t, true)(sample.Equal(other))
-	other.ClockS.Present = true
 	orbitalEqual(t, false)(sample.Equal(other))
 	sample.ClockS = OptionalOrbitScalar{Present: true, Value: 1}
 	orbitalEqual(t, true)(sample.Equal(other))

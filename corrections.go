@@ -445,6 +445,9 @@ func (s *SBASCorrectionStore) CorrectedState(b *BroadcastEphemeris, geo string, 
 // solveCorrectedBroadcast solves with the models and limits that the first
 // corrected solves do not take.
 func solveCorrectedBroadcast(source EphemerisSourceRef, config SPPConfig) (SPPSolution, error) {
+	if err := checkModes(anyUse, config); err != nil {
+		return SPPSolution{}, err
+	}
 	handle, err := SolveSPPV3(source, SPPInputsV3{Base: SPPInputsV2{Base: config}})
 	if err != nil {
 		return SPPSolution{}, err
@@ -459,6 +462,9 @@ func solveCorrectedBroadcast(source EphemerisSourceRef, config SPPConfig) (SPPSo
 func (s *SBASCorrectionStore) SolveBroadcast(b *BroadcastEphemeris, geo string, mode SBASSolveMode, config SPPConfig) (SPPSolution, error) {
 	if s == nil || s.handle == nil || b == nil || b.handle == nil {
 		return SPPSolution{}, ErrClosed
+	}
+	if err := checkModes(anyUse, config); err != nil {
+		return SPPSolution{}, err
 	}
 	if err := validateSBASSolveMode(mode); err != nil {
 		return SPPSolution{}, err
@@ -855,6 +861,9 @@ func (s *SSRCorrectionStore) CorrectedState(b *BroadcastEphemeris, satellite str
 func (s *SSRCorrectionStore) SolveBroadcast(b *BroadcastEphemeris, config SPPConfig, stalenessS float64, missing SSRMissingCorrectionAction, allowRegionalProvider bool, regionalProviderID uint16) (SPPSolution, error) {
 	if s == nil || s.handle == nil || b == nil || b.handle == nil {
 		return SPPSolution{}, ErrClosed
+	}
+	if err := checkModes(anyUse, config); err != nil {
+		return SPPSolution{}, err
 	}
 	if err := validateSSRMissingAction(missing); err != nil {
 		return SPPSolution{}, err

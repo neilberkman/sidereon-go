@@ -330,12 +330,13 @@ func TestOrbitFitOptionsV2AndEstimatorsFixture(t *testing.T) {
 	optsTRGauss := orbitalResult[OrbitFitOptionsV2](t)(OrbitFitOptionsV2TrustRegion(TrustRegionSolveOwnedGaussianFirstTie))
 	checkOpts("trust_region_gaussian", optsTRGauss, referenceField[referenceFields](t, fx, "options_trust_region_gaussian"))
 
-	// Equality ignores ExplicitMethod when HasExplicitMethod is false.
+	// ExplicitMethod counts without HasExplicitMethod.
 	altDefault := optsDefault
-	altDefault.ExplicitMethod = IntegrationMethodRungeKutta4
-	orbitalEqual(t, true)(optsDefault.Equal(altDefault), nil)
-	altDefault.HasExplicitMethod = true
+	altDefault.ExplicitMethod = IntegrationMethodDormandPrince54
 	orbitalEqual(t, false)(optsDefault.Equal(altDefault), nil)
+	switched := altDefault
+	switched.HasExplicitMethod = true
+	orbitalEqual(t, true)(switched.Equal(altDefault), nil)
 	orbitalEqual(t, false)(optsTRLU.Equal(optsTRGauss), nil)
 
 	sp3 := orbitalResource[*SP3](t)(LoadSP3(readPositioningFixture(t, "trimmed.sp3")))

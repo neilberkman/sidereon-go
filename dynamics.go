@@ -17,6 +17,7 @@ type SolarRadiationPressure struct {
 
 // Equal compares the coefficient, area-to-mass ratio and explicit shadow options when supplied.
 func (value SolarRadiationPressure) Equal(other SolarRadiationPressure) bool {
+	value, other = stated(value), stated(other)
 	return value.CR == other.CR && value.AreaToMassM2PerKg == other.AreaToMassM2PerKg &&
 		equalOptionalValue(value.HasShadow, value.Shadow, other.HasShadow, other.Shadow)
 }
@@ -24,22 +25,28 @@ func (value SolarRadiationPressure) Equal(other SolarRadiationPressure) bool {
 // ForceModelComponents selects additive perturbations for composite
 // propagation. Degree and order values are the native model's limits.
 // Use Equal to compare values.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type ForceModelComponents struct {
 	// HasTwoBody reports whether the has two body field is present.
 	HasTwoBody bool
 	// TwoBodyMuKm3PerS2Enabled reports whether MuKm3PerS2 overrides the native gravitational parameter.
 	TwoBodyMuKm3PerS2Enabled bool
-	// TwoBodyMuKm3PerS2 is the two body mu km3 per s2 in cubic kilometres per second squared.
+	// TwoBodyMuKm3PerS2 is the two body mu in km^3/s^2; it needs HasTwoBody.
 	TwoBodyMuKm3PerS2 float64
 	// HasZonal reports whether the has zonal field is present.
 	HasZonal bool
-	// ZonalMaxDegree is the maximum zonal-harmonic degree used when HasZonal is true.
+	// ZonalMaxDegree is the maximum zonal-harmonic degree. A
+	// degree that is not zero selects the force also without HasZonal.
 	ZonalMaxDegree uint32
 	// HasSphericalHarmonic reports whether the has spherical harmonic field is present.
 	HasSphericalHarmonic bool
-	// SphericalHarmonicMaxDegree is the maximum spherical-harmonic degree when HasSphericalHarmonic is true.
+	// SphericalHarmonicMaxDegree is the maximum spherical-harmonic
+	// degree. One that is not zero selects the force also without HasSphericalHarmonic.
 	SphericalHarmonicMaxDegree uint32
-	// SphericalHarmonicMaxOrder is the maximum spherical-harmonic order when HasSphericalHarmonic is true.
+	// SphericalHarmonicMaxOrder is the maximum spherical-harmonic order.
+	// One that is not zero selects the force also without HasSphericalHarmonic.
 	SphericalHarmonicMaxOrder uint32
 	// HasSolidEarthTide reports whether the has solid earth tide field is present.
 	HasSolidEarthTide bool
@@ -53,7 +60,8 @@ type ForceModelComponents struct {
 	ThirdBodyMoon bool
 	// HasSolarRadiationPressure reports whether the has solar radiation pressure field is present.
 	HasSolarRadiationPressure bool
-	// SolarRadiationPressure contains the coefficient and area-to-mass ratio used when HasSolarRadiationPressure is true.
+	// SolarRadiationPressure contains the coefficient and area-to-mass ratio.
+	// Values that are not zero select the force also without HasSolarRadiationPressure.
 	SolarRadiationPressure SolarRadiationPressure
 	// HasRelativity reports whether the has relativity field is present.
 	HasRelativity bool
@@ -65,11 +73,12 @@ type ForceModelComponents struct {
 
 // Equal compares the enabled components and their supplied settings.
 func (value ForceModelComponents) Equal(other ForceModelComponents) bool {
+	value, other = stated(value), stated(other)
 	if !value.HasTwoBody {
-		value.TwoBodyMuKm3PerS2Enabled = false
+		value.TwoBodyMuKm3PerS2Enabled, value.TwoBodyMuKm3PerS2 = false, 0
 	}
 	if !other.HasTwoBody {
-		other.TwoBodyMuKm3PerS2Enabled = false
+		other.TwoBodyMuKm3PerS2Enabled, other.TwoBodyMuKm3PerS2 = false, 0
 	}
 	if !equalOptionalValue(value.TwoBodyMuKm3PerS2Enabled, value.TwoBodyMuKm3PerS2, other.TwoBodyMuKm3PerS2Enabled, other.TwoBodyMuKm3PerS2) ||
 		!equalOptionalValue(value.HasZonal, value.ZonalMaxDegree, other.HasZonal, other.ZonalMaxDegree) ||
@@ -88,6 +97,9 @@ func (value ForceModelComponents) Equal(other ForceModelComponents) bool {
 
 // DragParameters contains validated atmospheric-drag parameters. The
 // ballistic factor is C_D*A/m in m²/kg and cutoff altitude is km.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type DragParameters struct {
 	// BCFactorM2PerKg is the bc factor m2 per kg in square metres per kilogram.
 	BCFactorM2PerKg float64
@@ -173,6 +185,9 @@ func ForceJ2Acceleration(positionKm, velocityKmPerS [3]float64) ([3]float64, err
 }
 
 // DecayConfig controls the C drag-perturbed reentry estimate.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type DecayConfig struct {
 	// ForceModel is the propagation force model.
 	ForceModel PropagationForceModel

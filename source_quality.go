@@ -49,6 +49,7 @@ type SourceSensor struct {
 func nativeSourceSensors(values []SourceSensor) []native.NativeSourceSensor {
 	result := make([]native.NativeSourceSensor, len(values))
 	for i, value := range values {
+		value = stated(value)
 		result[i] = native.NativeSourceSensor{Dimension: value.Dimension, PositionM: value.PositionM, HasPropagationSpeed: value.HasPropagationSpeed, PropagationSpeedMS: value.PropagationSpeedMS}
 	}
 	return result
@@ -73,6 +74,9 @@ func sourceInitialGuess(value native.NativeSourceInitialGuess) SourceInitialGues
 }
 
 // SourceLocateOptions controls the native nonlinear source-localization solve.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type SourceLocateOptions struct {
 	// Mode is the selected mode.
 	Mode SourceSolveMode
@@ -88,7 +92,8 @@ type SourceLocateOptions struct {
 	FTOL, XTOL float64
 	// HasGTOL reports whether GTOL supplies a gradient tolerance.
 	HasGTOL bool
-	// GTOL is the optional solver gradient tolerance when HasGTOL is true.
+	// GTOL is the optional solver gradient tolerance;
+	// HasGTOL states it when it is zero.
 	GTOL float64
 	// HasMaxNFEV reports whether MaxNFEV supplies an evaluation limit.
 	HasMaxNFEV bool
@@ -232,6 +237,9 @@ type SourceSolution struct {
 // StatusInvalidArgument. Residuals above about 1e154 s have squares beyond that
 // range; the solver itself mostly refuses them, with StatusSolve.
 func LocateSource(sensors []SourceSensor, arrivalsS []float64, speedMS float64, options *SourceLocateOptions) (*SourceSolution, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	var nativeOptions *native.NativeSourceLocateOptions
 	if options != nil {
 		value := nativeSourceLocateOptions(*options)
@@ -247,6 +255,9 @@ func LocateSource(sensors []SourceSensor, arrivalsS []float64, speedMS float64, 
 // LocateSourceWith solves a source position and controls influence diagnostics.
 // It refuses the same solutions as LocateSource.
 func LocateSourceWith(sensors []SourceSensor, arrivalsS []float64, speedMS float64, options *SourceLocateOptions, includeInfluence bool) (*SourceSolution, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	var nativeOptions *native.NativeSourceLocateOptions
 	if options != nil {
 		value := nativeSourceLocateOptions(*options)
@@ -675,8 +686,13 @@ func stalenessMetadata(value native.NativeStalenessMetadata) StalenessMetadata {
 	return StalenessMetadata{Kind: DegradationKind(value.Kind), RequestedEpochJ2000S: value.RequestedEpochJ2000S, SourceEpochJ2000S: value.SourceEpochJ2000S, StalenessS: value.StalenessS, StalenessDays: value.StalenessDays}
 }
 
-// CNAVURANEDM evaluates the native CNAV time-dependent NED URA value.
+// CNAVURANEDM evaluates the native CNAV time-dependent NED URA value. Week and
+// seconds of the query count in GPST, as params.Top does; a Top in another scale
+// than GPST or QZSST returns StatusInvalidArgument.
 func CNAVURANEDM(params BroadcastCNAV, queryWeek uint32, queryTOW float64) (float64, bool, error) {
+	if system := params.Top.System; system != 0 && system != GPST && system != QZSST {
+		return 0, false, refusedArgument("BroadcastCNAV.Top.System is neither GPST nor QZSST")
+	}
 	value, present, err := native.CNAVURANEDM(native.NativeCnavParameters{Present: params.Present, ADOTMS: params.ADOTMPerS, DeltaN0DotRadS2: params.DeltaN0DotRadPerS2, TopWeek: params.Top.Week, TopTOWS: params.Top.TOWSeconds, URAEDIndex: params.URAEDIndex, URANED0Index: params.URANED0Index, URANED1Index: params.URANED1Index, URANED2Index: params.URANED2Index, TransmissionTimeSOW: params.TransmissionTimeSOW, HasFlags: params.HasFlags, Flags: params.Flags}, queryWeek, queryTOW)
 	return value, present, publicError(err)
 }
@@ -705,18 +721,24 @@ func PseudorangeVarianceOptionsInit() (PseudorangeVarianceOptions, error) {
 
 // PseudorangeVariance evaluates the selected native pseudorange model.
 func PseudorangeVariance(elevationDeg float64, options PseudorangeVarianceOptions) (float64, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return 0, err
+	}
 	value, err := native.PseudorangeVariance(elevationDeg, nativeVarianceOptions(options))
 	return value, publicError(err)
 }
 
 // SolutionValidationOptions configures native receiver plausibility gates.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type SolutionValidationOptions struct {
-	// HasMaxGDOP enables the optional GDOP ceiling.
+	// HasMaxGDOP states MaxGDOP when it is zero.
 	HasMaxGDOP bool
 	// MaxGDOP is the dimensionless GDOP ceiling. DGNSS position, Doppler, and
-	// static-position solves refuse an enabled ceiling.
+	// static-position solves refuse a stated ceiling.
 	MaxGDOP float64
-	// HasMaxPDOP reports whether MaxPDOP supplies a geometry ceiling.
+	// HasMaxPDOP states MaxPDOP when it is zero.
 	HasMaxPDOP bool
 	// MaxPDOP is the optional dimensionless PDOP limit; the radius and residual limits are metres.
 	MaxPDOP, MinPlausibleRadiusM, MaxPlausibleRadiusM, MaxConvergedResidualRMSM float64

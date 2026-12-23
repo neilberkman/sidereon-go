@@ -128,6 +128,7 @@ type MetadataValidity struct {
 }
 
 func nativeMetadataValidity(v MetadataValidity) native.MetadataValidity {
+	v = stated(v)
 	return native.MetadataValidity{
 		HasStart: v.HasStart,
 		Start:    nativeMetadataEpoch(v.Start),

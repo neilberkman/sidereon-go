@@ -51,10 +51,14 @@ const (
 )
 
 // PPPAutoInitOptions controls SPP-seeded PPP initialization.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type PPPAutoInitOptions struct {
 	// HasInitialGuess reports whether InitialGuessPosition and InitialGuessClockM override the native seed.
 	HasInitialGuess bool
-	// InitialGuessPosition is an explicit ECEF receiver-position seed in metres when HasInitialGuess is true.
+	// InitialGuessPosition is an explicit ECEF receiver-position seed in metres;
+	// HasInitialGuess states it when it is zero.
 	InitialGuessPosition [3]float64
 	// InitialGuessClockM is the initial guess clock m in metres.
 	InitialGuessClockM float64
@@ -127,6 +131,9 @@ type PPPFloatState struct {
 }
 
 // PPPMeasurementWeights contains inverse measurement sigmas.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type PPPMeasurementWeights struct {
 	// Code is the observable code.
 	Code float64
@@ -147,6 +154,9 @@ type PPPVmfSiteSample struct {
 }
 
 // PPPTroposphereOptions controls PPP troposphere corrections and states.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type PPPTroposphereOptions struct {
 	// Enabled reports whether the option is enabled.
 	Enabled bool
@@ -240,6 +250,9 @@ type PPPRangeCorrections struct {
 }
 
 // PPPFloatOptions contains float-solve iteration and convergence controls.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type PPPFloatOptions struct {
 	// MaxIterations is the maximum number of nonlinear float-solver iterations.
 	MaxIterations int
@@ -257,7 +270,8 @@ type PPPFloatOptions struct {
 type PPPFloatConfig struct {
 	// Epochs contains a detached copy; nil means this field is absent.
 	Epochs []PPPEpoch
-	// InitialState supplies the ECEF position, clock, ambiguity, and troposphere seed states.
+	// InitialState supplies the ECEF position, clock, ambiguity, and troposphere
+	// seed states. The SolvePPPAutoInit functions make their own and refuse a stated one.
 	InitialState PPPFloatState
 	// Weights is the observation weights.
 	Weights PPPMeasurementWeights
@@ -273,7 +287,8 @@ type PPPFloatConfig struct {
 	ElevationCutoffDeg float64
 	// ResidualScreen enables native residual screening during the float solve.
 	ResidualScreen bool
-	// EstimateResidualIonosphere estimates one state per ambiguity arc.
+	// EstimateResidualIonosphere estimates one state per ambiguity arc. The
+	// SolvePPPAutoInit functions do not support it and refuse it.
 	EstimateResidualIonosphere bool
 }
 
@@ -308,7 +323,8 @@ type PPPFixedConfig struct {
 	ElevationCutoffDeg float64
 	// Ambiguity contains wavelength, offset, and ratio settings for integer fixing.
 	Ambiguity PPPFixedAmbiguityOptions
-	// EstimateResidualIonosphere estimates one state per ambiguity arc.
+	// EstimateResidualIonosphere estimates one state per ambiguity arc. The
+	// SolvePPPAutoInit functions do not support it and refuse it.
 	EstimateResidualIonosphere bool
 }
 
@@ -901,6 +917,7 @@ func nativePPPFloatOptions(value PPPFloatOptions) native.PppFloatOptions {
 }
 
 func nativePPPFloatConfig(value PPPFloatConfig) native.PppFloatConfig {
+	value = stated(value)
 	out := native.PppFloatConfig{Epochs: make([]native.PppEpoch, len(value.Epochs)), InitialState: nativePPPState(value.InitialState), Weights: nativePPPWeights(value.Weights), Troposphere: nativePPPTroposphere(value.Troposphere), Corrections: nativePPPRangeCorrections(value.Corrections), Options: nativePPPFloatOptions(value.Options), HasElevationCutoff: value.HasElevationCutoff, ElevationCutoffDeg: value.ElevationCutoffDeg, ResidualScreen: value.ResidualScreen, EstimateResidualIonosphere: value.EstimateResidualIonosphere}
 	for i, epoch := range value.Epochs {
 		out.Epochs[i] = nativePPPEpoch(epoch)
@@ -909,6 +926,7 @@ func nativePPPFloatConfig(value PPPFloatConfig) native.PppFloatConfig {
 }
 
 func nativePPPFixedConfig(value PPPFixedConfig) native.PppFixedConfig {
+	value = stated(value)
 	value.Ambiguity = pppFixedAmbiguityOptionsDefaults.complete(value.Ambiguity)
 	out := native.PppFixedConfig{Epochs: make([]native.PppEpoch, len(value.Epochs)), Weights: nativePPPWeights(value.Weights), Troposphere: nativePPPTroposphere(value.Troposphere), Corrections: nativePPPRangeCorrections(value.Corrections), Options: nativePPPFloatOptions(value.Options), HasElevationCutoff: value.HasElevationCutoff, ElevationCutoffDeg: value.ElevationCutoffDeg, Ambiguity: native.PppFixedAmbiguityOptions{WavelengthsM: nativePPPMapEntries(value.Ambiguity.WavelengthsM), OffsetsM: nativePPPMapEntries(value.Ambiguity.OffsetsM), RatioThreshold: value.Ambiguity.RatioThreshold}, EstimateResidualIonosphere: value.EstimateResidualIonosphere}
 	for i, epoch := range value.Epochs {
@@ -920,6 +938,7 @@ func nativePPPFixedConfig(value PPPFixedConfig) native.PppFixedConfig {
 func nativePPPCorrectionEpoch(value PPPCorrectionEpoch) native.PppCorrectionEpoch {
 	out := native.PppCorrectionEpoch{Epoch: native.CivilDateTime{Year: value.Epoch.Year, Month: value.Epoch.Month, Day: value.Epoch.Day, Hour: value.Epoch.Hour, Minute: value.Epoch.Minute, Second: value.Epoch.Second}, TRxJ2000S: value.TRxJ2000S, Observations: make([]native.PppCorrectionObservation, len(value.Observations))}
 	for i, observation := range value.Observations {
+		observation = stated(observation)
 		out.Observations[i] = native.PppCorrectionObservation{SatelliteID: observation.SatelliteID, Frequency1Hz: observation.Frequency1Hz, Frequency2Hz: observation.Frequency2Hz, HasGLONASSChannel: observation.HasGLONASSChannel, GLONASSChannel: observation.GLONASSChannel}
 	}
 	return out
@@ -934,6 +953,7 @@ func nativePPPCodeBiasSystemPairs(values []PPPCodeBiasSystemPair) []native.PppCo
 }
 
 func nativePPPCorrectionsOptions(value PPPCorrectionsOptions) native.PppCorrectionsOptions {
+	value = stated(value)
 	out := native.PppCorrectionsOptions{SolidEarthTide: value.SolidEarthTide, PhaseWindup: value.PhaseWindup, CodeBiasSystemPairs: nativePPPCodeBiasSystemPairs(value.CodeBiasSystemPairs), CodeBiasSatellitePairs: make([]native.PppCodeBiasSatellitePair, len(value.CodeBiasSatellitePairs)), CodeBiasClockReference: nativePPPCodeBiasSystemPairs(value.CodeBiasClockReference), HasCodeBiasClockReference: value.HasCodeBiasClockReference}
 	if value.PoleTide != nil {
 		out.PoleTide = &native.PppPoleTideOptions{XPArcsec: value.PoleTide.XPArcsec, YPArcsec: value.PoleTide.YPArcsec}
@@ -948,6 +968,7 @@ func nativePPPCorrectionsOptions(value PPPCorrectionsOptions) native.PppCorrecti
 	if value.SatelliteAntenna != nil {
 		antenna := &native.PppSatelliteAntennaOptions{Frequency1Label: value.SatelliteAntenna.Frequency1Label, Frequency1Hz: value.SatelliteAntenna.Frequency1Hz, Frequency2Label: value.SatelliteAntenna.Frequency2Label, Frequency2Hz: value.SatelliteAntenna.Frequency2Hz, Antennas: make([]native.PppSatelliteAntenna, len(value.SatelliteAntenna.Antennas))}
 		for i, item := range value.SatelliteAntenna.Antennas {
+			item = stated(item)
 			frequencies := make([]native.PppSatelliteAntennaFrequency, len(item.Frequencies))
 			for j, frequency := range item.Frequencies {
 				samples := make([]native.PppNoaziPcvSample, len(frequency.NoaziPCV))
@@ -1026,6 +1047,9 @@ func BuildPPPCorrections(sp3 *SP3, epochs []PPPCorrectionEpoch, receiverECEFM [3
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
 	}
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	for _, pair := range options.CodeBiasSystemPairs {
 		if err := validateGNSSSystem(pair.System); err != nil {
 			return nil, err
@@ -1076,6 +1100,9 @@ func BuildPPPLookup(sp3 *SP3, epochs []PPPEpoch, receiverECEFM [3]float64, optio
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
 	}
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	nativeEpochs := make([]native.PppEpoch, len(epochs))
 	for index, epoch := range epochs {
 		nativeEpochs[index] = nativePPPEpoch(epoch)
@@ -1091,6 +1118,9 @@ func BuildPPPLookup(sp3 *SP3, epochs []PPPEpoch, receiverECEFM [3]float64, optio
 func BuildPPPLookupWithValidity(sp3 *SP3, epochs []PPPEpoch, receiverECEFM [3]float64, options PPPCorrectionsOptions, validity PPPValidityMode) (*PPPCorrectionLookup, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
+	}
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
 	}
 	if validity > PPPValidityPermissive {
 		return nil, invalidArgument("invalid PPP validity selector")
@@ -1217,6 +1247,9 @@ func (lookup *PPPCorrectionLookup) SatellitePCOECEF() ([]PPPSatVectorCorrection,
 
 // BuildPPPCorrectionsWithValidityAndTideConstants selects UT1 validity and solid-Earth tide constants.
 func BuildPPPCorrectionsWithValidityAndTideConstants(sp3 *SP3, epochs []PPPCorrectionEpoch, receiverECEFM [3]float64, options PPPCorrectionsOptions, validity PPPValidityMode, constants StationTideConstants) (*PPPCorrections, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	if validity > PPPValidityPermissive || constants > StationTideIERSRoutine {
 		return nil, invalidArgument("invalid PPP validity or station-tide constants selector")
 	}
@@ -1261,6 +1294,9 @@ func SolvePPPFloat(sp3 *SP3, config PPPFloatConfig) (*PPPFloatSolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
 	}
+	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
+	}
 	value, err := native.SolvePppFloat(sp3.handle, nativePPPFloatConfig(config))
 	if err != nil {
 		return nil, publicError(err)
@@ -1277,6 +1313,9 @@ func SolvePPPFloatEpoch(sp3 *SP3, config PPPFloatConfig) (*PPPFloatSolution, err
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
 	}
+	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
+	}
 	value, err := native.SolvePppFloatEpoch(sp3.handle, nativePPPFloatConfig(config))
 	if err != nil {
 		return nil, publicError(err)
@@ -1288,6 +1327,9 @@ func SolvePPPFloatEpoch(sp3 *SP3, config PPPFloatConfig) (*PPPFloatSolution, err
 func SolvePPPAutoInitFloat(sp3 *SP3, config PPPFloatConfig, options PPPAutoInitOptions) (*PPPFloatSolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
+	}
+	if err := checkModes(automaticStart, config, options); err != nil {
+		return nil, err
 	}
 	value, err := native.SolvePppAutoInitFloat(sp3.handle, nativePPPFloatConfig(config), nativePPPAutoInitOptions(options))
 	if err != nil {
@@ -1305,6 +1347,9 @@ func SolvePPPAutoInitFloatWithStrategy(sp3 *SP3, config PPPFloatConfig, options 
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
 	}
+	if err := checkModes(automaticStart, config, options); err != nil {
+		return nil, err
+	}
 	if strategy > PPPAutoInitCanonical {
 		return nil, invalidArgument("invalid PPP auto-init strategy")
 	}
@@ -1320,6 +1365,9 @@ func SolvePPPAutoInitFloatWithStrategy(sp3 *SP3, config PPPFloatConfig, options 
 func SolvePPPAutoInitFixed(sp3 *SP3, floatConfig PPPFloatConfig, fixedConfig PPPFixedConfig, options PPPAutoInitOptions) (*PPPFixedSolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
+	}
+	if err := checkModes(automaticStart, floatConfig, fixedConfig, options); err != nil {
+		return nil, err
 	}
 	value, err := native.SolvePppAutoInitFixed(sp3.handle, nativePPPFloatConfig(floatConfig), nativePPPFixedConfig(fixedConfig), nativePPPAutoInitOptions(options))
 	if err != nil {
@@ -1337,6 +1385,9 @@ func SolvePPPAutoInitFixedWithStrategy(sp3 *SP3, floatConfig PPPFloatConfig, fix
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
 	}
+	if err := checkModes(automaticStart, floatConfig, fixedConfig, options); err != nil {
+		return nil, err
+	}
 	if strategy > PPPAutoInitCanonical {
 		return nil, invalidArgument("invalid PPP auto-init strategy")
 	}
@@ -1352,6 +1403,9 @@ func SolvePPPAutoInitFixedWithStrategy(sp3 *SP3, floatConfig PPPFloatConfig, fix
 func SolvePPPFixed(sp3 *SP3, floatSolution *PPPFloatSolution, config PPPFixedConfig) (*PPPFixedSolution, error) {
 	if sp3 == nil || sp3.handle == nil || floatSolution == nil || floatSolution.handle == nil {
 		return nil, ErrClosed
+	}
+	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
 	}
 	value, err := native.SolvePppFixed(sp3.handle, floatSolution.handle, nativePPPFixedConfig(config))
 	if err != nil {

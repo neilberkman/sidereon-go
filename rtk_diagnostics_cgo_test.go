@@ -134,6 +134,7 @@ func TestRTKMaskReferencesAndReleasedHolds(t *testing.T) {
 
 func TestRTKStaticMaskConvergence(t *testing.T) {
 	epochs, arc := syntheticRTKArcInput(t)
+	arc.BaselinePriorSigmaM, arc.AmbiguityPriorSigmaM = 0, 0
 	float, err := DefaultRTKFloatOptions()
 	if err != nil {
 		t.Fatal(err)

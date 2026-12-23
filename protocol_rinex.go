@@ -203,6 +203,7 @@ func broadcastRecordFromNative(value native.NativeBroadcastRecord) BroadcastReco
 }
 
 func broadcastRecordToNative(value BroadcastRecord) native.NativeBroadcastRecord {
+	value = stated(value)
 	return native.NativeBroadcastRecord{
 		SatelliteID: value.SatelliteID, Message: value.Message, HasIssue: value.HasIssue, Issue: value.Issue, IssueMessage: value.IssueMessage, Week: value.Week,
 		Toe: native.NativeGnssWeekTow{System: uint32(value.Toe.System), Week: value.Toe.Week, TOWSeconds: value.Toe.TOWSeconds},

@@ -51,13 +51,17 @@ type RTKRINEXDualSignalPair struct {
 }
 
 // RTKRINEXArcOptions controls construction of a single-frequency RTK arc.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type RTKRINEXArcOptions struct {
 	// SignalPairs contains a detached copy; nil selects the native defaults,
 	// while an explicitly empty slice is invalid.
 	SignalPairs []RTKRINEXSignalPair
 	// HasMaxEpochs reports whether MaxEpochs bounds the number of epochs.
 	HasMaxEpochs bool
-	// MaxEpochs caps the number of epochs when HasMaxEpochs is true.
+	// MaxEpochs caps the number of epochs;
+	// HasMaxEpochs states it when it is zero.
 	MaxEpochs int
 	// MinCommonSatellites is the minimum number of common satellites required in an epoch.
 	MinCommonSatellites int
@@ -69,13 +73,17 @@ type RTKRINEXArcOptions struct {
 }
 
 // RTKRINEXDualArcOptions controls construction of a dual-frequency RTK arc.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type RTKRINEXDualArcOptions struct {
 	// SignalPairs contains a detached copy; nil selects the native defaults,
 	// while an explicitly empty slice is invalid.
 	SignalPairs []RTKRINEXDualSignalPair
 	// HasMaxEpochs reports whether MaxEpochs bounds the number of epochs.
 	HasMaxEpochs bool
-	// MaxEpochs caps the number of epochs when HasMaxEpochs is true.
+	// MaxEpochs caps the number of epochs;
+	// HasMaxEpochs states it when it is zero.
 	MaxEpochs int
 	// MinCommonSatellites is the minimum number of common satellites required in an epoch.
 	MinCommonSatellites int

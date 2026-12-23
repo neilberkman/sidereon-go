@@ -402,6 +402,9 @@ func SolveBroadcast(broadcast *BroadcastEphemeris, config SPPConfig) (SPPSolutio
 	if broadcast == nil || broadcast.handle == nil {
 		return SPPSolution{}, ErrClosed
 	}
+	if err := checkModes(anyUse, config); err != nil {
+		return SPPSolution{}, err
+	}
 	if config.Models != (SPPModelOptions{}) || config.Validation != nil {
 		input := SPPInputsV2{Base: config, Models: config.Models}
 		input.Base.Validation = nil
@@ -434,6 +437,9 @@ func SolveBroadcast(broadcast *BroadcastEphemeris, config SPPConfig) (SPPSolutio
 func SolveBroadcastWithDopplerVelocity(broadcast *BroadcastEphemeris, config SPPConfig, observations []SPPDopplerObservation) (SPPDopplerSolution, error) {
 	if broadcast == nil || broadcast.handle == nil {
 		return SPPDopplerSolution{}, ErrClosed
+	}
+	if err := checkModes(anyUse, config); err != nil {
+		return SPPDopplerSolution{}, err
 	}
 	if config.Models != (SPPModelOptions{}) {
 		return SolveBroadcastWithDopplerVelocityV2(broadcast, SPPInputsV2{Base: config}, observations, nil)

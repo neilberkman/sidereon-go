@@ -632,6 +632,9 @@ func (a *Antenna) PCV(frequency string, zenithDeg float64, azimuthDeg *float64) 
 }
 
 // SpaceWeather contains the three native solar/geomagnetic indices.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type SpaceWeather struct {
 	// F107 is the 10.7 cm solar radio flux.
 	F107 float64
@@ -1042,6 +1045,9 @@ type GeofencePositionEstimate struct {
 }
 
 // GeofenceHysteresis contains entered and left confidence thresholds.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type GeofenceHysteresis struct {
 	// EnterConfidence is the probability threshold for declaring entry.
 	EnterConfidence float64
@@ -1146,6 +1152,9 @@ func (f *Geofence) containmentProbability(position Geodetic, uncertainty Geofenc
 	if options != nil && !validGeofenceProbabilityMethod(options.Method) {
 		return 0, GeofenceErrorInvalidInput, errors.New("sidereon: invalid geofence probability method")
 	}
+	if err := checkModes(anyUse, uncertainty); err != nil {
+		return 0, 0, err
+	}
 	nativePosition := native.Geodetic{LatitudeRad: position.LatitudeRad, LongitudeRad: position.LongitudeRad, HeightM: position.HeightM}
 	nativeUncertainty := geofenceUncertainty(uncertainty)
 	var value float64
@@ -1194,6 +1203,9 @@ func (f *Geofence) CrossingProbabilityWithOptions(samples []GeofencePositionEsti
 }
 
 func (f *Geofence) crossingProbability(samples []GeofencePositionEstimate, hysteresis GeofenceHysteresis, options *GeofenceProbabilityOptions) ([]GeofenceCrossingEvent, GeofenceErrorKind, error) {
+	if err := checkModes(anyUse, samples); err != nil {
+		return nil, 0, err
+	}
 	hysteresis = geofenceHysteresisDefaults.complete(hysteresis)
 	if f == nil || f.native == nil {
 		return nil, GeofenceErrorNone, ErrClosed

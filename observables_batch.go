@@ -21,8 +21,11 @@ const (
 
 // MediaPredictOptions configures media-corrected batch observable prediction.
 // Initialize with DefaultMediaPredictOptions before overriding fields.
-// Fields belonging to an inactive troposphere or ionosphere mode are not read
-// or validated by the engine.
+// A value stated for a troposphere or ionosphere model that is not selected is
+// refused with StatusInvalidArgument and the name of its field.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type MediaPredictOptions struct {
 	// Prediction configures geometric, light-time, Sagnac, and carrier options.
 	Prediction ObservablesOptions
@@ -36,7 +39,10 @@ type MediaPredictOptions struct {
 	TropoVMF1Ah float64
 	// TropoVMF1Aw is the site-wise VMF1 wet a coefficient when TropoMappingModel is TropoMappingModelVMF1.
 	TropoVMF1Aw float64
-	// IonosphereKind selects which ionospheric group-delay model to apply.
+	// IonosphereKind selects which ionospheric group-delay model to apply. The
+	// zero value, ObservableIonosphereNone, applies IONEX when IONEX is non-nil
+	// and nothing otherwise. A value that belongs to another model, or to a
+	// troposphere that is off, is refused.
 	IonosphereKind ObservableIonosphereKind
 	// KlobucharAlpha holds GPS Klobuchar alpha coefficients a0..a3 when IonosphereKind is ObservableIonosphereBroadcastKlobuchar.
 	KlobucharAlpha [4]float64
@@ -148,20 +154,28 @@ func nativePredictRequests(requests []PredictRequest) []native.NativePredictRequ
 	return out
 }
 
+// statesIONEXPolicy reports a policy other than the engine's default.
+func (options MediaPredictOptions) statesIONEXPolicy() bool {
+	defaults, ok := mediaPredictOptionsDefaults()
+	return ok && nativeIONEXPolicy(options.IONEXPolicy) != nativeIONEXPolicy(defaults.IONEXPolicy)
+}
+
 func nativeMediaPredictOptions(options *MediaPredictOptions) (*native.NativeMediaPredictOptions, error) {
 	if options == nil {
 		return nil, nil
 	}
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	options = mediaPredictOptionsDefaults.completePointer(options)
 	var ionexHandle *native.Ionex
-	if options.IonosphereKind == ObservableIonosphereIONEX || options.IonosphereKind == ObservableIonosphereIONEXWithPolicy {
-		if options.IONEX != nil {
-			if options.IONEX.handle == nil {
-				return nil, ErrClosed
-			}
-			ionexHandle = options.IONEX.handle
+	if options.IONEX != nil {
+		if options.IONEX.handle == nil {
+			return nil, ErrClosed
 		}
+		ionexHandle = options.IONEX.handle
 	}
+	options.IonosphereKind = ionosphereOf(options.IonosphereKind, options.IONEX, options.statesIONEXPolicy())
 	return &native.NativeMediaPredictOptions{
 		Prediction: native.NativeObservablesOptions{
 			CarrierHz: options.Prediction.CarrierHz,

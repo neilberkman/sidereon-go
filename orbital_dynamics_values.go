@@ -852,6 +852,9 @@ const (
 
 // IntegratorOptions contains numerical integrator and controls for state and variational propagation.
 // Use Equal to compare values.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type IntegratorOptions struct {
 	// Integrator is integrator as SidereonPropagationIntegrator.
 	Integrator PropagationIntegrator
@@ -873,23 +876,21 @@ type IntegratorOptions struct {
 	MaxSteps uint32
 	// HasMethod reports whether Method overrides the fallback Integrator.
 	HasMethod bool
-	// Method selects the explicit integration method when HasMethod is true.
+	// Method selects the explicit integration method;
+	// HasMethod states it when it is zero.
 	Method IntegrationMethod
 }
 
 // Equal compares integration controls, including the method when supplied.
 func (value IntegratorOptions) Equal(other IntegratorOptions) bool {
-	if !value.HasMethod {
-		value.Method = 0
-	}
-	if !other.HasMethod {
-		other.Method = 0
-	}
-	return value == other
+	return stated(value) == stated(other)
 }
 
 // MeanConversionOptions contains mean element iteration settings.
 // Compare values with ==.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type MeanConversionOptions struct {
 	// Tolerance is relative convergence tolerance.
 	Tolerance float64
@@ -1201,6 +1202,9 @@ type VariationalState struct {
 
 // ZonalHarmonics contains unnormalized zonal gravity coefficients.
 // Compare values with ==.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type ZonalHarmonics struct {
 	// MuKm3S2 is gravitational parameter in cubic kilometres per second squared.
 	MuKm3S2 float64
@@ -2156,6 +2160,7 @@ func publicICGEMTimeVariableTerm(value native.ICGEMTimeVariableTerm) ICGEMTimeVa
 }
 
 func nativeIERS2010EopSample(value IERS2010EopSample) native.IERS2010EopSample {
+	value = stated(value)
 	return native.IERS2010EopSample{
 		MJDUTC:        value.MJDUTC,
 		XpArcsec:      value.XpArcsec,

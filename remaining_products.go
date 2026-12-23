@@ -684,6 +684,7 @@ func StalenessPolicyDefault() StalenessPolicy {
 }
 
 func identityToNative(value ProductIdentity) (native.ProductIdentity, error) {
+	value = stated(value)
 	year, month, day := value.Date.UTC().Date()
 	if year < -1<<31 || year > 1<<31-1 {
 		return native.ProductIdentity{}, fmt.Errorf("sidereon: product identity year %d does not fit in int32", year)

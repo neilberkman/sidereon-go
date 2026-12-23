@@ -19,6 +19,9 @@ type TCACatalogEntry struct {
 }
 
 // TCACatalogScreeningOptions configures bracketing, working-memory tiling, and execution mode for ScreenTCACatalog.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type TCACatalogScreeningOptions struct {
 	// Finder configures coarse step size and time refinement tolerance in seconds.
 	Finder TCAFinderOptions

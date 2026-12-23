@@ -676,6 +676,7 @@ func readCodeDCBPathWithLimits(path string, maxCompressedBytes, maxDecompressedB
 }
 
 func nativeCodeDCBOptions(value *CodeDCBOptions) (*native.CodeDCBOptions, error) {
+	value = statedPointer(value)
 	if value == nil {
 		return nil, nil
 	}

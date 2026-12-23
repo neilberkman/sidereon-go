@@ -182,6 +182,9 @@ type FusionTightModelOptions struct {
 // Configure only the selected filter kind: inactive-kind options are refused.
 // Per-row and joint gates are mutually exclusive. Joint probabilities must be
 // finite and strictly between zero and one.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type FusionFilterConfig struct {
 	// LooseInnovationGate and TightInnovationGate apply only to EKF updates.
 	LooseInnovationGate, TightInnovationGate *FusionInnovationGate
@@ -658,6 +661,7 @@ func (f *FusionFilter) Restore(data []byte) error {
 	return publicError(f.handle.Restore(append([]byte(nil), data...)))
 }
 func nativeFusionLoose(v FusionLooseMeasurement) native.NativeFusionLooseMeasurement {
+	v = stated(v)
 	return native.NativeFusionLooseMeasurement{Epoch: v.EpochJ2000S, Position: v.PositionECEFM, Velocity: v.VelocityECEFMPerS, HasVelocity: v.HasVelocity, Covariance: append([]float64(nil), v.Covariance...), SatellitesUsed: uint64(v.SatellitesUsed), SolutionValid: v.SolutionValid, FixStatus: uint32(v.FixStatus)}
 }
 
@@ -724,6 +728,7 @@ func (f *FusionFilter) ConfigureTimeSync(imuCapacity, checkpointCapacity int) er
 func nativeFusionTight(v FusionTightEpoch) native.NativeFusionTightEpoch {
 	out := native.NativeFusionTightEpoch{Epoch: v.EpochJ2000S, Observations: make([]native.NativeFusionTightObservation, len(v.Observations))}
 	for i, observation := range v.Observations {
+		observation = stated(observation)
 		out.Observations[i] = native.NativeFusionTightObservation{
 			SatelliteID: observation.SatelliteID, Pseudorange: observation.PseudorangeM, Sigma: observation.SigmaM,
 			HasRangeRate:    observation.HasRangeRate,

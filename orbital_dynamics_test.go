@@ -750,7 +750,7 @@ func TestOrbitalAdditionalForcesFixture(t *testing.T) {
 			orbitalEqual(t, [3]float64{want[32] * 1e3, want[33] * 1e3, want[34] * 1e3})(sample.VelocityMS, nil)
 		})
 	}
-	config.HasDrag = false
+	config.HasDrag, config.Drag = false, DragParameters{}
 	_, err := PropagateStateWithForceModel(config, epochs, PropagationEnvironment{SpaceWeather: table}, forces)
 	requireOrbitalFamily(t, err, StatusInvalidArgument, EngineErrorFamilyPropagation, "invalid_input",
 		`{"message":"space weather source without drag","reason":"space weather source without drag"}`)

@@ -28,6 +28,9 @@ type ArcEpoch struct {
 }
 
 // CycleSlipOptions controls geometry-free and Melbourne-Wubbena detection.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type CycleSlipOptions struct {
 	// GFThresholdM and MWThresholdCycles and MinArcGapS are the geometry-free threshold in metres, the Melbourne-Wubbena threshold in cycles, the minimum arc gap in seconds.
 	GFThresholdM, MWThresholdCycles, MinArcGapS float64
@@ -66,6 +69,7 @@ type IonoFreeSmoothResult struct {
 }
 
 func nativeArcEpoch(value ArcEpoch) native.ArcEpoch {
+	value = stated(value)
 	return native.ArcEpoch{Phi1Cycles: value.Phi1Cycles, Phi2Cycles: value.Phi2Cycles, P1M: value.P1M, P2M: value.P2M, HasLLI1: value.HasLLI1, LLI1: value.LLI1, HasLLI2: value.HasLLI2, LLI2: value.LLI2, F1Hz: value.F1Hz, F2Hz: value.F2Hz, GapTimeS: value.GapTimeS, GapEpoch: nativeExactEpoch(value.GapEpoch)}
 }
 

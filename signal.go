@@ -82,6 +82,9 @@ type IQSample struct {
 
 // AcquisitionOptions defines the sample rate and Doppler search grid. All
 // frequency fields are in hertz.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type AcquisitionOptions struct {
 	// HasDopplerRange reports that DopplerMinHz and DopplerMaxHz are stated,
 	// also when both are zero. Otherwise the engine's default applies to two
@@ -138,6 +141,9 @@ func CACode(prn int64) ([]int8, error) {
 
 // ReplicaOptions controls generated C/A-code samples. Rate is hertz, phase
 // is chips, Doppler is hertz, and NumSamples is the requested count.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type ReplicaOptions struct {
 	// SampleRateHz contains hertz.
 	SampleRateHz                  float64
@@ -154,6 +160,9 @@ func SignalReplica(prn int64, options ReplicaOptions) ([]int8, error) {
 
 // CorrelateOptions controls one code correlation. Rate and Dopplers are in
 // hertz; code phase is in chips.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type CorrelateOptions struct {
 	// SampleRateHz contains hertz.
 	SampleRateHz float64

@@ -105,6 +105,9 @@ const (
 
 // NTRIPConfig is the C configuration for a caster. GGAIntervalS is in
 // seconds; set HasGGAInterval when a zero interval is intentionally supplied.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type NTRIPConfig struct {
 	// Host is the caster hostname or address.
 	Host string
@@ -114,17 +117,19 @@ type NTRIPConfig struct {
 	Mountpoint string
 	// Version selects the NTRIP protocol revision; zero is NTRIPVersionAuto.
 	Version NTRIPVersion
-	// Username is the username sent when HasCredentials is true.
+	// Username is the username of the login. A Username or Password that is not
+	// empty is sent also when HasCredentials is false.
 	Username string
-	// Password is the password sent when HasCredentials is true.
+	// Password is the password of the login.
 	Password string
-	// HasCredentials reports whether Username and Password should be sent for authentication.
+	// HasCredentials states a login with an empty Username and Password. For a
+	// request without a login leave all three at their zero values.
 	HasCredentials bool
 	// UserAgent is the optional product token sent in the NTRIP request.
 	UserAgent string
-	// GGAIntervalS is the gga interval s in seconds.
+	// GGAIntervalS is the interval of the NMEA GGA sentences in seconds.
 	GGAIntervalS float64
-	// HasGGAInterval reports whether GGAIntervalS supplies a periodic NMEA GGA interval.
+	// HasGGAInterval states GGAIntervalS when it is zero.
 	HasGGAInterval bool
 }
 
@@ -511,9 +516,10 @@ type NTRIPDialer func(context.Context, string, string) (net.Conn, error)
 type NTRIPClient struct {
 	// Config is the copied caster and mountpoint configuration used by the client.
 	Config NTRIPConfig
-	// TLS configures the optional TLS transport.
+	// TLS selects a TLS connection to the caster.
 	TLS bool
-	// TLSConfig contains a detached copy; nil means this field is absent.
+	// TLSConfig is the configuration of a TLS connection; nil uses the default
+	// one. With TLS false a configuration is refused with StatusInvalidArgument.
 	TLSConfig *tls.Config
 	// Dialer is the optional network dial function; nil uses the standard dialer.
 	Dialer NTRIPDialer
@@ -579,6 +585,9 @@ func cleanupNTRIPConnection(state *ntripConnectionState) {
 func (c *NTRIPClient) validate() (int, error) {
 	if c == nil {
 		return 0, errors.New("sidereon: nil NTRIP client")
+	}
+	if c.TLSConfig != nil && !c.TLS {
+		return 0, refusedArgument("NTRIPClient.TLSConfig applies only with TLS")
 	}
 	if c.Timeout < 0 {
 		return 0, errors.New("sidereon: NTRIP timeout must not be negative")

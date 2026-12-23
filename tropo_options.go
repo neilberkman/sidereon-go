@@ -16,6 +16,9 @@ const (
 
 // ZWDProfile is an exponential zenith wet-delay profile. Heights are clamped
 // to [AltitudeClampMinM, AltitudeClampMaxM] metres before evaluation.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type ZWDProfile struct {
 	// AltitudeClampMinM and AltitudeClampMaxM bound the evaluated height in metres.
 	AltitudeClampMinM, AltitudeClampMaxM float64
@@ -44,6 +47,9 @@ type TropoZenithOptions struct {
 }
 
 // ZWDSlantOptions configures TropoZWDDelayXYZ.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type ZWDSlantOptions struct {
 	// UnixNanos is the epoch in nanoseconds since the Unix epoch, carried with
 	// the request.
@@ -139,6 +145,9 @@ func TropoZWDDelayXYZ(options ZWDSlantOptions, satelliteECEFM, receiverECEFM [3]
 // factors at a split Julian date in scale. Passing nil options selects
 // Niell, as TropoMappingFactors does.
 func TropoMappingFactorsWithOptions(elevationRad float64, receiver Geodetic, scale TimeScale, jdWhole, jdFraction float64, options *TropoMappingOptions) (MappingFactors, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return MappingFactors{}, err
+	}
 	value, err := native.TropoMappingFactorsWithOptions(elevationRad, nativeGeodetic(receiver), uint32(scale), jdWhole, jdFraction, nativeTropoMappingOptions(options))
 	return MappingFactors{Dry: value.Dry, Wet: value.Wet}, publicError(err)
 }
@@ -146,6 +155,9 @@ func TropoMappingFactorsWithOptions(elevationRad float64, receiver Geodetic, sca
 // TropoMappingFactorsCheckedWithOptions is TropoMappingFactorsWithOptions
 // with the typed low-elevation detail.
 func TropoMappingFactorsCheckedWithOptions(elevationRad float64, receiver Geodetic, scale TimeScale, jdWhole, jdFraction float64, options *TropoMappingOptions) (MappingFactors, TropoMappingError, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return MappingFactors{}, TropoMappingError{}, err
+	}
 	value, detail, err := native.TropoMappingFactorsCheckedWithOptions(elevationRad, nativeGeodetic(receiver), uint32(scale), jdWhole, jdFraction, nativeTropoMappingOptions(options))
 	return MappingFactors{Dry: value.Dry, Wet: value.Wet}, TropoMappingError{Kind: TropoMappingErrorKind(detail.Kind), ElevationRad: detail.ElevationRad, MinElevationRad: detail.MinElevationRad}, publicError(err)
 }

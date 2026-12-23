@@ -453,7 +453,7 @@ func (m *HASMT1Message) SetOrbit(validityInterval uint8, records []HASOrbitCorre
 	}
 	nRecs := make([]native.HASOrbitCorrection, len(records))
 	for i, r := range records {
-		nRecs[i] = native.HASOrbitCorrection(r)
+		nRecs[i] = native.HASOrbitCorrection(stated(r))
 	}
 	return publicError(m.handle.SetOrbit(validityInterval, nRecs))
 }
@@ -514,7 +514,7 @@ func (m *HASMT1Message) SetClockBlock(isSubset bool, validityInterval uint8, sys
 	}
 	nRecs := make([]native.HASClockCorrection, len(records))
 	for i, r := range records {
-		nRecs[i] = native.HASClockCorrection(r)
+		nRecs[i] = native.HASClockCorrection(stated(r))
 	}
 	return publicError(m.handle.SetClockBlock(isSubset, validityInterval, nSys, nRecs))
 }
@@ -552,7 +552,7 @@ func (m *HASMT1Message) SetCodeBias(validityInterval uint8, records []HASCodeBia
 	}
 	nRecs := make([]native.HASCodeBias, len(records))
 	for i, r := range records {
-		nRecs[i] = native.HASCodeBias(r)
+		nRecs[i] = native.HASCodeBias(stated(r))
 	}
 	return publicError(m.handle.SetCodeBias(validityInterval, nRecs))
 }
@@ -590,7 +590,7 @@ func (m *HASMT1Message) SetPhaseBias(validityInterval uint8, records []HASPhaseB
 	}
 	nRecs := make([]native.HASPhaseBias, len(records))
 	for i, r := range records {
-		nRecs[i] = native.HASPhaseBias(r)
+		nRecs[i] = native.HASPhaseBias(stated(r))
 	}
 	return publicError(m.handle.SetPhaseBias(validityInterval, nRecs))
 }

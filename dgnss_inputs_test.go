@@ -50,9 +50,11 @@ func loadDGNSSFixture(t *testing.T) dgnssFixture {
 }
 
 // withoutAtmosphere returns config with the ionosphere and troposphere
-// switches off. The Klobuchar and meteorology values stay, unread.
+// switches off and without the values that only they apply.
 func withoutAtmosphere(config SPPConfig) SPPConfig {
 	config.Ionosphere, config.Troposphere = false, false
+	config.KlobucharAlpha, config.KlobucharBeta = [4]float64{}, [4]float64{}
+	config.PressureHPA, config.TemperatureK, config.RelativeHumidity = 0, 0, 0
 	return config
 }
 
@@ -92,10 +94,7 @@ func requireInvalidArgumentNaming(t *testing.T, label string, err error, detail 
 
 // TestDGNSSSolvesMatchTheEngine pins both DGNSS solves to sidereon-core's
 // dgnss::solve_position by bits. The engine solves the corrected rover with the
-// atmospheric corrections off, so the 4.6.0-style config (corrections on, with
-// Klobuchar coefficients and meteorology) and the same config with the
-// switches off give the engine's bits; the generator asserts that the engine
-// agrees with itself on both. The robust loss and the ionosphere-free code
+// atmospheric corrections off. The robust loss and the ionosphere-free code
 // reach the solve.
 func TestDGNSSSolvesMatchTheEngine(t *testing.T) {
 	f := loadDGNSSFixture(t)
@@ -109,10 +108,8 @@ func TestDGNSSSolvesMatchTheEngine(t *testing.T) {
 		return SolveDGNSSPositionV2(f.sp3, f.basePosition, f.base, f.rover, input)
 	}
 
-	s, err := solve(f.config)
-	requireDGNSSBits(t, "v1 corrections on", s, err, single)
-	s, err = solve(withoutAtmosphere(f.config))
-	requireDGNSSBits(t, "v1 corrections off", s, err, single)
+	s, err := solve(withoutAtmosphere(f.config))
+	requireDGNSSBits(t, "v1", s, err, single)
 	s, err = solveV2(SPPInputsV2{Base: withoutAtmosphere(f.config)})
 	requireDGNSSBits(t, "v2", s, err, single)
 
@@ -132,7 +129,7 @@ func TestDGNSSSolvesMatchTheEngine(t *testing.T) {
 	s, err = solveV2(fromInit)
 	requireDGNSSBits(t, "v2 from SPPInputsV2Init", s, err, single)
 	defaultValidation := initial.Policy.Validation
-	withDefaultValidation := f.config
+	withDefaultValidation := withoutAtmosphere(f.config)
 	withDefaultValidation.Validation = &defaultValidation
 	s, err = solve(withDefaultValidation)
 	requireDGNSSBits(t, "v1 default validation", s, err, single)
@@ -143,18 +140,18 @@ func TestDGNSSSolvesMatchTheEngine(t *testing.T) {
 	})
 	requireDGNSSBits(t, "v2 robust", s, err, robustCase)
 
-	ionosphereFree := f.config
+	ionosphereFree := withoutAtmosphere(f.config)
 	ionosphereFree.PseudorangeCode = PseudorangeCodeIonosphereFree
 	s, err = solve(ionosphereFree)
 	requireDGNSSBits(t, "v1 ionosphere-free", s, err, free)
-	s, err = solveV2(SPPInputsV2{Base: withoutAtmosphere(ionosphereFree)})
+	s, err = solveV2(SPPInputsV2{Base: ionosphereFree})
 	requireDGNSSBits(t, "v2 ionosphere-free", s, err, free)
 
-	unknownCode := f.config
+	unknownCode := withoutAtmosphere(f.config)
 	unknownCode.PseudorangeCode = PseudorangeCode(99)
 	_, err = solve(unknownCode)
 	requireInvalidArgumentNaming(t, "v1 unknown code", err, "pseudorange_code")
-	_, err = solveV2(SPPInputsV2{Base: withoutAtmosphere(unknownCode)})
+	_, err = solveV2(SPPInputsV2{Base: unknownCode})
 	requireInvalidArgumentNaming(t, "v2 unknown code", err, "pseudorange_code")
 
 	if _, err := SolveDGNSSPositionV2(nil, f.basePosition, f.base, f.rover, SPPInputsV2{Base: f.config}); err != ErrClosed {
@@ -165,8 +162,8 @@ func TestDGNSSSolvesMatchTheEngine(t *testing.T) {
 // TestDGNSSRefusesInputsItDoesNotApply pins the refusals of inputs the DGNSS
 // solve does not apply: the atmospheric switches of SolveDGNSSPositionV2, a
 // solve policy or validation other than the default, and model options. An
-// enabled max GDOP keeps C's own refusal. Fields that are read only in a mode
-// that is off are not checked.
+// enabled max GDOP keeps C's own refusal. A value that only a switched-off
+// correction would read is refused by its name.
 func TestDGNSSRefusesInputsItDoesNotApply(t *testing.T) {
 	f := loadDGNSSFixture(t)
 	plain := withoutAtmosphere(f.config)
@@ -211,6 +208,17 @@ func TestDGNSSRefusesInputsItDoesNotApply(t *testing.T) {
 		requireInvalidArgumentNaming(t, "v2 "+c.name, solveV2(input), c.field)
 	}
 
+	for field, state := range map[string]func(*SPPConfig){
+		"Ionosphere":     func(v *SPPConfig) { v.Ionosphere = true },
+		"Troposphere":    func(v *SPPConfig) { v.Troposphere = true },
+		"KlobucharAlpha": func(v *SPPConfig) { v.KlobucharAlpha[1] = 1e-8 },
+		"PressureHPA":    func(v *SPPConfig) { v.PressureHPA = 900 },
+	} {
+		config := plain
+		state(&config)
+		requireInvalidArgumentNaming(t, "v1 "+field, solve(config), "SPPConfig."+field)
+	}
+
 	policies := []struct {
 		name   string
 		policy SPPSolvePolicy
@@ -229,31 +237,28 @@ func TestDGNSSRefusesInputsItDoesNotApply(t *testing.T) {
 			viaBase := plain
 			viaBase.Validation = &validation
 			requireInvalidArgumentNaming(t, "v2 base "+c.name, solveV2(SPPInputsV2{Base: viaBase}), c.field)
-			config := f.config
+			config := plain
 			config.Validation = &validation
 			requireInvalidArgumentNaming(t, "v1 "+c.name, solve(config), c.field)
 		}
 	}
 
-	// Limits are read only with UseValidationOptions, and the seed count only
-	// with coarse search: values left there are not checked.
-	unread := SPPSolvePolicy{Validation: SolutionValidationOptions{MaxPlausibleRadiusM: 1, HasMaxPDOP: true, MaxPDOP: 1e-6}, CoarseSearchSeeds: 3}
-	if err := solveV2(SPPInputsV2{Base: plain, Policy: unread}); err != nil {
-		t.Fatalf("v2 unread policy fields: %v", err)
-	}
+	// Limits and a seed count are stated without their switches too.
+	requireInvalidArgumentNaming(t, "v2 limit without the switch", solveV2(SPPInputsV2{Base: plain, Policy: SPPSolvePolicy{Validation: SolutionValidationOptions{MaxPDOP: 1e-6}}}), "MaxPDOP")
+	requireInvalidArgumentNaming(t, "v2 seeds without the switch", solveV2(SPPInputsV2{Base: plain, Policy: SPPSolvePolicy{CoarseSearchSeeds: 3}}), "CoarseSearchEnabled")
 
 	// A GDOP limit is refused like every other stated limit.
 	maxGDOP := limits
 	maxGDOP.HasMaxGDOP, maxGDOP.MaxGDOP = true, 1e-6
 	maxGDOP.MaxPlausibleRadiusM = 1
-	gdopConfig := f.config
+	gdopConfig := plain
 	gdopConfig.Validation = &maxGDOP
-	gdopConfig.Models = SPPModelOptions{TroposphereModel: TroposphereSaastamoinenNiell}
+	gdopConfig.Models = SPPModelOptions{QZSSClock: QZSSClockSeparate}
 	requireInvalidArgumentNaming(t, "v1 max GDOP", solve(gdopConfig), "policy.validation")
 	requireInvalidArgumentNaming(t, "v2 max GDOP", solveV2(SPPInputsV2{Base: SPPConfig{Ionosphere: true}, Policy: SPPSolvePolicy{UseValidationOptions: true, Validation: maxGDOP}}), "policy.validation")
 
-	withModels := f.config
-	withModels.Models = SPPModelOptions{TroposphereModel: TroposphereSaastamoinenNiell}
+	withModels := plain
+	withModels.Models = SPPModelOptions{QZSSClock: QZSSClockSeparate}
 	requireInvalidArgumentNaming(t, "v1 models", solve(withModels), "model options")
 	requireInvalidArgumentNaming(t, "v2 models", solveV2(SPPInputsV2{Base: plain, Models: SPPModelOptions{QZSSClock: QZSSClockSeparate}}), "model options")
 }

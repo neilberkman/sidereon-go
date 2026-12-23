@@ -112,47 +112,49 @@ func TestOrbitalScoreSummaryValueEquality(t *testing.T) {
 
 func TestOrbitalForceConfigurationValueEquality(t *testing.T) {
 	shadow := RadiationShadowOptions{MoonEclipseEnabled: true}
-	assertOrbitalOptionalEquality(t, SolarRadiationPressure{}, SolarRadiationPressure{Shadow: shadow},
-		SolarRadiationPressure{HasShadow: true}, SolarRadiationPressure{HasShadow: true, Shadow: shadow})
+	assertOrbitalOptionalEquality(t, SolarRadiationPressure{HasShadow: true, Shadow: shadow}, SolarRadiationPressure{Shadow: shadow},
+		SolarRadiationPressure{HasShadow: true}, SolarRadiationPressure{})
 
-	unused := ForceModelComponents{
-		TwoBodyMuKm3PerS2Enabled: true, TwoBodyMuKm3PerS2: 1, ZonalMaxDegree: 2,
+	stated := ForceModelComponents{
+		HasTwoBody: true, TwoBodyMuKm3PerS2: 1, ZonalMaxDegree: 2,
 		SphericalHarmonicMaxDegree: 3, SphericalHarmonicMaxOrder: 2, ThirdBodySun: true, ThirdBodyMoon: true,
 		SolarRadiationPressure: SolarRadiationPressure{HasShadow: true, Shadow: shadow},
 		EarthRadiationPressure: EarthRadiationPressureOptions{CR: 1},
 	}
-	assertOrbitalOptionalEquality(t, ForceModelComponents{}, unused,
-		ForceModelComponents{HasEarthRadiationPressure: true}, ForceModelComponents{HasEarthRadiationPressure: true, EarthRadiationPressure: unused.EarthRadiationPressure})
+	switched := stated
+	switched.TwoBodyMuKm3PerS2Enabled, switched.HasZonal, switched.HasSphericalHarmonic, switched.HasThirdBody = true, true, true, true
+	switched.HasSolarRadiationPressure, switched.HasEarthRadiationPressure = true, true
+	assertOrbitalOptionalEquality(t, switched, stated,
+		ForceModelComponents{HasEarthRadiationPressure: true}, ForceModelComponents{HasEarthRadiationPressure: true, EarthRadiationPressure: stated.EarthRadiationPressure})
 
 	components := ForceModelComponents{HasTwoBody: true, HasSolarRadiationPressure: true}
-	withUnused := components
-	withUnused.TwoBodyMuKm3PerS2 = 1
-	withUnused.SolarRadiationPressure.Shadow = shadow
-	withOverride := withUnused
-	withOverride.TwoBodyMuKm3PerS2Enabled = true
-	different := withOverride
+	withValue := components
+	withValue.TwoBodyMuKm3PerS2 = 1
+	withSwitch := withValue
+	withSwitch.TwoBodyMuKm3PerS2Enabled = true
+	different := withSwitch
 	different.SolarRadiationPressure.HasShadow = true
-	assertOrbitalOptionalEquality(t, components, withUnused, withOverride, different)
+	assertOrbitalOptionalEquality(t, withSwitch, withValue, components, different)
 }
 
 func TestOrbitalOptionsForceEquality(t *testing.T) {
-	unused := ForceModelComponents{ZonalMaxDegree: 2, SolarRadiationPressure: SolarRadiationPressure{CR: math.NaN()}}
+	value := ForceModelComponents{ZonalMaxDegree: 2}
 	enabled := ForceModelComponents{HasZonal: true, ZonalMaxDegree: 2}
 	different := ForceModelComponents{HasZonal: true, ZonalMaxDegree: 3}
 	drag := DragParameters{BCFactorM2PerKg: 1}
 
-	assertOrbitalOptionalEquality(t, PropagationConfig{},
-		PropagationConfig{ForceComponents: unused, MuKm3S2: math.NaN(), Drag: drag},
-		PropagationConfig{ForceComponents: enabled}, PropagationConfig{ForceComponents: different})
-	assertOrbitalOptionalEquality(t, OrbitFitOptions{},
-		OrbitFitOptions{ForceComponents: unused, MuKm3PerS2: math.NaN(), Drag: drag},
-		OrbitFitOptions{ForceComponents: enabled}, OrbitFitOptions{ForceComponents: different})
-	assertOrbitalOptionalEquality(t, OrbitParameterFitOptions{},
-		OrbitParameterFitOptions{ForceComponents: unused},
-		OrbitParameterFitOptions{ForceComponents: enabled}, OrbitParameterFitOptions{ForceComponents: different})
-	assertOrbitalOptionalEquality(t, TCAForceOptions{},
-		TCAForceOptions{ForceComponents: unused},
-		TCAForceOptions{ForceComponents: enabled}, TCAForceOptions{ForceComponents: different})
+	assertOrbitalOptionalEquality(t, PropagationConfig{ForceComponents: enabled, MuEnabled: true, MuKm3S2: 3, HasDrag: true, Drag: drag},
+		PropagationConfig{ForceComponents: value, MuKm3S2: 3, Drag: drag},
+		PropagationConfig{}, PropagationConfig{ForceComponents: different})
+	assertOrbitalOptionalEquality(t, OrbitFitOptions{ForceComponents: enabled, MuKm3PerS2Enabled: true, MuKm3PerS2: 3, HasDrag: true, Drag: drag},
+		OrbitFitOptions{ForceComponents: value, MuKm3PerS2: 3, Drag: drag},
+		OrbitFitOptions{}, OrbitFitOptions{ForceComponents: different})
+	assertOrbitalOptionalEquality(t, OrbitParameterFitOptions{ForceComponents: enabled},
+		OrbitParameterFitOptions{ForceComponents: value},
+		OrbitParameterFitOptions{}, OrbitParameterFitOptions{ForceComponents: different})
+	assertOrbitalOptionalEquality(t, TCAForceOptions{ForceComponents: enabled},
+		TCAForceOptions{ForceComponents: value},
+		TCAForceOptions{}, TCAForceOptions{ForceComponents: different})
 
 	if (PropagationConfig{HasDrag: true}).Equal(PropagationConfig{HasDrag: true, Drag: drag}) ||
 		(PropagationConfig{MuEnabled: true}).Equal(PropagationConfig{MuEnabled: true, MuKm3S2: 1}) ||

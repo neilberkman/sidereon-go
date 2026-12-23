@@ -122,6 +122,31 @@ func TestRTCMExtendedNetworkAndVTECTypedRoutes(t *testing.T) {
 
 func TestRTCMExtendedSSRRetentionAndNetworkBuilders(t *testing.T) {
 	ssrInfo := RTCMSSRInfoV2{MessageNumber: 1058, System: GNSSSystemGPS, Kind: RTCMSSRClock, Header: RTCMSSRHeader{EpochTimeS: 90, UpdateInterval: 2, IODSSR: 3, ProviderID: 4, SolutionID: 1, SatelliteCount: 1}, PaddingBits: RTCMTrailingBits{true, false}}
+	miscounted := ssrInfo
+	miscounted.Header.SatelliteCount = 2
+	_, err := BuildRTCMSSRMessageV2(miscounted, nil, []RTCMSSRClockRecord{{SatelliteID: 1}}, nil, nil, nil)
+	requireInvalidArgumentNaming(t, "SSR satellite count", err, "RTCMSSRHeader.SatelliteCount")
+	for name, count := range map[string]func(*RTCMSSRInfoV2) *int{
+		"OrbitCount":     func(v *RTCMSSRInfoV2) *int { return &v.OrbitCount },
+		"ClockCount":     func(v *RTCMSSRInfoV2) *int { return &v.ClockCount },
+		"URACount":       func(v *RTCMSSRInfoV2) *int { return &v.URACount },
+		"CodeBiasCount":  func(v *RTCMSSRInfoV2) *int { return &v.CodeBiasCount },
+		"PhaseBiasCount": func(v *RTCMSSRInfoV2) *int { return &v.PhaseBiasCount },
+	} {
+		miscounted := ssrInfo
+		miscounted.Header.SatelliteCount = 0
+		*count(&miscounted) = 3
+		_, err := BuildRTCMSSRMessageV2(miscounted, nil, nil, nil, nil, nil)
+		requireInvalidArgumentNaming(t, name, err, "RTCMSSRInfoV2."+name)
+		// One row of two is as wrong as three of none.
+		*count(&miscounted) = 1
+		_, err = BuildRTCMSSRMessageV2(miscounted, make([]RTCMSSROrbitRecord, 2), make([]RTCMSSRClockRecord, 2), make([]RTCMSSRURARecord, 2), make([]RTCMSSRCodeBiasGroup, 2), make([]RTCMSSRPhaseBiasGroup, 2))
+		requireInvalidArgumentNaming(t, name+" below the rows", err, "RTCMSSRInfoV2."+name)
+	}
+	_, err = BuildRTCMSSRMessageV2(ssrInfo, nil, nil, nil, []RTCMSSRCodeBiasGroup{{Record: RTCMSSRCodeBiasRecord{SatelliteID: 1, SignalCount: 2}}}, nil)
+	requireInvalidArgumentNaming(t, "SSR code bias count", err, "RTCMSSRCodeBiasRecord.SignalCount")
+	_, err = BuildRTCMSSRMessageV2(ssrInfo, nil, nil, nil, nil, []RTCMSSRPhaseBiasGroup{{Record: RTCMSSRPhaseBiasRecord{SatelliteID: 1, SignalCount: 2}}})
+	requireInvalidArgumentNaming(t, "SSR phase bias count", err, "RTCMSSRPhaseBiasRecord.SignalCount")
 	ssr, err := BuildRTCMSSRMessageV2(ssrInfo, nil, []RTCMSSRClockRecord{{SatelliteID: 1, C0: -7, C1: 8, C2: -9}}, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)

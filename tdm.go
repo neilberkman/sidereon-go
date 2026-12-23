@@ -791,6 +791,7 @@ func nativeFieldInputs(values []TDMFieldInput) []native.TDMField {
 }
 
 func nativeRecordInput(value TDMRecordInput) native.TDMRecord {
+	value = stated(value)
 	return native.TDMRecord{
 		Observable:               uint32(value.Observable),
 		HasObservableParticipant: value.HasObservableParticipant,
@@ -834,6 +835,7 @@ func publicRecords(values []native.TDMRecord) []TDMRecord {
 }
 
 func nativeHeaderValues(values TDMHeaderValues) native.TDMHeader {
+	values = stated(values)
 	return native.TDMHeader{
 		Version:      values.Version,
 		CreationDate: nativeOptionalTDMString(values.CreationDate),

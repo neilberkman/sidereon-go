@@ -118,6 +118,9 @@ type ClockSample struct {
 }
 
 // GapFitOptions configures the arc-fit test across SP3 position gaps.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type GapFitOptions struct {
 	// SideS is the span of samples taken on each side of a gap, in seconds.
 	SideS float64
@@ -127,9 +130,11 @@ type GapFitOptions struct {
 	MaxGapS float64
 	// BoundM is the bound on the three-dimensional RMS residual of the fit, in metres.
 	BoundM float64
-	// UseCustomFit selects Fit and Environment when true; when false, engine default orbit-fit options apply.
+	// UseCustomFit selects Fit and Environment, also when both are zero. A Fit or
+	// Environment that is not zero applies without it. For the engine's default
+	// orbit-fit options leave all three at their zero values.
 	UseCustomFit bool
-	// Fit holds custom orbit-fit options used when UseCustomFit is true,
+	// Fit holds custom orbit-fit options,
 	// including GeometryThresholds; nil GeometryThresholds uses the engine's
 	// default thresholds. Thresholds that are not finite and positive return
 	// StatusInvalidArgument, as from FitSP3PreciseOrbitV2. The thresholds set
@@ -143,7 +148,7 @@ type GapFitOptions struct {
 	// EngineErrorFamilySatelliteEvents (kind "gap_fit_options"), also when the
 	// series has no gap.
 	Fit OrbitFitOptionsV2
-	// Environment holds optional propagation environment settings used when UseCustomFit is true.
+	// Environment holds optional propagation environment settings of the fit.
 	Environment PropagationEnvironment
 	// PermissiveUT1 selects permissive UT1 validity when true and strict UT1
 	// validity when false. The built-in Earth-orientation provider, used by
@@ -167,16 +172,20 @@ type SP3OrbitEventOptions struct {
 	HasHoldOutToleranceM bool
 	// HoldOutToleranceM is the hold-out interpolation residual tolerance, in metres.
 	HoldOutToleranceM float64
-	// EnableGapFit enables the arc-fit test across SP3 position gaps when true.
+	// EnableGapFit enables the arc-fit test across SP3 position gaps.
 	EnableGapFit bool
 	// HasEnableGapFit reports that EnableGapFit is stated, also when it is false.
 	// Otherwise the engine's default applies unless it is true.
 	HasEnableGapFit bool
-	// GapFit holds gap-fit parameters used when EnableGapFit is true.
+	// GapFit holds the gap-fit parameters. They have no effect with EnableGapFit
+	// stated as false.
 	GapFit GapFitOptions
 }
 
 // ClockJumpOptions configures clock jump detection for SP3 clock series and standalone clock series.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type ClockJumpOptions struct {
 	// Satellites selects which satellites SP3ClockEvents examines.
 	Satellites SatelliteSelection
@@ -194,6 +203,9 @@ type ClockJumpOptions struct {
 }
 
 // BroadcastEventOptions configures broadcast navigation event detection and post-event seeding.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type BroadcastEventOptions struct {
 	// Satellites selects which satellites BroadcastEvents examines.
 	Satellites SatelliteSelection
@@ -331,13 +343,16 @@ type PostEventSeed struct {
 	PostEventJ2000S float64
 	// HasIssueOfData reports whether IssueOfDataIssue and IssueOfDataMessage are present.
 	HasIssueOfData bool
-	// IssueOfDataIssue is the native issue-of-data value when HasIssueOfData is true.
+	// IssueOfDataIssue is the native issue-of-data value;
+	// HasIssueOfData states it when it is zero.
 	IssueOfDataIssue uint32
-	// IssueOfDataMessage is the native navigation-message code carrying the issue value when HasIssueOfData is true.
+	// IssueOfDataMessage is the native navigation-message code carrying the issue value;
+	// HasIssueOfData states it when it is zero.
 	IssueOfDataMessage uint32
 	// HasSVAccuracyM reports whether SVAccuracyM is present.
 	HasSVAccuracyM bool
-	// SVAccuracyM is the signal-in-space accuracy stated by the data set in metres when HasSVAccuracyM is true.
+	// SVAccuracyM is the signal-in-space accuracy stated by the data set in metres;
+	// HasSVAccuracyM states it when it is zero.
 	SVAccuracyM float64
 	// BroadcastHistoryS is the broadcast history after the event in seconds.
 	BroadcastHistoryS float64
@@ -497,6 +512,7 @@ func publicPostEventSeed(v native.PostEventSeed) PostEventSeed {
 }
 
 func nativePostEventSeed(v PostEventSeed) native.PostEventSeed {
+	v = stated(v)
 	return native.PostEventSeed{
 		Satellite:          v.Satellite,
 		EpochJ2000S:        v.EpochJ2000S,
@@ -585,6 +601,9 @@ func DefaultBroadcastEventOptions() (BroadcastEventOptions, error) {
 // fails on the samples of one gap leaves that gap untested
 // (UntestedReasonFitFailed).
 func SP3OrbitEvents(products []*SP3, options *SP3OrbitEventOptions) (*SatelliteEventReport, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	options = sp3OrbitEventOptionsDefaults.completePointer(options)
 	nativeProducts := make([]*native.SP3, len(products))
 	for i, sp3 := range products {
@@ -618,6 +637,9 @@ func SP3OrbitEvents(products []*SP3, options *SP3OrbitEventOptions) (*SatelliteE
 // SP3ClockEvents detects clock events and phase jumps across a series of SP3
 // products. Passing nil for options uses native defaults.
 func SP3ClockEvents(products []*SP3, options *ClockJumpOptions) (*SatelliteEventReport, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	options = clockJumpOptionsDefaults.completePointer(options)
 	nativeProducts := make([]*native.SP3, len(products))
 	for i, sp3 := range products {
@@ -647,6 +669,9 @@ func SP3ClockEvents(products []*SP3, options *ClockJumpOptions) (*SatelliteEvent
 // ClockSeriesJumps detects phase jumps in one satellite's clock sample series.
 // Passing nil for options uses native defaults.
 func ClockSeriesJumps(satellite string, samples []ClockSample, options *ClockJumpOptions) (*SatelliteTimeline, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	options = clockJumpOptionsDefaults.completePointer(options)
 	nativeSamples := make([]native.ClockSample, len(samples))
 	for i, s := range samples {
@@ -673,6 +698,9 @@ func ClockSeriesJumps(satellite string, samples []ClockSample, options *ClockJum
 // BroadcastEvents detects outages, maneuvers, and clock steps in a broadcast
 // navigation product. Passing nil for options uses native defaults.
 func BroadcastEvents(broadcast *BroadcastEphemeris, options *BroadcastEventOptions) (*SatelliteEventReport, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	options = broadcastEventOptionsDefaults.completePointer(options)
 	if broadcast == nil || broadcast.handle == nil {
 		return nil, ErrClosed
@@ -1011,6 +1039,9 @@ func (e *SatelliteEvent) SetBounds(startJ2000S float64, hasEndJ2000S bool, endJ2
 // after event. Passing nil for epochJ2000S evaluates at the selected data set's
 // reference epoch toe; passing nil for options uses native defaults.
 func PostEventBroadcastSeed(broadcast *BroadcastEphemeris, event *SatelliteEvent, epochJ2000S *float64, options *BroadcastEventOptions) (PostEventSeed, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return PostEventSeed{}, err
+	}
 	options = broadcastEventOptionsDefaults.completePointer(options)
 	if broadcast == nil || broadcast.handle == nil || event == nil || event.handle == nil {
 		return PostEventSeed{}, ErrClosed

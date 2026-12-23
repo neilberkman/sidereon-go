@@ -11,6 +11,9 @@ type Ephemeris struct {
 // PropagateState propagates an initial Cartesian state at the requested
 // absolute TDB seconds past J2000.
 func PropagateState(config PropagationConfig, timesS []float64) (*Ephemeris, error) {
+	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
+	}
 	if hasRadiationOptions(config.ForceComponents) {
 		return PropagateStateWithForceModel(config, timesS, PropagationEnvironment{}, nil)
 	}
@@ -24,6 +27,9 @@ func PropagateState(config PropagationConfig, timesS []float64) (*Ephemeris, err
 // PropagateStateWithTideSystem propagates states using an explicit Earth
 // gravity tide convention. PropagateState retains the engine's legacy default.
 func PropagateStateWithTideSystem(config PropagationConfig, timesS []float64, tideSystem GravityTideSystem) (*Ephemeris, error) {
+	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
+	}
 	if hasRadiationOptions(config.ForceComponents) {
 		return PropagateStateWithForceModel(config, timesS, PropagationEnvironment{GravityTideSystem: tideSystem}, nil)
 	}

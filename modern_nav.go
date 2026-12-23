@@ -224,6 +224,7 @@ type ModernBroadcastEvaluation struct {
 }
 
 func nativeModernRecord(r ModernBroadcastRecord) native.NativeModernBroadcastRecord {
+	r = stated(r)
 	return native.NativeModernBroadcastRecord{
 		SatelliteID: r.SatelliteID, Message: uint32(r.Message),
 		ClockEpoch:   native.NativeNavEpoch(r.ClockEpoch),
@@ -454,6 +455,7 @@ func (d BroadcastGroupDelays) TryBeiDouCodeDelayM(signal BeiDouSPPSignal) (float
 }
 
 func nativeBroadcastGroupDelays(d BroadcastGroupDelays) native.NativeBroadcastGroupDelays {
+	d = stated(d)
 	return native.NativeBroadcastGroupDelays(d)
 }
 

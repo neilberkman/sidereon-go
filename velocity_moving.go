@@ -221,6 +221,7 @@ func nativeMovingBaselineConfig(value MovingBaselineConfig) native.MovingBaselin
 	out := native.MovingBaselineConfig{Model: native.RtkMeasurementModel{CodeSigmaM: value.Model.CodeSigmaM, PhaseSigmaM: value.Model.PhaseSigmaM, Sagnac: value.Model.Sagnac, Stochastic: value.Model.Stochastic, ElevationWeighting: value.Model.ElevationWeighting}, FloatOptions: native.RtkFloatOptions{PositionTolM: value.FloatOptions.PositionTolM, AmbiguityTolM: value.FloatOptions.AmbiguityTolM, MaxIterations: value.FloatOptions.MaxIterations}, FixedOptions: native.RtkFixedOptions{PositionTolM: value.FixedOptions.PositionTolM, AmbiguityTolM: value.FixedOptions.AmbiguityTolM, MaxIterations: value.FixedOptions.MaxIterations, RatioThreshold: value.FixedOptions.RatioThreshold, PartialAmbiguityResolution: value.FixedOptions.PartialAmbiguityResolution, PartialMinAmbiguities: value.FixedOptions.PartialMinAmbiguities}, InitialBaselineM: value.InitialBaselineM, WarmStart: value.WarmStart}
 	out.Epochs = make([]native.MovingBaselineEpoch, len(value.Epochs))
 	for i, epoch := range value.Epochs {
+		epoch = stated(epoch)
 		floatOnlySystems := make([]uint32, len(epoch.FloatOnlySystems))
 		for j, system := range epoch.FloatOnlySystems {
 			floatOnlySystems[j] = uint32(system)
@@ -261,6 +262,9 @@ func nativeRTKMeasurements(values []RTKSatMeasurement) []native.RtkSatMeasuremen
 
 // SolveMovingBaseline solves a moving-base RTK arc through the C ABI.
 func SolveMovingBaseline(config MovingBaselineConfig) (*MovingBaselineSolution, error) {
+	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
+	}
 	value, err := native.SolveMovingBaseline(nativeMovingBaselineConfig(config))
 	if err != nil {
 		return nil, publicError(err)

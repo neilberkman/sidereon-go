@@ -527,6 +527,7 @@ func nativeSP3MergeOptions(v *SP3MergeOptions) *native.NativeSp3MergeOptions {
 	if v == nil {
 		return nil
 	}
+	v = sp3MergeOptionsDefaults.statePointer(v)
 	systems := make([]uint32, len(v.Systems))
 	for i := range v.Systems {
 		systems[i] = uint32(v.Systems[i])
@@ -581,6 +582,9 @@ type SP3MergeInputIdentity struct {
 
 // BuildSP3MergeInputIdentity validates and canonicalizes merge contributors and policy.
 func BuildSP3MergeInputIdentity(contributors []SP3ArtifactIdentity, options *SP3MergeOptions) (*SP3MergeInputIdentity, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	values := make([]native.NativeSp3ArtifactIdentity, len(contributors))
 	for i := range contributors {
 		var err error
@@ -903,6 +907,9 @@ func (r *SP3MergeReport) ContinuityVerdictJSON(merged *SP3, fromJ2000S, throughJ
 
 // MergeSP3 combines loaded SP3 sources through the native consensus engine.
 func MergeSP3(sources []*SP3, options *SP3MergeOptions) (*SP3, *SP3MergeReport, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, nil, err
+	}
 	nativeSources := make([]*native.SP3, len(sources))
 	for i, source := range sources {
 		if source == nil || source.handle == nil {

@@ -498,6 +498,9 @@ type NMEAChunkSummary struct {
 // NMEAGGAOptions contains validated fields for one NMEA 0183 GGA sentence.
 // Position is WGS84 geodetic radians/metres and UTCSecondsOfDay is rounded
 // down to centisecond precision by the engine.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type NMEAGGAOptions struct {
 	// Talker is the NMEA talker identifier.
 	Talker string

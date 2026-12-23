@@ -256,6 +256,9 @@ type AllanDeviationCurves struct {
 
 // ComputeAllanDeviations computes the selected Allan-family curves.
 func ComputeAllanDeviations(input AllanInput) (*AllanDeviationCurves, error) {
+	if err := checkModes(anyUse, input); err != nil {
+		return nil, err
+	}
 	value, err := native.ComputeAllanDeviations(native.AllanInputNative{Series: native.AllanSeries{Kind: uint32(input.Series.kind), Samples: append([]native.AllanSample(nil), input.Series.samples...)}, Tau0S: input.Tau0S, Options: nativeAllanOptions(input.Options)})
 	if err != nil {
 		return nil, publicError(err)

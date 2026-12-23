@@ -316,13 +316,11 @@ func TestNRLMSISE00DomainLimitsAndApHistoryBitExact(t *testing.T) {
 		checkAtmError("ap_array/non_finite", in, "non_finite_input", "ap_array")
 	}
 
-	// Inactive ApArray is not validated when HasApArray is false.
-	ignoredAp := base
-	ignoredAp.HasApArray = false
-	ignoredAp.ApArray = [7]float64{math.NaN(), math.Inf(1), -1, 0, 0, 0, 0}
-	if out, err := NRLMSISE00(ignoredAp); err != nil || out.DensityKgM3 <= 0 || out.TemperatureK <= 0 {
-		t.Fatalf("NRLMSISE00(HasApArray=false with invalid ApArray) = (%+v, %v)", out, err)
-	}
+	// ApArray is stated without HasApArray too.
+	impliedAp := base
+	impliedAp.HasApArray = false
+	impliedAp.ApArray = [7]float64{4, 4, -1, 4, 4, 4, 4}
+	checkAtmError("ap_array/without_switch", impliedAp, "out_of_domain", "ap_array")
 
 	// Inclusive domain endpoints succeed.
 	for _, tc := range []struct {

@@ -779,6 +779,7 @@ type ObservationQCReport struct {
 }
 
 func nativeQCOptions(v *ObservationQCOptions) *native.NativeObservationQcOptions {
+	v = statedPointer(v)
 	if v == nil {
 		return nil
 	}

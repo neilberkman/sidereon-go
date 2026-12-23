@@ -1,6 +1,10 @@
 package sidereon
 
-import "sidereon.dev/go/v4/internal/native"
+import (
+	"fmt"
+
+	"sidereon.dev/go/v4/internal/native"
+)
 
 // RTCMTrailingBits retains explicit bits after an RTCM payload's final field.
 type RTCMTrailingBits []bool
@@ -327,6 +331,7 @@ func rtcmLegacyObservations(value native.NativeRTCMLegacyObservations) RTCMLegac
 func BuildRTCMLegacyObservations(value RTCMLegacyObservations) (*RTCMMessages, error) {
 	nativeValue := native.NativeRTCMLegacyObservations{MessageNumber: value.MessageNumber, ReferenceStationID: value.ReferenceStationID, EpochTime: value.EpochTime, SynchronousGNSS: value.SynchronousGNSS, SatelliteCount: value.SatelliteCount, DivergenceFreeSmoothing: value.DivergenceFreeSmoothing, SmoothingInterval: value.SmoothingInterval, TrailingBits: []bool(value.TrailingBits), Satellites: make([]native.NativeRTCMLegacySatellite, len(value.Satellites))}
 	for index, row := range value.Satellites {
+		row = stated(row)
 		nativeValue.Satellites[index] = native.NativeRTCMLegacySatellite{SatelliteID: row.SatelliteID, HasFrequencyChannel: row.HasFrequencyChannel, FrequencyChannel: row.FrequencyChannel, L1: native.NativeRTCMLegacyL1{CodeIndicator: row.L1.CodeIndicator, Pseudorange: row.L1.Pseudorange, PhaseRangeMinusPseudorange: row.L1.PhaseRangeMinusPseudorange, LockTimeIndicator: row.L1.LockTimeIndicator, HasPseudorangeModulusAmbiguity: row.L1.HasPseudorangeModulusAmbiguity, PseudorangeModulusAmbiguity: row.L1.PseudorangeModulusAmbiguity, HasCNR: row.L1.HasCNR, CNR: row.L1.CNR}, HasL2: row.HasL2, L2: native.NativeRTCMLegacyL2{CodeIndicator: row.L2.CodeIndicator, PseudorangeDifference: row.L2.PseudorangeDifference, PhaseRangeMinusL1Pseudorange: row.L2.PhaseRangeMinusL1Pseudorange, LockTimeIndicator: row.L2.LockTimeIndicator, HasCNR: row.L2.HasCNR, CNR: row.L2.CNR}}
 	}
 	h, err := native.BuildRTCMLegacyObservations(nativeValue)
@@ -425,6 +430,7 @@ func (m *RTCMMessages) SSRVTEC(index int) (RTCMSSRVTECInfo, error) {
 
 // BuildRTCMSSRVTEC encodes the supplied typed payload as an RTCM message and validates its field ranges.
 func BuildRTCMSSRVTEC(value RTCMSSRVTECInfo) (*RTCMMessages, error) {
+	value = stated(value)
 	nativeValue := native.NativeRTCMSSRVTECInfo{MessageNumber: value.MessageNumber, HasIGSSSRVersion: value.HasIGSSSRVersion, IGSSSRVersion: value.IGSSSRVersion, EpochTimeS: value.EpochTimeS, UpdateInterval: value.UpdateInterval, MultipleMessage: value.MultipleMessage, IODSSR: value.IODSSR, ProviderID: value.ProviderID, SolutionID: value.SolutionID, QualityIndicator: value.QualityIndicator, TrailingBits: []bool(value.TrailingBits), Layers: make([]native.NativeRTCMTecLayer, len(value.Layers))}
 	for index, layer := range value.Layers {
 		nativeValue.Layers[index] = native.NativeRTCMTecLayer{Height: layer.Height, Degree: layer.Degree, Order: layer.Order, Cosine: append([]int16(nil), layer.Cosine...), Sine: append([]int16(nil), layer.Sine...)}
@@ -456,6 +462,7 @@ func (m *RTCMMessages) NetworkDifferences(index int) (RTCMNetworkDifferences, er
 func BuildRTCMNetworkDifferences(value RTCMNetworkDifferences) (*RTCMMessages, error) {
 	nativeValue := native.NativeRTCMNetworkDifferences{MessageNumber: value.MessageNumber, NetworkID: value.NetworkID, SubnetworkID: value.SubnetworkID, EpochTime: value.EpochTime, MultipleMessage: value.MultipleMessage, MasterStationID: value.MasterStationID, AuxiliaryStationID: value.AuxiliaryStationID, SatelliteCount: value.SatelliteCount, TrailingBits: []bool(value.TrailingBits), Satellites: make([]native.NativeRTCMNetworkDifference, len(value.Satellites))}
 	for row, item := range value.Satellites {
+		item = stated(item)
 		nativeValue.Satellites[row] = native.NativeRTCMNetworkDifference{SatelliteID: item.SatelliteID, AmbiguityStatus: item.AmbiguityStatus, NonSyncCount: item.NonSyncCount, HasGeometric: item.HasGeometric, Geometric: item.Geometric, HasIOD: item.HasIOD, IOD: item.IOD, HasIonospheric: item.HasIonospheric, Ionospheric: item.Ionospheric}
 	}
 	handle, err := native.BuildRTCMNetworkDifferences(nativeValue)
@@ -608,6 +615,7 @@ func (m *RTCMMessages) HelmertTransformation(index int) (RTCMHelmertTransformati
 
 // BuildRTCMHelmertTransformation encodes the supplied typed payload as an RTCM message and validates its field ranges.
 func BuildRTCMHelmertTransformation(value RTCMHelmertTransformation) (*RTCMMessages, error) {
+	value = stated(value)
 	handle, err := native.BuildRTCMHelmertTransformation(native.NativeRTCMHelmertTransformation{MessageNumber: value.MessageNumber, SourceName: value.SourceName, TargetName: value.TargetName, SystemID: value.SystemID, UtilizedMessages: value.UtilizedMessages, PlateNumber: value.PlateNumber, ComputationIndicator: value.ComputationIndicator, HeightIndicator: value.HeightIndicator, ValidityLatitude: value.ValidityLatitude, ValidityLongitude: value.ValidityLongitude, ValidityExtensionLatitude: value.ValidityExtensionLatitude, ValidityExtensionLongitude: value.ValidityExtensionLongitude, DX: value.DX, DY: value.DY, DZ: value.DZ, R1: value.R1, R2: value.R2, R3: value.R3, DS: value.DS, HasRotationPoint: value.HasRotationPoint, RotationPointX: value.RotationPointX, RotationPointY: value.RotationPointY, RotationPointZ: value.RotationPointZ, AddAS: value.AddAS, AddBS: value.AddBS, AddAT: value.AddAT, AddBT: value.AddBT, HorizontalQuality: value.HorizontalQuality, VerticalQuality: value.VerticalQuality, TrailingBits: []bool(value.TrailingBits)})
 	if err != nil {
 		return nil, publicError(err)
@@ -629,6 +637,7 @@ func (m *RTCMMessages) GLONASSCodePhaseBiases(index int) (RTCMGLONASSCodePhaseBi
 
 // BuildRTCMGLONASSCodePhaseBiases encodes the supplied typed payload as an RTCM message and validates its field ranges.
 func BuildRTCMGLONASSCodePhaseBiases(value RTCMGLONASSCodePhaseBiases) (*RTCMMessages, error) {
+	value = stated(value)
 	handle, err := native.BuildRTCMGLONASSCodePhaseBiases(native.NativeRTCMGLONASSCodePhaseBiases{ReferenceStationID: value.ReferenceStationID, Aligned: value.Aligned, Reserved: value.Reserved, HasL1CA: value.HasL1CA, L1CA: value.L1CA, HasL1P: value.HasL1P, L1P: value.L1P, HasL2CA: value.HasL2CA, L2CA: value.L2CA, HasL2P: value.HasL2P, L2P: value.L2P, TrailingBits: []bool(value.TrailingBits)})
 	if err != nil {
 		return nil, publicError(err)
@@ -636,8 +645,45 @@ func BuildRTCMGLONASSCodePhaseBiases(value RTCMGLONASSCodePhaseBiases) (*RTCMMes
 	return &RTCMMessages{handle: handle}, nil
 }
 
-// BuildRTCMSSRMessageV2 encodes the supplied typed payload as an RTCM message and validates its field ranges.
+// checkCount refuses a stated count that differs from the rows it counts.
+func checkCount(name string, stated, rows int) error {
+	if stated == 0 || stated == rows {
+		return nil
+	}
+	return refusedArgument(fmt.Sprintf("%s is %d, but there are %d rows", name, stated, rows))
+}
+
+// BuildRTCMSSRMessageV2 encodes the supplied typed payload as an RTCM message and
+// validates its field ranges. The message holds the counts of the rows; a
+// count in info or in a group that is neither zero nor the same returns
+// StatusInvalidArgument.
 func BuildRTCMSSRMessageV2(info RTCMSSRInfoV2, orbits []RTCMSSROrbitRecord, clocks []RTCMSSRClockRecord, ura []RTCMSSRURARecord, codeBiases []RTCMSSRCodeBiasGroup, phaseBiases []RTCMSSRPhaseBiasGroup) (*RTCMMessages, error) {
+	rows := max(len(orbits), len(clocks), len(ura), len(codeBiases), len(phaseBiases))
+	if err := checkCount("RTCMSSRHeader.SatelliteCount", int(info.Header.SatelliteCount), rows); err != nil {
+		return nil, err
+	}
+	for _, each := range []struct {
+		name         string
+		stated, rows int
+	}{
+		{"OrbitCount", info.OrbitCount, len(orbits)}, {"ClockCount", info.ClockCount, len(clocks)}, {"URACount", info.URACount, len(ura)},
+		{"CodeBiasCount", info.CodeBiasCount, len(codeBiases)}, {"PhaseBiasCount", info.PhaseBiasCount, len(phaseBiases)},
+	} {
+		if err := checkCount("RTCMSSRInfoV2."+each.name, each.stated, each.rows); err != nil {
+			return nil, err
+		}
+	}
+	for _, group := range codeBiases {
+		if err := checkCount("RTCMSSRCodeBiasRecord.SignalCount", group.Record.SignalCount, len(group.Signals)); err != nil {
+			return nil, err
+		}
+	}
+	for _, group := range phaseBiases {
+		if err := checkCount("RTCMSSRPhaseBiasRecord.SignalCount", group.Record.SignalCount, len(group.Signals)); err != nil {
+			return nil, err
+		}
+	}
+	info = stated(info)
 	nativeValue := native.NativeRTCMSSRMessageV2{Info: native.NativeRTCMSSRInfoV2{MessageNumber: info.MessageNumber, System: uint32(info.System), Kind: uint32(info.Kind), HasIGSSSRVersion: info.HasIGSSSRVersion, IGSSSRVersion: info.IGSSSRVersion, Header: native.NativeSsrHeader{EpochTimeS: info.Header.EpochTimeS, UpdateInterval: info.Header.UpdateInterval, MultipleMessage: info.Header.MultipleMessage, IODSSR: info.Header.IODSSR, ProviderID: info.Header.ProviderID, SolutionID: info.Header.SolutionID, HasSatelliteReferenceDatum: info.Header.HasSatelliteReferenceDatum, SatelliteReferenceDatum: info.Header.SatelliteReferenceDatum, HasDispersiveBiasConsistency: info.Header.HasDispersiveBiasConsistency, DispersiveBiasConsistency: info.Header.DispersiveBiasConsistency, HasMWConsistency: info.Header.HasMWConsistency, MWConsistency: info.Header.MWConsistency, SatelliteCount: info.Header.SatelliteCount}}, PaddingBits: []bool(info.PaddingBits)}
 	for _, row := range orbits {
 		nativeValue.Orbits = append(nativeValue.Orbits, native.NativeSsrOrbitRecord{SatelliteID: row.SatelliteID, IODE: row.IODE, DeltaRadial: row.DeltaRadial, DeltaAlong: row.DeltaAlong, DeltaCross: row.DeltaCross, DotDeltaRadial: row.DotDeltaRadial, DotDeltaAlong: row.DotDeltaAlong, DotDeltaCross: row.DotDeltaCross})

@@ -80,6 +80,9 @@ const (
 
 // PPPCycleSlipConfig controls the dual-frequency cycle-slip detector. Start
 // from DefaultPPPCycleSlipConfig and set fields by name.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type PPPCycleSlipConfig struct {
 	_ struct{}
 
@@ -380,6 +383,7 @@ func nativePPPCycleSlipConfig(value PPPCycleSlipConfig) native.PppCycleSlipConfi
 }
 
 func nativePPPDualFrequencyObservation(value PPPDualFrequencyObservation) native.PppDualFrequencyObservation {
+	value = stated(value)
 	return native.PppDualFrequencyObservation{SatelliteID: value.SatelliteID, AmbiguityID: value.AmbiguityID, P1M: value.P1M, P2M: value.P2M, Phi1Cycles: value.Phi1Cycles, Phi2Cycles: value.Phi2Cycles, F1Hz: value.F1Hz, F2Hz: value.F2Hz, HasLLI1: value.HasLLI1, LLI1: value.LLI1, HasLLI2: value.HasLLI2, LLI2: value.LLI2}
 }
 
@@ -394,6 +398,7 @@ func nativeOptionalExactEpoch(epoch *ExactEpoch) (*native.ExactEpoch, error) {
 }
 
 func nativePPPDualFrequencyEpoch(value PPPDualFrequencyEpoch) (native.PppDualFrequencyEpoch, error) {
+	value = stated(value)
 	exact, err := nativeOptionalExactEpoch(value.GapEpoch)
 	if err != nil {
 		return native.PppDualFrequencyEpoch{}, err
@@ -418,6 +423,7 @@ func nativePPPDualFrequencyEpochs(values []PPPDualFrequencyEpoch) ([]native.PppD
 }
 
 func nativePPPFloatCycleSlipObservation(value PPPFloatCycleSlipObservation) native.PppFloatCycleSlipObservation {
+	value = stated(value)
 	out := native.PppFloatCycleSlipObservation{SatelliteID: value.SatelliteID, AmbiguityID: value.AmbiguityID}
 	if value.Raw != nil {
 		raw := nativePPPDualFrequencyObservation(*value.Raw)
@@ -427,6 +433,7 @@ func nativePPPFloatCycleSlipObservation(value PPPFloatCycleSlipObservation) nati
 }
 
 func nativePPPFloatCycleSlipEpoch(value PPPFloatCycleSlipEpoch) (native.PppFloatCycleSlipEpoch, error) {
+	value = stated(value)
 	exact, err := nativeOptionalExactEpoch(value.GapEpoch)
 	if err != nil {
 		return native.PppFloatCycleSlipEpoch{}, err
@@ -697,6 +704,7 @@ func (state *PPPSatelliteCycleSlipState) Equal(other *PPPSatelliteCycleSlipState
 // UpdatePPPGeometryFree advances state with one observation through the
 // geometry-free detector. A refusal is a StatusError carrying the engine error.
 func UpdatePPPGeometryFree(state *PPPSatelliteCycleSlipState, observation PPPDualFrequencyObservation, options PPPGeometryFreeUpdateOptions, config PPPCycleSlipConfig) (PPPGeometryFreeUpdate, error) {
+	options = stated(options)
 	if state == nil || state.handle == nil {
 		return PPPGeometryFreeUpdate{}, ErrClosed
 	}

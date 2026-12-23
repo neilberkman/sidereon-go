@@ -84,6 +84,9 @@ type InertialPositionSample struct {
 
 // OrbitParameterFitOptions controls estimation of the initial state and force parameters.
 // Use Equal to compare values.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type OrbitParameterFitOptions struct {
 	// ForceModel selects the built-in forces.
 	ForceModel PropagationForceModel
@@ -217,6 +220,9 @@ func FitInertialOrbitParametersWithValidity(samples []InertialPositionSample, sa
 }
 
 func fitInertialOrbitParameters(samples []InertialPositionSample, satellite string, initialState *CartesianState, options OrbitParameterFitOptions, permissive *bool) (*OrbitParameterFit, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	value, err := native.FitInertialOrbitParameters(orbitMap(samples, nativeInertialPositionSample), satellite,
 		orbitOptional(initialState, nativeCartesian), nativeOrbitParameterFitOptions(options), permissive)
 	if err != nil {
@@ -242,6 +248,9 @@ func FitSP3ECEFOrbitParametersWithValidity(product *SP3, provider *IERS2010Earth
 }
 
 func fitSP3ECEFOrbitParameters(product *SP3, provider *IERS2010EarthOrientationProvider, satellite string, initialState *CartesianState, options OrbitParameterFitOptions, permissive *bool) (*OrbitParameterFit, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	value, err := native.FitSP3ECEFOrbitParameters(nativeSP3Handle(product), nativeIERS2010EarthOrientationProviderHandle(provider), satellite,
 		orbitOptional(initialState, nativeCartesian), nativeOrbitParameterFitOptions(options), permissive)
 	if err != nil {
@@ -297,6 +306,9 @@ func (fit *OrbitParameterFit) ForceParameters() ([]EstimatedForceParameter, erro
 }
 
 // NormalizedQROptions controls driver scaling and factorization for normalized QR.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type NormalizedQROptions struct {
 	// PositionScaleM is the Cartesian position driver scale in metres.
 	PositionScaleM float64
@@ -364,7 +376,7 @@ func OrbitParameterEstimatorNormalizedQR(options *NormalizedQROptions) OrbitPara
 	if options == nil {
 		return DefaultOrbitParameterEstimator()
 	}
-	value := *options
+	value := stated(*options)
 	value.ForceParameterScales = maps.Clone(value.ForceParameterScales)
 	return OrbitParameterEstimator{normalizedQR: &value}
 }
@@ -531,6 +543,9 @@ func FitInertialOrbitParametersWithFormalCovarianceAndValidity(samples []Inertia
 }
 
 func fitInertialOrbitParametersWithFormalCovariance(samples []InertialPositionSample, satellite string, initialState *CartesianState, options OrbitParameterFitOptions, permissive *bool) (*FormalOrbitParameterFit, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	value, err := native.FitInertialOrbitParametersWithFormalCovariance(orbitMap(samples, nativeInertialPositionSample), satellite,
 		orbitOptional(initialState, nativeCartesian), nativeOrbitParameterFitOptions(options), permissive)
 	if err != nil {
@@ -556,6 +571,9 @@ func FitSP3ECEFOrbitParametersWithFormalCovarianceAndValidity(product *SP3, prov
 }
 
 func fitSP3ECEFOrbitParametersWithFormalCovariance(product *SP3, provider *IERS2010EarthOrientationProvider, satellite string, initialState *CartesianState, options OrbitParameterFitOptions, permissive *bool) (*FormalOrbitParameterFit, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	value, err := native.FitSP3ECEFOrbitParametersWithFormalCovariance(nativeSP3Handle(product), nativeIERS2010EarthOrientationProviderHandle(provider), satellite,
 		orbitOptional(initialState, nativeCartesian), nativeOrbitParameterFitOptions(options), permissive)
 	if err != nil {

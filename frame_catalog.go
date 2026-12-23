@@ -89,6 +89,7 @@ func nativeTerrestrialVelocity(value TerrestrialVelocity) native.TerrestrialVelo
 	return native.TerrestrialVelocity{VelocityMPerYear: value.VelocityMPerYear}
 }
 func nativeTerrestrialState(value TerrestrialState) native.TerrestrialState {
+	value = stated(value)
 	return native.TerrestrialState{Position: nativeTerrestrialPosition(value.Position), HasVelocity: value.HasVelocity, Velocity: nativeTerrestrialVelocity(value.Velocity)}
 }
 func publicTerrestrialState(value native.TerrestrialState) TerrestrialState {

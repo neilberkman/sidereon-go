@@ -46,6 +46,9 @@ type InertialConingCorrection uint32
 const InertialConingCorrectionOff InertialConingCorrection = 0
 
 // InertialSimulationOptions sets deterministic simulation output, initial errors, scale terms, and random walks.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type InertialSimulationOptions struct {
 	Output InertialSimulationOutput
 	Seed   uint64
@@ -133,6 +136,7 @@ func nativeInertialSample(value FusionIMUSample) native.NativeFusionIMUSample {
 	return native.NativeFusionIMUSample{Epoch: value.EpochJ2000S, Kind: uint32(value.Kind), SpecificForce: value.SpecificForceMPerS2, AngularRate: value.AngularRateRadPerS, DeltaVelocity: value.DeltaVelocityMPerS, DeltaTheta: value.DeltaThetaRad, DTS: value.DTS}
 }
 func nativeFusionIMUSpec(value FusionIMUSpec) native.NativeFusionIMUSpec {
+	value = stated(value)
 	return native.NativeFusionIMUSpec{AccelVRW: value.AccelVRWMPerSqrtS, GyroARW: value.GyroARRadPerSqrtS, AccelBiasInstability: value.AccelBiasInstabilityMPerS2, GyroBiasInstability: value.GyroBiasInstabilityRadPerS, AccelBiasTau: value.AccelBiasTauS, GyroBiasTau: value.GyroBiasTauS, HasAccelScale: value.HasAccelScaleInstability, AccelScalePPM: value.AccelScaleInstabilityPPM, HasGyroScale: value.HasGyroScaleInstability, GyroScalePPM: value.GyroScaleInstabilityPPM}
 }
 func publicInertialSample(value native.NativeFusionIMUSample) FusionIMUSample {

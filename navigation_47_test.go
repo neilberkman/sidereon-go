@@ -454,6 +454,7 @@ func TestNavigation47Fixture(t *testing.T) {
 	v3IF := v3
 	v3IF.PseudorangeCode = PseudorangeCodeIonosphereFree
 	v3IF.Base.Base.Ionosphere = false
+	v3IF.Base.Base.KlobucharAlpha, v3IF.Base.Base.KlobucharBeta = [4]float64{}, [4]float64{}
 	pIFFalseH, err := SolveSPPWithPlacementPseudoranges(EphemerisSourceFromBroadcast(nav), v3IF, SPPPlacementOptions{
 		Pseudoranges:          shiftedRows,
 		BeiDouIFBiasCorrected: false,
@@ -527,11 +528,8 @@ func TestNavigation47Fixture(t *testing.T) {
 	inactiveVal.Base.Policy.UseValidationOptions = false
 	inactiveVal.Base.Policy.Validation.HasMaxGDOP = true
 	inactiveVal.Base.Policy.Validation.MaxGDOP = 25.0
-	inactiveH, err := SolveSPPWithPlacementPseudoranges(EphemerisSourceFromBroadcast(nav), inactiveVal, SPPPlacementOptions{Pseudoranges: shiftedRows})
-	if err != nil {
-		t.Fatalf("inactive Validation policy should be accepted: %v", err)
-	}
-	_ = inactiveH.Close()
+	_, err = SolveSPPWithPlacementPseudoranges(EphemerisSourceFromBroadcast(nav), inactiveVal, SPPPlacementOptions{Pseudoranges: shiftedRows})
+	requireInvalidArgumentNaming(t, "Validation without UseValidationOptions", err, "policy.validation")
 
 	// SolveBroadcastWithDopplerVelocityV2 and SolveSPPWithDopplerVelocityV2 pinned bit-for-bit.
 	var dopplerRows []SPPDopplerObservation
@@ -663,7 +661,7 @@ func TestNavigation47Fixture(t *testing.T) {
 	far.Base.InitialGuess = [4]float64{5e7, 0, 0, 0}
 	far.Policy.CoarseSearchSeeds = 32
 	alone := far
-	alone.Policy.CoarseSearchEnabled = false
+	alone.Policy.CoarseSearchEnabled, alone.Policy.CoarseSearchSeeds = false, 0
 	alone.Policy.Validation.MinPlausibleRadiusM++
 	if _, err := SolveSPPWithDopplerVelocity(sp3, alone, dopplerRows); err == nil {
 		t.Fatal("the initial guess gives a fix without a coarse search")
@@ -683,46 +681,39 @@ func TestNavigation47Fixture(t *testing.T) {
 		}
 	}
 
-	// Inactive policy subfields are ignored by both V2 Doppler solves and reproduce exact reference bits.
-	inactiveValDop := basePolicyV2
-	inactiveValDop.Policy.UseValidationOptions = false
-	inactiveValDop.Policy.CoarseSearchSeeds = 16
-	inactiveValDop.Policy.Validation.HasMaxGDOP = true
-	inactiveValDop.Policy.Validation.MaxGDOP = math.NaN()
-	inactiveValDop.Policy.Validation.HasMaxPDOP = true
-	inactiveValDop.Policy.Validation.MaxPDOP = math.Inf(1)
-	inactiveValDop.Policy.Validation.MinPlausibleRadiusM = math.NaN()
-	inactiveValDop.Policy.Validation.MaxPlausibleRadiusM = math.Inf(1)
-	inactiveValDop.Policy.Validation.MaxConvergedResidualRMSM = math.NaN()
+	// Limits count as stated without their switches in both V2 Doppler solves.
+	unswitchedValidation := basePolicyV2
+	unswitchedValidation.Policy.UseValidationOptions = false
+	unswitchedValidation.Policy.Validation.HasMaxGDOP = true
+	unswitchedValidation.Policy.Validation.MaxGDOP = math.NaN()
+	unswitchedValidation.Policy.Validation.HasMaxPDOP = true
+	unswitchedValidation.Policy.Validation.MaxPDOP = math.Inf(1)
+	unswitchedValidation.Policy.Validation.MinPlausibleRadiusM = math.NaN()
+	unswitchedValidation.Policy.Validation.MaxPlausibleRadiusM = math.Inf(1)
+	unswitchedValidation.Policy.Validation.MaxConvergedResidualRMSM = math.NaN()
 
-	inactiveSubfieldsDop := basePolicyV2
-	inactiveSubfieldsDop.Policy.CoarseSearchSeeds = 16
-	inactiveSubfieldsDop.Policy.Validation.MaxGDOP = math.NaN()
-	inactiveSubfieldsDop.Policy.Validation.MaxPDOP = math.Inf(1)
+	unswitchedLimits := basePolicyV2
+	unswitchedLimits.Policy.Validation.MaxGDOP = math.NaN()
+	unswitchedLimits.Policy.Validation.MaxPDOP = math.Inf(1)
 
 	for _, tc := range []struct {
 		name string
 		in   SPPInputsV2
 	}{
-		{"inactive_validation", inactiveValDop},
-		{"inactive_subfields", inactiveSubfieldsDop},
+		{"validation without UseValidationOptions", unswitchedValidation},
+		{"limits without their flags", unswitchedLimits},
 	} {
-		gotSP3, err := SolveSPPWithDopplerVelocityV2(sp3, tc.in, dopplerRows, dopOpts)
-		if err != nil || !gotSP3.HasVelocity {
-			t.Fatalf("SolveSPPWithDopplerVelocityV2(%s) = (%+v, %v)", tc.name, gotSP3, err)
-		}
-		for i := 0; i < 3; i++ {
-			if math.Float64bits(gotSP3.Velocity.VelocityMPerS[i]) != math.Float64bits(sp3Resdop.Velocity.VelocityMPerS[i]) {
-				t.Fatalf("SolveSPPWithDopplerVelocityV2(%s) vel[%d] mismatch", tc.name, i)
-			}
-		}
-		gotNav, err := SolveBroadcastWithDopplerVelocityV2(nav, tc.in, dopplerRows, dopOpts)
-		if err != nil || !gotNav.HasVelocity {
-			t.Fatalf("SolveBroadcastWithDopplerVelocityV2(%s) = (%+v, %v)", tc.name, gotNav, err)
-		}
-		for i := 0; i < 3; i++ {
-			if math.Float64bits(gotNav.Velocity.VelocityMPerS[i]) != math.Float64bits(bcResdop.Velocity.VelocityMPerS[i]) {
-				t.Fatalf("SolveBroadcastWithDopplerVelocityV2(%s) vel[%d] mismatch", tc.name, i)
+		for _, solve := range []func() (SPPDopplerSolution, error){
+			func() (SPPDopplerSolution, error) {
+				return SolveSPPWithDopplerVelocityV2(sp3, tc.in, dopplerRows, dopOpts)
+			},
+			func() (SPPDopplerSolution, error) {
+				return SolveBroadcastWithDopplerVelocityV2(nav, tc.in, dopplerRows, dopOpts)
+			},
+		} {
+			_, err := solve()
+			if status := requireStatusCode(t, tc.name, err, StatusSolve); !strings.Contains(status.Detail, "invalid receiver validation option") {
+				t.Fatalf("%s: %v", tc.name, err)
 			}
 		}
 	}

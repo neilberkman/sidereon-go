@@ -101,6 +101,7 @@ func checkedStationTideInt32(value int, label string) (int32, error) {
 }
 
 func nativeStationTideEpoch(value StationTideEpoch) (native.NativeStationTideEpoch, error) {
+	value = stated(value)
 	year, err := checkedStationTideInt32(value.Year, "station tide year")
 	if err != nil {
 		return native.NativeStationTideEpoch{}, err

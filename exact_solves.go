@@ -60,6 +60,9 @@ func (s *SBASCorrectionStore) SolveBroadcastAtExactEpoch(broadcast *BroadcastEph
 	if s == nil || s.handle == nil || broadcast == nil || broadcast.handle == nil || receiveEpoch == nil || receiveEpoch.handle == nil {
 		return SPPSolution{}, ErrClosed
 	}
+	if err := checkModes(anyUse, config); err != nil {
+		return SPPSolution{}, err
+	}
 	if err := validateSBASSolveMode(mode); err != nil {
 		return SPPSolution{}, err
 	}
@@ -83,6 +86,9 @@ func (s *SBASCorrectionStore) SolveBroadcastAtExactEpoch(broadcast *BroadcastEph
 func (s *SSRCorrectionStore) SolveBroadcastAtExactEpoch(broadcast *BroadcastEphemeris, config SPPConfig, stalenessSeconds float64, missing SSRMissingCorrectionAction, allowRegionalProvider bool, regionalProviderID uint16, sizePolicy SSRCorrectionSizePolicy, receiveEpoch *ExactEpoch) (SPPSolution, error) {
 	if s == nil || s.handle == nil || broadcast == nil || broadcast.handle == nil || receiveEpoch == nil || receiveEpoch.handle == nil {
 		return SPPSolution{}, ErrClosed
+	}
+	if err := checkModes(anyUse, config); err != nil {
+		return SPPSolution{}, err
 	}
 	if err := validateSSRMissingAction(missing); err != nil {
 		return SPPSolution{}, err

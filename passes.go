@@ -34,6 +34,9 @@ type SatellitePass struct {
 
 // PassFinderOptions controls C pass finding. The elevation mask is degrees;
 // step and time tolerance are seconds.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type PassFinderOptions struct {
 	// ElevationMaskDeg is the elevation mask deg in degrees.
 	ElevationMaskDeg float64

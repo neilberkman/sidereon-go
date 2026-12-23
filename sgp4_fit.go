@@ -193,6 +193,9 @@ type SGP4FitSample struct {
 }
 
 // SGP4FitConfig controls TLE fitting, tolerances, weights, and metadata.
+//
+// A zero in a field without a flag counts as not stated: the engine's default
+// applies.
 type SGP4FitConfig struct {
 	// EpochKind selects the epoch source; sample/JD fields are used as applicable.
 	EpochKind        SGP4FitEpochKind
@@ -270,6 +273,7 @@ type SGP4TLEFit struct {
 }
 
 func nativeSGP4FitSample(value SGP4FitSample) native.SGP4FitSample {
+	value = stated(value)
 	return native.SGP4FitSample{JDWhole: value.JDWhole, JDFraction: value.JDFraction, PositionTEMEKm: value.PositionTEMEKm, HasVelocityTEMEKmPS: value.HasVelocityTEMEKmPS, VelocityTEMEKmPS: value.VelocityTEMEKmPS}
 }
 
@@ -294,6 +298,9 @@ func SGP4FitConfigDefaults() (SGP4FitConfig, error) {
 
 // FitSGP4TLE fits a TLE to detached TEME observations.
 func FitSGP4TLE(samples []SGP4FitSample, config SGP4FitConfig) (*SGP4TLEFit, error) {
+	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
+	}
 	values := make([]native.SGP4FitSample, len(samples))
 	for i, value := range append([]SGP4FitSample(nil), samples...) {
 		values[i] = nativeSGP4FitSample(value)
