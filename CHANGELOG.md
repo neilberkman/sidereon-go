@@ -142,6 +142,9 @@ All notable changes to this module are documented here.
   refused; the V3 forms refused them all with `StatusInvalidArgument`. The policy
   of the batch applies to the epochs that state none. Two different policies for
   an epoch are refused.
+- `SolveSPPBatchSerial` and `SolveSPPBatchParallel` apply the `Models` of each
+  epoch. They dropped them; positions with `TroposphereSaastamoinenNiell` or
+  another QZSS clock change.
 - `SolveBroadcast` of `SBASCorrectionStore` and `SSRCorrectionStore` applies
   `SPPConfig.Models` and `Validation`, which it dropped.
 - `SPPInputsV2.Base.Models` applies when `SPPInputsV2.Models` is unset. It was
@@ -151,6 +154,64 @@ All notable changes to this module are documented here.
   `PropagationForceModelEarthPhaseB` is refused with `StatusInvalidArgument`.
   It was ignored. This holds for propagation, orbit fits, parameter fits and
   covariance propagation.
+- A value that is not zero counts as stated without the switch beside it (a
+  `Has...`, `Use...`, `...Enabled` or `...Present` field). It was ignored. The
+  switch is needed only for a value that is zero or false. Among others these
+  values take effect now without their switch:
+  - `Validation` limits such as `MaxPDOP` without `HasMaxPDOP`, `Policy.Validation`
+    without `UseValidationOptions`, and `Robust` without `RobustEnabled`. The solve
+    refuses a fix outside the limits, or weights the measurements.
+  - `NTRIPConfig.Username` and `Password` without `HasCredentials`. The client
+    sends the login.
+  - The tolerances, `MaxNFEV` and `VelocityWeightS` of `SGP4FitConfig`.
+  - `SP3OrbitEventOptions` tolerances, and `Fit` and `Environment` of
+    `GapFitOptions` without `UseCustomFit`.
+  - `ForceModelComponents`: a degree or a coefficient selects its force.
+    `HasTwoBody` is still needed for two-body gravity.
+  - Optional fields of records that are written or encoded, such as RTCM, TDM,
+    RINEX and SP3 records. `HeightMapsKm` and `RMSMAPsTECU` of `TECGridSamples`
+    are read without `HeightPresent` and `RMSPresent`.
+
+  To turn something off, clear the value too. `Equal` of the option types follows
+  the same rule.
+- A stated value that the chosen mode does not use is refused with
+  `StatusInvalidArgument` and the name of its field. It was ignored. The engine's
+  default is accepted, and so is a force that the force model has anyway.
+  Examples:
+  - Klobuchar, NeQuick-G and SBAS ionosphere data and `NequickGArithmeticFast`
+    without `Ionosphere`; pressure, temperature, humidity and
+    `Models.TroposphereModel` without `Troposphere`; both switches and the data in
+    a DGNSS solve. `RINEXSPPOptions` accepts such data, because `HasIonosphere`
+    and `HasTroposphere` state there that the correction is off. `SolveSPP` with
+    SP3 orbits returned `Weights` and `PseudorangeVariancesM2` for
+    `TroposphereSaastamoinenNiell` without `Troposphere`, at the same position.
+  - `InitialState` and `EstimateResidualIonosphere` in the PPP functions that
+    start themselves.
+  - `ForceComponents` with a model other than `PropagationForceModelComposite`;
+    `PropagationForceModelEarthPhaseA` and `PropagationForceModelEarthPhaseB`
+    accept the components that they use.
+  - The branch of `RTKWideLaneFixedArcConfig` that is not selected, and priors and
+    filter options in static RTK solves.
+  - A covariance beside `UseDefaultCovariance`, `UseDefaultPrimaryCovariance` or
+    `UseDefaultSecondaryCovariance`.
+  - `CN0ScaleM2` with `PseudorangeVarianceElevation`, unless an entry of
+    `WeightVector` or `PseudorangeSigmas` has its own `CN0DBHz`.
+  - `AmbiguityFilter` stated as false with `RelposAmbiguityOff`.
+  - `NTRIPClient.TLSConfig` without `TLS`.
+- `EpochInputs` and `EpochInputsV3` of `RINEXSPPInputs` leave out the ionosphere
+  coefficients of an epoch that was assembled without the ionosphere correction,
+  and the weather and the troposphere model of one without the troposphere
+  correction. `GalileoNeQuick` reports no coefficients for an epoch without the
+  ionosphere correction. The epochs held data that their solve did not use.
+- The RTCM builders refuse a stated count that differs from the length of its
+  list, and `CNAVURANEDM` refuses a time of ephemeris in a scale other than GPST
+  or QZSST.
+- Downloads from every source follow the redirect rule of the engine: https only,
+  and only to a host that the engine allows for the source. This holds for direct
+  downloads and listings too, and `CheckRedirect` of a stated `http.Client` is not
+  used. A redirect of an archive to a login page is a `RedirectPolicyError`.
+- `DefaultRelposOptions` and `DefaultRelposOptionsV2` have `Dynamics` off, which
+  was on. `NewRTKLIBRelpos` refuses receiver dynamics.
 - A field that is left at its zero value in an option type has the engine's
   default, the same value as in the function that returns the defaults. Before,
   the zero was passed on. Examples, new against old for a field left out:

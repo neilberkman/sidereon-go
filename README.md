@@ -378,9 +378,20 @@ options := sidereon.BodyObserveOptions{HasLightTime: true}
 acquirer := sidereon.HTTPAcquirer{Retries: 1, HasTimeout: true}
 ```
 
+A value that is not zero counts as stated without its flag. This holds for every
+switch beside a value, such as `HasMaxPDOP`, `UseValidationOptions`,
+`RobustEnabled` or `HasCredentials`: to turn something off, clear the value too.
+
 The `Default...` functions set these flags, so a field of their result can be
-changed to zero directly. A stated option takes effect, or the call refuses it
-with `StatusInvalidArgument`.
+changed to zero directly. A stated option takes effect. One that the chosen mode
+does not use, such as a VMF1 coefficient with the Niell mapping, is refused with
+`StatusInvalidArgument` and the name of its field, unless it has the default value.
+The data of a correction may stay in place when a flag states that the correction
+is off, as in `RINEXSPPOptions{HasIonosphere: true}`.
+
+A few values count as not stated: a zero in a field that takes only positive
+values and has no flag, and a value equal to the one that the `Default...`
+function returns beside a switch that is off.
 
 ## Time conversions
 
