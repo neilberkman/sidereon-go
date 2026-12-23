@@ -227,22 +227,6 @@ func (t *TLE) Lines() (TLELines, error) {
 	}, nil
 }
 
-func civilJ2000Locked(value time.Time) (float64, error) {
-	civil, err := checkedCivilTime(value)
-	if err != nil {
-		return 0, err
-	}
-	var output C.double
-	status := C.sidereon_civil_to_j2000_seconds(
-		C.int32_t(civil.year), C.int32_t(civil.month), C.int32_t(civil.day),
-		C.int32_t(civil.hour), C.int32_t(civil.minute), C.double(civil.second), &output,
-	)
-	if status != C.SIDEREON_STATUS_OK {
-		return 0, statusErrorLocked(uint32(status))
-	}
-	return float64(output), nil
-}
-
 func (t *TLE) Propagate(times []time.Time) ([]TEMEState, error) {
 	if t == nil || t.handle == nil {
 		return nil, ErrClosed
@@ -250,14 +234,9 @@ func (t *TLE) Propagate(times []time.Time) ([]TEMEState, error) {
 	if len(times) == 0 {
 		return []TEMEState{}, nil
 	}
-	epochValues, err := unixMicrosecondsSlice(times)
+	epochValues, err := UnixMicrosecondsSlice(times)
 	if err != nil {
 		return nil, err
-	}
-	for _, value := range times {
-		if _, err := checkedCivilTime(value); err != nil {
-			return nil, err
-		}
 	}
 	epochs := make([]C.int64_t, len(epochValues))
 	for i, value := range epochValues {
@@ -267,8 +246,8 @@ func (t *TLE) Propagate(times []time.Time) ([]TEMEState, error) {
 	var operationErr error
 	err = t.handle.with(func(pointer unsafe.Pointer) error {
 		withCThread(func() {
-			for i, value := range times {
-				result[i].EpochJ2000S, operationErr = civilJ2000Locked(value)
+			for i, value := range epochValues {
+				result[i].EpochJ2000S, operationErr = j2000SecondsLocked(value)
 				if operationErr != nil {
 					return
 				}

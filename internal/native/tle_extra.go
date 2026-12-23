@@ -438,7 +438,7 @@ func PropagateTLEBatch(pairs []TLEPair, epochs []time.Time, opsmode uint32, para
 	for _, p := range allocations {
 		defer C.free(p)
 	}
-	epochValues, err := unixMicrosecondsSlice(epochCopy)
+	epochValues, err := UnixMicrosecondsSlice(epochCopy)
 	if err != nil {
 		return nil, err
 	}
@@ -471,8 +471,8 @@ func PropagateTLEBatch(pairs []TLEPair, epochs []time.Time, opsmode uint32, para
 	epochJ2000 := make([]float64, len(epochCopy))
 	var conversionErr error
 	withCThread(func() {
-		for i, value := range epochCopy {
-			epochJ2000[i], conversionErr = civilJ2000Locked(value)
+		for i, value := range epochValues {
+			epochJ2000[i], conversionErr = j2000SecondsLocked(value)
 			if conversionErr != nil {
 				return
 			}
@@ -596,7 +596,7 @@ func prepareTLEBatchInputs(pairs []TLEPair, epochs []time.Time, opsmode uint32) 
 	if err != nil {
 		return nil, err
 	}
-	epochValues, err := unixMicrosecondsSlice(epochCopy)
+	epochValues, err := UnixMicrosecondsSlice(epochCopy)
 	if err != nil {
 		inputs := &tleBatchInputs{memory: memory, allocs: allocations}
 		inputs.free()
@@ -939,7 +939,7 @@ func VisibleFromSatellites(tles []*TLE, ids []string, station GroundStation, epo
 			return nil, invalidArgument("visible satellite ID must contain 1 through 64 bytes")
 		}
 	}
-	unix, err := unixMicroseconds(epoch)
+	unix, err := UnixMicroseconds(epoch)
 	if err != nil {
 		return nil, err
 	}

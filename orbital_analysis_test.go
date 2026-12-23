@@ -315,9 +315,9 @@ func TestOrbitalAnalysisRejectsUnixMicrosecondOverflow(t *testing.T) {
 		if err := call(); err == nil {
 			t.Fatalf("%s accepted Unix-microsecond overflow", name)
 		} else {
-			var statusErr *StatusError
-			if errors.As(err, &statusErr) {
-				t.Fatalf("%s crossed the C boundary with %T: %v", name, err, err)
+			var refused *TimeConversionError
+			if !errors.As(err, &refused) || refused.Kind != "out_of_range" {
+				t.Fatalf("%s: %T: %v, want the time conversion refused as out of range", name, err, err)
 			}
 		}
 	}

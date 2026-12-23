@@ -121,11 +121,11 @@ func (t *TLE) FindExactPasses(station GroundStation, start, end time.Time, optio
 	if t == nil || t.handle == nil {
 		return nil, ErrClosed
 	}
-	startUnixUS, err := unixMicroseconds(start)
+	startUnixUS, err := UnixMicroseconds(start)
 	if err != nil {
 		return nil, err
 	}
-	endUnixUS, err := unixMicroseconds(end)
+	endUnixUS, err := UnixMicroseconds(end)
 	if err != nil {
 		return nil, err
 	}
@@ -163,11 +163,11 @@ func (t *TLE) FindExactPassesWithValidity(station GroundStation, start, end time
 	if t == nil || t.handle == nil {
 		return nil, ErrClosed
 	}
-	startUnixUS, err := unixMicroseconds(start)
+	startUnixUS, err := UnixMicroseconds(start)
 	if err != nil {
 		return nil, err
 	}
-	endUnixUS, err := unixMicroseconds(end)
+	endUnixUS, err := UnixMicroseconds(end)
 	if err != nil {
 		return nil, err
 	}
@@ -348,11 +348,11 @@ func (p *ExactPassList) UT1Degraded() (uint32, error) {
 }
 
 func BatchTLEFindExactPasses(pairs []TLEPair, station GroundStation, start, end time.Time, opsmode uint32, parallel bool, options *ExactPassOptions) (*TLEBatchExactPasses, error) {
-	startUnixUS, err := unixMicroseconds(start)
+	startUnixUS, err := UnixMicroseconds(start)
 	if err != nil {
 		return nil, err
 	}
-	endUnixUS, err := unixMicroseconds(end)
+	endUnixUS, err := UnixMicroseconds(end)
 	if err != nil {
 		return nil, err
 	}

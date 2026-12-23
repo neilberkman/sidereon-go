@@ -183,8 +183,7 @@ func satelliteEpochsJ2000(values []int64) ([]float64, error) {
 	var err error
 	withCThread(func() {
 		for i, value := range values {
-			tm := time.UnixMicro(value).UTC()
-			out[i], err = civilJ2000Locked(tm)
+			out[i], err = j2000SecondsLocked(value)
 			if err != nil {
 				return
 			}

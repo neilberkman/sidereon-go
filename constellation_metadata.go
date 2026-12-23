@@ -1,41 +1,14 @@
 package sidereon
 
 import (
-	"fmt"
 	"time"
 
 	"sidereon.dev/go/v4/internal/native"
 )
 
 func metadataUnixMicroseconds(value time.Time) (int64, error) {
-	utc := value.UTC()
-	seconds := utc.Unix()
-	fractionalMicroseconds := int64(utc.Nanosecond() / 1_000)
-	const (
-		maxMicroseconds       = int64(1<<63 - 1)
-		minMicroseconds       = -maxMicroseconds - 1
-		microsecondsPerSecond = int64(1_000_000)
-	)
-	maxSeconds := maxMicroseconds / microsecondsPerSecond
-	minSeconds := minMicroseconds / microsecondsPerSecond
-	if seconds > maxSeconds || seconds < minSeconds-1 {
-		return 0, fmt.Errorf("sidereon: time does not fit in Unix microseconds")
-	}
-	if seconds == maxSeconds && fractionalMicroseconds > maxMicroseconds%microsecondsPerSecond {
-		return 0, fmt.Errorf("sidereon: time does not fit in Unix microseconds")
-	}
-	minimumBoundaryFraction := microsecondsPerSecond + minMicroseconds%microsecondsPerSecond
-	if seconds == minSeconds-1 {
-		if fractionalMicroseconds < minimumBoundaryFraction {
-			return 0, fmt.Errorf("sidereon: time does not fit in Unix microseconds")
-		}
-		return minMicroseconds + fractionalMicroseconds - minimumBoundaryFraction, nil
-	}
-	wholeMicroseconds := seconds * microsecondsPerSecond
-	if wholeMicroseconds > maxMicroseconds-fractionalMicroseconds {
-		return 0, fmt.Errorf("sidereon: time does not fit in Unix microseconds")
-	}
-	return wholeMicroseconds + fractionalMicroseconds, nil
+	microseconds, err := native.UnixMicroseconds(value)
+	return microseconds, publicError(err)
 }
 
 // ConstellationBoolStyle selects boolean rendering in constellation CSV.

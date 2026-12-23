@@ -651,6 +651,12 @@ const (
 	EngineErrorFamilyBodyObserve EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyBodyObserve)
 	// EngineErrorFamilyRINEXNav identifies RINEX navigation modern record parsing, writing, and group-delay errors.
 	EngineErrorFamilyRINEXNav EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyRINEXNav)
+	// EngineErrorFamilyTimeConversion identifies refused conversions between time representations.
+	EngineErrorFamilyTimeConversion EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyTimeConversion)
+	// EngineErrorFamilyProductRequest identifies refused addresses of a product request or of its redirect.
+	EngineErrorFamilyProductRequest EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyProductRequest)
+	// EngineErrorFamilyCommonIssue identifies refused common-issue plans and recorded outcomes.
+	EngineErrorFamilyCommonIssue EngineErrorFamily = EngineErrorFamily(native.EngineErrorFamilyCommonIssue)
 	// EngineErrorFamilyUnknown identifies typed engine errors from an unrecognized engine subsystem.
 	EngineErrorFamilyUnknown EngineErrorFamily = 999
 )

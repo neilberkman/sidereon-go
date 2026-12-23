@@ -169,7 +169,7 @@ func vectorsFromC(value [3]C.double) (out [3]float64) {
 }
 
 func SunMoonECEF(epoch time.Time) ([3]float64, [3]float64, error) {
-	unix, err := unixMicroseconds(epoch)
+	unix, err := UnixMicroseconds(epoch)
 	if err != nil {
 		return [3]float64{}, [3]float64{}, err
 	}
@@ -182,7 +182,7 @@ func sunMoonBatch(times []time.Time, ecef bool) ([][3]float64, [][3]float64, err
 	if len(times) > int(^uint(0)>>1)/3 {
 		return nil, nil, errors.New("sidereon: Sun/Moon batch shape overflows")
 	}
-	epochs, err := unixMicrosecondsSlice(times)
+	epochs, err := UnixMicrosecondsSlice(times)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -306,7 +306,7 @@ func matrix3FromC(value [9]C.double) (out [3][3]float64) {
 }
 
 func SunAzEl(station AlmanacStation, epoch time.Time) (BodyAzEl, error) {
-	unix, err := unixMicroseconds(epoch)
+	unix, err := UnixMicroseconds(epoch)
 	if err != nil {
 		return BodyAzEl{}, err
 	}
@@ -316,7 +316,7 @@ func SunAzEl(station AlmanacStation, epoch time.Time) (BodyAzEl, error) {
 	return BodyAzEl{AzimuthDeg: float64(out.azimuth_deg), ElevationDeg: float64(out.elevation_deg), RangeKm: float64(out.range_km)}, err
 }
 func MoonAzEl(station AlmanacStation, epoch time.Time) (BodyAzEl, error) {
-	unix, err := unixMicroseconds(epoch)
+	unix, err := UnixMicroseconds(epoch)
 	if err != nil {
 		return BodyAzEl{}, err
 	}
@@ -326,7 +326,7 @@ func MoonAzEl(station AlmanacStation, epoch time.Time) (BodyAzEl, error) {
 	return BodyAzEl{AzimuthDeg: float64(out.azimuth_deg), ElevationDeg: float64(out.elevation_deg), RangeKm: float64(out.range_km)}, err
 }
 func MoonElevation(station AlmanacStation, epoch time.Time) (float64, error) {
-	unix, err := unixMicroseconds(epoch)
+	unix, err := UnixMicroseconds(epoch)
 	if err != nil {
 		return 0, err
 	}
@@ -336,7 +336,7 @@ func MoonElevation(station AlmanacStation, epoch time.Time) (float64, error) {
 	return float64(out), err
 }
 func MoonIllumination(station AlmanacStation, epoch time.Time) (MoonIlluminationValue, error) {
-	unix, err := unixMicroseconds(epoch)
+	unix, err := UnixMicroseconds(epoch)
 	if err != nil {
 		return MoonIlluminationValue{}, err
 	}
@@ -352,11 +352,11 @@ func MoonElevationOptionsDefaults() (MoonElevationOptions, error) {
 }
 
 func findMoonCrossings(station AlmanacStation, start, end time.Time, options *MoonElevationOptions, transit bool) (interface{}, error) {
-	startUS, err := unixMicroseconds(start)
+	startUS, err := UnixMicroseconds(start)
 	if err != nil {
 		return nil, err
 	}
-	endUS, err := unixMicroseconds(end)
+	endUS, err := UnixMicroseconds(end)
 	if err != nil {
 		return nil, err
 	}
@@ -425,7 +425,7 @@ func Observe(station AlmanacStation, epoch time.Time, targetKind uint32, spk *SP
 	if targetKind > 3 {
 		return BodyObservation{}, invalidArgument("observe target kind is not defined by the C ABI")
 	}
-	unix, err := unixMicroseconds(epoch)
+	unix, err := UnixMicroseconds(epoch)
 	if err != nil {
 		return BodyObservation{}, err
 	}
@@ -471,7 +471,7 @@ func ObserveSPKBody(station AlmanacStation, epoch time.Time, spk *SPK, naifID in
 	if spk == nil {
 		return BodyObservation{}, invalidArgument("observe requires an SPK handle")
 	}
-	unix, err := unixMicroseconds(epoch)
+	unix, err := UnixMicroseconds(epoch)
 	if err != nil {
 		return BodyObservation{}, err
 	}
@@ -623,11 +623,11 @@ func almanacEvents(spk *SPK, start, end time.Time, step, tolerance float64, kind
 	if spk == nil {
 		return nil, invalidArgument("almanac events require an SPK handle")
 	}
-	startUS, err := unixMicroseconds(start)
+	startUS, err := UnixMicroseconds(start)
 	if err != nil {
 		return nil, err
 	}
-	endUS, err := unixMicroseconds(end)
+	endUS, err := UnixMicroseconds(end)
 	if err != nil {
 		return nil, err
 	}
@@ -742,11 +742,11 @@ func AlmanacMeridianTransits(spk *SPK, station AlmanacStation, body, planet uint
 	if spk == nil {
 		return nil, invalidArgument("almanac events require an SPK handle")
 	}
-	startUS, err := unixMicroseconds(start)
+	startUS, err := UnixMicroseconds(start)
 	if err != nil {
 		return nil, err
 	}
-	endUS, err := unixMicroseconds(end)
+	endUS, err := UnixMicroseconds(end)
 	if err != nil {
 		return nil, err
 	}
