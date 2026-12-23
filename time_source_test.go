@@ -28,6 +28,7 @@ var allowedTimeSource = map[[2]string]string{
 	{"catalog.go", "when = when.Add(time.Second - time.Duration(when.Nanosecond()))"}:                                                        "rounds up to a whole second of the same clock",
 	{"time_convert.go", "v, err := native.InstantFromUTCUnixTime(uint32(target), value.Unix(), uint32(value.Nanosecond()))"}:                 "both fields of the Go time go to the library as they are",
 	{"time_convert.go", "v, err := native.TimeScalesFromUTCUnixTime(value.Unix(), uint32(value.Nanosecond()))"}:                              "both fields of the Go time go to the library as they are",
+	{"omm_satellite.go", "value.EpochJ2000S = epochS + minutes*60.0"}:                                                                        "the library returns the state at a count of minutes without its epoch",
 	{"internal/native/time_convert_cgo.go", "C.SIDEREON_TIME_SCALE_UTC, C.int64_t(value.Unix()), C.uint32_t(value.Nanosecond()), &instant,"}: "both fields of the Go time go to the library as they are",
 	{"internal/native/time_formats_types.go", "GPSEpochJDValue  float64 = 2444244.5"}:                                                        "public constant of the C header",
 	{"internal/native/time_formats_types.go", "GPSEpochMJDValue int64   = 44244"}:                                                            "public constant of the C header",
@@ -56,6 +57,7 @@ var (
 	numberType    = regexp.MustCompile(`^(u?int|float)\d*$`)
 	counterName   = regexp.MustCompile(`^(us|ns|ms|(?i:unix.*|.*(micros|nanos|millis|micro|nano|milli)(seconds)?))$|[a-z\d](US|NS|MS|Us|Ns|Ms)$`)
 	scaleName     = regexp.MustCompile(`^(?i:(tai|tt|tdb|utc|gps|gpst|gst|bdt|glonasst|qzsst|unix)(s|sec|secs|seconds?|jd|time)?)$`)
+	timeUnitName  = regexp.MustCompile(`^(?i:.*(minutes?|mins|hours?|seconds?|secs)|(minutes?|hours?|seconds?)(since|of|from|to|per).*)$`)
 	goTimeCounter = map[string]bool{"Unix": true, "UnixNano": true, "UnixMicro": true, "UnixMilli": true, "Nanosecond": true, "YearDay": true}
 )
 
@@ -130,6 +132,34 @@ func named(node ast.Expr, pattern *regexp.Regexp) (found bool) {
 		return !found
 	})
 	return found
+}
+
+// countsTime reports whether the expression holds a name for minutes, hours or
+// seconds of time. A unit of the time package, such as time.Minute, is none.
+func countsTime(node ast.Expr) (found bool) {
+	ast.Inspect(node, func(node ast.Node) bool {
+		switch value := node.(type) {
+		case *ast.SelectorExpr:
+			if owner, ok := value.X.(*ast.Ident); ok && owner.Name == "time" {
+				return false
+			}
+		case *ast.Ident:
+			found = found || timeUnitName.MatchString(value.Name) && !strings.Contains(strings.ToLower(value.Name), "arc")
+		}
+		return !found
+	})
+	return found
+}
+
+// isMinuteStep reports the number of seconds, minutes or hours in a unit.
+func isMinuteStep(value constant.Value) bool {
+	number, _ := constant.Float64Val(value)
+	for _, step := range []float64{24, 60, 1440, 3600} {
+		if number == step || number == 1/step {
+			return true
+		}
+	}
+	return false
 }
 
 func isThousand(value constant.Value) bool {
@@ -233,6 +263,8 @@ func timeFindings(source []byte) ([]timeFinding, error) {
 						add(value, form)
 					} else if isUnitStep(factor) {
 						add(value, "step of 1e6 or 1e9")
+					} else if isMinuteStep(factor) && countsTime(value) {
+						add(value, "step of 24 or 60 on a count of time")
 					}
 				}
 				fallthrough
@@ -262,6 +294,9 @@ func timeFindings(source []byte) ([]timeFinding, error) {
 				}
 				if isThousand(right) && named(value.Lhs[0], counterName) {
 					add(value, "step of 1000 on a count")
+				}
+				if right != nil && isMinuteStep(right) && countsTime(value.Lhs[0]) {
+					add(value, "step of 24 or 60 on a count of time")
 				}
 				fallthrough
 			case token.ADD_ASSIGN, token.SUB_ASSIGN:
@@ -417,6 +452,18 @@ func TestTimeConversionCheckFindsPlantedCases(t *testing.T) {
 		"_ = time.Date(2000, 1, 1, 12, 0, 0, 0, time.UTC)",
 		"_ = value.UnixMilli()",
 		"_ = time.Unix(seconds, nanos*1000)",
+		"_ = epochS + minutes*60.0",
+		"_ = 60 * minutesSinceEpoch",
+		"_ = value.Minutes * 60",
+		"_ = float64(offsetMinutes) * 60",
+		"_ = seconds / 60",
+		"_ = elapsedSeconds / 3600.0",
+		"_ = hours * 3600",
+		"_ = hours * 60 * 60",
+		"_ = minutes / 1440",
+		"_ = hour * 60",
+		"minutes *= 60",
+		"const perMinute = 60.0\n_ = minutes * perMinute",
 	}
 	for _, code := range planted {
 		found, err := timeFindings([]byte("package p\nfunc f() {\n" + code + "\n}\n"))
@@ -440,6 +487,11 @@ func TestTimeConversionCheckFindsPlantedCases(t *testing.T) {
 		"_ = count + 18",
 		"_ = satellites - 19",
 		"_ = 60 * time.Second",
+		"_ = 60 * time.Minute",
+		"_ = 24 * time.Hour",
+		"_ = arcMinutes * 60",
+		"_ = arcseconds / 3600",
+		"_ = width * 60",
 		"_ = elapsed.Seconds()",
 	} {
 		found, err := timeFindings([]byte("package p\nfunc f() {\n" + code + "\n}\n"))
