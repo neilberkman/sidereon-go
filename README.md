@@ -364,6 +364,74 @@ These examples demonstrate the public operation and units; they do not imply
 that every sibling-language convenience name is present in Go. Consult the Go
 package documentation for the routes included in the current module.
 
+## Options and defaults
+
+A field left out of an options literal has the engine's default, the same value
+that the `Default...` function of the type returns. Where zero or `false` is a
+choice of its own, a field `HasX` beside `X` states it:
+
+```go
+// Light time off, everything else as by default.
+options := sidereon.BodyObserveOptions{HasLightTime: true}
+
+// Three attempts by default; one attempt without a time limit when stated.
+acquirer := sidereon.HTTPAcquirer{Retries: 1, HasTimeout: true}
+```
+
+The `Default...` functions set these flags, so a field of their result can be
+changed to zero directly. A stated option takes effect, or the call refuses it
+with `StatusInvalidArgument`.
+
+## Time conversions
+
+`InstantFromTime`, `InstantFromUTCUnixSeconds`, `InstantFromCalendar`,
+`InstantFromGNSSWeekTow`, `InstantFromJulianDate` and the related functions make
+a `ClockEpoch` in a time scale, with leap seconds applied. Its methods
+`Calendar`, `GNSSWeekTow`, `JulianDate`, `J2000Seconds` and `UTCUnixSeconds` go
+back. A value that the target cannot hold is refused with a
+`TimeConversionError`; the `Rounded` forms round it.
+
+```go
+epoch, err := sidereon.InstantFromTime(time.Now(), sidereon.GPST)
+if err != nil {
+	panic(err)
+}
+week, err := epoch.GNSSWeekTow()
+if err != nil {
+	panic(err)
+}
+fmt.Println(week.Week, week.TOWSeconds)
+```
+
+## Downloading products
+
+`HTTPAcquirer` downloads a catalog product, checks it and returns its bytes. It
+makes 3 attempts and gives up on a silent server after 30 s. NASA CDDIS asks for
+an Earthdata login: set `Earthdata` to a bearer token or to the netrc file. The
+credential goes over https to the two NASA hosts only.
+
+```go
+acquirer := sidereon.NewHTTPAcquirer(nil)
+acquirer.Earthdata = &sidereon.EarthdataAuth{UseNetrc: true}
+
+product, err := acquirer.Acquire(ctx, sidereon.AcquireRequest{
+	CatalogRequest: request, // a sidereon.CatalogRequest
+	Source:         sidereon.DistributionSourceNASACDDIS,
+})
+```
+
+`BeginExactCacheFlight` opens a cache entry so that only one process downloads a
+product. `PruneExactCache` removes entries by age and total size; `DryRun`
+reports the same selection without a change.
+
+```go
+report, err := sidereon.PruneExactCache(cacheRoot, sidereon.ExactCachePruneOptions{
+	MaxAge:        30 * 24 * time.Hour,
+	MaxTotalBytes: 5 << 30,
+	DryRun:        true,
+})
+```
+
 ## RTKLIB positioning and integrity
 
 `RTKLIBEpoch` retains whole and fractional GPS-time seconds past J2000.
@@ -573,8 +641,9 @@ Use `OrbitFitOptionsV2` (`OrbitFitOptionsV2Defaults` or
 `DefaultOrbitParameterFitOptions` selects normalized Gauss–Newton with QR,
 a limit of 40 Gauss–Newton steps, and Dormand–Prince 8(5,3) with a 1 µm
 position tolerance. When `HasMethod` is set, `IntegratorOptions.Method` takes
-precedence. Otherwise `IntegratorOptions.Integrator` selects RK4 explicitly
-or leaves the Dormand–Prince choice to the estimator. To select the 4.2.0
+precedence. Otherwise `IntegratorOptions.Integrator` selects RK4 or
+Dormand–Prince 5(4) explicitly, or with `PropagationIntegratorAutomatic`
+leaves the choice to the estimator. To select the 4.2.0
 algorithm, set `Estimator` to `OrbitParameterEstimatorColumnScaled()`,
 `IntegratorOptions` to `DefaultIntegratorOptions()`, and `MaxIterations` to
 `25`. These settings select Dormand–Prince 5(4). Use
@@ -935,8 +1004,8 @@ with an explicit yaw rate.
   `TropoZenithDelayWithOptions`, `ZWDZenithWetDelay`, `TropoZWDDelayXYZ`,
   `TropoMappingFactorsWithOptions`, `TropoMappingFactorsCheckedWithOptions`),
   V3 SPP/DGNSS/Doppler/static solves (`SolveSPPBatchSerialV3`,
-  `SolveSPPBatchParallelV3`, `SolveSPPBatchV3Serial` with per-epoch geodetic
-  output and solve policy, `SolveSPPV3AtExactEpoch`,
+  `SolveSPPBatchParallelV3`, `SolveSPPBatchV3Serial` with per-epoch solve
+  policy, `SolveSPPV3AtExactEpoch`,
   `SolveSPPWithDopplerVelocityV3`, `SolveBroadcastWithDopplerVelocityV3`,
   `SolveDGNSSPositionV3`, `StaticPositionEpochV3`, `StaticPositionEpochV3Init`,
   `SolveStaticPositionSP3V3`, `SolveStaticPositionBroadcastV3`), and V3
@@ -968,8 +1037,10 @@ with an explicit yaw rate.
 
 ## Ownership, concurrency, and I/O
 
-Go owns HTTP clients, sockets, TLS, retries, filesystem paths, cache locking,
-transport decompression, and presentation adapters. Pass downloaded or read
+Go owns HTTP clients, sockets, TLS, retries, filesystem paths, transport
+decompression, and presentation adapters. The native library decides which
+redirects a download may follow and where a credential may go, and it locks,
+publishes and prunes the product cache. Pass downloaded or read
 data to the binding as byte slices. The binding copies data needed for a C
 call; the C library does not retain Go pointers after the call returns.
 

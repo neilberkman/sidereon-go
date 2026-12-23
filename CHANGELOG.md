@@ -250,8 +250,6 @@ All notable changes to this module are documented here.
   version, the one available identity that is equal in every other field. Such a
   set was refused, so a product requested from the catalog did not match its own
   download.
-
-
 - Versions 4.4.0 to 4.6.0 are retracted in `go.mod`. Use 4.7.0 or later.
 
 ### Deprecated
