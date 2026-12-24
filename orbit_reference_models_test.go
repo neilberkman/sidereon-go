@@ -267,6 +267,7 @@ func checkFormalCovariance(t *testing.T, fit *FormalOrbitParameterFit, want refe
 	value := orbitalResult[*FormalOrbitParameterCovariance](t)(fit.FormalCovariance())
 	if value == nil {
 		t.Fatal("formal covariance unavailable")
+		return nil
 	}
 	orbitalEqual(t, uint64(6))(value.Dimension, nil)
 	orbitalEqual(t, referenceField[uint64](t, want, "degrees_of_freedom"))(value.DegreesOfFreedom, nil)

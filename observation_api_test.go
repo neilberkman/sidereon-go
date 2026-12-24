@@ -104,6 +104,7 @@ func TestRINEXLintFindingEpochOrderDetails(t *testing.T) {
 	}
 	if got == nil {
 		t.Fatalf("missing epoch-order finding in %+v", findings)
+		return
 	}
 	if got.Kind != "ObsEpochOrder" || got.SpecRef != "RINEX 3.05 Table A3" || !got.HasEpochIndex || got.EpochIndex != 1 {
 		t.Fatalf("epoch-order identity/location=%+v", *got)
@@ -727,6 +728,7 @@ func TestObservablesRoutesWithCommittedProducts(t *testing.T) {
 	if failed == nil || failed.Index != 1 || failed.Status != StatusSolve || failed.DecodeError != nil || failed.EngineError == nil || failed.EngineError.Family != EngineErrorFamilyObservables || failed.EngineError.Operation != "sidereon_broadcast_emission_media_batch_at_j2000_s" || failed.EngineError.Kind != "no_ephemeris" || !json.Valid(failed.Payload) || detailedRows[1].Status != EmissionMediaGap || detailedRows[1].ResultStatus != StatusSolve {
 		if failed == nil {
 			t.Fatalf("failed mixed row envelope/status = %+v", detailedRows[1])
+			return
 		}
 		t.Fatalf("failed mixed row envelope/status = %+v, engine=%+v payload=%s", detailedRows[1], failed.EngineError, failed.Payload)
 	}

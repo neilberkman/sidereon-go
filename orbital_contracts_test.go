@@ -247,6 +247,7 @@ func TestOrbitalScoringConventions(t *testing.T) {
 	expected := SISREWeights{Radial: 0.98, TransverseNormalSquared: 1.0 / 49.0}
 	if weights == nil {
 		t.Fatal("missing GPS MEO weights")
+		return
 	}
 	orbitalEqual(t, expected)(*weights, nil)
 	auto := SISREWeightSelection{}
