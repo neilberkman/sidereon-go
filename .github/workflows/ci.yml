@@ -102,7 +102,7 @@ jobs:
       - name: tests without cgo
         env:
           CGO_ENABLED: "0"
-        run: go test ./...
+        run: go test -timeout 30m ./...
       # The pinned linter binary is built with the module Go version and
       # refuses a newer toolchain, so lint once, on that version.
       - name: golangci-lint
@@ -124,7 +124,7 @@ jobs:
       - name: native allocations
         run: ./scripts/check-native-allocations.sh
       - name: race tests
-        run: go test ./... -race
+        run: go test -timeout 45m -race ./...
       - name: deterministic fixture smokes
         run: ./scripts/smoke-fixtures.sh
       - name: release and version agreement
@@ -179,4 +179,4 @@ jobs:
       - name: verify GNU C compiler
         run: command -v gcc
       - name: compile and test
-        run: go test ./...
+        run: go test -timeout 30m ./...

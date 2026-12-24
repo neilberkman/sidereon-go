@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -377,6 +378,11 @@ func TestProductIdentitiesInTheCache(t *testing.T) {
 		alternatives := orbitalResult[[]ProductIdentity](t)(open.CacheLookupAlternatives())
 		if !slices.Contains(alternatives, first) || !slices.Contains(alternatives, second) {
 			t.Errorf("%s: alternatives of an open version: %+v", name, alternatives)
+		}
+
+		// Entries can be published on macOS and Linux only.
+		if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
+			continue
 		}
 
 		// A product cached with its version is found by the open request, and an open one again by itself.
