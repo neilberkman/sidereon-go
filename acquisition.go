@@ -10,9 +10,12 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
+	"unicode"
 
 	"sidereon.dev/go/v4/internal/native"
 )
@@ -26,8 +29,8 @@ const (
 	defaultHTTPTimeout     = native.ProductStallTimeoutMSDefault * time.Millisecond
 )
 
-// AcquireRequest combines an exact catalog query with an HTTP-supported
-// distribution source.
+// AcquireRequest combines an exact catalog query with a distribution source
+// that has a network address.
 type AcquireRequest struct {
 	CatalogRequest
 	Source DistributionSource
@@ -70,6 +73,11 @@ type AcquiredProduct struct {
 // each operation. Its CheckRedirect is not used: each address, the first one and
 // each redirect, has to pass the engine's rule for the source, which allows only
 // https and the hosts of the source.
+//
+// A catalog address of an FTP archive, as that of the center wum_nrt, is fetched
+// over anonymous FTP in passive mode, with the same bounds, attempts, delays and
+// timeout. Client and OnTransportDiagnostic have no part in it. No redirect
+// leads to an FTP address.
 type HTTPAcquirer struct {
 	// Client is the HTTP client to clone for requests; nil uses http.DefaultClient.
 	Client *http.Client
@@ -85,8 +93,9 @@ type HTTPAcquirer struct {
 	// MaxProductBytes is the maximum extracted product size in bytes.
 	MaxProductBytes int64
 	// Retries is the number of attempts for each address, at most 32; zero
-	// selects 3 and 1 makes a single attempt. A failed or timed-out connection
-	// and the HTTP statuses 408, 429 and 5xx lead to another attempt.
+	// selects 3 and 1 makes a single attempt. A failed or timed-out connection,
+	// the HTTP statuses 408, 429 and 5xx and FTP replies below 500 lead to
+	// another attempt.
 	Retries int
 	// Backoff is the delay before the second attempt, doubled before each later
 	// one; zero selects 0.5 s unless HasBackoff is set.
@@ -106,6 +115,10 @@ type HTTPAcquirer struct {
 	Earthdata *EarthdataAuth
 	// Now supplies the retry/retrieval clock; nil defaults to time.Now.
 	Now func() time.Time
+	// FTPDialContext opens the connections to an FTP archive, for example through
+	// a proxy; nil dials directly. It gets the host of the catalog address for
+	// the control and the data connection and has to return when ctx ends.
+	FTPDialContext func(ctx context.Context, network, address string) (net.Conn, error)
 }
 
 // NewHTTPAcquirer creates an acquirer with bounded archive/product reads, 3
@@ -115,7 +128,8 @@ func NewHTTPAcquirer(client *http.Client) *HTTPAcquirer {
 	return &HTTPAcquirer{Client: client, MaxArchiveBytes: defaultMaxArchiveBytes, MaxProductBytes: defaultMaxProductBytes, Retries: defaultHTTPAttempts, Backoff: defaultHTTPBackoff, Timeout: defaultHTTPTimeout, Now: time.Now}
 }
 
-// HTTPStatusError reports a non-success HTTP status.
+// HTTPStatusError reports a non-success HTTP status. An FTP archive without the
+// file is reported with status 404.
 type HTTPStatusError struct {
 	Status int
 	// URL is the URL whose HTTP status caused the error, without its query.
@@ -162,8 +176,8 @@ func (e *RedirectPolicyError) Error() string {
 // Unwrap returns the reason of a refused address.
 func (e *RedirectPolicyError) Unwrap() error { return e.Err }
 
-// UnsupportedHTTPSourceError reports a C-approved source that this net/http
-// acquirer cannot serve, such as a local-file or non-HTTP endpoint.
+// UnsupportedHTTPSourceError reports a C-approved source that the acquirer
+// cannot serve, such as a local file.
 type UnsupportedHTTPSourceError struct {
 	Source DistributionSource
 }
@@ -278,7 +292,7 @@ func (a *HTTPAcquirer) AcquireLatest(ctx context.Context, request CatalogRequest
 		return AcquiredProduct{}, errors.New("sidereon: C returned more than two listing URLs")
 	}
 	for _, value := range urls {
-		if err := catalogHTTPURL(value); err != nil {
+		if _, err := catalogURL(value); err != nil {
 			return AcquiredProduct{}, err
 		}
 	}
@@ -287,6 +301,11 @@ func (a *HTTPAcquirer) AcquireLatest(ctx context.Context, request CatalogRequest
 		body, _, fetchErr := acquirer.fetch(ctx, DistributionSourceDirect, listingURL)
 		if fetchErr != nil {
 			lastErr = fetchErr
+			continue
+		}
+		if strings.HasPrefix(listingURL, "ftp://") && len(bytes.TrimSpace(body)) == 0 {
+			// FTP servers list a directory that does not exist, such as that of a
+			// new GPS week, as an empty one.
 			continue
 		}
 		published, parseErr := NewestPublishedProduct(request.Center, request.Family, body)
@@ -352,8 +371,12 @@ func (a *HTTPAcquirer) acquireAt(ctx context.Context, source DistributionSource,
 // fetch returns the body and the last address without its query. source selects
 // the hosts that the download may reach.
 func (a *HTTPAcquirer) fetch(ctx context.Context, source DistributionSource, address string) ([]byte, string, error) {
-	if err := catalogHTTPURL(address); err != nil {
+	target, err := catalogURL(address)
+	if err != nil {
 		return nil, "", err
+	}
+	if target.Scheme == "ftp" && source != DistributionSourceDirect {
+		return nil, "", &UnsupportedHTTPSourceError{Source: source}
 	}
 	client := *a.Client
 	if a.OnTransportDiagnostic != nil {
@@ -369,7 +392,12 @@ func (a *HTTPAcquirer) fetch(ctx context.Context, source DistributionSource, add
 		if err := ctx.Err(); err != nil {
 			return nil, "", err
 		}
-		body, finalURL, err := a.fetchOnce(ctx, client, source, address)
+		body, finalURL, err := a.fetchOnce(ctx, address, func(attempt context.Context, progress func()) ([]byte, string, error) {
+			if target.Scheme == "ftp" {
+				return a.fetchFTP(attempt, target, progress)
+			}
+			return a.fetchHTTP(attempt, client, source, address, progress)
+		})
 		if err == nil {
 			return body, finalURL, nil
 		}
@@ -385,12 +413,16 @@ func (a *HTTPAcquirer) fetch(ctx context.Context, source DistributionSource, add
 	}
 }
 
-// anotherAttemptMayHelp reports whether err is a transport failure or an HTTP
-// status that can pass.
+// anotherAttemptMayHelp reports whether err is a transport failure, or an HTTP
+// status or FTP reply that can pass.
 func anotherAttemptMayHelp(err error) bool {
 	var status *HTTPStatusError
 	if errors.As(err, &status) {
 		return status.Status > 0 && status.Status <= math.MaxUint16 && native.IsRetryableProductStatus(uint16(status.Status))
+	}
+	var reply *FTPReplyError
+	if errors.As(err, &reply) {
+		return reply.Code < 500
 	}
 	var redirect *RedirectPolicyError
 	var credential *EarthdataAuthError
@@ -398,7 +430,9 @@ func anotherAttemptMayHelp(err error) bool {
 	return !errors.As(err, &redirect) && !errors.As(err, &credential) && !errors.As(err, &size)
 }
 
-func (a *HTTPAcquirer) fetchOnce(ctx context.Context, client http.Client, source DistributionSource, address string) (body []byte, finalURL string, err error) {
+// fetchOnce makes one attempt with transfer, which calls progress whenever the
+// server sends something and has to end with its context.
+func (a *HTTPAcquirer) fetchOnce(ctx context.Context, address string, transfer func(context.Context, func()) ([]byte, string, error)) (body []byte, finalURL string, err error) {
 	attempt, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	progress := func() {}
@@ -413,7 +447,11 @@ func (a *HTTPAcquirer) fetchOnce(ctx context.Context, client http.Client, source
 			}
 		}()
 	}
-	response, err := a.request(attempt, client, source, address, progress)
+	return transfer(attempt, progress)
+}
+
+func (a *HTTPAcquirer) fetchHTTP(ctx context.Context, client http.Client, source DistributionSource, address string, progress func()) ([]byte, string, error) {
+	response, err := a.request(ctx, client, source, address, progress)
 	if err != nil {
 		if closeErr := closeResponseBody(response); closeErr != nil {
 			err = errors.Join(err, closeErr)
@@ -421,7 +459,7 @@ func (a *HTTPAcquirer) fetchOnce(ctx context.Context, client http.Client, source
 		return nil, "", errorWithoutSecrets(err)
 	}
 	progress()
-	finalURL = addressWithoutSecrets(address)
+	finalURL := addressWithoutSecrets(address)
 	if response.Request != nil {
 		finalURL = urlWithoutSecrets(response.Request.URL)
 	}
@@ -436,7 +474,7 @@ func (a *HTTPAcquirer) fetchOnce(ctx context.Context, client http.Client, source
 	if response.Body != nil {
 		reader = progressReader{reader: response.Body, progress: progress}
 	}
-	body, err = readBounded(reader, a.MaxArchiveBytes, "archive")
+	body, err := readBounded(reader, a.MaxArchiveBytes, "archive")
 	if closeErr := closeResponseBody(response); closeErr != nil {
 		err = errors.Join(err, closeErr)
 	}
@@ -468,12 +506,22 @@ func closeResponseBody(response *http.Response) error {
 	return response.Body.Close()
 }
 
-func catalogHTTPURL(raw string) error {
+// catalogURL reads an address of the catalog. FTP is allowed for these alone.
+func catalogURL(raw string) (*url.URL, error) {
 	parsed, err := url.Parse(raw)
-	if err != nil || parsed.Scheme != "http" && parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil {
-		return fmt.Errorf("sidereon: catalog returned a non-HTTP URL %q", raw)
+	if err != nil || parsed.Host == "" || parsed.User != nil {
+		return nil, fmt.Errorf("sidereon: catalog returned an unusable URL %q", raw)
 	}
-	return nil
+	switch parsed.Scheme {
+	case "http", "https":
+		return parsed, nil
+	case "ftp":
+		// A line break in the path would end the command and start another one.
+		if parsed.Path != "" && !strings.ContainsFunc(parsed.Path, unicode.IsControl) {
+			return parsed, nil
+		}
+	}
+	return nil, fmt.Errorf("sidereon: catalog returned an unusable URL %q", raw)
 }
 
 func waitContext(ctx context.Context, delay time.Duration, attempt int) error {
