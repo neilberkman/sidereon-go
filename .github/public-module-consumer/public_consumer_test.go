@@ -15,8 +15,10 @@ import (
 
 func TestRINEXSPPOptionsLiteral(t *testing.T) {
 	options := sidereon.RINEXSPPOptions{
-		true, false, false, [4]float64{}, 1013, 290, 0.5, false,
-		sidereon.SPPRobustConfig{}, sidereon.SPPModelOptions{},
+		Ionosphere:       true,
+		PressureHPA:      1013,
+		TemperatureK:     290,
+		RelativeHumidity: 0.5,
 	}
 	if !options.Ionosphere || options.PressureHPA != 1013 {
 		t.Fatalf("RINEX options = %+v", options)

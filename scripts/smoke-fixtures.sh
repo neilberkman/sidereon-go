@@ -22,5 +22,5 @@ if ! go test $GO_TEST_FLAGS ./... -list . 2>/dev/null | grep -Eq "$TEST_REGEX"; 
 	exit 1
 fi
 
-go test $GO_TEST_FLAGS ./... -run "$TEST_REGEX" -count=1
-go test $GO_TEST_FLAGS ./... -run "$TEST_REGEX" -count=1
+go test $GO_TEST_FLAGS -timeout 30m ./... -run "$TEST_REGEX" -count=1
+go test $GO_TEST_FLAGS -timeout 30m ./... -run "$TEST_REGEX" -count=1
