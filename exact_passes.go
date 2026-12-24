@@ -32,7 +32,12 @@ type ExactPassOptions struct {
 	ElevationMaskDeg float64
 	// StepSeconds is the coarse sampling step in seconds.
 	StepSeconds float64
-	// TimeToleranceSeconds selects dense bisection when positive, or exact event search when zero.
+	// TimeToleranceSeconds selects the search. Zero, the default, finds dips below
+	// the mask between two maxima, and for satellites of at most six revolutions per
+	// day at apogee also dips and short passes between two samples. It can miss those
+	// of at most 0.5 s. A positive value scans and refines the crossings to this
+	// tolerance. It can miss dips and short passes of any length between two of its
+	// samples; a smaller StepSeconds finds them.
 	TimeToleranceSeconds float64
 	// PermissiveUT1 selects permissive UT1 fallback when true, or strict table coverage when false.
 	PermissiveUT1 bool
