@@ -14,6 +14,23 @@ All notable changes to this module are documented here.
 - Add `FTPReplyError`, a refusal by an FTP server, and
   `HTTPAcquirer.FTPDialContext`, which opens the connections to one.
 
+### Changed
+
+- The SP3 continuity checks with the tolerance that follows the orbit, the
+  default, choose the built-in orbit limits of a Galileo satellite by the orbit its
+  samples show, not by its number alone. If the samples of E14 or E18 show one
+  orbit without published limits, no sample passes, and those without a finding
+  are untested with the reason `no_orbit_limits`. Limits in
+  `SP3OrbitResidualTolerance.Limits` are used as stated.
+- The built-in limits of the eccentric orbits of E14 and E18 go by the date,
+  because their eccentricity grows. The largest eccentricity is 0.17 until the end
+  of 2026, as before, 0.176 until the end of November 2027, and 0.21 from then on.
+  With 0.176 the default tolerance in the middle of a run at 600 s is 0.99 m instead
+  of 0.84 m. With 0.21 both satellites are judged at 300 s and no longer at 600 s.
+- The error texts for a missing issue are "no issue at or before target" and
+  "no available issue at or before target". They named ultra-rapid issues. The
+  error codes are unchanged.
+
 ### Fixed
 
 - A download that ends at the deadline of its context always reports

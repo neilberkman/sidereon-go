@@ -92,7 +92,9 @@ type SP3OrbitResidualTolerance struct {
 	// Limits are used before the built-in orbit limits.
 	Limits []SP3OrbitLimits
 	// BuiltInLimits uses the built-in limits for a satellite without an entry in
-	// Limits. The samples of a satellite without any limits are not judged.
+	// Limits. Those of a Galileo satellite go by the orbit its samples show and,
+	// for the eccentric orbits of E14 and E18, by the date. The samples of a
+	// satellite without any limits are not judged.
 	BuiltInLimits bool
 	// HasBuiltInLimits states BuiltInLimits when it is false. Otherwise the
 	// engine's default applies: the built-in limits are used.
@@ -168,7 +170,9 @@ func DefaultSP3ContinuityPolicy(orbitClass SP3OrbitClass) (SP3ContinuityPolicy, 
 
 // ContinuityReportJSON checks the product with the complete policy and returns
 // its full report. The array untested names each sample whose residual could not
-// be judged, with the reason.
+// be judged, with the reason. The reason no_orbit_limits means that the satellite
+// has no limits, or that the samples of Galileo E14 or E18 show one orbit, but
+// none that has published limits.
 func (s *SP3) ContinuityReportJSON(policy SP3ContinuityPolicy) ([]byte, error) {
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed
