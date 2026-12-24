@@ -298,7 +298,7 @@ func TestPPPAutoInitTroposphereValidatesSeedMeteorology(t *testing.T) {
 
 	_, err := SolvePPPAutoInitFloat(sp3, floatConfig, auto)
 	var status *StatusError
-	if !errors.As(err, &status) || status.Code != StatusSolve || !strings.Contains(status.Detail, "code seed failed at epoch 0") || !strings.Contains(status.Detail, "met.pressure_hpa: not positive") {
+	if !errors.As(err, &status) || status.Code != StatusInvalidArgument || !strings.Contains(status.Detail, "code seed failed at epoch 0") || !strings.Contains(status.Detail, "met.pressure_hpa: not positive") {
 		t.Fatalf("enabled invalid SPP meteorology error = %#v", err)
 	}
 
