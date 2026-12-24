@@ -256,6 +256,15 @@ func TestCommonIssuePlan(t *testing.T) {
 		t.Fatalf("with too few centers: %+v", failed)
 	}
 
+	// wum_nrt takes part with its hourly issues: 1100 is its alone, 0600 the newest in common with igs_ult.
+	for issue, group := range map[string][]string{"1100": {"wum_nrt"}, "0600": {"wum_nrt", "igs_ult"}} {
+		centers = group
+		if step, available := run(t, CommonIssueAll, 0, "2100", ""); step.Kind != CommonIssueStepSelected || step.Issue.Issue != issue || !slices.Equal(available, group) {
+			t.Fatalf("with %v: %+v from %v", group, step, available)
+		}
+	}
+	centers = []string{"esa_ult", "gfz_ult"}
+
 	plan := orbitalResource[*CommonIssuePlan](t)(NewCommonIssuePlan(centers, target, CommonIssueAll, 0))
 	before := orbitalResult[CommonIssueStep](t)(plan.Step())
 	var refused *CommonIssueError

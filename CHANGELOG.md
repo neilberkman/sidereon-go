@@ -2,6 +2,15 @@
 
 All notable changes to this module are documented here.
 
+## [Unreleased]
+
+### Fixed
+
+- The documentation of `UltraIssue` named only ultra-rapid products. Every center
+  whose catalog entry lists issues takes part in a `CommonIssuePlan`, the
+  near-real-time center `wum_nrt` with its hourly issues included. Which centers
+  are asked is unchanged.
+
 ## [4.8.0] - 2026-12-24
 
 This release uses sidereon-c v4.8.0 and the Sidereon engine 4.8.0 (`sidereon`

@@ -224,7 +224,8 @@ const (
 	CommonIssueStepExhausted CommonIssueStepKind = 2
 )
 
-// UltraIssue is one issue of an ultra-rapid product.
+// UltraIssue is one issue of a center whose catalog entry lists issues: the
+// ultra-rapid centers and the near-real-time center wum_nrt.
 type UltraIssue struct {
 	// Date is the UTC day of the issue.
 	Date time.Time
@@ -245,6 +246,9 @@ type CommonIssueStep struct {
 }
 
 // CommonIssuePlan searches the newest issue that several analysis centers have.
+// Every center whose catalog entry lists issues takes part: the ultra-rapid
+// centers igs_ult, cod_ult, esa_ult and gfz_ult, and the near-real-time center
+// wum_nrt with its hourly issues.
 // It asks nothing itself: the caller looks for the issue of each
 // CommonIssueStepProbe and records the outcome. Candidates are the cataloged
 // issues of the target day and the day before, newest first. Two centers with
