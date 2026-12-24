@@ -114,7 +114,7 @@ func DefaultInertialSimulationOptions() (InertialSimulationOptions, error) {
 	if err != nil {
 		return InertialSimulationOptions{}, publicError(err)
 	}
-	return InertialSimulationOptions{Output: InertialSimulationOutput(inertialSimulationOutputNumbers.public(value.Output)), HasSeed: true, Seed: value.Seed}, nil
+	return InertialSimulationOptions{Output: publicInertialSimulationOutput(value.Output), HasSeed: true, Seed: value.Seed}, nil
 }
 
 // DefaultMovingBaselineConfig returns the engine's moving-baseline model and

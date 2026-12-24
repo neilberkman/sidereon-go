@@ -339,7 +339,7 @@ func FitGeodeticTrajectory(v GeodeticPositionSeries, m GeodeticTrajectoryModel, 
 	nm := native.TrajectoryModel{ReferenceEpochPresent: m.ReferenceEpochPresent, ReferenceEpochYear: m.ReferenceEpochYear, IncludeAnnual: m.IncludeAnnual, IncludeSemiannual: m.IncludeSemiannual, OffsetEpochsYear: append([]float64(nil), m.OffsetEpochsYear...)}
 	var no *native.TrajectoryFitOptions
 	if o != nil {
-		x := native.TrajectoryFitOptions{Subproblem: trustRegionSubproblemNumbers.native(uint32(o.Subproblem)), Loss: uint32(o.Loss), FScaleM: o.FScaleM, MaxNFEVPresent: o.MaxNFEVPresent, MaxNFEV: o.MaxNFEV}
+		x := native.TrajectoryFitOptions{Subproblem: nativeTrustRegionSubproblem(o.Subproblem), Loss: uint32(o.Loss), FScaleM: o.FScaleM, MaxNFEVPresent: o.MaxNFEVPresent, MaxNFEV: o.MaxNFEV}
 		no = &x
 	}
 	x, e := native.FitGeodeticTrajectory(nativePositionSeries(v), nm, no)

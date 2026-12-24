@@ -187,8 +187,8 @@ func TestSelectionNumbers(t *testing.T) {
 		name      string
 		got, want uint32
 	}{
-		{"TrustRegionSubproblemMinpackLMPar", trustRegionSubproblemNumbers.native(uint32(TrustRegionSubproblemMinpackLMPar)), 1},
-		{"TrustRegionSubproblemSciPy", trustRegionSubproblemNumbers.native(uint32(TrustRegionSubproblemSciPy)), 0},
+		{"TrustRegionSubproblemMinpackLMPar", nativeTrustRegionSubproblem(TrustRegionSubproblemMinpackLMPar), 1},
+		{"TrustRegionSubproblemSciPy", nativeTrustRegionSubproblem(TrustRegionSubproblemSciPy), 0},
 		{"OpsModeAFSPC", nativeOpsMode(OpsModeAFSPC), 0},
 		{"OpsModeImproved", nativeOpsMode(OpsModeImproved), 1},
 		{"PropagationIntegratorDP54", nativePropagationIntegrator(PropagationIntegratorDP54), 0},
@@ -205,20 +205,34 @@ func TestSelectionNumbers(t *testing.T) {
 		{"EarthShadowWGS84Oblate", nativeEarthShadowModel(EarthShadowWGS84Oblate), 1},
 		{"DTEDNearestPosting", nativeDTEDInterpolation(DTEDNearestPosting), 0},
 		{"DTEDBilinear", nativeDTEDInterpolation(DTEDBilinear), 1},
-		{"InertialSimulationRate", inertialSimulationOutputNumbers.native(uint32(InertialSimulationRate)), 0},
-		{"InertialSimulationIncrement", inertialSimulationOutputNumbers.native(uint32(InertialSimulationIncrement)), 1},
-		{"SP3SpeedBoundNone", sp3SpeedBoundNumbers.native(uint32(SP3SpeedBoundNone)), 0},
-		{"SP3SpeedBoundOrbitClass", sp3SpeedBoundNumbers.native(uint32(SP3SpeedBoundOrbitClass)), 1},
-		{"SP3SpeedBoundExplicit", sp3SpeedBoundNumbers.native(uint32(SP3SpeedBoundExplicit)), 2},
-		{"RelposAmbiguityOff", relposAmbiguityModeNumbers.native(uint32(RelposAmbiguityOff)), 0},
-		{"RelposAmbiguityContinuous", relposAmbiguityModeNumbers.native(uint32(RelposAmbiguityContinuous)), 1},
-		{"RelposAmbiguityInstantaneous", relposAmbiguityModeNumbers.native(uint32(RelposAmbiguityInstantaneous)), 2},
-		{"RelposAmbiguityFixAndHold", relposAmbiguityModeNumbers.native(uint32(RelposAmbiguityFixAndHold)), 3},
+		{"InertialSimulationRate", nativeInertialSimulationOutput(InertialSimulationRate), 0},
+		{"InertialSimulationIncrement", nativeInertialSimulationOutput(InertialSimulationIncrement), 1},
+		{"SP3SpeedBoundNone", nativeSP3SpeedBoundKind(SP3SpeedBoundNone), 0},
+		{"SP3SpeedBoundOrbitClass", nativeSP3SpeedBoundKind(SP3SpeedBoundOrbitClass), 1},
+		{"SP3SpeedBoundExplicit", nativeSP3SpeedBoundKind(SP3SpeedBoundExplicit), 2},
+		{"RelposAmbiguityOff", nativeRelposAmbiguityMode(RelposAmbiguityOff), 0},
+		{"RelposAmbiguityContinuous", nativeRelposAmbiguityMode(RelposAmbiguityContinuous), 1},
+		{"RelposAmbiguityInstantaneous", nativeRelposAmbiguityMode(RelposAmbiguityInstantaneous), 2},
+		{"RelposAmbiguityFixAndHold", nativeRelposAmbiguityMode(RelposAmbiguityFixAndHold), 3},
 		{"PCMethodFosterEqualArea", nativePCMethod(PCMethodFosterEqualArea), 0},
 		{"PCMethodFosterNumerical", nativePCMethod(PCMethodFosterNumerical), 1},
 		{"PCMethodAlfano2005", nativePCMethod(PCMethodAlfano2005), 2},
 		{"BroadcastSelectionRTKLIBNearestReference", nativeBroadcastSelectionPolicy(BroadcastSelectionRTKLIBNearestReference), 0},
 		{"BroadcastSelectionLatestUsable", nativeBroadcastSelectionPolicy(BroadcastSelectionLatestUsable), 1},
+		{"TrustRegionSolveNalgebraLU", nativeTrustRegionSolve(TrustRegionSolveNalgebraLU), 0},
+		{"TrustRegionSolveOwnedGaussianFirstTie", nativeTrustRegionSolve(TrustRegionSolveOwnedGaussianFirstTie), 1},
+		{"DopplerEarthRotationRTKLIBResdop", nativeDopplerEarthRotation(DopplerEarthRotationRTKLIBResdop), 0},
+		{"DopplerEarthRotationRangeDerivative", nativeDopplerEarthRotation(DopplerEarthRotationRangeDerivative), 1},
+		{"SBASIonoVarianceRTKLIBAgeScaled", nativeSBASIonoVarianceModel(SBASIonoVarianceRTKLIBAgeScaled), 0},
+		{"SBASIonoVarianceDO229", nativeSBASIonoVarianceModel(SBASIonoVarianceDO229), 1},
+		{"RTKCycleSlipError", nativeRTKCycleSlipPolicy(RTKCycleSlipError), 0},
+		{"RTKCycleSlipDropSatellite", nativeRTKCycleSlipPolicy(RTKCycleSlipDropSatellite), 1},
+		{"RTKCycleSlipSplitArc", nativeRTKCycleSlipPolicy(RTKCycleSlipSplitArc), 2},
+		{"PPPPrepCycleSlipPolicyError", nativePPPPrepCycleSlipPolicy(PPPPrepCycleSlipPolicyError), 0},
+		{"PPPPrepCycleSlipPolicyDropSatellite", nativePPPPrepCycleSlipPolicy(PPPPrepCycleSlipPolicyDropSatellite), 1},
+		{"PPPPrepCycleSlipPolicySplitArc", nativePPPPrepCycleSlipPolicy(PPPPrepCycleSlipPolicySplitArc), 2},
+		{"EcksteinHechlerTermsOrekit", uint32(nativeEcksteinHechlerTerms(EcksteinHechlerTermsOrekit)), 0},
+		{"EcksteinHechlerTermsPublished", uint32(nativeEcksteinHechlerTerms(EcksteinHechlerTermsPublished)), 1},
 		{"RelposGLONASSOff", uint32(RelposGLONASSOff), 0},
 		{"RelposGLONASSOn", uint32(RelposGLONASSOn), 1},
 		{"RelposGLONASSAutocal", uint32(RelposGLONASSAutocal), 2},
@@ -501,7 +515,7 @@ func TestEmptyOptionsConvertToDefaults(t *testing.T) {
 	requireSameConversion(t, "IntegratorOptions", withoutError(DefaultIntegratorOptions), passed(nativeIntegratorOptions))
 	requireSameConversion(t, "RadiationShadowOptions", withoutError(DefaultRadiationShadowOptions), passed(nativeRadiationShadowOptions))
 	requireSameConversion(t, "ZonalHarmonics", withoutError(DefaultZonalHarmonics), passed(nativeZonalHarmonics))
-	requireSameConversion(t, "PPPAutoInitOptions", DefaultPPPAutoInitOptions, passedWithError(nativePPPAutoInitOptions))
+	requireSameConversion(t, "PPPAutoInitOptions", completePPPAutoInitOptions, passedWithError(nativePPPAutoInitOptions))
 	requireSameConversion(t, "PPPMeasurementWeights", DefaultPPPMeasurementWeights, passed(nativePPPWeights))
 	requireSameConversion(t, "PPPTroposphereOptions", DefaultPPPTroposphereOptions, passed(nativePPPTroposphere))
 	requireSameConversion(t, "PPPRangeCorrections", DefaultPPPRangeCorrections, passed(nativePPPRangeCorrections))

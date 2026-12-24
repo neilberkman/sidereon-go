@@ -816,7 +816,7 @@ func PreparePPPWideLaneFixedEpochs(epochs []PPPDualFrequencyEpoch, wideLane PPPW
 	if err != nil {
 		return nil, err
 	}
-	handle, err := native.PppPrepareWidelaneFixedEpochs(values, native.PppWideLanePrepOptions{MinEpochs: wideLane.MinEpochs, ToleranceCycles: wideLane.ToleranceCycles}, cycleSlipPolicyNumbers.native(uint32(policy)), *nativeCycleSlipOptions(&cycleSlip))
+	handle, err := native.PppPrepareWidelaneFixedEpochs(values, native.PppWideLanePrepOptions{MinEpochs: wideLane.MinEpochs, ToleranceCycles: wideLane.ToleranceCycles}, nativePPPPrepCycleSlipPolicy(policy), *nativeCycleSlipOptions(&cycleSlip))
 	if err != nil {
 		return nil, publicError(err)
 	}

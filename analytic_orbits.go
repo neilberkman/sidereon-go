@@ -281,5 +281,5 @@ func NewEcksteinHechlerPropagatorWithTerms(initial CartesianState, gravity Zonal
 // Terms returns the Eckstein-Hechler short-periodic coefficient variant used by the propagator.
 func (propagator *EcksteinHechlerPropagator) Terms() (EcksteinHechlerTerms, error) {
 	value, err := native.EcksteinHechlerPropagatorTerms(nativeEcksteinHechlerPropagatorHandle(propagator))
-	return EcksteinHechlerTerms(ecksteinHechlerTermsNumbers.public(uint32(value))), publicError(err)
+	return publicEcksteinHechlerTerms(uint32(value)), publicError(err)
 }

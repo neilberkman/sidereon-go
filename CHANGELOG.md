@@ -112,7 +112,9 @@ All notable changes to this module are documented here.
   same tables.
 - Add `FollowPPPTroposphere` with `HasFollowPPPTroposphere` and `Policy` to
   `PPPAutoInitOptions`: whether the code solves that find the start correct the
-  troposphere as the PPP solve does, and their limits and coarse search.
+  troposphere as the PPP solve does, and their limits and coarse search. A stated
+  `FollowPPPTroposphere` beside `SPPTroposphere` is refused, and
+  `DefaultPPPAutoInitOptions` leaves it unstated, which means on.
 - Add `SetExtrapolation` to `SP3`, `PreciseEphemerisSamples`,
   `PreciseEphemerisInterpolant` and `PreciseInterpolantArtifact`: allow
   predictions up to 900 s outside the records. `EphemerisExtrapolatesAtJ2000S`,
@@ -185,7 +187,9 @@ All notable changes to this module are documented here.
   - Eclipse seasons of GNSS and geostationary orbits end 0.5 to 2 hours earlier or
     start as much later.
   - The step of the nonlinear fits leads to the same minimum by another path.
-    Broadcast fits keep their bits. Sources move by less than 1e-9 m,
+    Broadcast fits usually keep their bits; the cost of one fit of G01 changes by
+    1.2e-6 of its value. Sources usually move by less than 1e-9 m; with timing
+    noise of 1e-8 to 1e-6 s, rare cases move by 1 mm to 7 cm,
     single-epoch positions by up to 8e-9 m and with robust weights by up to
     0.4 mm, static solves with robust weights by up to 0.5 mm, reduced orbits by
     7 mm and TLE fits of a geostationary orbit by up to 1 m. The single-epoch
@@ -235,10 +239,10 @@ All notable changes to this module are documented here.
 - Fixed PPP solves refuse `EstimateResidualIonosphere`, and a float solution that
   estimated these states, with `StatusInvalidArgument` and the name of the field.
   They failed, or fixed ambiguities that the start had moved.
-- The `SolvePPPAutoInit` functions return `StatusInvalidArgument` for an input that
-  the PPP solve refuses and `StatusUT1OutsideCoverage` for an epoch outside the UT1
-  table, as the other PPP solves do. Both were `StatusSolve`. A start that fails is
-  still `StatusSolve`.
+- All PPP functions return `StatusInvalidArgument` for refused input, also of the
+  code solve that finds the start, and `StatusUT1OutsideCoverage` for an epoch
+  outside the UT1 table. The functions that start themselves returned `StatusSolve`
+  for both.
 - `RelposGLONASSOff` leaves the GLONASS ambiguities float. It resolved them as
   `RelposGLONASSOn` does.
 - SP3 epochs labelled `:60` have a place of their own between `:59` and `:00`, in

@@ -126,6 +126,46 @@ func nativeRTKCycleSlipPolicy(value RTKCycleSlipPolicy) uint32 {
 	return cycleSlipPolicyNumbers.native(uint32(value))
 }
 
+func nativePPPPrepCycleSlipPolicy(value PPPPrepCycleSlipPolicy) uint32 {
+	return cycleSlipPolicyNumbers.native(uint32(value))
+}
+
 func publicRTKCycleSlipPolicy(value uint32) RTKCycleSlipPolicy {
 	return RTKCycleSlipPolicy(cycleSlipPolicyNumbers.public(value))
+}
+
+func nativeTrustRegionSubproblem(value TrustRegionSubproblem) uint32 {
+	return trustRegionSubproblemNumbers.native(uint32(value))
+}
+
+func publicTrustRegionSubproblem(value uint32) TrustRegionSubproblem {
+	return TrustRegionSubproblem(trustRegionSubproblemNumbers.public(value))
+}
+
+func nativeInertialSimulationOutput(value InertialSimulationOutput) uint32 {
+	return inertialSimulationOutputNumbers.native(uint32(value))
+}
+
+func publicInertialSimulationOutput(value uint32) InertialSimulationOutput {
+	return InertialSimulationOutput(inertialSimulationOutputNumbers.public(value))
+}
+
+func nativeSP3SpeedBoundKind(value SP3SpeedBoundKind) uint32 {
+	return sp3SpeedBoundNumbers.native(uint32(value))
+}
+
+func publicSP3SpeedBoundKind(value uint32) SP3SpeedBoundKind {
+	return SP3SpeedBoundKind(sp3SpeedBoundNumbers.public(value))
+}
+
+func nativeRelposAmbiguityMode(value RelposAmbiguityMode) uint32 {
+	return relposAmbiguityModeNumbers.native(uint32(value))
+}
+
+func publicRelposAmbiguityMode(value uint32) RelposAmbiguityMode {
+	return RelposAmbiguityMode(relposAmbiguityModeNumbers.public(value))
+}
+
+func publicEcksteinHechlerTerms(value uint32) EcksteinHechlerTerms {
+	return EcksteinHechlerTerms(ecksteinHechlerTermsNumbers.public(value))
 }

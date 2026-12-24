@@ -39,7 +39,9 @@ func TestRelposOptionsMatchNativeFields(t *testing.T) {
 		t.Errorf("public options have %d fields, native options have %d", len(public), len(engine))
 	}
 	for i := range min(len(public), len(engine)) {
-		if public[i].Name != engine[i].Name || public[i].Type != engine[i].Type {
+		// The modes have other numbers in C and a type of their own.
+		renumbered := public[i].Type == reflect.TypeFor[RelposAmbiguityMode]() && engine[i].Type == reflect.TypeFor[native.RelposAmbiguityMode]()
+		if public[i].Name != engine[i].Name || public[i].Type != engine[i].Type && !renumbered {
 			t.Errorf("field %d: public %s %s, native %s %s", i, public[i].Name, public[i].Type, engine[i].Name, engine[i].Type)
 		}
 	}
@@ -73,7 +75,7 @@ func requireSameRelposOptions(t *testing.T, public RelposOptions, engine native.
 		got, want := p.FieldByIndex(field.Index), e.FieldByName(field.Name)
 		if field.Name == "AmbiguityMode" {
 			// Its default is zero, which is another number in C.
-			mode := reflect.New(got.Type()).Elem()
+			mode := reflect.New(want.Type()).Elem()
 			mode.SetUint(uint64(relposAmbiguityModeNumbers.native(uint32(got.Uint()))))
 			got = mode
 		}

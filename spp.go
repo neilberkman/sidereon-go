@@ -86,7 +86,8 @@ type SPPConfig struct {
 	// PressureHPA, TemperatureK and RelativeHumidity are stated together. All three
 	// zero state no weather: the troposphere correction takes the standard
 	// atmosphere at the receiver's height. Stated weather is refused without
-	// Troposphere, and with TroposphereRTKLIB, which has its own atmosphere.
+	// Troposphere, and with TroposphereRTKLIB, which has its own atmosphere. A
+	// humidity of 0 beside a pressure and a temperature is dry air.
 	PressureHPA float64
 	// TemperatureK is the temperature in kelvin; see PressureHPA.
 	TemperatureK float64

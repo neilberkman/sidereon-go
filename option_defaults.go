@@ -221,7 +221,7 @@ var (
 	orbitFitOptionsV2Defaults            = engineDefaults(OrbitFitOptionsV2Defaults)
 	orbitParameterFitOptionsDefaults     = engineDefaults(withoutError(DefaultOrbitParameterFitOptions))
 	passFinderOptionsDefaults            = engineDefaults(DefaultPassFinderOptions)
-	pppAutoInitOptionsDefaults           = engineDefaults(DefaultPPPAutoInitOptions)
+	pppAutoInitOptionsDefaults           = engineDefaults(completePPPAutoInitOptions)
 	pppCycleSlipConfigDefaults           = engineDefaults(DefaultPPPCycleSlipConfig)
 	pppFixedAmbiguityOptionsDefaults     = engineDefaults(DefaultPPPFixAmbiguityOptions)
 	pppFloatOptionsDefaults              = engineDefaults(DefaultPPPFloatOptions)

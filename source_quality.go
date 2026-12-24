@@ -105,7 +105,7 @@ type SourceLocateOptions struct {
 
 func nativeSourceLocateOptions(value SourceLocateOptions) native.NativeSourceLocateOptions {
 	value = sourceLocateOptionsDefaults.complete(value)
-	return native.NativeSourceLocateOptions{Subproblem: trustRegionSubproblemNumbers.native(uint32(value.Subproblem)), Mode: int(value.Mode), ReferenceSensor: value.ReferenceSensor, TimingSigmaS: value.TimingSigmaS, FScaleS: value.FScaleS, Loss: uint32(value.Loss), HasFTOL: value.HasFTOL, FTOL: value.FTOL, HasXTOL: value.HasXTOL, XTOL: value.XTOL, HasGTOL: value.HasGTOL, GTOL: value.GTOL, HasMaxNFEV: value.HasMaxNFEV, MaxNFEV: value.MaxNFEV}
+	return native.NativeSourceLocateOptions{Subproblem: nativeTrustRegionSubproblem(value.Subproblem), Mode: int(value.Mode), ReferenceSensor: value.ReferenceSensor, TimingSigmaS: value.TimingSigmaS, FScaleS: value.FScaleS, Loss: uint32(value.Loss), HasFTOL: value.HasFTOL, FTOL: value.FTOL, HasXTOL: value.HasXTOL, XTOL: value.XTOL, HasGTOL: value.HasGTOL, GTOL: value.GTOL, HasMaxNFEV: value.HasMaxNFEV, MaxNFEV: value.MaxNFEV}
 }
 
 func sourceLocateOptions(value native.NativeSourceLocateOptions) SourceLocateOptions {

@@ -71,7 +71,7 @@ type PPPAutoInitOptions struct {
 	SPPTroposphere bool
 	// SPPPressureHPA is the SPP seed-solve atmospheric pressure in hectopascals. It
 	// is stated together with SPPTemperatureK and SPPRelativeHumidity; all three
-	// zero state no weather.
+	// zero state no weather. A humidity of 0 beside the other two is dry air.
 	SPPPressureHPA float64
 	// SPPTemperatureK is the spp temperature k in kelvin.
 	SPPTemperatureK float64
@@ -81,8 +81,9 @@ type PPPAutoInitOptions struct {
 	// default applies: it is on.
 	HasFollowPPPTroposphere bool
 	// FollowPPPTroposphere corrects the troposphere in the SPP seed solve, with
-	// the weather of the PPP solve, where the PPP solve models it and
-	// SPPTroposphere is off. Without it SPPTroposphere alone decides.
+	// the weather of the PPP solve, where the PPP solve models it. Without it
+	// SPPTroposphere alone decides. The two exclude each other: a stated true
+	// beside SPPTroposphere is refused.
 	FollowPPPTroposphere bool
 	// Policy holds the limits each SPP seed solution has to meet and the coarse
 	// search of its solve. The zero value has the engine's default limits.
@@ -182,6 +183,7 @@ type PPPTroposphereOptions struct {
 	// PressureHPA is the atmospheric pressure at the receiver in hectopascals. It
 	// is stated together with TemperatureK and RelativeHumidity. All three zero
 	// state no weather: the standard atmosphere at the receiver's height applies.
+	// A humidity of 0 beside the other two is dry air.
 	PressureHPA float64
 	// TemperatureK is the temperature k in kelvin.
 	TemperatureK float64
@@ -884,6 +886,9 @@ func publicPppCorrectionsBuildError(err error) error {
 }
 
 func nativePPPAutoInitOptions(value PPPAutoInitOptions) (native.PppAutoInitOptions, error) {
+	if value.SPPTroposphere && value.FollowPPPTroposphere {
+		return native.PppAutoInitOptions{}, refusedArgument("PPPAutoInitOptions.FollowPPPTroposphere does not apply with SPPTroposphere, which states the troposphere of the start")
+	}
 	policy, err := nativeSolvePolicy(value.Policy)
 	value = pppAutoInitOptionsDefaults.complete(value)
 	return native.PppAutoInitOptions{HasInitialGuess: value.HasInitialGuess, InitialGuessPosition: value.InitialGuessPosition, InitialGuessClockM: value.InitialGuessClockM, SPPInitialGuess: value.SPPInitialGuess, SPPTroposphere: value.SPPTroposphere, SPPPressureHPA: value.SPPPressureHPA, SPPTemperatureK: value.SPPTemperatureK, SPPRelativeHumidity: value.SPPRelativeHumidity, FollowPPPTroposphere: value.FollowPPPTroposphere, Policy: policy}, err
@@ -1039,8 +1044,16 @@ func nativePPPCorrectionsOptions(value PPPCorrectionsOptions) native.PppCorrecti
 }
 
 // DefaultPPPAutoInitOptions returns the C engine's PPP auto-initialization
-// defaults.
+// defaults. FollowPPPTroposphere, which is on by default, is left unstated, so
+// that SPPTroposphere can be set on the result.
 func DefaultPPPAutoInitOptions() (PPPAutoInitOptions, error) {
+	value, err := completePPPAutoInitOptions()
+	value.HasFollowPPPTroposphere, value.FollowPPPTroposphere = false, false
+	return value, err
+}
+
+// completePPPAutoInitOptions returns the defaults with each of them stated.
+func completePPPAutoInitOptions() (PPPAutoInitOptions, error) {
 	value, err := native.PppAutoInitOptionsInit()
 	return PPPAutoInitOptions{HasInitialGuess: value.HasInitialGuess, InitialGuessPosition: value.InitialGuessPosition, InitialGuessClockM: value.InitialGuessClockM, SPPInitialGuess: value.SPPInitialGuess, SPPTroposphere: value.SPPTroposphere, SPPPressureHPA: value.SPPPressureHPA, SPPTemperatureK: value.SPPTemperatureK, SPPRelativeHumidity: value.SPPRelativeHumidity, HasFollowPPPTroposphere: err == nil, FollowPPPTroposphere: value.FollowPPPTroposphere, Policy: publicSolvePolicy(value.Policy)}, publicError(err)
 }

@@ -753,7 +753,7 @@ func DefaultTRLSSolveOptions() (TRLSSolveOptions, error) {
 		return TRLSSolveOptions{}, publicError(err)
 	}
 	return TRLSSolveOptions{
-		Subproblem:      TrustRegionSubproblem(trustRegionSubproblemNumbers.public(v.Subproblem)),
+		Subproblem:      publicTrustRegionSubproblem(v.Subproblem),
 		DiffStep:        DiffStepKind(v.DiffStep),
 		DiffStepScaling: FiniteDiffScaling(v.DiffStepScaling),
 		DiffStepScalar:  v.DiffStepScalar,
@@ -765,7 +765,7 @@ func nativeTRLSSolveOptions(options *TRLSSolveOptions) *native.TRLSSolveOptions 
 		return nil
 	}
 	return &native.TRLSSolveOptions{
-		Subproblem:      trustRegionSubproblemNumbers.native(uint32(options.Subproblem)),
+		Subproblem:      nativeTrustRegionSubproblem(options.Subproblem),
 		DiffStep:        uint32(options.DiffStep),
 		DiffStepScaling: uint32(options.DiffStepScaling),
 		DiffStepScalar:  options.DiffStepScalar,
