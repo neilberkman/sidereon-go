@@ -33,6 +33,7 @@ func assertExactCacheFiles(t *testing.T, files *CacheFiles, product, archive, pr
 	t.Helper()
 	if files == nil {
 		t.Fatal("cache files are nil")
+		return
 	}
 	if len(files.EntryID) != 32 {
 		t.Fatalf("entry id length = %d, want 32", len(files.EntryID))

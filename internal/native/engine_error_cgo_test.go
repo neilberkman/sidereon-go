@@ -406,6 +406,7 @@ func TestCgoDecodeSchema1NonLossPolicy(t *testing.T) {
 		}
 		if decoded == nil {
 			t.Fatal("expected non-nil decoded error retaining raw payload")
+			return
 		}
 		if decoded.Schema != 99 {
 			t.Errorf("schema = %d, expected 99", decoded.Schema)
@@ -563,6 +564,7 @@ func TestCgoDecodeSchema1IsolatedMalformed(t *testing.T) {
 			}
 			if decoded == nil {
 				t.Fatal("expected decoded non-nil error")
+				return
 			}
 			if !bytes.Equal(decoded.Payload, raw) {
 				t.Errorf("raw payload not preserved: got %s, expected %s", string(decoded.Payload), string(raw))
@@ -627,6 +629,7 @@ func TestCgoDecodeSchema1IsolatedMalformed(t *testing.T) {
 		}
 		if decoded == nil {
 			t.Fatal("expected non-nil decoded error")
+			return
 		}
 		if !bytes.Equal(decoded.Payload, raw) {
 			t.Errorf("raw payload not preserved: got %s, expected %s", string(decoded.Payload), string(raw))

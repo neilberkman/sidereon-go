@@ -23,6 +23,7 @@ func pppEngineRefusal(t *testing.T, err error, family EngineErrorFamily, kind st
 	engine := status.EngineError()
 	if engine == nil {
 		t.Fatalf("status %v has no engine error", status)
+		return nil
 	}
 	if engine.Family != family || engine.Kind != kind {
 		t.Fatalf("engine error = %s/%s, want family %d kind %s", engine.FamilyName, engine.Kind, family, kind)
