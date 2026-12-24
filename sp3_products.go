@@ -581,8 +581,10 @@ type SP3MergeInputIdentity struct {
 }
 
 // BuildSP3MergeInputIdentity validates and canonicalizes merge contributors and policy.
+// It accepts a PrecedenceScope without SP3MergeCombinePrecedence, which MergeSP3
+// refuses, so that an identity recorded with that pair can be formed again.
 func BuildSP3MergeInputIdentity(contributors []SP3ArtifactIdentity, options *SP3MergeOptions) (*SP3MergeInputIdentity, error) {
-	if err := checkModes(continuityOfMerge, options); err != nil {
+	if err := checkModes(identityOfMerge, options); err != nil {
 		return nil, err
 	}
 	values := make([]native.NativeSp3ArtifactIdentity, len(contributors))

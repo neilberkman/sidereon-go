@@ -352,9 +352,9 @@ All notable changes to this module are documented here.
   - `AmbiguityFilter` stated as false with `RelposAmbiguityOff`.
   - `NTRIPClient.TLSConfig` without `TLS`.
   - `LinearSolve` with `OrbitFitEstimatorNormalizedQR`, unless it is the default.
-  - `SP3MergePrecedenceSatelliteArc` without `SP3MergeCombinePrecedence`. 4.7.0
-    wrote it into the identity of the merge input, so an identity recorded with
-    that pair cannot be formed again.
+  - `SP3MergePrecedenceSatelliteArc` without `SP3MergeCombinePrecedence` in
+    `MergeSP3`. `BuildSP3MergeInputIdentity` accepts it, so an identity that 4.7.0
+    recorded with that pair can be formed again.
 - `EpochInputs` and `EpochInputsV3` of `RINEXSPPInputs` leave out the ionosphere
   coefficients of an epoch that was assembled without the ionosphere correction,
   and the weather and the troposphere model of one without the troposphere

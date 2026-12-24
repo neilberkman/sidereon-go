@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -466,4 +467,44 @@ func TestLinearSolverOfTheNormalizedQRFit(t *testing.T) {
 		}
 	}
 	requireInvalidArgumentNaming(t, "a solver that no step uses", fit(OrbitFitOptionsV2{LinearSolve: TrustRegionSolveNalgebraLU}), "LinearSolve")
+}
+
+// recordedMergeOptions states a precedence scope that a mean does not use.
+func recordedMergeOptions(t *testing.T) SP3MergeOptions {
+	t.Helper()
+	options := orbitalResult[SP3MergeOptions](t)(NewSP3MergeOptions())
+	options.Combine, options.PrecedenceScope = SP3MergeCombineMean, SP3MergePrecedenceSatelliteArc
+	return options
+}
+
+func mergeStableID(t *testing.T, options SP3MergeOptions) string {
+	t.Helper()
+	resolved := orbitalResult[ProductIdentity](t)(ResolveProductIdentity(gfzUltraRequest()))
+	resolved.HasFormatVersion, resolved.FormatVersion = true, "c"
+	identity := orbitalResource[*SP3MergeInputIdentity](t)(BuildSP3MergeInputIdentity([]SP3ArtifactIdentity{{
+		RequestedIdentity: resolved, ResolvedIdentity: resolved,
+		Distribution: DistributionSourceInMemory, OfficialFilename: resolved.OfficialFilename,
+		ProductSHA256: strings.Repeat("a", 64), ProductByteLength: 1000,
+		ArchiveSHA256: strings.Repeat("b", 64), ArchiveByteLength: 1000,
+	}}, &options))
+	return string(orbitalResult[[]byte](t)(identity.StableID()))
+}
+
+func TestMergeIdentityRecordedWithAnUnusedPrecedenceScope(t *testing.T) {
+	options := recordedMergeOptions(t)
+	// The identity that 4.7.0 formed.
+	const recorded = "sidereon-sp3-merge-input-v1:6cf02aa675b75649b1365bec7e1a92646f4b52a539d0a0895369c38b6efc9394"
+	if got := mergeStableID(t, options); got != recorded {
+		t.Errorf("identity %q, 4.7.0 recorded %q", got, recorded)
+	}
+	cell := options
+	cell.PrecedenceScope = SP3MergePrecedenceCell
+	const recordedCell = "sidereon-sp3-merge-input-v1:ba23e57d8f2a948e03d21885563463203ade997d89055de1ca9fbb8bb93e578d"
+	if got := mergeStableID(t, cell); got != recordedCell {
+		t.Errorf("identity %q, 4.7.0 recorded %q", got, recordedCell)
+	}
+
+	sp3, _ := statedOptionsSources(t)
+	_, _, err := MergeSP3([]*SP3{sp3, sp3}, &options)
+	requireInvalidArgumentNaming(t, "a merge with that scope", err, "PrecedenceScope")
 }

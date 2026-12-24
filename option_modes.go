@@ -21,6 +21,7 @@ const (
 	differentialSolve    = "differential solve"
 	staticSolve          = "static solve"
 	continuityOfMerge    = "continuity of a merge"
+	identityOfMerge      = "identity of a merge"
 	entriesWithCN0       = "entries with a carrier-to-noise density"
 )
 
@@ -395,7 +396,7 @@ func addAnalysisModes(add func(reflect.Type, modeOptions)) {
 	add(reflect.TypeFor[SP3MergeOptions](), withSwitches(sp3MergeOptionsDefaults,
 		when(func(v SP3MergeOptions) bool {
 			return v.Combine != SP3MergeCombineMean && v.Combine != SP3MergeCombineMedian
-		}, "applies only with SP3MergeCombinePrecedence", "PrecedenceScope"),
+		}, "applies only with SP3MergeCombinePrecedence", "PrecedenceScope").exceptFor(identityOfMerge), // 4.7.0 recorded it
 	))
 	add(reflect.TypeFor[SP3ContinuityPolicy](), modeRules(
 		func(v SP3ContinuityPolicy) (SP3ContinuityPolicy, bool) {
@@ -408,6 +409,7 @@ func addAnalysisModes(add func(reflect.Type, modeOptions)) {
 		when(func(v SP3ContinuityPolicy) bool { return v.ResidualToleranceEnabled }, "applies only with ResidualToleranceEnabled", "ResidualToleranceM"),
 		when(func(v SP3ContinuityPolicy) bool { return v.ResidualToleranceEnabled && !v.HasResidualToleranceM }, "applies only with ResidualToleranceEnabled and without ResidualToleranceM", "OrbitTolerance"),
 		never(continuityOfMerge, "does not apply to an SP3 merge", "OrbitTolerance"),
+		never(identityOfMerge, "does not apply to an SP3 merge", "OrbitTolerance"),
 	))
 	add(reflect.TypeFor[SourceLocateOptions](), withDefaults(sourceLocateOptionsDefaults,
 		when(func(v SourceLocateOptions) bool { return v.Mode != SourceSolveTOA }, "applies only with SourceSolveTDOA", "ReferenceSensor"),
