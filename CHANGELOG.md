@@ -16,6 +16,8 @@ All notable changes to this module are documented here.
 
 ### Fixed
 
+- A download that ends at the deadline of its context always reports
+  `context.DeadlineExceeded`. It could report only the timeout of the connection.
 - The documentation of `UltraIssue` named only ultra-rapid products. Every center
   whose catalog entry lists issues takes part in a `CommonIssuePlan`, the
   near-real-time center `wum_nrt` with its hourly issues included. Which centers
