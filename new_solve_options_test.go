@@ -425,3 +425,45 @@ func TestRetryableProductStatus(t *testing.T) {
 		}
 	}
 }
+
+func TestUnreadIntegratorFieldsAreInvalidArguments(t *testing.T) {
+	sp3, _ := statedOptionsSources(t)
+	state := CartesianState{PositionKm: [3]float64{6528.137, 0, 0}, VelocityKmPerS: [3]float64{0, 7.814, 0}}
+	propagation := orbitalResult[PropagationConfig](t)(DefaultPropagationConfig())
+	propagation.PositionKm, propagation.VelocityKmPerS = state.PositionKm, state.VelocityKmPerS
+	propagation.Integrator, propagation.RelTol = PropagationIntegratorRK4, 1e-6
+	_, err := PropagateState(propagation, []float64{60})
+	requireInvalidArgumentNaming(t, "PropagateState", err, "rel_tol")
+	_, err = PropagateCovariance(propagation, Covariance6{}, []float64{60}, CovarianceInertial, CovarianceInertial, ProcessNoise{})
+	requireInvalidArgumentNaming(t, "PropagateCovariance", err, "rel_tol")
+
+	decay := orbitalResult[DecayConfig](t)(DefaultDecayConfig())
+	decay.Integrator, decay.MaxStepS = PropagationIntegratorRK4, 17
+	_, err = EstimateDecay(state, decay)
+	requireInvalidArgumentNaming(t, "EstimateDecay", err, "max_step_s")
+
+	fit := OrbitFitOptionsV2{ExplicitMethod: IntegrationMethodDormandPrince853}
+	fit.Base.InitialStepS = 17
+	_, err = FitSP3PreciseOrbitV2(sp3, "G08", &fit, PropagationEnvironment{})
+	requireInvalidArgumentNaming(t, "FitSP3PreciseOrbitV2", err, "initial_step_s")
+}
+
+func TestLinearSolverOfTheNormalizedQRFit(t *testing.T) {
+	sp3, _ := statedOptionsSources(t)
+	fit := func(options OrbitFitOptionsV2) error {
+		options.Estimator = OrbitFitEstimatorNormalizedQR
+		report, err := FitSP3PreciseOrbitV2(sp3, "G08", &options, PropagationEnvironment{})
+		if err == nil {
+			closeAfterTest(t, report)
+		}
+		return err
+	}
+	for name, options := range map[string]OrbitFitOptionsV2{
+		"no solver": {}, "default solver": {HasLinearSolve: true, LinearSolve: DefaultTrustRegionSolve()},
+	} {
+		if err := fit(options); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	requireInvalidArgumentNaming(t, "a solver that no step uses", fit(OrbitFitOptionsV2{LinearSolve: TrustRegionSolveNalgebraLU}), "LinearSolve")
+}
