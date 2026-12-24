@@ -313,6 +313,10 @@ func addForceModes(add func(reflect.Type, modeOptions)) {
 		forceModes("ForceComponents", func(v PropagationConfig) PropagationForceModel { return v.ForceModel })...))
 	add(reflect.TypeFor[OrbitFitOptions](), withDefaults(orbitFitOptionsDefaults,
 		forceModes("ForceComponents", func(v OrbitFitOptions) PropagationForceModel { return v.ForceModel })...))
+	add(reflect.TypeFor[OrbitFitOptionsV2](), withDefaults(orbitFitOptionsV2Defaults,
+		// The C library cannot tell a stated NalgebraLU, its zero, from no choice.
+		when(func(v OrbitFitOptionsV2) bool { return v.Estimator != OrbitFitEstimatorNormalizedQR }, "does not apply with OrbitFitEstimatorNormalizedQR", "LinearSolve"),
+	))
 	add(reflect.TypeFor[OrbitParameterFitOptions](), withDefaults(orbitParameterFitOptionsDefaults,
 		forceModes("ForceComponents", func(v OrbitParameterFitOptions) PropagationForceModel { return v.ForceModel })...))
 	add(reflect.TypeFor[TCAPropagatedCovariancePCOptions](), withDefaults(tcaPropagatedCovariancePCOptionsDefaults,
