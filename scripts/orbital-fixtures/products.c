@@ -260,6 +260,9 @@ int main(void) {
     prediction(nav, receiver);
     data = fixture("testdata/trimmed.sp3", &size);
     emission(nav, data, size, receiver);
+    SidereonBroadcastOptionsV1 options = sidereon_broadcast_options_v1_default();
+    options.selection_policy = SIDEREON_BROADCAST_SELECTION_POLICY_RTKLIB_NEAREST_REFERENCE;
+    check(sidereon_broadcast_ephemeris_set_options_v1(nav, &options));
     comparison(nav, data, size);
     free(data);
     sidereon_broadcast_ephemeris_free(nav);
