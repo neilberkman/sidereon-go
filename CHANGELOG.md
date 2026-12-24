@@ -112,9 +112,9 @@ All notable changes to this module are documented here.
   same tables.
 - Add `FollowPPPTroposphere` with `HasFollowPPPTroposphere` and `Policy` to
   `PPPAutoInitOptions`: whether the code solves that find the start correct the
-  troposphere as the PPP solve does, and their limits and coarse search. A stated
-  `FollowPPPTroposphere` beside `SPPTroposphere` is refused, and
-  `DefaultPPPAutoInitOptions` leaves it unstated, which means on.
+  troposphere as the PPP solve does, and their limits and coarse search.
+  `FollowPPPTroposphere: true` beside `SPPTroposphere` is refused, and
+  `DefaultPPPAutoInitOptions` leaves the field unstated, which means on.
 - Add `SetExtrapolation` to `SP3`, `PreciseEphemerisSamples`,
   `PreciseEphemerisInterpolant` and `PreciseInterpolantArtifact`: allow
   predictions up to 900 s outside the records. `EphemerisExtrapolatesAtJ2000S`,
@@ -472,6 +472,8 @@ All notable changes to this module are documented here.
   | `InertialSimulationIncrement` | 0 | 1 |
   | `InertialSimulationRate` | 1 | 0 |
 
+- `RelposAmbiguityMode` is a type of its own. It was an alias of an internal type,
+  so the name that `%T` and `reflect` give changes; programs compile as before.
 - `ParseTLE`, `ParseTLEWithPolicy`, `ParseTLEFile`, `ParseTLEFileWithPolicy`
   and the TLE functions of the CelesTrak client propagate with
   `OpsModeImproved`; it was `OpsModeAFSPC`. State `OpsModeAFSPC` with

@@ -508,7 +508,8 @@ type OrbitFitOptionsV2 struct {
 	Base OrbitFitOptions
 	// Estimator selects the state-only orbit-fit estimator.
 	Estimator OrbitFitEstimator
-	// LinearSolve selects the dense trust-region subproblem solver.
+	// LinearSolve selects the linear solver of the trust-region estimator. With
+	// OrbitFitEstimatorNormalizedQR another value than the default is refused.
 	LinearSolve TrustRegionSolve
 	// HasLinearSolve reports that LinearSolve is stated. The zero value is the
 	// default, so it is not needed.
