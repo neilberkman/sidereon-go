@@ -122,11 +122,12 @@ Alternatively, link against an external compatible `libsidereon` using `-tags si
 ### Precise positioning
 
 The PPP API supports float, fixed, single-epoch, and strategy-selected
-auto-initialized solves. Additive configuration fields enable residual-ionosphere
-estimation without changing existing call sites. `BuildPPPLookup` creates owned,
+auto-initialized solves. `PPPFloatConfig.EstimateResidualIonosphere` makes a
+float solve estimate the residual ionosphere; fixed solves refuse the option and
+a float solution that estimated it. `BuildPPPLookup` creates owned,
 indexed correction tables, and fixed solutions can clone owned ambiguity-search
-metadata. Float and fixed solutions expose posterior variance and residual
-ionosphere; float solutions also expose weighted residuals and decorrelation time.
+metadata. Float and fixed solutions expose posterior variance; float solutions
+also expose residual ionosphere, weighted residuals and decorrelation time.
 The low-level range-rate API predicts pseudorange rate and solves receiver
 velocity and clock drift, with optional robust reweighting.
 `PPPFilterUpdate` applies a linearized epoch to
@@ -478,8 +479,11 @@ Single-point positioning defaults to RTKLIB demo5 `pntpos` `estpos` iteration
 with `satposs` placement for broadcast ephemerides, `valsol` GDOP validation
 (rejecting zero or GDOP above 30 for native broadcast and precise placement),
 and DOP from the last pre-update geometry. Robust solves start from the
-`estpos` result and apply trust-region reweighting with SciPy 1.18.0 and
-Reference BLAS/LAPACK 3.12.1 built without contraction. Doppler velocity
+`estpos` result and apply trust-region reweighting with SciPy 1.18.0's robust
+losses, the step of MINPACK's `lmpar` and Reference BLAS/LAPACK 3.12.1 built
+without contraction. Static solves take SciPy's step with
+`StaticPositionOptions.Subproblem` set to `TrustRegionSubproblemSciPy`;
+single-epoch solves have no option for it. Doppler velocity
 solves (`SolveSPPWithDopplerVelocity` and `SolveBroadcastWithDopplerVelocity`)
 use RTKLIB demo5 `estvel`. For Galileo, RINEX and RTCM MSM assembly default
 to GPS Klobuchar. To select NeQuick-G, enable ionosphere correction and pass
@@ -681,7 +685,10 @@ initial evaluation. `FormalOrbitParameterFit.Evaluations` returns the
 normalized-QR count, including the seed, and is absent for column-scaled fits.
 
 The reduced-orbit fit functions use SciPy's unbounded trust-region reflective
-formulation with Reference BLAS/LAPACK 3.12.1.
+formulation with the step of MINPACK's `lmpar` and Reference BLAS/LAPACK 3.12.1.
+They have no option for SciPy's own step. `SGP4FitConfig`, `BroadcastFitOptions`,
+`SourceLocateOptions` and `GeodeticTrajectoryFitOptions` have the same default and
+take SciPy's step with `Subproblem: TrustRegionSubproblemSciPy`.
 `FitGCRSTrustRegion` takes GCRS position samples, initial
 `ReducedOrbitElements` and parameter scales. `PositionVelocityGCRSAtOffset`
 evaluates the elements in metres and metres per second.
