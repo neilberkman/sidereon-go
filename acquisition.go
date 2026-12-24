@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 	"unicode"
@@ -401,8 +402,8 @@ func (a *HTTPAcquirer) fetch(ctx context.Context, source DistributionSource, add
 		if err == nil {
 			return body, finalURL, nil
 		}
-		if ctx.Err() != nil {
-			return nil, "", errors.Join(ctx.Err(), err)
+		if ended := contextEnd(ctx, err); ended != nil {
+			return nil, "", errors.Join(ended, err)
 		}
 		if attempt+1 >= a.Retries || !anotherAttemptMayHelp(err) {
 			return nil, "", err
@@ -411,6 +412,18 @@ func (a *HTTPAcquirer) fetch(ctx context.Context, source DistributionSource, add
 			return nil, "", errors.Join(err, waitErr)
 		}
 	}
+}
+
+// contextEnd returns the error of a context that has ended. A connection has the
+// deadline of its context too and can report it a moment before the context does.
+func contextEnd(ctx context.Context, err error) error {
+	if ended := ctx.Err(); ended != nil {
+		return ended
+	}
+	if deadline, stated := ctx.Deadline(); stated && errors.Is(err, os.ErrDeadlineExceeded) && !time.Now().Before(deadline) {
+		return context.DeadlineExceeded
+	}
+	return nil
 }
 
 // anotherAttemptMayHelp reports whether err is a transport failure, or an HTTP

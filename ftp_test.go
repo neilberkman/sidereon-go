@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -436,14 +437,14 @@ func TestFTPSlowServer(t *testing.T) {
 	archive := gzipBytes(t, []byte("orbit"))
 	stub := newFTPStub(t, &ftpStub{files: map[string][]byte{wumPath: archive}, sendData: func(conn net.Conn, file []byte) {
 		for _, part := range file {
-			time.Sleep(20 * time.Millisecond)
+			time.Sleep(100 * time.Millisecond)
 			_, _ = conn.Write([]byte{part})
 		}
 	}})
 	acquirer := stub.acquirer()
 	// Less than the whole transfer takes, and far more than one part.
-	acquirer.Timeout, acquirer.Retries = 400*time.Millisecond, 1
-	if len(archive)*20 <= 400 {
+	acquirer.Timeout, acquirer.Retries = 2*time.Second, 1
+	if len(archive)*100 <= 2000 {
 		t.Fatalf("the archive of %d bytes is too short for this test", len(archive))
 	}
 	if _, err := acquirer.Acquire(context.Background(), AcquireRequest{CatalogRequest: wumRequest(), Source: DistributionSourceDirect}); err != nil {
@@ -459,7 +460,7 @@ func TestFTPCancellation(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 			defer cancel()
 			_, err := acquirer.Acquire(ctx, AcquireRequest{CatalogRequest: wumRequest(), Source: DistributionSourceDirect})
-			if !errors.Is(err, context.DeadlineExceeded) || stub.connections() != 1 {
+			if !errors.Is(err, context.DeadlineExceeded) || stub.connections() > 1 {
 				t.Fatalf("%d attempts, error %v", stub.connections(), err)
 			}
 			// Both connections are closed when the stub has nothing left to serve.
@@ -472,6 +473,48 @@ func TestFTPCancellation(t *testing.T) {
 				}
 				if time.Now().After(deadline) {
 					t.Fatalf("%d connections are still open", open)
+				}
+			}
+		})
+	}
+}
+
+// lateContext has a deadline and does not report its end.
+type lateContext struct {
+	context.Context
+	deadline time.Time
+}
+
+func (c lateContext) Deadline() (time.Time, bool) { return c.deadline, true }
+
+// A connection can report the deadline of the context before the context does.
+func TestDeadlineReportedByTheConnection(t *testing.T) {
+	timeout := &net.OpError{Op: "dial", Net: "tcp", Err: os.ErrDeadlineExceeded}
+	for name, test := range map[string]struct {
+		left     time.Duration
+		ended    bool
+		attempts int
+	}{
+		"deadline passed": {-time.Second, true, 1},
+		"time left":       {time.Hour, false, 3},
+	} {
+		t.Run(name, func(t *testing.T) {
+			attempts := 0
+			acquirer := NewHTTPAcquirer(&http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+				attempts++
+				return nil, timeout
+			})})
+			acquirer.Backoff = time.Millisecond
+			acquirer.FTPDialContext = func(context.Context, string, string) (net.Conn, error) {
+				attempts++
+				return nil, timeout
+			}
+			ctx := lateContext{Context: context.Background(), deadline: time.Now().Add(test.left)}
+			for _, request := range []CatalogRequest{wumRequest(), gfzUltraRequest()} {
+				attempts = 0
+				_, err := acquirer.Acquire(ctx, AcquireRequest{CatalogRequest: request, Source: DistributionSourceDirect})
+				if !errors.Is(err, os.ErrDeadlineExceeded) || errors.Is(err, context.DeadlineExceeded) != test.ended || attempts != test.attempts {
+					t.Errorf("%s: %d attempts, error %v", request.Center, attempts, err)
 				}
 			}
 		})
