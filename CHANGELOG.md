@@ -188,8 +188,8 @@ All notable changes to this module are documented here.
     start as much later.
   - The step of the nonlinear fits leads to the same minimum by another path.
     Broadcast fits usually keep their bits; the cost of one fit of G01 changes by
-    1.2e-6 of its value. Sources usually move by less than 1e-9 m; with timing
-    noise of 1e-8 to 1e-6 s, rare cases move by 1 mm to 7 cm,
+    1.2e-6 of its value. Sources move by less than 1e-9 m where the sensors
+    determine them well and by up to 0.07 m where they do not,
     single-epoch positions by up to 8e-9 m and with robust weights by up to
     0.4 mm, static solves with robust weights by up to 0.5 mm, reduced orbits by
     7 mm and TLE fits of a geostationary orbit by up to 1 m. The single-epoch
@@ -233,9 +233,11 @@ All notable changes to this module are documented here.
   ambiguities and the clocks was free: the receiver clock depended on the start,
   was up to 8 km off with `Converged` true, or the solve failed as singular. The
   clocks hold the mean of the residual delays now. The position is the same to
-  0.1 mm, and the condition adds one degree of freedom to the variance factor and
-  the scaled covariances. The option reaches the PPP functions that start
-  themselves, which ignored it.
+  0.1 mm where the arc determines it. In 7 of 1,783 arcs, all with a formal position
+  error of 300 m or more, it moved further: six by up to 38 mm, and one of two
+  epochs and four satellites by 465 m. The condition adds one degree of freedom to
+  the variance factor and the scaled covariances. The option reaches the PPP
+  functions that start themselves, which ignored it.
 - Fixed PPP solves refuse `EstimateResidualIonosphere`, and a float solution that
   estimated these states, with `StatusInvalidArgument` and the name of the field.
   They failed, or fixed ambiguities that the start had moved.
@@ -512,6 +514,16 @@ All notable changes to this module are documented here.
   set was refused, so a product requested from the catalog did not match its own
   download.
 - Versions 4.4.0 to 4.6.0 are retracted in `go.mod`. Use 4.7.0 or later.
+- The default pass search (`TimeToleranceSeconds` 0 in `FindPasses`, `FindExactPasses`,
+  their batch and constellation forms) finds dips below the mask between two
+  maxima, or a maximum and an end of the window, and, for satellites of at most
+  six revolutions per day at apogee, dips and short passes between two samples.
+  Two passes were given as one, and a pass that ended before a second one still open
+  at the end of the window was missing: from latitude 0, longitude 0 with a mask of
+  10 degrees, the six hours from 2026-12-23 00:00 UTC lacked the pass of COSMOS 2476
+  from 1,936 to 14,312 s. This concerns medium, geosynchronous and eccentric orbits;
+  all other passes keep their bits. Dips and passes of at most 0.5 s can still be
+  missed, and with a positive tolerance those between two samples of its scan.
 
 ### Deprecated
 

@@ -865,3 +865,43 @@ func TestPassSearchWithFractionalStep(t *testing.T) {
 		}
 	}
 }
+
+// Two GLONASS satellites that dip below the mask near the end of the window.
+func TestDefaultPassSearchFindsPassesThatEndBeforeTheWindow(t *testing.T) {
+	station := PassStation{}
+	start := time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)
+	end := start.Add(6 * time.Hour)
+	for name, want := range map[string]struct {
+		line1, line2 string
+		rise, set    float64
+	}{
+		"COSMOS 2476": {
+			"1 37867U 11064A   26356.28522569 -.00000020  00000+0  00000+0 0  9995",
+			"2 37867  65.3846  66.5322 0025384 235.2461 232.4172  2.13103686117778", 1935.8, 14312,
+		},
+		"COSMOS 2485": {
+			"1 39155U 13019A   26357.02145418 -.00000017  00000+0  00000+0 0  9992",
+			"2 39155  65.5335  67.2781 0025780 231.1007 128.7217  2.13102935106303", 0, 11701,
+		},
+	} {
+		tle := orbitalResource[*TLE](t)(ParseTLE(want.line1, want.line2))
+		check := func(search string, passes []SatellitePass) {
+			t.Helper()
+			if len(passes) != 1 {
+				t.Errorf("%s, %s: %d passes %+v, want 1", name, search, len(passes), passes)
+				return
+			}
+			rise, set := passes[0].AOS.Sub(start).Seconds(), passes[0].LOS.Sub(start).Seconds()
+			if math.Abs(rise-want.rise) > 1 || math.Abs(set-want.set) > 1 {
+				t.Errorf("%s, %s: pass from %.1f to %.1f s, want %.1f to %.1f", name, search, rise, set, want.rise, want.set)
+			}
+		}
+		options := orbitalResult[PassFinderOptions](t)(DefaultPassFinderOptions())
+		options.ElevationMaskDeg = 10
+		check("default", orbitalResult[[]SatellitePass](t)(tle.FindPassesValues(station, start, end, &options)))
+		exact := orbitalResource[*ExactPassList](t)(tle.FindExactPasses(station, start, end, &options))
+		check("exact", orbitalResult[[]SatellitePass](t)(exact.ToUTCPasses()))
+		options.StepSeconds, options.TimeToleranceSeconds = 120, 1e-3
+		check("scan", orbitalResult[[]SatellitePass](t)(tle.FindPassesValues(station, start, end, &options)))
+	}
+}
