@@ -304,10 +304,11 @@ type PPPFloatConfig struct {
 	ElevationCutoffDeg float64
 	// ResidualScreen enables native residual screening during the float solve.
 	ResidualScreen bool
-	// EstimateResidualIonosphere estimates one state per ambiguity arc.
-	// The solve then reports a singular geometry (StatusSolve): a common shift of
-	// the clocks, these states and the ambiguities changes no observation, so the
-	// observations cannot separate them.
+	// EstimateResidualIonosphere estimates one state per ambiguity arc. The states
+	// of the arcs that common epochs connect sum to zero: a value common to them
+	// cannot be told from the clocks and stays in them. An arc whose satellite
+	// motion does not determine the position is a singular geometry (StatusSolve).
+	// Fixed solves refuse a float solution or configuration with these states.
 	EstimateResidualIonosphere bool
 	// CorrectionLookup holds correction tables that the solve applies to its
 	// epochs, by their index; nil applies none. A solve of one epoch reads the
@@ -346,10 +347,8 @@ type PPPFixedConfig struct {
 	ElevationCutoffDeg float64
 	// Ambiguity contains wavelength, offset, and ratio settings for integer fixing.
 	Ambiguity PPPFixedAmbiguityOptions
-	// EstimateResidualIonosphere estimates one state per ambiguity arc.
-	// The solve then reports a singular geometry (StatusSolve): a common shift of
-	// the clocks, these states and the ambiguities changes no observation, so the
-	// observations cannot separate them.
+	// EstimateResidualIonosphere is refused with StatusInvalidArgument: these
+	// states cannot be told from the ambiguities. PPPFloatConfig has them.
 	EstimateResidualIonosphere bool
 	// CorrectionLookup holds correction tables that the solve applies to its
 	// epochs, by their index; nil applies none. The SolvePPPAutoInit functions
@@ -539,8 +538,9 @@ type PPPFloatResidual struct {
 	PhaseWeight float64
 }
 
-// PPPResidualIonosphere is one residual-ionosphere estimate. Values are
-// comparable with Go's == operator.
+// PPPResidualIonosphere is one residual-ionosphere estimate. The estimates of the
+// arcs that common epochs connect sum to zero. Values are comparable with Go's ==
+// operator.
 type PPPResidualIonosphere struct {
 	// AmbiguityID is the ambiguity-state identifier.
 	AmbiguityID string

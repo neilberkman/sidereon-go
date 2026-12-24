@@ -204,7 +204,11 @@ All notable changes to this module are documented here.
   height of the receiver. Zeros were refused. Stated weather takes effect as
   stated, also 1013.25 hPa, 288.15 K and 0.5, the values that the functions that
   return defaults had. Those functions return zeros now. At a height of 267 m the
-  two differ by 0.3 m in height.
+  two differ by 0.3 m in height. The same holds for `PPPTroposphereOptions`: at a
+  station 956 m high the height error of a static solution falls from 0.96 m to
+  0.09 m, and from 31 mm to 19 mm with an estimated zenith delay. `DefaultMet`
+  still returns the sea-level values, which the troposphere functions with a `Met`
+  use without stated weather.
 - Predictions, transmit times and state batches refuse an epoch before the first
   or after the last record of the satellite in a precise product. They
   extrapolated up to 900 s without a sign of it; `SetExtrapolation` allows that.
@@ -220,10 +224,21 @@ All notable changes to this module are documented here.
 - An RTK filter goes on through an epoch with fewer than three double
   differences. Such an epoch could fail with a singular geometry. A wide-lane
   solve in which every part is too short reports the count and the minimum.
-- `EstimateResidualIonosphere` reaches the PPP functions that start themselves,
-  which ignored it. Like the other PPP solves with it, they report a singular
-  geometry: the observations cannot separate these states from the clocks and the
-  ambiguities.
+- `EstimateResidualIonosphere` in float PPP solves holds the sum of the states at
+  zero, for the arcs that common epochs connect. A value common to the states, the
+  ambiguities and the clocks was free: the receiver clock depended on the start,
+  was up to 8 km off with `Converged` true, or the solve failed as singular. The
+  clocks hold the mean of the residual delays now. The position is the same to
+  0.1 mm, and the condition adds one degree of freedom to the variance factor and
+  the scaled covariances. The option reaches the PPP functions that start
+  themselves, which ignored it.
+- Fixed PPP solves refuse `EstimateResidualIonosphere`, and a float solution that
+  estimated these states, with `StatusInvalidArgument` and the name of the field.
+  They failed, or fixed ambiguities that the start had moved.
+- The `SolvePPPAutoInit` functions return `StatusInvalidArgument` for an input that
+  the PPP solve refuses and `StatusUT1OutsideCoverage` for an epoch outside the UT1
+  table, as the other PPP solves do. Both were `StatusSolve`. A start that fails is
+  still `StatusSolve`.
 - `RelposGLONASSOff` leaves the GLONASS ambiguities float. It resolved them as
   `RelposGLONASSOn` does.
 - SP3 epochs labelled `:60` have a place of their own between `:59` and `:00`, in
