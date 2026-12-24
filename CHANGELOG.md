@@ -2,7 +2,10 @@
 
 All notable changes to this module are documented here.
 
-## [Unreleased]
+## [4.8.0] - 2026-12-24
+
+This release uses sidereon-c v4.8.0 and the Sidereon engine 4.8.0 (`sidereon`
+4.8.0, `sidereon-core` 4.8.0 and `trust-region-least-squares` 0.15.0).
 
 ### Added
 
