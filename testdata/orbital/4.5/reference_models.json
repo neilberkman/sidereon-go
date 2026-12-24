@@ -1,6 +1,6 @@
 {
   "math_library": "linux-aarch64:glibc-libm@sha256:9f289abe6574516159267b261ee619a1952320c3b6a8fd152c3edc874c4c929a",
-  "core": "crates.io:sidereon-core@4.7.0",
+  "core": "crates.io:sidereon-core@4.8.0",
   "rtklib": {
     "epoch": {
       "e0_parts": [
