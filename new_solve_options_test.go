@@ -668,6 +668,22 @@ func TestPPPSolvesHaveOneStatusForOneError(t *testing.T) {
 		v.auto.SPPPressureHPA, v.auto.SPPTemperatureK, v.auto.SPPRelativeHumidity = 1013.25, -5, 0.5
 	}, StatusOK, refused)
 	check("three satellites", func(v *inputs) { v.epochs[0].Observations = v.epochs[0].Observations[:3] }, StatusOK, StatusSolve)
+
+	start := config
+	start.InitialState = PPPFloatState{}
+	for name, change := range map[string]func(*PPPFixedConfig){
+		"wavelength": func(v *PPPFixedConfig) { v.Ambiguity.WavelengthsM = v.Ambiguity.WavelengthsM[1:] },
+		"offset":     func(v *PPPFixedConfig) { v.Ambiguity.OffsetsM = v.Ambiguity.OffsetsM[1:] },
+	} {
+		missing := fixed
+		change(&missing)
+		_, err := SolvePPPFixed(sp3, solution, missing)
+		requireStatusCode(t, "no "+name, err, refused)
+		_, err = SolvePPPAutoInitFixed(sp3, start, missing, auto)
+		requireStatusCode(t, "no "+name+", fixed that starts itself", err, refused)
+		_, err = SolvePPPAutoInitFixedWithSource(source, start, missing, auto)
+		requireStatusCode(t, "no "+name+", fixed from a source", err, refused)
+	}
 }
 
 // No source that a PPP solve takes here reads UT1; the correction tables do.

@@ -239,12 +239,13 @@ All notable changes to this module are documented here.
 - Fixed PPP solves refuse `EstimateResidualIonosphere`, and a float solution that
   estimated these states, with `StatusInvalidArgument` and the name of the field.
   They failed, or fixed ambiguities that the start had moved.
-- One error has one status in all PPP solves: refused input, including no epochs,
-  is `StatusInvalidArgument`, an epoch outside the UT1 table
-  `StatusUT1OutsideCoverage`, and a solve that does not succeed `StatusSolve`. The
-  functions that start themselves returned `StatusSolve` for all of them, also
-  where the code solve that finds the start refuses the input. So did
-  `SolvePPPFloat` for refused input and `SolvePPPFixed` for some.
+- One error has one status in all PPP solves: refused input, including no epochs
+  and an ambiguity without its wavelength or offset in a fixed solve, is
+  `StatusInvalidArgument`, and a solve that does not succeed is `StatusSolve`. The
+  functions that start themselves returned `StatusSolve` for both, also where the
+  code solve that finds the start refuses the input. So did `SolvePPPFloat` for
+  refused input and `SolvePPPFixed` for some, among them a missing wavelength or
+  offset.
 - `RelposGLONASSOff` leaves the GLONASS ambiguities float. It resolved them as
   `RelposGLONASSOn` does.
 - SP3 epochs labelled `:60` have a place of their own between `:59` and `:00`, in
