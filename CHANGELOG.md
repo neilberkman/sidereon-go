@@ -151,6 +151,8 @@ This release uses sidereon-c v4.8.0 and the Sidereon engine 4.8.0 (`sidereon`
 
 ### Changed
 
+- Structs have new fields, for example `RINEXSPPOptions`. A literal without field
+  names has to name its fields.
 - The defaults of the native library changed. They apply where an option is left
   out and in the functions without the option; state the old value for the old
   result.
