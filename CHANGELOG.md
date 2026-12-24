@@ -4,6 +4,16 @@ All notable changes to this module are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- `HTTPAcquirer` fetches the products of `wum_nrt`, whose archive is an FTP
+  server. `Acquire` and `AcquireLatest` refused the address before any request.
+  The download is anonymous and in passive mode, only from catalog addresses, and
+  keeps the byte limits, attempts, delays and timeout of the acquirer. A missing
+  file is an `HTTPStatusError` with status 404.
+- Add `FTPReplyError`, a refusal by an FTP server, and
+  `HTTPAcquirer.FTPDialContext`, which opens the connections to one.
+
 ### Fixed
 
 - The documentation of `UltraIssue` named only ultra-rapid products. Every center
