@@ -260,6 +260,8 @@ type SGP4FitConfig struct {
 	ElementSetNumber                        int32
 	RevAtEpoch                              int64
 	ObjectName                              string
+	// Subproblem is the native number of the trust-region step.
+	Subproblem uint32
 }
 
 type SGP4FitStatistics struct {

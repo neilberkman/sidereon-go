@@ -11,8 +11,8 @@ type FallbackOptions struct {
 	// NequickGArithmeticFast is refused.
 	NequickGArithmetic NequickGArithmetic
 	// Policy holds the limits and the coarse search of the solve on either
-	// source. Nil returns every fix. With UseValidationOptions false the
-	// engine's default limits apply, which is not the same as nil.
+	// source. Nil and a policy without limits have the engine's default limits;
+	// SolutionValidationOptionsNone switches them off.
 	Policy *SPPSolvePolicy
 	// BroadcastInputs replaces the inputs for the solve on broadcast, for models
 	// that depend on the source such as ionosphere coefficients. Observations,
@@ -45,7 +45,7 @@ func nativeFallbackProducts(precise []*SP3) ([]*native.SP3, error) {
 // fix, with broadcast. input.Models applies on either source. With
 // input.Validation set, its limits apply to the fix of either source; a fix
 // they refuse returns a FallbackError and broadcast is not tried in place of a
-// refused precise fix. With input.Validation nil every fix is returned.
+// refused precise fix. With input.Validation nil the engine's default limits apply.
 func SolveWithFallback(precise []*SP3, broadcast *BroadcastEphemeris, input SPPConfig, policy StalenessPolicy) (*SourcedSolution, error) {
 	if err := checkModes(anyUse, input); err != nil {
 		return nil, err

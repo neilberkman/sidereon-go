@@ -76,14 +76,14 @@ const (
 type RelposGLONASSAmbiguityMode = native.RelposGLONASSAmbiguityMode
 
 const (
-	// RelposGLONASSFixAndHold requests GLONASS fix and hold.
-	RelposGLONASSFixAndHold RelposGLONASSAmbiguityMode = iota
-	// RelposGLONASSOff disables GLONASS ambiguity resolution.
-	RelposGLONASSOff
+	// RelposGLONASSOff disables GLONASS ambiguity resolution. It is the default.
+	RelposGLONASSOff RelposGLONASSAmbiguityMode = iota
 	// RelposGLONASSOn enables GLONASS ambiguity resolution.
 	RelposGLONASSOn
 	// RelposGLONASSAutocal requests automatic bias calibration.
 	RelposGLONASSAutocal
+	// RelposGLONASSFixAndHold requests GLONASS fix and hold.
+	RelposGLONASSFixAndHold
 )
 
 // RelposReceiver identifies one end of the baseline.
@@ -231,9 +231,9 @@ type RelposOptions struct {
 	AntennaDeltaENUM [2][3]float64
 }
 
-// DefaultRelposOptions returns RTKLIB receiver defaults. Set BaseECEFM,
-// disable Dynamics and choose RelposGLONASSOff or RelposGLONASSOn for
-// the default systems before constructing the filter.
+// DefaultRelposOptions returns the engine's defaults: a static or kinematic
+// rover without a dynamics model, and GLONASS ambiguities that stay float. Set
+// BaseECEFM before constructing the filter.
 func DefaultRelposOptions() RelposOptions {
 	return relposOptionsFromNative(native.DefaultRelposOptions())
 }
@@ -241,7 +241,7 @@ func DefaultRelposOptions() RelposOptions {
 func relposOptionsFromNative(v native.RelposOptions) RelposOptions {
 	return RelposOptions{
 		Mode: v.Mode, HasDynamics: true, Dynamics: v.Dynamics, Frequencies: v.Frequencies, Systems: v.Systems,
-		HasElevationMaskRad: true, ElevationMaskRad: v.ElevationMaskRad, AmbiguityMode: RelposAmbiguityMode(relposAmbiguityModeNumbers.public(uint32(v.AmbiguityMode))), GLONASSAmbiguityMode: RelposGLONASSAmbiguityMode(relposAmbiguityModeNumbers.public(uint32(v.GLONASSAmbiguityMode))),
+		HasElevationMaskRad: true, ElevationMaskRad: v.ElevationMaskRad, AmbiguityMode: RelposAmbiguityMode(relposAmbiguityModeNumbers.public(uint32(v.AmbiguityMode))), GLONASSAmbiguityMode: v.GLONASSAmbiguityMode,
 		BeiDouAmbiguities: v.BeiDouAmbiguities, HasAmbiguityFilter: true, AmbiguityFilter: v.AmbiguityFilter,
 		HasMaxOutage: true, MaxOutage: v.MaxOutage, MinLock: v.MinLock, HasMinFix: true, MinFix: v.MinFix,
 		HasMinFixSatellites: true, MinFixSatellites: v.MinFixSatellites, HasMinHoldSatellites: true, MinHoldSatellites: v.MinHoldSatellites, HasMinDropSatellites: true, MinDropSatellites: v.MinDropSatellites,
@@ -368,7 +368,7 @@ func relposOptionsToNative(v RelposOptions) native.RelposOptions {
 	v = relposOptionsDefaults.complete(v)
 	return native.RelposOptions{
 		Mode: v.Mode, Dynamics: v.Dynamics, Frequencies: v.Frequencies, Systems: v.Systems,
-		ElevationMaskRad: v.ElevationMaskRad, AmbiguityMode: RelposAmbiguityMode(relposAmbiguityModeNumbers.native(uint32(v.AmbiguityMode))), GLONASSAmbiguityMode: RelposGLONASSAmbiguityMode(relposAmbiguityModeNumbers.native(uint32(v.GLONASSAmbiguityMode))),
+		ElevationMaskRad: v.ElevationMaskRad, AmbiguityMode: RelposAmbiguityMode(relposAmbiguityModeNumbers.native(uint32(v.AmbiguityMode))), GLONASSAmbiguityMode: v.GLONASSAmbiguityMode,
 		BeiDouAmbiguities: v.BeiDouAmbiguities, AmbiguityFilter: v.AmbiguityFilter,
 		MaxOutage: v.MaxOutage, MinLock: v.MinLock, MinFix: v.MinFix,
 		MinFixSatellites: v.MinFixSatellites, MinHoldSatellites: v.MinHoldSatellites, MinDropSatellites: v.MinDropSatellites,

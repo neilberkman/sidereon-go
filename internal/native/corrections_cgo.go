@@ -415,6 +415,30 @@ func (s *SBASCorrectionStore) PreferredGeo(t float64) (string, bool, error) {
 	})
 	return tokenFromC(tok), bool(p), err
 }
+
+// HasUsableIonoGrid reports a grid that a solve at the epoch can use.
+func (s *SBASCorrectionStore) HasUsableIonoGrid(geo string, t float64) (bool, error) {
+	var usable C.bool
+	err := s.resource.with(func(sp unsafe.Pointer) error {
+		return withToken(geo, "SBAS geostationary satellite ID", func(token *C.char) uint32 {
+			return uint32(C.sidereon_sbas_store_has_usable_iono_grid((*C.SidereonSbasCorrectionStore)(sp), token, C.double(t), &usable))
+		})
+	})
+	return bool(usable), err
+}
+
+// SPPInputsInit returns the receive time and the ionosphere switch of the
+// default inputs of a solve with the corrections of the GEO at the epoch.
+func (s *SBASCorrectionStore) SPPInputsInit(geo string, t float64) (float64, bool, error) {
+	var inputs C.SidereonSppInputs
+	err := s.resource.with(func(sp unsafe.Pointer) error {
+		return withToken(geo, "SBAS geostationary satellite ID", func(token *C.char) uint32 {
+			return uint32(C.sidereon_spp_inputs_init_for_sbas((*C.SidereonSbasCorrectionStore)(sp), token, C.double(t), &inputs))
+		})
+	})
+	return float64(inputs.t_rx_j2000_s), bool(inputs.ionosphere), err
+}
+
 func (s *SBASCorrectionStore) ReadyGeos(t float64) ([]string, error) {
 	var out []string
 	err := s.resource.with(func(sp unsafe.Pointer) error {

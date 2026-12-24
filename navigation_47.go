@@ -6,10 +6,11 @@ import "sidereon.dev/go/v4/internal/native"
 type BroadcastSelectionPolicy uint32
 
 const (
-	// BroadcastSelectionRTKLIBNearestReference selects the default RTKLIB nearest-toe ranking.
-	BroadcastSelectionRTKLIBNearestReference BroadcastSelectionPolicy = BroadcastSelectionPolicy(native.BroadcastSelectionPolicyRTKLIBNearestReferenceValue)
 	// BroadcastSelectionLatestUsable skips unusable records and prefers the latest known transmission time at or before the epoch.
-	BroadcastSelectionLatestUsable BroadcastSelectionPolicy = BroadcastSelectionPolicy(native.BroadcastSelectionPolicyLatestUsableValue)
+	// It is the default.
+	BroadcastSelectionLatestUsable BroadcastSelectionPolicy = iota
+	// BroadcastSelectionRTKLIBNearestReference selects the RTKLIB ranking by the nearest reference time.
+	BroadcastSelectionRTKLIBNearestReference
 )
 
 // BeiDouSPPSignal selects one BeiDou carrier signal for code-delay and ionosphere-free SPP evaluation.
@@ -43,7 +44,7 @@ func DefaultBroadcastOptions() (BroadcastOptions, error) {
 		return BroadcastOptions{}, publicError(err)
 	}
 	return BroadcastOptions{
-		SelectionPolicy: BroadcastSelectionPolicy(v.SelectionPolicy),
+		SelectionPolicy: publicBroadcastSelectionPolicy(v.SelectionPolicy),
 		BeiDouFirst:     BeiDouSPPSignal(v.BeiDouFirst),
 		BeiDouSecond:    BeiDouSPPSignal(v.BeiDouSecond),
 	}, nil
@@ -57,7 +58,7 @@ func (b *BroadcastEphemeris) SetOptions(options BroadcastOptions) error {
 		return ErrClosed
 	}
 	return publicError(b.handle.SetOptions(native.BroadcastOptions{
-		SelectionPolicy: uint32(options.SelectionPolicy),
+		SelectionPolicy: nativeBroadcastSelectionPolicy(options.SelectionPolicy),
 		BeiDouFirst:     uint32(options.BeiDouFirst),
 		BeiDouSecond:    uint32(options.BeiDouSecond),
 	}))
@@ -201,10 +202,11 @@ func RINEXNavFrameTransmissionTimes(data []byte) ([]BroadcastTransmissionTime, e
 type DopplerEarthRotation uint32
 
 const (
-	// DopplerEarthRotationRTKLIBResdop selects the default RTKLIB resdop convention.
-	DopplerEarthRotationRTKLIBResdop DopplerEarthRotation = DopplerEarthRotation(native.DopplerEarthRotationRTKLIBResdopValue)
 	// DopplerEarthRotationRangeDerivative selects the first-order time derivative of the geodist Earth-rotation correction.
-	DopplerEarthRotationRangeDerivative DopplerEarthRotation = DopplerEarthRotation(native.DopplerEarthRotationRangeDerivativeValue)
+	// It is the default.
+	DopplerEarthRotationRangeDerivative DopplerEarthRotation = iota
+	// DopplerEarthRotationRTKLIBResdop selects the RTKLIB resdop convention.
+	DopplerEarthRotationRTKLIBResdop
 )
 
 // DopplerVelocityOptions configures the Earth-rotation convention for V2 Doppler velocity solves.
@@ -242,8 +244,8 @@ func SolveSPPWithPlacementPseudoranges(source EphemerisSourceRef, input SPPInput
 // SolveSPPWithPlacementPseudoranges with the NeQuick-G arithmetic given by
 // nequickGArithmetic. The choice applies where the solve evaluates NeQuick-G:
 // with GalileoNeQuickEnabled and Base.Base.Ionosphere set and SBASIono nil.
-// Without Ionosphere NequickGArithmeticFast is refused; otherwise both values
-// give the same result. An unknown value returns StatusInvalidArgument.
+// Otherwise NequickGArithmeticFast is refused. An unknown value returns
+// StatusInvalidArgument.
 func SolveSPPWithPlacementPseudorangesWithNequickGArithmetic(source EphemerisSourceRef, input SPPInputsV3, placement SPPPlacementOptions, nequickGArithmetic NequickGArithmetic) (*SPPSolutionHandle, error) {
 	src, err := nativeEphemerisSourceRef(source)
 	if err != nil {
@@ -280,13 +282,14 @@ func publicSPPDopplerSolution(v native.NativeSppDopplerResult) SPPDopplerSolutio
 	}
 	if v.Velocity != nil {
 		out.Velocity = &SPPDopplerVelocitySolution{
-			VelocityMPerS:      v.Velocity.VelocityMPerS,
-			ClockDriftSPerS:    v.Velocity.ClockDriftSPerS,
-			SpeedMPerS:         v.Velocity.SpeedMPerS,
-			StateCovariance:    v.Velocity.StateCovariance,
-			UsedSatelliteCount: v.Velocity.UsedSatelliteCount,
-			UsedSatelliteIDs:   append([]string(nil), v.Velocity.UsedSatelliteIDs...),
-			ResidualsMPerS:     append([]float64(nil), v.Velocity.ResidualsMPerS...),
+			VelocityMPerS:            v.Velocity.VelocityMPerS,
+			ClockDriftSPerS:          v.Velocity.ClockDriftSPerS,
+			SpeedMPerS:               v.Velocity.SpeedMPerS,
+			StateCovariance:          v.Velocity.StateCovariance,
+			UsedSatelliteCount:       v.Velocity.UsedSatelliteCount,
+			UsedSatelliteIDs:         append([]string(nil), v.Velocity.UsedSatelliteIDs...),
+			ExtrapolatedSatelliteIDs: append([]string(nil), v.Velocity.ExtrapolatedSatelliteIDs...),
+			ResidualsMPerS:           append([]float64(nil), v.Velocity.ResidualsMPerS...),
 		}
 	}
 	return out
@@ -300,7 +303,7 @@ func nativeDopplerVelocityOptions(options *DopplerVelocityOptions) *native.Doppl
 }
 
 // SolveSPPWithDopplerVelocityV2 solves SPP and Doppler velocity against an SP3 product with an explicit Earth-rotation convention.
-// Passing nil options selects RTKLIB resdop. input.Models and
+// Passing nil options selects the derivative of the range. input.Models and
 // the limits and coarse search of input.Policy apply to the position as in
 // SolveSPPWithDopplerVelocity.
 func SolveSPPWithDopplerVelocityV2(sp3 *SP3, input SPPInputsV2, rows []SPPDopplerObservation, options *DopplerVelocityOptions) (SPPDopplerSolution, error) {
@@ -333,7 +336,7 @@ func SolveSPPWithDopplerVelocityV2(sp3 *SP3, input SPPInputsV2, rows []SPPDopple
 }
 
 // SolveBroadcastWithDopplerVelocityV2 solves SPP and Doppler velocity against a broadcast ephemeris with an explicit Earth-rotation convention.
-// Passing nil options selects RTKLIB resdop. input.Models and
+// Passing nil options selects the derivative of the range. input.Models and
 // the limits and coarse search of input.Policy apply to the position as in
 // SolveSPPWithDopplerVelocity.
 func SolveBroadcastWithDopplerVelocityV2(broadcast *BroadcastEphemeris, input SPPInputsV2, rows []SPPDopplerObservation, options *DopplerVelocityOptions) (SPPDopplerSolution, error) {
@@ -369,10 +372,11 @@ func SolveBroadcastWithDopplerVelocityV2(broadcast *BroadcastEphemeris, input SP
 type SBASIonoVarianceModel uint32
 
 const (
-	// SBASIonoVarianceRTKLIBAgeScaled selects RTKLIB's age-scaled GIVE variance model.
-	SBASIonoVarianceRTKLIBAgeScaled SBASIonoVarianceModel = SBASIonoVarianceModel(native.SBASIonoVarianceModelRTKLIBAgeScaledValue)
 	// SBASIonoVarianceDO229 selects RTCA DO-229D Appendix A slant variance without RTKLIB's age-scaling factor.
-	SBASIonoVarianceDO229 SBASIonoVarianceModel = SBASIonoVarianceModel(native.SBASIonoVarianceModelDO229Value)
+	// It is the default.
+	SBASIonoVarianceDO229 SBASIonoVarianceModel = iota
+	// SBASIonoVarianceRTKLIBAgeScaled selects RTKLIB's age-scaled GIVE variance model.
+	SBASIonoVarianceRTKLIBAgeScaled
 )
 
 // SetVarianceModel selects the variance model used when this SBAS ionospheric grid is passed to SPP.

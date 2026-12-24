@@ -124,6 +124,9 @@ func (*PppKinematicConfig) SetInitialState(*PppKinematicState) error {
 func (*PppKinematicConfig) SetMeasurementConfig(PppFloatConfig) error {
 	return unavailable()
 }
+func (*PppKinematicConfig) SetCorrectionLookup(*PppCorrectionLookup) error {
+	return unavailable()
+}
 func (*PppKinematicResult) Close() error {
 	return nil
 }

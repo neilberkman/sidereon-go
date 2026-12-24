@@ -18,7 +18,8 @@ type GLONASSChannel struct {
 // SPPSolvePolicy controls native validation and coarse-search behavior.
 type SPPSolvePolicy struct {
 	// UseValidationOptions states a Validation that is zero. One that is not zero
-	// applies without it; to have no limits of your own leave both at zero.
+	// applies without it. With both at zero the engine's default limits apply; for
+	// none use SolutionValidationOptionsNone.
 	// A CoarseSearchSeeds count that is not zero turns the coarse search on.
 	UseValidationOptions bool
 	Validation           SolutionValidationOptions
@@ -89,8 +90,10 @@ type RINEXSPPOptions struct {
 	HasTroposphere bool
 	// HasIonosphere reports that Ionosphere is stated, also when it is false.
 	// Otherwise the engine's default applies unless it is true.
-	HasIonosphere                               bool
-	InitialGuess                                [4]float64
+	HasIonosphere bool
+	InitialGuess  [4]float64
+	// PressureHPA, TemperatureK and RelativeHumidity are the weather at the
+	// receiver, stated together; see SPPConfig.PressureHPA.
 	PressureHPA, TemperatureK, RelativeHumidity float64
 	RobustEnabled                               bool
 	Robust                                      SPPRobustConfig
@@ -212,6 +215,11 @@ type SPPBatch struct {
 	handle *native.SPPBatch
 }
 
+func publicSolvePolicy(v native.NativeSPPSolvePolicy) SPPSolvePolicy {
+	limits := v.Validation
+	return SPPSolvePolicy{UseValidationOptions: v.UseValidationOptions, Validation: SolutionValidationOptions{HasMaxGDOP: limits.MaxGDOPEnabled, MaxGDOP: limits.MaxGDOP, HasMaxPDOP: limits.MaxPDOPEnabled, MaxPDOP: limits.MaxPDOP, MinPlausibleRadiusM: limits.MinPlausibleRadiusM, MaxPlausibleRadiusM: limits.MaxPlausibleRadiusM, MaxConvergedResidualRMSM: limits.MaxConvergedResidualRMSM}, CoarseSearchEnabled: v.CoarseSearchEnabled, CoarseSearchSeeds: uint64(v.CoarseSearchSeeds)}
+}
+
 func nativeSolvePolicy(v SPPSolvePolicy) (native.NativeSPPSolvePolicy, error) {
 	v = sppSolvePolicyDefaults.state(v)
 	v.Validation = solutionValidationOptionsDefaults.complete(v.Validation)
@@ -221,8 +229,10 @@ func nativeSolvePolicy(v SPPSolvePolicy) (native.NativeSPPSolvePolicy, error) {
 	}
 	return native.NativeSPPSolvePolicy{UseValidationOptions: v.UseValidationOptions, Validation: native.NativeSPPValidationOptions{MaxGDOPEnabled: v.Validation.HasMaxGDOP, MaxGDOP: v.Validation.MaxGDOP, MaxPDOPEnabled: v.Validation.HasMaxPDOP, MaxPDOP: v.Validation.MaxPDOP, MinPlausibleRadiusM: v.Validation.MinPlausibleRadiusM, MaxPlausibleRadiusM: v.Validation.MaxPlausibleRadiusM, MaxConvergedResidualRMSM: v.Validation.MaxConvergedResidualRMSM}, CoarseSearchEnabled: v.CoarseSearchEnabled, CoarseSearchSeeds: seeds}, nil
 }
-func nativeSppV2(v SPPInputsV2) (native.SppInputsV2, error) {
-	if err := checkModes(anyUse, v); err != nil {
+func nativeSppV2(v SPPInputsV2) (native.SppInputsV2, error) { return nativeSppV2For(anyUse, v) }
+
+func nativeSppV2For(use string, v SPPInputsV2) (native.SppInputsV2, error) {
+	if err := checkModes(use, v); err != nil {
 		return native.SppInputsV2{}, err
 	}
 	v = sppInputsV2Defaults.state(v)
@@ -372,7 +382,8 @@ func withoutUnusedData(v SPPInputsV2) SPPInputsV2 {
 	return v
 }
 
-// EpochInputs returns detached V2 inputs for one assembled RINEX epoch. They
+// EpochInputs returns detached V2 inputs for one assembled RINEX epoch, with
+// the QZSS clock and troposphere model of the assembly options in Models. They
 // hold no ionosphere coefficients when the epoch was assembled without the
 // ionosphere correction, and no weather or troposphere model when it was
 // assembled without the troposphere correction.
@@ -387,7 +398,16 @@ func (r *RINEXSPPInputs) EpochInputs(i int) (SPPInputsV2, error) {
 		return SPPInputsV2{}, publicError(e)
 	}
 	out, e := publicSppV2(v)
-	return withoutUnusedData(out), e
+	if e != nil {
+		return SPPInputsV2{}, e
+	}
+	complete, e := r.handle.EpochInputsV3(i)
+	if e != nil {
+		return SPPInputsV2{}, publicError(e)
+	}
+	models := complete.Base.Models
+	out.Models = SPPModelOptions{QZSSClock: QZSSClock(models.QZSSClock), TroposphereModel: TroposphereModel(models.TroposphereModel)}
+	return withoutUnusedData(out), nil
 }
 
 // EpochInputsV3 returns detached V3 inputs for one assembled RINEX epoch: the
@@ -758,7 +778,7 @@ func nativeSppV3FromV2(input native.SppInputsV2) native.SppInputsV3 {
 // the native default Earth rotation of the Doppler rows. input.Models, the
 // limits of input.Policy and its coarse search apply to the position; a
 // position they refuse returns an error and no solution. A policy equal to
-// that of SPPInputsV2Init states nothing, and every fix is returned.
+// that of SPPInputsV2Init states nothing: the engine's default limits apply.
 func SolveSPPWithDopplerVelocity(sp3 *SP3, input SPPInputsV2, rows []SPPDopplerObservation) (SPPDopplerSolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return SPPDopplerSolution{}, ErrClosed
@@ -793,9 +813,8 @@ func SolveSPPFromRINEXObsV2(broadcast *BroadcastEphemeris, obs *RINEXObservation
 // SolveSPPFromRINEXObsV2WithNequickGArithmetic is SolveSPPFromRINEXObsV2 with
 // the NeQuick-G arithmetic given by nequickGArithmetic. The choice applies
 // where the solve evaluates NeQuick-G: with GalileoIonosphere set to
-// GalileoNeQuickG and Ionosphere set. Without Ionosphere NequickGArithmeticFast
-// is refused; otherwise both values give the same result. An unknown value
-// returns StatusInvalidArgument.
+// GalileoNeQuickG and Ionosphere set. Otherwise NequickGArithmeticFast is
+// refused. An unknown value returns StatusInvalidArgument.
 func SolveSPPFromRINEXObsV2WithNequickGArithmetic(broadcast *BroadcastEphemeris, obs *RINEXObservation, options *RINEXSPPOptionsV2, withGeodetic bool, policy *SPPSolvePolicy, nequickGArithmetic NequickGArithmetic) (*RINEXSPPSolutions, error) {
 	if err := checkModes(anyUse, options); err != nil {
 		return nil, err

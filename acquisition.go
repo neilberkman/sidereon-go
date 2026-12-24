@@ -9,18 +9,21 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"time"
+
+	"sidereon.dev/go/v4/internal/native"
 )
 
 const (
 	defaultMaxArchiveBytes = 64 << 20
 	defaultMaxProductBytes = 500 << 20
-	maxHTTPRetries         = 32
-	defaultHTTPAttempts    = 3
-	defaultHTTPBackoff     = 500 * time.Millisecond
-	defaultHTTPTimeout     = 30 * time.Second
+	maxHTTPRetries         = native.ProductRequestAttemptsMax
+	defaultHTTPAttempts    = native.ProductRequestAttemptsDefault
+	defaultHTTPBackoff     = native.ProductRetryWaitMSDefault * time.Millisecond
+	defaultHTTPTimeout     = native.ProductStallTimeoutMSDefault * time.Millisecond
 )
 
 // AcquireRequest combines an exact catalog query with an HTTP-supported
@@ -387,7 +390,7 @@ func (a *HTTPAcquirer) fetch(ctx context.Context, source DistributionSource, add
 func anotherAttemptMayHelp(err error) bool {
 	var status *HTTPStatusError
 	if errors.As(err, &status) {
-		return status.Status == http.StatusRequestTimeout || status.Status == http.StatusTooManyRequests || status.Status >= 500
+		return status.Status > 0 && status.Status <= math.MaxUint16 && native.IsRetryableProductStatus(uint16(status.Status))
 	}
 	var redirect *RedirectPolicyError
 	var credential *EarthdataAuthError

@@ -13,6 +13,8 @@ type PppAutoInitOptions struct {
 	SPPPressureHPA       float64
 	SPPTemperatureK      float64
 	SPPRelativeHumidity  float64
+	FollowPPPTroposphere bool
+	Policy               NativeSPPSolvePolicy
 }
 
 type PppCorrectionObservation struct {
@@ -206,6 +208,7 @@ type PppFloatConfig struct {
 	ElevationCutoffDeg         float64
 	ResidualScreen             bool
 	EstimateResidualIonosphere bool
+	CorrectionLookup           *PppCorrectionLookup
 }
 
 type PppFixedAmbiguityOptions struct {
@@ -224,6 +227,7 @@ type PppFixedConfig struct {
 	ElevationCutoffDeg         float64
 	Ambiguity                  PppFixedAmbiguityOptions
 	EstimateResidualIonosphere bool
+	CorrectionLookup           *PppCorrectionLookup
 }
 
 type PppSatScalarCorrection struct {
@@ -368,18 +372,6 @@ func SolvePppFloat(*SP3, PppFloatConfig) (*PppFloatSolution, error) {
 	return nil, unavailable()
 }
 func SolvePppFloatEpoch(*SP3, PppFloatConfig) (*PppFloatSolution, error) {
-	return nil, unavailable()
-}
-func SolvePppAutoInitFloat(*SP3, PppFloatConfig, PppAutoInitOptions) (*PppFloatSolution, error) {
-	return nil, unavailable()
-}
-func SolvePppAutoInitFloatWithStrategy(*SP3, PppFloatConfig, PppAutoInitOptions, uint32) (*PppFloatSolution, error) {
-	return nil, unavailable()
-}
-func SolvePppAutoInitFixed(*SP3, PppFloatConfig, PppFixedConfig, PppAutoInitOptions) (*PppFixedSolution, error) {
-	return nil, unavailable()
-}
-func SolvePppAutoInitFixedWithStrategy(*SP3, PppFloatConfig, PppFixedConfig, PppAutoInitOptions, uint32) (*PppFixedSolution, error) {
 	return nil, unavailable()
 }
 func SolvePppFixed(*SP3, *PppFloatSolution, PppFixedConfig) (*PppFixedSolution, error) {

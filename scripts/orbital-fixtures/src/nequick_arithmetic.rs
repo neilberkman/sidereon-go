@@ -2,6 +2,7 @@
 //! of the direct calls and of every kind of solve that takes the choice.
 
 use serde_json::{json, Map, Value};
+use sidereon_core::astro::math::least_squares::TrustRegionSubproblem;
 use sidereon_core::astro::time::ExactEpoch;
 use sidereon_core::atmosphere::{
     nequick_g_delay_m, nequick_g_delay_m_with_arithmetic, nequick_g_stec_tecu,
@@ -14,7 +15,7 @@ use sidereon_core::positioning::{
     solve_with_doppler_velocity_with_options, solve_with_exact_epoch_and_policy,
     solve_with_placement_pseudoranges, solve_with_policy, spp_inputs_from_rinex_obs,
     DopplerVelocityOptions, EphemerisSource, ExactSolveInputs, GalileoIonosphereModel,
-    NequickGArithmeticSource, ReceiverSolution, RinexSppOptions, RobustConfig, SolveInputs,
+    NequickGArithmeticSource, ReceiverSolution, RobustConfig, SolveInputs,
     SolvePolicy, SppPlacementOptions, StaticEpoch, StaticSolveOptions,
 };
 use sidereon_core::quality::{fde_spp, spp_robust_fde_driver, FdeSppOptions};
@@ -76,8 +77,7 @@ fn direct() -> Value {
 
 /// Six GPS and two Galileo satellites of the first assembled epoch, with `ai0`.
 fn epoch(nav: &BroadcastEphemeris, obs: &RinexObs, ai0: f64) -> SolveInputs {
-    let options = RinexSppOptions::default_for(obs)
-        .unwrap()
+    let options = crate::rtklib_options(obs)
         .with_galileo_ionosphere(GalileoIonosphereModel::NequickG);
     let mut inputs = spp_inputs_from_rinex_obs(obs, nav, &options).unwrap()[0].inputs.clone();
     inputs.galileo_nequick.as_mut().unwrap().ai0 = ai0;
@@ -158,7 +158,11 @@ where
         }
         "static" => {
             let epochs = [StaticEpoch::from_solve_inputs(inputs.clone())];
-            let solution = solve_static(source, &epochs, StaticSolveOptions::default()).unwrap();
+            let options =
+                StaticSolveOptions::default()
+                .with_troposphere_model(inputs.troposphere_model)
+                .with_subproblem(TrustRegionSubproblem::SciPy);
+            let solution = solve_static(source, &epochs, options).unwrap();
             let p = solution.position;
             json!([b(p.x_m), b(p.y_m), b(p.z_m)])
         }
@@ -169,9 +173,9 @@ where
 /// The solve of a RINEX file, whose engine choice is a model of the options.
 fn rinex(nav_text: &str, obs: &RinexObs) -> Value {
     assert_eq!(nav_text.matches("2.8250e+01").count(), 1);
-    let nav = BroadcastEphemeris::from_nav(&nav_text.replace("2.8250e+01", NAV_AI0)).unwrap();
+    let nav = crate::rtklib_selection(BroadcastEphemeris::from_nav(&nav_text.replace("2.8250e+01", NAV_AI0)).unwrap());
     let solve = |model| {
-        let options = RinexSppOptions::default_for(obs).unwrap().with_galileo_ionosphere(model);
+        let options = crate::rtklib_options(obs).with_galileo_ionosphere(model);
         let epochs =
             solve_spp_from_rinex_obs(&nav, obs, &options, false, SolvePolicy::default()).unwrap();
         epochs.iter().map(|epoch| sol_json(epoch.solution.as_ref().unwrap())).collect::<Value>()
@@ -189,7 +193,7 @@ fn rinex(nav_text: &str, obs: &RinexObs) -> Value {
 pub fn section(root: &Path) -> Value {
     let read = |path: &str| std::fs::read_to_string(root.join(path)).unwrap();
     let nav_text = read("nav/ESBC00DNK_R_20201770000_01D_MN.rnx");
-    let nav = BroadcastEphemeris::from_nav(&nav_text).unwrap();
+    let nav = crate::rtklib_selection(BroadcastEphemeris::from_nav(&nav_text).unwrap());
     let obs = RinexObs::parse(&read("obs/ESBC00DNK_R_20201770000_01D_30S_MO_trim.rnx")).unwrap();
     let sp3 =
         Sp3::parse(read("rtk/GBM0MGXRAP_20201770000_01D_05M_ORB_120epoch.sp3").as_bytes()).unwrap();

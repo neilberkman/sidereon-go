@@ -26,12 +26,28 @@ const (
 	EOPFileFormatTAIUTCDat EOPFileFormat = EOPFileFormat(native.EOPFileFormatTAIUTCDatValue)
 )
 
+// EOPMissingFieldPolicy selects what happens to a day whose length of day or
+// celestial pole offsets are blank in the file.
+type EOPMissingFieldPolicy uint8
+
+const (
+	// EOPMissingFieldKeep keeps the day and marks the value as missing. It is the
+	// default. A missing length of day comes from the daily UT1-UTC values; a
+	// transformation that needs missing pole offsets is refused.
+	EOPMissingFieldKeep EOPMissingFieldPolicy = iota
+	// EOPMissingFieldSkipRow leaves the day out.
+	EOPMissingFieldSkipRow
+	// EOPMissingFieldZero takes the blank value as zero.
+	EOPMissingFieldZero
+)
+
 // EOPConversionOptions configures how parsed EOP rows project into time tables and Earth orientation providers.
 // Always initialize from DefaultEOPConversionOptions before changing a flag: PreferBulletinB,
-// IncludePredictions, and UsePoleRates default to true, and a zero-value struct flips them to false.
+// IncludePredictions, and UsePoleRates default to true: a zero-value struct has these defaults, and HasX states a false.
 // PreferBulletinB and IncludePredictions apply only to finals tables (Finals2000A, FinalsIAU1980);
 // UsePoleRates applies only to C04 tables (EOP20C04, EOP14C04) in ToIERS2010Provider;
-// SkipMissingLOD and SkipMissingCelestialPole apply only to ToIERS2010Provider.
+// the fields for missing values apply only to ToIERS2010Provider. SkipMissingLOD
+// beside EOPMissingFieldZero in MissingLOD is refused, and likewise for the pole.
 // Changing an inactive flag from its default is refused with StatusInvalidArgument.
 type EOPConversionOptions struct {
 	// PreferBulletinB selects Bulletin B columns over Bulletin A where available in finals files (default true; finals tables only).
@@ -49,9 +65,13 @@ type EOPConversionOptions struct {
 	// HasUsePoleRates reports that UsePoleRates is stated, also when it is false.
 	// Otherwise the engine's default applies unless it is true.
 	HasUsePoleRates bool
-	// SkipMissingLOD skips rows with blank LOD when true; false substitutes zero (default false; ToIERS2010Provider only).
+	// MissingLOD selects what happens to a row with blank LOD (ToIERS2010Provider only).
+	MissingLOD EOPMissingFieldPolicy
+	// MissingCelestialPole selects what happens to a row with blank dX/dY (ToIERS2010Provider only).
+	MissingCelestialPole EOPMissingFieldPolicy
+	// SkipMissingLOD means the same as EOPMissingFieldSkipRow in MissingLOD.
 	SkipMissingLOD bool
-	// SkipMissingCelestialPole skips rows with blank dX/dY when true; false substitutes zero (default false; ToIERS2010Provider only).
+	// SkipMissingCelestialPole means the same as EOPMissingFieldSkipRow in MissingCelestialPole.
 	SkipMissingCelestialPole bool
 }
 
@@ -65,23 +85,42 @@ func DefaultEOPConversionOptions() (EOPConversionOptions, error) {
 		HasPreferBulletinB: true, PreferBulletinB: v.PreferBulletinB,
 		HasIncludePredictions: true, IncludePredictions: v.IncludePredictions,
 		HasUsePoleRates: true, UsePoleRates: v.UsePoleRates,
-		SkipMissingLOD:           v.SkipMissingLOD,
-		SkipMissingCelestialPole: v.SkipMissingCelestialPole,
+		MissingLOD:           EOPMissingFieldPolicy(v.MissingLOD),
+		MissingCelestialPole: EOPMissingFieldPolicy(v.MissingCelestialPole),
 	}, nil
 }
 
-func nativeEOPConversionOptions(options *EOPConversionOptions) *native.EOPConversionOptions {
+// missingField joins the two ways to state a policy for blank values.
+func missingField(policy EOPMissingFieldPolicy, skip bool, name string) (EOPMissingFieldPolicy, error) {
+	if !skip {
+		return policy, nil
+	}
+	if policy != EOPMissingFieldKeep && policy != EOPMissingFieldSkipRow {
+		return policy, refusedArgument("EOPConversionOptions.Skip" + name + " conflicts with EOPConversionOptions." + name)
+	}
+	return EOPMissingFieldSkipRow, nil
+}
+
+func nativeEOPConversionOptions(options *EOPConversionOptions) (*native.EOPConversionOptions, error) {
 	options = eopConversionOptionsDefaults.completePointer(options)
 	if options == nil {
-		return nil
+		return nil, nil
+	}
+	lod, err := missingField(options.MissingLOD, options.SkipMissingLOD, "MissingLOD")
+	if err != nil {
+		return nil, err
+	}
+	pole, err := missingField(options.MissingCelestialPole, options.SkipMissingCelestialPole, "MissingCelestialPole")
+	if err != nil {
+		return nil, err
 	}
 	return &native.EOPConversionOptions{
-		PreferBulletinB:          options.PreferBulletinB,
-		IncludePredictions:       options.IncludePredictions,
-		UsePoleRates:             options.UsePoleRates,
-		SkipMissingLOD:           options.SkipMissingLOD,
-		SkipMissingCelestialPole: options.SkipMissingCelestialPole,
-	}
+		PreferBulletinB:      options.PreferBulletinB,
+		IncludePredictions:   options.IncludePredictions,
+		UsePoleRates:         options.UsePoleRates,
+		MissingLOD:           uint8(lod),
+		MissingCelestialPole: uint8(pole),
+	}, nil
 }
 
 // EOPFile owns a parsed Earth-orientation or leap-second table handle.
@@ -150,7 +189,11 @@ func (f *EOPFile) ToIERS2010Provider(leapFile *EOPFile, options *EOPConversionOp
 		}
 		nLeap = leapFile.native
 	}
-	provider, err := f.native.ToIERS2010Provider(nLeap, nativeEOPConversionOptions(options))
+	conversion, err := nativeEOPConversionOptions(options)
+	if err != nil {
+		return nil, err
+	}
+	provider, err := f.native.ToIERS2010Provider(nLeap, conversion)
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -178,7 +221,11 @@ func (f *EOPFile) ToPolarMotionProvider(leapFile *EOPFile, options *EOPConversio
 		}
 		nLeap = leapFile.native
 	}
-	provider, err := f.native.ToPolarMotionProvider(nLeap, nativeEOPConversionOptions(options))
+	conversion, err := nativeEOPConversionOptions(options)
+	if err != nil {
+		return nil, err
+	}
+	provider, err := f.native.ToPolarMotionProvider(nLeap, conversion)
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -216,10 +263,14 @@ func TimeScalesFromScaleWithEOP(scale TimeScale, civil CivilDateTime, file, leap
 		}
 		nLeap = leapFile.native
 	}
+	conversion, err := nativeEOPConversionOptions(options)
+	if err != nil {
+		return TimeScales{}, err
+	}
 	result, err := native.TimeScalesFromScaleWithEOP(uint32(scale), native.CivilDateTime{
 		Year: civil.Year, Month: civil.Month, Day: civil.Day,
 		Hour: civil.Hour, Minute: civil.Minute, Second: civil.Second,
-	}, file.native, nLeap, nativeEOPConversionOptions(options))
+	}, file.native, nLeap, conversion)
 	return TimeScales{
 		JDWhole: result.JDWhole, UT1Fraction: result.UT1Fraction, TTFraction: result.TTFraction,
 		TDBFraction: result.TDBFraction, JDUT1: result.JDUT1, JDTT: result.JDTT, JDTDB: result.JDTDB,

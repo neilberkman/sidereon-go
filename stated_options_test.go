@@ -31,13 +31,14 @@ func TestFallbackAppliesModelsAndLimits(t *testing.T) {
 	plain := detachedFallback(t)(SolveWithFallback([]*SP3{sp3}, nav, config, StalenessPolicyDefault()))
 
 	models := config
-	models.Models.TroposphereModel = TroposphereSaastamoinenNiell
-	niell := detachedFallback(t)(SolveWithFallback([]*SP3{sp3}, nav, models, StalenessPolicyDefault()))
-	if niell.PositionM == plain.PositionM {
+	models.PressureHPA, models.TemperatureK, models.RelativeHumidity = 0, 0, 0 // not read by the RTKLIB model
+	models.Models.TroposphereModel = TroposphereRTKLIB
+	rtklib := detachedFallback(t)(SolveWithFallback([]*SP3{sp3}, nav, models, StalenessPolicyDefault()))
+	if rtklib.PositionM == plain.PositionM {
 		t.Fatal("the troposphere model has no effect in the fallback solve")
 	}
-	if direct := orbitalResult[SPPSolution](t)(SolveSPP(sp3, models)); direct.PositionM != niell.PositionM {
-		t.Fatalf("fallback %v, direct solve %v", niell.PositionM, direct.PositionM)
+	if direct := orbitalResult[SPPSolution](t)(SolveSPP(sp3, models)); direct.PositionM != rtklib.PositionM {
+		t.Fatalf("fallback %v, direct solve %v", rtklib.PositionM, direct.PositionM)
 	}
 
 	limits := orbitalResult[SolutionValidationOptions](t)(SolutionValidationOptionsInit())
@@ -193,8 +194,8 @@ func TestModelsReachEverySolve(t *testing.T) {
 	} {
 		plain := orbitalResult[SPPSolution](t)(solve(config))
 		stated := config
-		stated.Models.TroposphereModel = TroposphereSaastamoinenNiell
-		if niell := orbitalResult[SPPSolution](t)(solve(stated)); niell.PositionM == plain.PositionM {
+		stated.Models.TroposphereModel = TroposphereRTKLIB
+		if rtklib := orbitalResult[SPPSolution](t)(solve(stated)); rtklib.PositionM == plain.PositionM {
 			t.Errorf("%s: the troposphere model has no effect", name)
 		}
 		limits := orbitalResult[SolutionValidationOptions](t)(SolutionValidationOptionsInit())
@@ -206,9 +207,9 @@ func TestModelsReachEverySolve(t *testing.T) {
 		}
 	}
 
-	niell := SPPModelOptions{TroposphereModel: TroposphereSaastamoinenNiell}
-	inner, outer := SPPInputsV2{Base: config}, SPPInputsV2{Base: config, Models: niell}
-	inner.Base.Models = niell
+	rtklib := SPPModelOptions{TroposphereModel: TroposphereRTKLIB}
+	inner, outer := SPPInputsV2{Base: config}, SPPInputsV2{Base: config, Models: rtklib}
+	inner.Base.Models = rtklib
 	left := orbitalResource[*SPPSolutionHandle](t)(SolveSPPV3(EphemerisSourceFromBroadcast(nav), SPPInputsV3{Base: inner}))
 	right := orbitalResource[*SPPSolutionHandle](t)(SolveSPPV3(EphemerisSourceFromBroadcast(nav), SPPInputsV3{Base: outer}))
 	if a, b := orbitalResult[SPPSolution](t)(left.Solution()), orbitalResult[SPPSolution](t)(right.Solution()); a.PositionM != b.PositionM {
@@ -217,8 +218,34 @@ func TestModelsReachEverySolve(t *testing.T) {
 	outer.Base.Models = SPPModelOptions{QZSSClock: QZSSClockSeparate}
 	_, err := SolveSPPV3(EphemerisSourceFromBroadcast(nav), SPPInputsV3{Base: outer})
 	requireStatusCode(t, "two different models", err, StatusInvalidArgument)
-	_, _, err = SolveStaticPositionBroadcast(nav, []StaticPositionEpoch{{Inputs: inner}}, nil)
-	requireStatusCode(t, "models of one static epoch", err, StatusInvalidArgument)
+	// A static solve takes a model that its epochs state alike.
+	static := func(options *StaticPositionOptions, epochs ...StaticPositionEpoch) ([3]float64, error) {
+		solution, _, err := SolveStaticPositionBroadcast(nav, epochs, options)
+		if err != nil {
+			return [3]float64{}, err
+		}
+		position, err := solution.Position()
+		return position, errors.Join(err, solution.Close())
+	}
+	without := StaticPositionEpoch{Inputs: SPPInputsV2{Base: config}}
+	later := StaticPositionEpoch{Inputs: inner}
+	later.Inputs.Base.TRxJ2000S++
+	stated := orbitalResult[[3]float64](t)(static(&StaticPositionOptions{Models: rtklib}, without))
+	for name, epochs := range map[string][]StaticPositionEpoch{"first": {{Inputs: inner}}} {
+		if got := orbitalResult[[3]float64](t)(static(nil, epochs...)); got != stated {
+			t.Errorf("%s: %v, want %v", name, got, stated)
+		}
+	}
+	if usual := orbitalResult[[3]float64](t)(static(nil, without)); usual == stated {
+		t.Error("the troposphere model has no effect in the static solve")
+	}
+	strict := strictLimits(t)
+	first, second := StaticPositionEpoch{Inputs: SPPInputsV2{Base: config, Policy: strict["PDOP"]}}, later
+	second.Inputs.Policy = strict["GDOP"]
+	_, err = static(nil, first)
+	requireStatusCode(t, "limits of a static epoch", err, StatusSolve)
+	_, err = static(nil, first, second)
+	requireStatusCode(t, "two static epochs with different limits", err, StatusInvalidArgument)
 }
 
 func TestStatedProbabilityIsUsedOrRefused(t *testing.T) {
@@ -336,8 +363,10 @@ func TestFDEAppliesStatedLimits(t *testing.T) {
 		}
 		coarse := plain
 		coarse.Base.Policy = SPPSolvePolicy{CoarseSearchEnabled: true, CoarseSearchSeeds: 4}
-		_, err := tc.solve(coarse, options)
-		requireInvalidArgumentNaming(t, name+": coarse search", err, "coarse_search")
+		coarse.Base.Base.InitialGuess = [4]float64{5e7, 0, 0, 0}
+		if got := fix(coarse, options); math.Hypot(got[0]-want[0], got[2]-want[2]) > 1e-3 {
+			t.Errorf("%s: coarse search gives %v, want %v", name, got, want)
+		}
 	}
 }
 
@@ -420,14 +449,19 @@ func TestWideLaneRINEXOptions(t *testing.T) {
 			t.Errorf("%s: %v, want %v", name, got, want)
 		}
 	}
-	dropped := orbitalResult[RTKWideLaneFixedRINEXMetadata](t)(plain.Metadata())
-	if dropped.DroppedCycleSlipCount == 0 {
-		t.Fatalf("the observations have no cycle slip: %+v", dropped)
+	usual := orbitalResult[RTKWideLaneFixedRINEXMetadata](t)(plain.Metadata())
+	if usual.SplitCycleSlipCount == 0 || usual.DroppedCycleSlipCount != 0 {
+		t.Fatalf("the default does not split the arcs at a cycle slip: %+v", usual)
+	}
+	drop := orbitalResource[*RTKWideLaneFixedRINEXSolution](t)(SolveWideLaneFixedRINEXRTKBaselineWithOptions(sp3, base, rover, config, &RTKRINEXWideLaneOptions{CycleSlipPolicy: RTKCycleSlipDropSatellite}))
+	dropped := orbitalResult[RTKWideLaneFixedRINEXMetadata](t)(drop.Metadata())
+	if dropped.DroppedCycleSlipCount == 0 || dropped.SplitCycleSlipCount != 0 {
+		t.Errorf("dropped satellites: %+v", dropped)
 	}
 	if _, err := SolveWideLaneFixedRINEXRTKBaselineWithOptions(sp3, base, rover, config, &RTKRINEXWideLaneOptions{HasCycleSlip: true, CycleSlipPolicy: RTKCycleSlipError}); err == nil {
 		t.Error("a cycle slip was accepted with RTKCycleSlipError")
 	}
-	split := RTKRINEXWideLaneOptions{CycleSlipPolicy: RTKCycleSlipSplitArc}
+	split := RTKRINEXWideLaneOptions{WideLane: RTKWideLaneOptions{HasSkipShort: true}}
 	if _, err := SolveWideLaneFixedRINEXRTKBaselineWithOptions(sp3, base, rover, config, &split); err == nil {
 		t.Error("an arc shorter than MinEpochs was accepted")
 	}

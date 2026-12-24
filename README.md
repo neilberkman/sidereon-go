@@ -391,7 +391,9 @@ is off, as in `RINEXSPPOptions{HasIonosphere: true}`.
 
 A few values count as not stated: a zero in a field that takes only positive
 values and has no flag, and a value equal to the one that the `Default...`
-function returns beside a switch that is off.
+function returns beside a switch that is off. An empty list counts as left out,
+also one of satellites or systems. The exception is `SignalPolicyEntry`: a system
+with an empty list of codes is left out of the solve.
 
 ## Time conversions
 

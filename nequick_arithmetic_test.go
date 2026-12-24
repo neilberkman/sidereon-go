@@ -81,6 +81,9 @@ func nequickBatch(t *testing.T, batch *SPPBatch, err error) (SPPSolution, error)
 	return nequickSolution(t, handle, err)
 }
 
+// scipyStep states the step behind the expected static positions.
+var scipyStep = StaticPositionOptions{Subproblem: TrustRegionSubproblemSciPy}
+
 func nequickStatic(t *testing.T, solution *StaticPositionSolution, err error) (SPPSolution, error) {
 	t.Helper()
 	if err != nil {
@@ -91,11 +94,29 @@ func nequickStatic(t *testing.T, solution *StaticPositionSolution, err error) (S
 	return SPPSolution{PositionM: position}, err
 }
 
+// selectAsRTKLIB makes nav select the records of the reference values.
+func selectAsRTKLIB(t *testing.T, nav *BroadcastEphemeris) *BroadcastEphemeris {
+	t.Helper()
+	if err := nav.SetOptions(BroadcastOptions{SelectionPolicy: BroadcastSelectionRTKLIBNearestReference}); err != nil {
+		t.Fatal(err)
+	}
+	return nav
+}
+
+// rtklibTroposphere returns the default options with the troposphere model of
+// the reference values.
+func rtklibTroposphere(t *testing.T) RINEXSPPOptions {
+	t.Helper()
+	options := orbitalResult[RINEXSPPOptions](t)(RINEXSPPOptionsInit())
+	options.Models.TroposphereModel = TroposphereRTKLIB
+	return options
+}
+
 // nequickInputs returns six GPS and two Galileo satellites of the first
 // assembled epoch, with the first coefficient replaced by ai0.
 func nequickInputs(t *testing.T, nav *BroadcastEphemeris, obs *RINEXObservation, ai0 float64) SPPInputsV3 {
 	t.Helper()
-	options := orbitalResult[RINEXSPPOptions](t)(RINEXSPPOptionsInit()).WithGalileoIonosphere(GalileoNeQuickG)
+	options := rtklibTroposphere(t).WithGalileoIonosphere(GalileoNeQuickG)
 	assembled := orbitalResource[*RINEXSPPInputs](t)(SPPInputsFromRINEXObsV2(obs, nav, &options))
 	input := orbitalResult[SPPInputsV3](t)(assembled.EpochInputsV3(0))
 	input.GalileoNeQuick.AI0 = ai0
@@ -174,7 +195,7 @@ func nequickSourceSolves(t *testing.T, source EphemerisSourceRef, input SPPInput
 func TestNequickGArithmeticBitExact(t *testing.T) {
 	fx := loadEngineFixture(t, "nequick_arithmetic.json")
 	navText := readPositioningFixture(t, "nav/ESBC00DNK_R_20201770000_01D_MN.rnx")
-	nav := orbitalResource[*BroadcastEphemeris](t)(ParseBroadcastEphemeris(navText))
+	nav := selectAsRTKLIB(t, orbitalResource[*BroadcastEphemeris](t)(ParseBroadcastEphemeris(navText)))
 	obs := orbitalResource[*RINEXObservation](t)(ParseRINEXObservation(readPositioningFixture(t, "obs/ESBC00DNK_R_20201770000_01D_30S_MO_trim.rnx")))
 	fde := orbitalResult[FDEOptions](t)(DefaultFDEOptions())
 	robust := orbitalResult[SPPInputsV2](t)(SPPInputsV2Init()).Robust
@@ -238,10 +259,10 @@ func TestNequickGArithmeticBitExact(t *testing.T) {
 			nequickSolve{"SolveStaticPositionBroadcastV3", "static", func(t *testing.T, a *NequickGArithmetic) (SPPSolution, error) {
 				epochs := []StaticPositionEpochV3{{Inputs: input}}
 				if a == nil {
-					solution, _, err := SolveStaticPositionBroadcastV3(nav, epochs, nil)
+					solution, _, err := SolveStaticPositionBroadcastV3(nav, epochs, &scipyStep)
 					return nequickStatic(t, solution, err)
 				}
-				solution, _, err := SolveStaticPositionBroadcastV3WithNequickGArithmetic(nav, epochs, nil, *a)
+				solution, _, err := SolveStaticPositionBroadcastV3WithNequickGArithmetic(nav, epochs, &scipyStep, *a)
 				return nequickStatic(t, solution, err)
 			}},
 		)
@@ -305,10 +326,10 @@ func TestNequickGArithmeticBitExact(t *testing.T) {
 			nequickSolve{"SolveStaticPositionSP3V3", "static", func(t *testing.T, a *NequickGArithmetic) (SPPSolution, error) {
 				epochs := []StaticPositionEpochV3{{Inputs: input}}
 				if a == nil {
-					solution, _, err := SolveStaticPositionSP3V3(sp3, epochs, nil)
+					solution, _, err := SolveStaticPositionSP3V3(sp3, epochs, &scipyStep)
 					return nequickStatic(t, solution, err)
 				}
-				solution, _, err := SolveStaticPositionSP3V3WithNequickGArithmetic(sp3, epochs, nil, *a)
+				solution, _, err := SolveStaticPositionSP3V3WithNequickGArithmetic(sp3, epochs, &scipyStep, *a)
 				return nequickStatic(t, solution, err)
 			}},
 		)
@@ -317,8 +338,8 @@ func TestNequickGArithmeticBitExact(t *testing.T) {
 
 	// Assembled inputs take the choice with the solve, or epoch by epoch.
 	t.Run("assembled", func(t *testing.T) {
-		options := orbitalResult[RINEXSPPOptions](t)(RINEXSPPOptionsInit()).WithGalileoIonosphere(GalileoNeQuickG)
-		changed := orbitalResource[*BroadcastEphemeris](t)(ParseBroadcastEphemeris(nequickNavigation(t, fx, navText)))
+		options := rtklibTroposphere(t).WithGalileoIonosphere(GalileoNeQuickG)
+		changed := selectAsRTKLIB(t, orbitalResource[*BroadcastEphemeris](t)(ParseBroadcastEphemeris(nequickNavigation(t, fx, navText))))
 		assembled := orbitalResource[*RINEXSPPInputs](t)(SPPInputsFromRINEXObsV2(obs, changed, &options))
 		want := jsonAt(t, fx, "rinex", "nequick")
 		solutions, err := assembled.Solve(changed, false, nil)
@@ -378,7 +399,7 @@ func checkNequickEpochs(t *testing.T, solutions *RINEXSPPSolutions, err error, w
 func TestRINEXSolvesTakeNequickGArithmeticBitExact(t *testing.T) {
 	fx := loadEngineFixture(t, "nequick_arithmetic.json")
 	navText := readPositioningFixture(t, "nav/ESBC00DNK_R_20201770000_01D_MN.rnx")
-	nav := orbitalResource[*BroadcastEphemeris](t)(ParseBroadcastEphemeris(nequickNavigation(t, fx, navText)))
+	nav := selectAsRTKLIB(t, orbitalResource[*BroadcastEphemeris](t)(ParseBroadcastEphemeris(nequickNavigation(t, fx, navText))))
 	obs := orbitalResource[*RINEXObservation](t)(ParseRINEXObservation(readPositioningFixture(t, "obs/ESBC00DNK_R_20201770000_01D_30S_MO_trim.rnx")))
 	source := EphemerisSourceFromBroadcast(nav)
 	for _, tc := range []struct {
@@ -387,11 +408,11 @@ func TestRINEXSolvesTakeNequickGArithmeticBitExact(t *testing.T) {
 		exact, fast any
 	}{
 		{"NeQuick-G", GalileoNeQuickG, jsonAt(t, fx, "rinex", "nequick", "exact"), jsonAt(t, fx, "rinex", "nequick", "fast")},
-		{"Klobuchar", GalileoGPSKlobuchar, jsonAt(t, fx, "rinex", "klobuchar"), jsonAt(t, fx, "rinex", "klobuchar")},
+		{"Klobuchar", GalileoGPSKlobuchar, jsonAt(t, fx, "rinex", "klobuchar"), nil},
 	} {
-		v2 := orbitalResult[RINEXSPPOptions](t)(RINEXSPPOptionsInit()).WithGalileoIonosphere(tc.model)
+		v2 := rtklibTroposphere(t).WithGalileoIonosphere(tc.model)
 		v3 := orbitalResult[RINEXSPPOptionsV3](t)(RINEXSPPOptionsV3Init())
-		v3.Base.GalileoIonosphere = tc.model
+		v3.Base = v2
 		for _, solve := range []struct {
 			name string
 			base func() (*RINEXSPPSolutions, error)
@@ -436,7 +457,11 @@ func TestRINEXSolvesTakeNequickGArithmeticBitExact(t *testing.T) {
 				solutions, err = solve.with(NequickGArithmeticExact)
 				checkNequickEpochs(t, solutions, err, tc.exact)
 				solutions, err = solve.with(NequickGArithmeticFast)
-				checkNequickEpochs(t, solutions, err, tc.fast)
+				if tc.model == GalileoNeQuickG {
+					checkNequickEpochs(t, solutions, err, tc.fast)
+				} else {
+					requireInvalidArgumentNaming(t, "fast without NeQuick-G", err, "nequick_g_arithmetic")
+				}
 				_, err = solve.with(2)
 				requireStatusCode(t, "unknown arithmetic", err, StatusInvalidArgument)
 			})

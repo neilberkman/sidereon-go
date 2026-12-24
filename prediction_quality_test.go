@@ -108,6 +108,10 @@ func TestPredictionQualitySpanGridAssessAndContinuity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseBroadcastEphemeris: %v", err)
 	}
+	// The reference values are those of the record RTKLIB selects.
+	if err := bcast.SetOptions(BroadcastOptions{SelectionPolicy: BroadcastSelectionRTKLIBNearestReference}); err != nil {
+		t.Fatal(err)
+	}
 	defer func() { _ = bcast.Close() }()
 
 	sp3Src := EphemerisSourceFromSP3(sp3)

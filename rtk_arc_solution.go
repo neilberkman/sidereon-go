@@ -20,12 +20,12 @@ const (
 type RTKCycleSlipPolicy uint32
 
 const (
+	// RTKCycleSlipSplitArc selects splitting the arc on a cycle slip. It is the default.
+	RTKCycleSlipSplitArc RTKCycleSlipPolicy = iota
 	// RTKCycleSlipError reports that cycle-slip handling failed.
-	RTKCycleSlipError RTKCycleSlipPolicy = 0
+	RTKCycleSlipError
 	// RTKCycleSlipDropSatellite selects dropping the affected satellite on a cycle slip.
-	RTKCycleSlipDropSatellite RTKCycleSlipPolicy = 1
-	// RTKCycleSlipSplitArc selects splitting the arc on a cycle slip.
-	RTKCycleSlipSplitArc RTKCycleSlipPolicy = 2
+	RTKCycleSlipDropSatellite
 )
 
 // RTKCycleSlipReceiver identifies whether a cycle slip belongs to the base or rover receiver.
@@ -88,13 +88,16 @@ type RTKArcReferenceEntry struct {
 	SatelliteID string
 }
 
-// RTKArcPreprocessing controls optional cycle-slip, Hatch, and elevation
-// preprocessing in a sequential solve.
-// RTKArcPreprocessing configures cycle-slip and observation preprocessing.
+// RTKArcPreprocessing configures the search for cycle slips, the Hatch filter
+// and the elevation mask of an arc.
 type RTKArcPreprocessing struct {
-	// HasCycleSlip reports whether CycleSlip is present.
+	// HasCycleSlip reports that CycleSlip is stated. The zero value is the
+	// default, so it is not needed.
 	HasCycleSlip bool
-	CycleSlip    RTKCycleSlipPolicy
+	// CycleSlip says what happens at a detected cycle slip.
+	CycleSlip RTKCycleSlipPolicy
+	// NoCycleSlipSearch turns the search for cycle slips off.
+	NoCycleSlipSearch bool
 	// HasHatchWindowCap reports whether HatchWindowCap is valid.
 	HasHatchWindowCap bool
 	// HatchWindowCap is the maximum Hatch smoothing window in epochs.
@@ -131,6 +134,12 @@ type RTKArcConfig struct {
 	// ReceiverAntenna refers to an optional value; nil means it is unavailable.
 	ReceiverAntenna *RTKReceiverAntennaCorrections
 	Preprocessing   RTKArcPreprocessing
+	// MinAmbiguityEpochs is the fewest epochs of a part of an arc that a cycle
+	// slip or a gap has cut off. The observations of a shorter part are left out,
+	// unless an epoch would keep fewer than four double differences, that is five
+	// satellites of one constellation. Zero selects the engine's default of two; 1
+	// keeps every part.
+	MinAmbiguityEpochs int
 }
 
 // RTKArcEpochMetadata contains one copied sequential solution epoch.
@@ -209,13 +218,18 @@ type RTKWideLaneCycle struct {
 	Cycles int64
 }
 
-// RTKWideLaneOptions controls wide-lane estimation.
+// RTKWideLaneOptions controls wide-lane estimation. The zero value is the
+// engine's default: 10 epochs, half a cycle, and arcs with fewer epochs left
+// out. A zero number beside a stated one is its default as well.
 type RTKWideLaneOptions struct {
-	// MinEpochs is the minimum epoch count.
+	// MinEpochs is the least number of epochs an ambiguity is estimated from.
 	MinEpochs int
-	// ToleranceCycles is the cycle-slip tolerance in cycles.
+	// ToleranceCycles is how far the mean may lie from the nearest integer.
 	ToleranceCycles float64
-	// SkipShort reports whether short arcs are skipped.
+	// HasSkipShort reports that SkipShort is stated.
+	HasSkipShort bool
+	// SkipShort leaves out an arc with fewer than MinEpochs epochs instead of
+	// refusing the solve.
 	SkipShort bool
 }
 
@@ -228,10 +242,15 @@ type RTKWideLaneArcConfig struct {
 	ReferenceSatellite string
 	ReferencePerSystem []RTKArcReferenceEntry
 	Options            RTKWideLaneOptions
-	// HasCycleSlip reports whether CycleSlip is present.
-	HasCycleSlip     bool
-	CycleSlipPolicy  RTKCycleSlipPolicy
+	// HasCycleSlip reports that CycleSlipPolicy is stated. The zero value is the
+	// default, so it is not needed.
+	HasCycleSlip bool
+	// CycleSlipPolicy says what happens at a detected cycle slip.
+	CycleSlipPolicy RTKCycleSlipPolicy
+	// CycleSlipOptions contains the detection thresholds.
 	CycleSlipOptions CycleSlipOptions
+	// NoCycleSlipSearch turns the search for cycle slips off.
+	NoCycleSlipSearch bool
 }
 
 // RTKIonosphereFreeArcConfig configures ionosphere-free preparation.
@@ -320,7 +339,15 @@ func nativeRTKArcReferences(values []RTKArcReferenceEntry) []native.RtkArcRefere
 
 func nativeRTKArcConfig(value RTKArcConfig) native.RtkArcConfigInput {
 	value = rtkArcConfigDefaults.complete(value)
-	return native.RtkArcConfigInput{BaseM: value.BaseM, ReferenceMode: uint32(value.ReferenceMode), ReferenceSatellite: value.ReferenceSatellite, ReferencePerSystem: nativeRTKArcReferences(value.ReferencePerSystem), Model: native.RtkMeasurementModel{CodeSigmaM: value.Model.CodeSigmaM, PhaseSigmaM: value.Model.PhaseSigmaM, Sagnac: value.Model.Sagnac, Stochastic: value.Model.Stochastic, ElevationWeighting: value.Model.ElevationWeighting}, BaselinePriorSigmaM: value.BaselinePriorSigmaM, AmbiguityPriorSigmaM: value.AmbiguityPriorSigmaM, InitialBaselineM: value.InitialBaselineM, Wavelengths: append([]native.RtkFloatMapEntry(nil), nativeRTKFloatMapEntries(value.Wavelengths)...), Offsets: append([]native.RtkFloatMapEntry(nil), nativeRTKFloatMapEntries(value.Offsets)...), UpdateOptions: native.RtkArcUpdateOptions{HoldSigmaM: value.UpdateOptions.HoldSigmaM, PositionTolM: value.UpdateOptions.PositionTolM, AmbiguityTolM: value.UpdateOptions.AmbiguityTolM, MaxIterations: value.UpdateOptions.MaxIterations, ProcessNoiseBaselineSigmaM: value.UpdateOptions.ProcessNoiseBaselineSigmaM, DynamicsVelocityPropagated: value.UpdateOptions.DynamicsVelocityPropagated, FloatOnlySystems: nativeRTKSystems(value.UpdateOptions.FloatOnlySystems), ReportResiduals: value.UpdateOptions.ReportResiduals, HasARArmingSigmaM: value.UpdateOptions.HasARArmingSigmaM, ARArmingSigmaM: value.UpdateOptions.ARArmingSigmaM, RatioThreshold: value.UpdateOptions.RatioThreshold, ReceiverAntenna: nativeRTKReceiverAntenna(value.UpdateOptions.ReceiverAntenna)}, ReceiverAntenna: nativeRTKReceiverAntenna(value.ReceiverAntenna), Preprocessing: native.RtkArcPreprocessing{HasCycleSlip: value.Preprocessing.HasCycleSlip, CycleSlip: uint32(value.Preprocessing.CycleSlip), HasHatchWindowCap: value.Preprocessing.HasHatchWindowCap, HatchWindowCap: value.Preprocessing.HatchWindowCap, HasElevationMaskDeg: value.Preprocessing.HasElevationMaskDeg, ElevationMaskDeg: value.Preprocessing.ElevationMaskDeg}}
+	return native.RtkArcConfigInput{BaseM: value.BaseM, ReferenceMode: uint32(value.ReferenceMode), ReferenceSatellite: value.ReferenceSatellite, ReferencePerSystem: nativeRTKArcReferences(value.ReferencePerSystem), Model: native.RtkMeasurementModel{CodeSigmaM: value.Model.CodeSigmaM, PhaseSigmaM: value.Model.PhaseSigmaM, Sagnac: value.Model.Sagnac, Stochastic: value.Model.Stochastic, ElevationWeighting: value.Model.ElevationWeighting}, BaselinePriorSigmaM: value.BaselinePriorSigmaM, AmbiguityPriorSigmaM: value.AmbiguityPriorSigmaM, InitialBaselineM: value.InitialBaselineM, Wavelengths: append([]native.RtkFloatMapEntry(nil), nativeRTKFloatMapEntries(value.Wavelengths)...), Offsets: append([]native.RtkFloatMapEntry(nil), nativeRTKFloatMapEntries(value.Offsets)...), UpdateOptions: native.RtkArcUpdateOptions{HoldSigmaM: value.UpdateOptions.HoldSigmaM, PositionTolM: value.UpdateOptions.PositionTolM, AmbiguityTolM: value.UpdateOptions.AmbiguityTolM, MaxIterations: value.UpdateOptions.MaxIterations, ProcessNoiseBaselineSigmaM: value.UpdateOptions.ProcessNoiseBaselineSigmaM, DynamicsVelocityPropagated: value.UpdateOptions.DynamicsVelocityPropagated, FloatOnlySystems: nativeRTKSystems(value.UpdateOptions.FloatOnlySystems), ReportResiduals: value.UpdateOptions.ReportResiduals, HasARArmingSigmaM: value.UpdateOptions.HasARArmingSigmaM, ARArmingSigmaM: value.UpdateOptions.ARArmingSigmaM, RatioThreshold: value.UpdateOptions.RatioThreshold, ReceiverAntenna: nativeRTKReceiverAntenna(value.UpdateOptions.ReceiverAntenna)}, ReceiverAntenna: nativeRTKReceiverAntenna(value.ReceiverAntenna), Preprocessing: nativeRTKPreprocessing(value.Preprocessing), MinAmbiguityEpochs: value.MinAmbiguityEpochs}
+}
+
+func nativeRTKPreprocessing(value RTKArcPreprocessing) native.RtkArcPreprocessing {
+	return native.RtkArcPreprocessing{HasCycleSlip: value.HasCycleSlip && !value.NoCycleSlipSearch, CycleSlip: nativeRTKCycleSlipPolicy(value.CycleSlip), HasHatchWindowCap: value.HasHatchWindowCap, HatchWindowCap: value.HatchWindowCap, HasElevationMaskDeg: value.HasElevationMaskDeg, ElevationMaskDeg: value.ElevationMaskDeg}
+}
+
+func publicRTKPreprocessing(value native.RtkArcPreprocessing) RTKArcPreprocessing {
+	return RTKArcPreprocessing{HasCycleSlip: value.HasCycleSlip, CycleSlip: publicRTKCycleSlipPolicy(value.CycleSlip), HasHatchWindowCap: value.HasHatchWindowCap, HatchWindowCap: value.HatchWindowCap, HasElevationMaskDeg: value.HasElevationMaskDeg, ElevationMaskDeg: value.ElevationMaskDeg}
 }
 
 func nativeRTKFloatMapEntries(values []RTKFloatMapEntry) []native.RtkFloatMapEntry {
@@ -382,7 +409,7 @@ func nativeRTKDualObservation(value RTKDualFrequencyObservation) native.RtkDualF
 
 func nativeRTKWideConfig(value RTKWideLaneArcConfig) native.RtkWideLaneConfigInput {
 	value = rtkWideLaneArcConfigDefaults.complete(value)
-	return native.RtkWideLaneConfigInput{BaseM: value.BaseM, ReferenceMode: uint32(value.ReferenceMode), ReferenceSatellite: value.ReferenceSatellite, ReferencePerSystem: nativeRTKArcReferences(value.ReferencePerSystem), Options: native.RtkWideLaneOptions{MinEpochs: value.Options.MinEpochs, ToleranceCycles: value.Options.ToleranceCycles, SkipShort: value.Options.SkipShort}, HasCycleSlip: value.HasCycleSlip, CycleSlipPolicy: uint32(value.CycleSlipPolicy), CycleSlipOptions: native.CycleSlipOptions{GFThresholdM: value.CycleSlipOptions.GFThresholdM, MWThresholdCycles: value.CycleSlipOptions.MWThresholdCycles, MinArcGapS: value.CycleSlipOptions.MinArcGapS}}
+	return native.RtkWideLaneConfigInput{BaseM: value.BaseM, ReferenceMode: uint32(value.ReferenceMode), ReferenceSatellite: value.ReferenceSatellite, ReferencePerSystem: nativeRTKArcReferences(value.ReferencePerSystem), Options: native.RtkWideLaneOptions{MinEpochs: value.Options.MinEpochs, ToleranceCycles: value.Options.ToleranceCycles, SkipShort: value.Options.SkipShort}, HasCycleSlip: value.HasCycleSlip && !value.NoCycleSlipSearch, CycleSlipPolicy: nativeRTKCycleSlipPolicy(value.CycleSlipPolicy), CycleSlipOptions: native.CycleSlipOptions{GFThresholdM: value.CycleSlipOptions.GFThresholdM, MWThresholdCycles: value.CycleSlipOptions.MWThresholdCycles, MinArcGapS: value.CycleSlipOptions.MinArcGapS}}
 }
 
 func nativeRTKIonosphereFreeConfig(value RTKIonosphereFreeArcConfig) native.RtkIonosphereFreeConfigInput {
@@ -415,19 +442,10 @@ func SolveRTKArc(epochs []RTKArcEpoch, config RTKArcConfig) (*RTKArcSolution, er
 		return nil, err
 	}
 	nativeEpochs := make([]native.RtkArcEpochInput, len(epochs))
-	useExactEpochs := false
 	for index, value := range epochs {
 		nativeEpochs[index] = nativeRTKArcEpoch(value)
-		nativeEpochs[index].PredictionEpoch = nativeExactEpoch(value.PredictionEpoch)
-		useExactEpochs = useExactEpochs || value.PredictionEpoch != nil
 	}
-	var result *native.RtkArcSolution
-	var err error
-	if useExactEpochs {
-		result, err = native.SolveRtkArcV2(nativeEpochs, nativeRTKArcConfig(config))
-	} else {
-		result, err = native.SolveRtkArc(nativeEpochs, nativeRTKArcConfig(config))
-	}
+	result, err := native.SolveRtkArc(nativeEpochs, nativeRTKArcConfig(config))
 	if err != nil {
 		return nil, publicError(err)
 	}

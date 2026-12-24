@@ -232,7 +232,8 @@ func TestSPPV2AndBatchFixture(t *testing.T) {
 	if cause["kind"] != "too_few_satellites" || len(velocityError.Payload) == 0 {
 		t.Fatalf("one-row Doppler nested cause not retained: payload=%s", velocityError.Payload)
 	}
-	withVelocity, err := SolveSPPWithDopplerVelocity(sp3, v2Fixture(), rows)
+	resdop := &DopplerVelocityOptions{EarthRotation: DopplerEarthRotationRTKLIBResdop} // of the reference values
+	withVelocity, err := SolveSPPWithDopplerVelocityV2(sp3, v2Fixture(), rows, resdop)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -352,7 +353,7 @@ func TestSPPRINEXAssemblyFixture(t *testing.T) {
 	if len(inputValues.Base.Observations) != 39 || inputValues.Base.TRxJ2000S == 0 || inputValues.Base.Observations[0].SatelliteID != "G02" || inputValues.Base.Observations[38].SatelliteID != "C37" {
 		t.Fatalf("RINEX input values = %+v", inputValues)
 	}
-	if inputValues.Base.TRxJ2000S != 646315200 || inputValues.Base.TRxSecondOfDayS != 0 || inputValues.Base.DayOfYear != 177 || inputValues.Base.InitialGuess != [4]float64{3582105.291, 532589.7313, 5232754.8054, 0} || !inputValues.Base.Ionosphere || !inputValues.Base.Troposphere || !inputValues.Base.WithGeodetic || inputValues.Base.PressureHPA != 1013.25 || inputValues.Base.TemperatureK != 288.15 || inputValues.Base.RelativeHumidity != 0.5 || math.Float64bits(inputValues.Base.Observations[0].PseudorangeM) != 0x4178a663dbeb851f {
+	if inputValues.Base.TRxJ2000S != 646315200 || inputValues.Base.TRxSecondOfDayS != 0 || inputValues.Base.DayOfYear != 177 || inputValues.Base.InitialGuess != [4]float64{3582105.291, 532589.7313, 5232754.8054, 0} || !inputValues.Base.Ionosphere || !inputValues.Base.Troposphere || !inputValues.Base.WithGeodetic || inputValues.Base.PressureHPA != 0 || inputValues.Base.TemperatureK != 0 || inputValues.Base.RelativeHumidity != 0 || math.Float64bits(inputValues.Base.Observations[0].PseudorangeM) != 0x4178a663dbeb851f {
 		t.Fatalf("RINEX frozen input values = %+v", inputValues.Base)
 	}
 	inputEpoch1, err := inputs.Epoch(1)
@@ -884,8 +885,6 @@ func TestEpochOptionsCountInEachSolve(t *testing.T) {
 	}
 	troposphere := func(input *SPPInputsV3) {
 		input.Base.Base.Troposphere = true
-		input.Base.Base.Models.TroposphereModel = TroposphereSaastamoinenNiell
-		input.Base.Models.TroposphereModel = TroposphereSaastamoinenNiell
 	}
 	plain := func(*SPPInputsV3) {}
 	cases := []struct {
@@ -904,7 +903,7 @@ func TestEpochOptionsCountInEachSolve(t *testing.T) {
 		{"meteorology", troposphere, func(v *SPPInputsV3) {
 			v.Base.Base.PressureHPA, v.Base.Base.TemperatureK, v.Base.Base.RelativeHumidity = 850, 270, 0.9
 		}},
-		{"troposphere model", func(v *SPPInputsV3) { v.Base.Base.Troposphere = true }, troposphere},
+		{"troposphere model", troposphere, func(v *SPPInputsV3) { v.Base.Models.TroposphereModel = TroposphereRTKLIB }},
 		{"robust weights", plain, func(v *SPPInputsV3) { v.Base.RobustEnabled = true }},
 	}
 	for _, test := range cases {
@@ -971,7 +970,7 @@ func TestModelsOfACorrectionThatIsOff(t *testing.T) {
 	input.Base.Base = usedSPPConfig()
 	const fast, arithmetic, model = NequickGArithmeticFast, "NequickGArithmeticFast applies only with Ionosphere", "Models.TroposphereModel applies only with Troposphere"
 	epochs := []StaticPositionEpochV3{{Inputs: input}}
-	niell := StaticPositionOptions{Models: SPPModelOptions{TroposphereModel: TroposphereSaastamoinenNiell}}
+	rtklib := StaticPositionOptions{Models: SPPModelOptions{TroposphereModel: TroposphereRTKLIB}}
 	calls := map[string]func() error{
 		"single": func() error { _, err := SolveSPPV3WithNequickGArithmetic(source, input, fast); return err },
 		"batch": func() error {
@@ -986,13 +985,14 @@ func TestModelsOfACorrectionThatIsOff(t *testing.T) {
 	for name, call := range calls {
 		requireInvalidArgumentNaming(t, name, call(), arithmetic)
 	}
-	_, _, err := SolveStaticPositionSP3V3(sp3, epochs, &niell)
+	_, _, err := SolveStaticPositionSP3V3(sp3, epochs, &rtklib)
 	requireInvalidArgumentNaming(t, "static V3 models", err, model)
-	_, _, err = SolveStaticPositionSP3(sp3, []StaticPositionEpoch{{Inputs: input.Base}}, &niell)
+	_, _, err = SolveStaticPositionSP3(sp3, []StaticPositionEpoch{{Inputs: input.Base}}, &rtklib)
 	requireInvalidArgumentNaming(t, "static models", err, model)
 
 	corrected := input
 	corrected.Base.Base.Ionosphere = true
+	corrected.GalileoNeQuick = GalileoNeQuickCoeffs{AI0: 120}
 	orbitalResource[*SPPBatch](t)(SolveSPPBatchV3SerialWithNequickGArithmetic(sp3, []SPPInputsV3{input, corrected}, fast))
 }
 

@@ -154,7 +154,8 @@ func TestRTKFinalWideLaneFixture(t *testing.T) {
 	config.ArcOptions.MaxEpochs = 2
 	config.ArcOptions.MinCommonSatellites = 4
 	config.ArcOptions.SignalPairs = []RTKRINEXDualSignalPair{{System: GNSSSystemGPS, Code1Observable: "C1C", Phase1Observable: "L1C", Code2Observable: "C2W", Phase2Observable: "L2W"}}
-	solution, err := SolveWideLaneFixedRINEXRTKBaseline(sp3, base, rover, config)
+	// The two epochs are fewer than the default asks for.
+	solution, err := SolveWideLaneFixedRINEXRTKBaselineWithOptions(sp3, base, rover, config, &RTKRINEXWideLaneOptions{WideLane: RTKWideLaneOptions{MinEpochs: 2}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -299,18 +299,11 @@ func SolveBroadcastWithDopplerV3(broadcast *BroadcastEphemeris, input SppInputsV
 	return result, err
 }
 
-// dgnssV3PolicyRefusedByC reports whether C refuses the solve policy of
-// inputs, which it checks before anything else.
-func dgnssV3PolicyRefusedByC(inputs *C.SidereonSppInputsV3) bool {
-	return dgnssPolicyRefusedByC(&inputs.base) || refuseDgnssPolicy(&inputs.base) != nil
-}
-
 // SolveDgnssPositionV3 solves with the complete V3 inputs. The QZSS clock,
 // robust loss, pseudorange code, and GLONASS channels reach the solve. The
 // DGNSS solve applies no atmospheric correction, so the ionosphere and
 // troposphere switches, BeiDou Klobuchar, Galileo NeQuick-G, an SBAS grid,
-// and a troposphere model other than the default are refused; C refuses a
-// solve policy other than the default.
+// and a troposphere model other than the default are refused.
 func SolveDgnssPositionV3(sp3 *SP3, basePosition [3]float64, base, rover []DgnssCodeObservation, value SppInputsV3) (*DgnssSolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
@@ -349,10 +342,8 @@ func SolveDgnssPositionV3(sp3 *SP3, basePosition [3]float64, base, rover []Dgnss
 		if buildErr != nil {
 			return buildErr
 		}
-		if !dgnssV3PolicyRefusedByC(inputs) {
-			if err := refuseDgnssV3Atmosphere(value, inputs); err != nil {
-				return err
-			}
+		if err := refuseDgnssV3Atmosphere(value, inputs); err != nil {
+			return err
 		}
 		return withCThreadError(func() error {
 			status := C.sidereon_dgnss_position_solve_v3((*C.SidereonSp3)(resolved[sp3Key]), &basePositionC[0], baseObservations, baseCount, roverObservations, roverCount, inputs, &pointer)
@@ -410,7 +401,7 @@ func StaticPositionEpochV3Init() (SppInputsV3, error) {
 	if err != nil {
 		return SppInputsV3{}, err
 	}
-	base.Models = NativeSPPModelOptions{QZSSClock: uint32(raw.inputs.models.qzss_clock), TroposphereModel: uint32(raw.inputs.models.troposphere_model)}
+	base.Models = NativeSPPModelOptions{QZSSClock: uint32(raw.inputs.models.qzss_clock), TroposphereModel: troposphereModelFromC(raw.inputs.models.troposphere_model)}
 	return SppInputsV3{
 		Base:                  base,
 		PseudorangeCode:       uint32(raw.inputs.base.base.pseudorange_code),
@@ -500,18 +491,14 @@ func solveStaticPositionV3(primaryKey uintptr, primaryLock func(func(unsafe.Poin
 		}
 		return withCThreadError(func() error {
 			var status C.enum_SidereonStatus
+			subproblem := C.uint32_t(C.sidereon_trust_region_subproblem_default())
+			if options != nil {
+				subproblem = C.uint32_t(options.Subproblem)
+			}
 			if broadcast {
-				if nequickGArithmetic != NequickGArithmeticExact {
-					status = C.sidereon_solve_static_position_broadcast_v3_with_nequick_g_arithmetic((*C.SidereonBroadcastEphemeris)(resolved[primaryKey]), epochPointer, epochCount, optionPointer, C.uint32_t(nequickGArithmetic), &kind, &pointer)
-				} else {
-					status = C.sidereon_solve_static_position_broadcast_v3((*C.SidereonBroadcastEphemeris)(resolved[primaryKey]), epochPointer, epochCount, optionPointer, &kind, &pointer)
-				}
+				status = C.sidereon_solve_static_position_broadcast_v3_with_subproblem((*C.SidereonBroadcastEphemeris)(resolved[primaryKey]), epochPointer, epochCount, optionPointer, C.uint32_t(nequickGArithmetic), subproblem, &kind, &pointer)
 			} else {
-				if nequickGArithmetic != NequickGArithmeticExact {
-					status = C.sidereon_solve_static_position_sp3_v3_with_nequick_g_arithmetic((*C.SidereonSp3)(resolved[primaryKey]), epochPointer, epochCount, optionPointer, C.uint32_t(nequickGArithmetic), &kind, &pointer)
-				} else {
-					status = C.sidereon_solve_static_position_sp3_v3((*C.SidereonSp3)(resolved[primaryKey]), epochPointer, epochCount, optionPointer, &kind, &pointer)
-				}
+				status = C.sidereon_solve_static_position_sp3_v3_with_subproblem((*C.SidereonSp3)(resolved[primaryKey]), epochPointer, epochCount, optionPointer, C.uint32_t(nequickGArithmetic), subproblem, &kind, &pointer)
 			}
 			if e := statusErrorLocked(uint32(status)); e != nil {
 				if pointer != nil {

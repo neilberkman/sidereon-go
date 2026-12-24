@@ -21,6 +21,10 @@ func SPPSolvePolicyInit() (NativeSPPSolvePolicy, error) {
 	if err != nil {
 		return NativeSPPSolvePolicy{}, err
 	}
+	return policyFromC(value)
+}
+
+func policyFromC(value C.SidereonSppSolvePolicy) (NativeSPPSolvePolicy, error) {
 	seeds, err := sizeTToInt(value.coarse_search_seeds, "SPP coarse-search seeds")
 	return NativeSPPSolvePolicy{UseValidationOptions: bool(value.use_validation_options), CoarseSearchEnabled: bool(value.coarse_search_enabled), CoarseSearchSeeds: seeds, Validation: NativeSPPValidationOptions{MaxGDOPEnabled: bool(value.validation.max_gdop_enabled), MaxGDOP: float64(value.validation.max_gdop), MaxPDOPEnabled: bool(value.validation.max_pdop_enabled), MaxPDOP: float64(value.validation.max_pdop), MinPlausibleRadiusM: float64(value.validation.min_plausible_radius_m), MaxPlausibleRadiusM: float64(value.validation.max_plausible_radius_m), MaxConvergedResidualRMSM: float64(value.validation.max_converged_residual_rms_m)}}, err
 }

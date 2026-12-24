@@ -59,6 +59,7 @@ var noSwitch = map[string]string{
 	"MediaPredictOptions.TroposphereEnabled":           "is a mode of modeTable",
 	"PPPTroposphereOptions.Enabled":                    "is a mode of modeTable",
 	"RadiationShadowOptions.MoonEclipseEnabled":        "is a model",
+	"SP3ContinuityPolicy.ResidualToleranceEnabled":     "is a mode of modeTable",
 	"SGP4FitConfig.UseVelocity":                        "is a mode of modeTable",
 	"TCAPCOptions.UseDefaultCovariance":                "is a mode of modeTable",
 	"TCAPCOptionsV2.UseDefaultPrimaryCovariance":       "is a mode of modeTable",

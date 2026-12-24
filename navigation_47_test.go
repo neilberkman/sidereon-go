@@ -18,7 +18,7 @@ func TestNavigation47Fixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bOpts.SelectionPolicy != BroadcastSelectionRTKLIBNearestReference ||
+	if bOpts.SelectionPolicy != BroadcastSelectionLatestUsable ||
 		bOpts.BeiDouFirst != BeiDouSPPSignalB1I ||
 		bOpts.BeiDouSecond != BeiDouSPPSignalB3I {
 		t.Fatalf("unexpected DefaultBroadcastOptions: %+v", bOpts)
@@ -241,6 +241,7 @@ func TestNavigation47Fixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = polNav.Close() })
+	selectAsRTKLIB(t, polNav)
 	const polEpochJ2000 = 835966200.0
 	stNear, err := polNav.PositionOptionalClockSelectedAtJ2000S("G01", polEpochJ2000, polEpochJ2000)
 	if err != nil || !stNear.HasState || !stNear.HasClock {
@@ -388,7 +389,9 @@ func TestNavigation47Fixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	selectAsRTKLIB(t, nav)
 	v3.Base = v2
+	v3.Base.Models.TroposphereModel = TroposphereRTKLIB
 	var identicalRows, shiftedRows []SPPPlacementPseudorange
 	for _, obsRow := range v2.Base.Observations {
 		identicalRows = append(identicalRows, SPPPlacementPseudorange{
@@ -499,37 +502,30 @@ func TestNavigation47Fixture(t *testing.T) {
 		t.Fatalf("placement(IF,true) clk = 0x%016x, want 0x3f3f84b5ec796412", math.Float64bits(pIFTrue.ReceiverClockS))
 	}
 
-	// Non-default Base.Policy is refused by SolveSPPWithPlacementPseudoranges,
-	// while inactive Validation fields (UseValidationOptions=false) are ignored.
-	badCoarse := v3
-	badCoarse.Base.Policy.CoarseSearchEnabled = true
-	badCoarse.Base.Policy.CoarseSearchSeeds = 4
-	if _, err := SolveSPPWithPlacementPseudoranges(EphemerisSourceFromBroadcast(nav), badCoarse, SPPPlacementOptions{Pseudoranges: shiftedRows}); err == nil {
-		t.Fatal("expected refusal for CoarseSearchEnabled in SolveSPPWithPlacementPseudoranges")
-	} else {
-		var statusErr *StatusError
-		if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument {
-			t.Fatalf("CoarseSearchEnabled err = %v, want StatusInvalidArgument", err)
-		}
+	// The coarse search and the limits of Base.Policy apply to the solve.
+	coarse := v3
+	coarse.Base.Base.InitialGuess = [4]float64{5e7, 0, 0, 0}
+	coarse.Base.Policy.CoarseSearchSeeds = 16
+	fromFar, err := SolveSPPWithPlacementPseudoranges(EphemerisSourceFromBroadcast(nav), coarse, SPPPlacementOptions{Pseudoranges: identicalRows})
+	if err != nil {
+		t.Fatal(err)
 	}
-	badVal := v3
-	badVal.Base.Policy.UseValidationOptions = true
-	badVal.Base.Policy.Validation.HasMaxGDOP = true
-	badVal.Base.Policy.Validation.MaxGDOP = 25.0
-	if _, err := SolveSPPWithPlacementPseudoranges(EphemerisSourceFromBroadcast(nav), badVal, SPPPlacementOptions{Pseudoranges: shiftedRows}); err == nil {
-		t.Fatal("expected refusal for custom Validation policy in SolveSPPWithPlacementPseudoranges")
-	} else {
-		var statusErr *StatusError
-		if !errors.As(err, &statusErr) || statusErr.Code != StatusInvalidArgument {
-			t.Fatalf("custom Validation err = %v, want StatusInvalidArgument", err)
-		}
+	t.Cleanup(func() { _ = fromFar.Close() })
+	if got := orbitalResult[SPPSolution](t)(fromFar.Solution()).PositionM; math.Abs(got[0]-pSol.PositionM[0]) > 1e-3 {
+		t.Fatalf("coarse search gives %v, want %v", got, pSol.PositionM)
 	}
-	inactiveVal := v3
-	inactiveVal.Base.Policy.UseValidationOptions = false
-	inactiveVal.Base.Policy.Validation.HasMaxGDOP = true
-	inactiveVal.Base.Policy.Validation.MaxGDOP = 25.0
-	_, err = SolveSPPWithPlacementPseudoranges(EphemerisSourceFromBroadcast(nav), inactiveVal, SPPPlacementOptions{Pseudoranges: shiftedRows})
-	requireInvalidArgumentNaming(t, "Validation without UseValidationOptions", err, "policy.validation")
+	for _, stated := range []bool{true, false} {
+		limited := v3
+		limited.Base.Policy = SPPSolvePolicy{UseValidationOptions: stated, Validation: SolutionValidationOptions{HasMaxGDOP: true, MaxGDOP: 25}}
+		wide, err := SolveSPPWithPlacementPseudoranges(EphemerisSourceFromBroadcast(nav), limited, SPPPlacementOptions{Pseudoranges: identicalRows})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cleanupTestResource(t, wide.Close)
+		limited.Base.Policy.Validation.MaxGDOP = 0.01
+		_, err = SolveSPPWithPlacementPseudoranges(EphemerisSourceFromBroadcast(nav), limited, SPPPlacementOptions{Pseudoranges: identicalRows})
+		requireStatusCode(t, "placement GDOP", err, StatusSolve)
+	}
 
 	// SolveBroadcastWithDopplerVelocityV2 and SolveSPPWithDopplerVelocityV2 pinned bit-for-bit.
 	var dopplerRows []SPPDopplerObservation
@@ -542,6 +538,7 @@ func TestNavigation47Fixture(t *testing.T) {
 			})
 		}
 	}
+	v2.Models.TroposphereModel = TroposphereRTKLIB
 	bcDefault, err := SolveBroadcastWithDopplerVelocityV2(nav, v2, dopplerRows, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -568,7 +565,7 @@ func TestNavigation47Fixture(t *testing.T) {
 		vel   [3]uint64
 		drift uint64
 	}{
-		{"bcDefault", bcDefault, [3]uint64{0x40402fe39d10bad3, 0x40809ac3843691ec, 0x4082379300d2dca1}, 0x3ec19d603ba4e5a4},
+		{"bcDefault", bcDefault, [3]uint64{0x4040300dc543f5dd, 0x40809ac33991bd36, 0x4082378d681f0cee}, 0x3ec19d5c4e1e900c},
 		{"bcResdop", bcResdop, [3]uint64{0x40402fe39d10bad3, 0x40809ac3843691ec, 0x4082379300d2dca1}, 0x3ec19d603ba4e5a4},
 		{"bcRangeDeriv", bcRangeDeriv, [3]uint64{0x4040300dc543f5dd, 0x40809ac33991bd36, 0x4082378d681f0cee}, 0x3ec19d5c4e1e900c},
 		{"sp3Resdop", sp3Resdop, [3]uint64{0x40402fdc82bfa371, 0x40809ac39115a29b, 0x40823792a980dc36}, 0x3ec19d5ffcd17de8},
@@ -781,7 +778,11 @@ func TestNavigation47Fixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = esbcSBAS.Close() })
+	if err := esbcSBAS.SetVarianceModel(SBASIonoVarianceRTKLIBAgeScaled); err != nil {
+		t.Fatal(err)
+	}
 	v3SBAS := v3
+	v3SBAS.Base.Base.KlobucharAlpha, v3SBAS.Base.Base.KlobucharBeta = [4]float64{}, [4]float64{}
 	v3SBAS.SBASIono = esbcSBAS
 	sbasRTKH, err := SolveSPPV3(EphemerisSourceFromBroadcast(nav), v3SBAS)
 	if err != nil {

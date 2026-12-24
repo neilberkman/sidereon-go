@@ -411,6 +411,8 @@ type SPPInputsV3 struct {
 	// GalileoNeQuickEnabled states it when it is zero.
 	GalileoNeQuick GalileoNeQuickCoeffs
 	// SBASIono optionally supplies an owned SBAS ionospheric grid for the solve.
+	// It corrects every satellite: with Ionosphere on, coefficients beside it are
+	// refused.
 	SBASIono *SBASIonoGrid
 	// Models optionally overrides Base.Models when non-nil; nil uses Base.Models.
 	Models *SPPModelOptions
@@ -440,8 +442,10 @@ func publicSppV3(v native.SppInputsV3) (SPPInputsV3, error) {
 	}, nil
 }
 
-func nativeSppV3(v SPPInputsV3) (native.SppInputsV3, error) {
-	if err := checkModes(anyUse, v); err != nil {
+func nativeSppV3(v SPPInputsV3) (native.SppInputsV3, error) { return nativeSppV3For(anyUse, v) }
+
+func nativeSppV3For(use string, v SPPInputsV3) (native.SppInputsV3, error) {
+	if err := checkModes(use, v); err != nil {
 		return native.SppInputsV3{}, err
 	}
 	v = sppInputsV3Defaults.state(v)
@@ -452,7 +456,7 @@ func nativeSppV3(v SPPInputsV3) (native.SppInputsV3, error) {
 		}
 		code = inner
 	}
-	base, err := nativeSppV2(v.Base)
+	base, err := nativeSppV2For(use, v.Base)
 	if err != nil {
 		return native.SppInputsV3{}, err
 	}
@@ -492,9 +496,8 @@ func SolveSPPV3(source EphemerisSourceRef, input SPPInputsV3) (*SPPSolutionHandl
 // SolveSPPV3WithNequickGArithmetic is SolveSPPV3 with the NeQuick-G arithmetic
 // given by nequickGArithmetic. The choice applies where the solve evaluates
 // NeQuick-G: with GalileoNeQuickEnabled and Base.Base.Ionosphere set and
-// SBASIono nil. Without Ionosphere NequickGArithmeticFast is refused; otherwise
-// both values give the same result. An unknown value returns
-// StatusInvalidArgument.
+// SBASIono nil. Otherwise NequickGArithmeticFast is refused. An unknown value
+// returns StatusInvalidArgument.
 func SolveSPPV3WithNequickGArithmetic(source EphemerisSourceRef, input SPPInputsV3, nequickGArithmetic NequickGArithmetic) (*SPPSolutionHandle, error) {
 	src, err := nativeEphemerisSourceRef(source)
 	if err != nil {
@@ -525,9 +528,8 @@ func SolveFDEV2(sp3 *SP3, input SPPInputsV3, options FDEOptions) (*FDEResult, er
 // SolveFDEV2WithNequickGArithmetic is SolveFDEV2 with the NeQuick-G arithmetic
 // given by nequickGArithmetic. The choice applies where the solve evaluates
 // NeQuick-G: with GalileoNeQuickEnabled and Base.Base.Ionosphere set and
-// SBASIono nil. Without Ionosphere NequickGArithmeticFast is refused; otherwise
-// both values give the same result. An unknown value returns
-// StatusInvalidArgument.
+// SBASIono nil. Otherwise NequickGArithmeticFast is refused. An unknown value
+// returns StatusInvalidArgument.
 func SolveFDEV2WithNequickGArithmetic(sp3 *SP3, input SPPInputsV3, options FDEOptions, nequickGArithmetic NequickGArithmetic) (*FDEResult, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
@@ -558,9 +560,8 @@ func SolveFDEBroadcastV2(b *BroadcastEphemeris, input SPPInputsV3, options FDEOp
 // SolveFDEBroadcastV2WithNequickGArithmetic is SolveFDEBroadcastV2 with the
 // NeQuick-G arithmetic given by nequickGArithmetic. The choice applies where
 // the solve evaluates NeQuick-G: with GalileoNeQuickEnabled and
-// Base.Base.Ionosphere set and SBASIono nil. Without Ionosphere
-// NequickGArithmeticFast is refused; otherwise both values give the same
-// result. An unknown value returns StatusInvalidArgument.
+// Base.Base.Ionosphere set and SBASIono nil. Otherwise NequickGArithmeticFast
+// is refused. An unknown value returns StatusInvalidArgument.
 func SolveFDEBroadcastV2WithNequickGArithmetic(b *BroadcastEphemeris, input SPPInputsV3, options FDEOptions, nequickGArithmetic NequickGArithmetic) (*FDEResult, error) {
 	if b == nil || b.handle == nil {
 		return nil, ErrClosed
@@ -592,9 +593,8 @@ func SolveFDEWithSource(source EphemerisSourceRef, input SPPInputsV3, options FD
 // SolveFDEWithSourceWithNequickGArithmetic is SolveFDEWithSource with the
 // NeQuick-G arithmetic given by nequickGArithmetic. The choice applies where
 // the solve evaluates NeQuick-G: with GalileoNeQuickEnabled and
-// Base.Base.Ionosphere set and SBASIono nil. Without Ionosphere
-// NequickGArithmeticFast is refused; otherwise both values give the same
-// result. An unknown value returns StatusInvalidArgument.
+// Base.Base.Ionosphere set and SBASIono nil. Otherwise NequickGArithmeticFast
+// is refused. An unknown value returns StatusInvalidArgument.
 func SolveFDEWithSourceWithNequickGArithmetic(source EphemerisSourceRef, input SPPInputsV3, options FDEOptions, nequickGArithmetic NequickGArithmetic) (*FDEResult, error) {
 	if err := checkModes(anyUse, options); err != nil {
 		return nil, err
@@ -626,9 +626,8 @@ func SolveRobustFDEV2(sp3 *SP3, input SPPInputsV3, robust SPPRobustConfig, optio
 // SolveRobustFDEV2WithNequickGArithmetic is SolveRobustFDEV2 with the NeQuick-G
 // arithmetic given by nequickGArithmetic. The choice applies where the solve
 // evaluates NeQuick-G: with GalileoNeQuickEnabled and Base.Base.Ionosphere set
-// and SBASIono nil. Without Ionosphere NequickGArithmeticFast is refused;
-// otherwise both values give the same result. An unknown value returns
-// StatusInvalidArgument.
+// and SBASIono nil. Otherwise NequickGArithmeticFast is refused. An unknown
+// value returns StatusInvalidArgument.
 func SolveRobustFDEV2WithNequickGArithmetic(sp3 *SP3, input SPPInputsV3, robust SPPRobustConfig, options FDEOptions, nequickGArithmetic NequickGArithmetic) (*FDEResult, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
@@ -663,9 +662,8 @@ func SolveRobustFDEBroadcastV2(b *BroadcastEphemeris, input SPPInputsV3, robust 
 // SolveRobustFDEBroadcastV2WithNequickGArithmetic is SolveRobustFDEBroadcastV2
 // with the NeQuick-G arithmetic given by nequickGArithmetic. The choice applies
 // where the solve evaluates NeQuick-G: with GalileoNeQuickEnabled and
-// Base.Base.Ionosphere set and SBASIono nil. Without Ionosphere
-// NequickGArithmeticFast is refused; otherwise both values give the same
-// result. An unknown value returns StatusInvalidArgument.
+// Base.Base.Ionosphere set and SBASIono nil. Otherwise NequickGArithmeticFast
+// is refused. An unknown value returns StatusInvalidArgument.
 func SolveRobustFDEBroadcastV2WithNequickGArithmetic(b *BroadcastEphemeris, input SPPInputsV3, robust SPPRobustConfig, options FDEOptions, nequickGArithmetic NequickGArithmetic) (*FDEResult, error) {
 	if b == nil || b.handle == nil {
 		return nil, ErrClosed
@@ -701,9 +699,8 @@ func SolveRobustFDEWithSource(source EphemerisSourceRef, input SPPInputsV3, robu
 // SolveRobustFDEWithSourceWithNequickGArithmetic is SolveRobustFDEWithSource
 // with the NeQuick-G arithmetic given by nequickGArithmetic. The choice applies
 // where the solve evaluates NeQuick-G: with GalileoNeQuickEnabled and
-// Base.Base.Ionosphere set and SBASIono nil. Without Ionosphere
-// NequickGArithmeticFast is refused; otherwise both values give the same
-// result. An unknown value returns StatusInvalidArgument.
+// Base.Base.Ionosphere set and SBASIono nil. Otherwise NequickGArithmeticFast
+// is refused. An unknown value returns StatusInvalidArgument.
 func SolveRobustFDEWithSourceWithNequickGArithmetic(source EphemerisSourceRef, input SPPInputsV3, robust SPPRobustConfig, options FDEOptions, nequickGArithmetic NequickGArithmetic) (*FDEResult, error) {
 	if err := checkModes(anyUse, options); err != nil {
 		return nil, err
@@ -806,35 +803,49 @@ func ClassifyGeometryQuality(rank, nParams int, redundancy int32, conditionNumbe
 // SolvePPPAutoInitFloatWithSource solves a float PPP arc using SPP
 // auto-initialization against any ephemeris source described by source.
 func SolvePPPAutoInitFloatWithSource(source EphemerisSourceRef, config PPPFloatConfig, options PPPAutoInitOptions) (*PPPFloatSolution, error) {
-	if err := checkModes(automaticStart, config, options); err != nil {
-		return nil, err
-	}
-	src, err := nativeEphemerisSourceRef(source)
-	if err != nil {
-		return nil, err
-	}
-	h, err := native.SolvePppAutoInitFloatWithSource(src, nativePPPFloatConfig(config), nativePPPAutoInitOptions(options), nil)
-	if err != nil {
-		return nil, publicError(err)
-	}
-	return &PPPFloatSolution{handle: h}, nil
+	return solvePPPAutoInitFloat(source, config, options, nil)
 }
 
 // SolvePPPAutoInitFloatWithSourceAndStrategy solves a float PPP arc using the
 // selected auto-init strategy against any ephemeris source described by source.
 func SolvePPPAutoInitFloatWithSourceAndStrategy(source EphemerisSourceRef, config PPPFloatConfig, options PPPAutoInitOptions, strategy PPPAutoInitStrategy) (*PPPFloatSolution, error) {
-	if err := checkModes(automaticStart, config, options); err != nil {
-		return nil, err
+	return solvePPPAutoInitFloat(source, config, options, &strategy)
+}
+
+// autoInitInputs checks and converts the options that both solves have.
+func autoInitInputs(source EphemerisSourceRef, options PPPAutoInitOptions, strategy *PPPAutoInitStrategy) (native.EphemerisSourceRef, native.PppAutoInitOptions, *uint32, error) {
+	var src native.EphemerisSourceRef
+	var start native.PppAutoInitOptions
+	if source.Kind == EphemerisSourceSP3 && (source.SP3 == nil || source.SP3.handle == nil) {
+		return src, start, nil, ErrClosed
+	}
+	if err := checkModes(automaticStart, options); err != nil {
+		return src, start, nil, err
 	}
 	src, err := nativeEphemerisSourceRef(source)
 	if err != nil {
+		return src, start, nil, err
+	}
+	start, err = nativePPPAutoInitOptions(options)
+	if err != nil || strategy == nil {
+		return src, start, nil, err
+	}
+	if *strategy > PPPAutoInitCanonical {
+		return src, start, nil, invalidArgument("invalid PPP auto-init strategy")
+	}
+	selected := uint32(*strategy)
+	return src, start, &selected, nil
+}
+
+func solvePPPAutoInitFloat(source EphemerisSourceRef, config PPPFloatConfig, options PPPAutoInitOptions, strategy *PPPAutoInitStrategy) (*PPPFloatSolution, error) {
+	src, start, selected, err := autoInitInputs(source, options, strategy)
+	if err != nil {
 		return nil, err
 	}
-	if strategy > PPPAutoInitCanonical {
-		return nil, invalidArgument("invalid PPP auto-init strategy")
+	if err := checkModes(automaticStart, config); err != nil {
+		return nil, err
 	}
-	s := uint32(strategy)
-	h, err := native.SolvePppAutoInitFloatWithSource(src, nativePPPFloatConfig(config), nativePPPAutoInitOptions(options), &s)
+	h, err := native.SolvePppAutoInitFloatWithSource(src, nativePPPFloatConfig(config), start, selected)
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -844,36 +855,31 @@ func SolvePPPAutoInitFloatWithSourceAndStrategy(source EphemerisSourceRef, confi
 // SolvePPPAutoInitFixedWithSource solves an integer-fixed PPP arc using SPP
 // auto-initialization against any ephemeris source described by source.
 func SolvePPPAutoInitFixedWithSource(source EphemerisSourceRef, floatConfig PPPFloatConfig, fixedConfig PPPFixedConfig, options PPPAutoInitOptions) (*PPPFixedSolution, error) {
-	if err := checkModes(automaticStart, floatConfig, fixedConfig, options); err != nil {
-		return nil, err
-	}
-	src, err := nativeEphemerisSourceRef(source)
-	if err != nil {
-		return nil, err
-	}
-	h, err := native.SolvePppAutoInitFixedWithSource(src, nativePPPFloatConfig(floatConfig), nativePPPFixedConfig(fixedConfig), nativePPPAutoInitOptions(options), nil)
-	if err != nil {
-		return nil, publicError(err)
-	}
-	return &PPPFixedSolution{handle: h}, nil
+	return solvePPPAutoInitFixed(source, floatConfig, fixedConfig, options, nil)
 }
 
 // SolvePPPAutoInitFixedWithSourceAndStrategy solves an integer-fixed PPP arc
 // using the selected auto-init strategy against any ephemeris source described
 // by source.
 func SolvePPPAutoInitFixedWithSourceAndStrategy(source EphemerisSourceRef, floatConfig PPPFloatConfig, fixedConfig PPPFixedConfig, options PPPAutoInitOptions, strategy PPPAutoInitStrategy) (*PPPFixedSolution, error) {
-	if err := checkModes(automaticStart, floatConfig, fixedConfig, options); err != nil {
-		return nil, err
-	}
-	src, err := nativeEphemerisSourceRef(source)
+	return solvePPPAutoInitFixed(source, floatConfig, fixedConfig, options, &strategy)
+}
+
+func solvePPPAutoInitFixed(source EphemerisSourceRef, floatConfig PPPFloatConfig, fixedConfig PPPFixedConfig, options PPPAutoInitOptions, strategy *PPPAutoInitStrategy) (*PPPFixedSolution, error) {
+	src, start, selected, err := autoInitInputs(source, options, strategy)
 	if err != nil {
 		return nil, err
 	}
-	if strategy > PPPAutoInitCanonical {
-		return nil, invalidArgument("invalid PPP auto-init strategy")
+	if err := checkModes(automaticStart, floatConfig, fixedConfig); err != nil {
+		return nil, err
 	}
-	s := uint32(strategy)
-	h, err := native.SolvePppAutoInitFixedWithSource(src, nativePPPFloatConfig(floatConfig), nativePPPFixedConfig(fixedConfig), nativePPPAutoInitOptions(options), &s)
+	switch {
+	case floatConfig.CorrectionLookup == nil:
+		floatConfig.CorrectionLookup = fixedConfig.CorrectionLookup
+	case fixedConfig.CorrectionLookup != nil && fixedConfig.CorrectionLookup != floatConfig.CorrectionLookup:
+		return nil, refusedArgument("PPPFixedConfig.CorrectionLookup differs from PPPFloatConfig.CorrectionLookup; one set of tables applies to both solves")
+	}
+	h, err := native.SolvePppAutoInitFixedWithSource(src, nativePPPFloatConfig(floatConfig), nativePPPFixedConfig(fixedConfig), start, selected)
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -980,9 +986,9 @@ func SolveSPPFromRINEXObsWithSourceV2(source EphemerisSourceRef, obs *RINEXObser
 // SolveSPPFromRINEXObsWithSourceV2WithNequickGArithmetic is
 // SolveSPPFromRINEXObsWithSourceV2 with the NeQuick-G arithmetic given by
 // nequickGArithmetic. The choice applies where the solve evaluates NeQuick-G:
-// with GalileoIonosphere set to GalileoNeQuickG and Ionosphere set. Without
-// Ionosphere NequickGArithmeticFast is refused; otherwise both values give the
-// same result. An unknown value returns StatusInvalidArgument.
+// with GalileoIonosphere set to GalileoNeQuickG and Ionosphere set. Otherwise
+// NequickGArithmeticFast is refused. An unknown value returns
+// StatusInvalidArgument.
 func SolveSPPFromRINEXObsWithSourceV2WithNequickGArithmetic(source EphemerisSourceRef, obs *RINEXObservation, options *RINEXSPPOptionsV2, withGeodetic bool, policy *SPPSolvePolicy, nequickGArithmetic NequickGArithmetic) (*RINEXSPPSolutions, error) {
 	if obs == nil || obs.handle == nil {
 		return nil, ErrClosed
@@ -1091,7 +1097,8 @@ func publicRTKArcConfig(value native.RtkArcConfigInput) RTKArcConfig {
 		InitialBaselineM:     value.InitialBaselineM,
 		UpdateOptions:        publicRTKUpdateOptions(value.UpdateOptions),
 		ReceiverAntenna:      publicRTKReceiverAntenna(value.ReceiverAntenna),
-		Preprocessing:        RTKArcPreprocessing{HasCycleSlip: value.Preprocessing.HasCycleSlip, CycleSlip: RTKCycleSlipPolicy(value.Preprocessing.CycleSlip), HasHatchWindowCap: value.Preprocessing.HasHatchWindowCap, HatchWindowCap: value.Preprocessing.HatchWindowCap, HasElevationMaskDeg: value.Preprocessing.HasElevationMaskDeg, ElevationMaskDeg: value.Preprocessing.ElevationMaskDeg},
+		Preprocessing:        publicRTKPreprocessing(value.Preprocessing),
+		MinAmbiguityEpochs:   native.RtkMinAmbiguityEpochsDefault,
 	}
 	for _, r := range value.ReferencePerSystem {
 		out.ReferencePerSystem = append(out.ReferencePerSystem, RTKArcReferenceEntry{System: GNSSSystem(r.System), SatelliteID: r.SatelliteID})
@@ -1116,9 +1123,9 @@ func DefaultRTKWideLaneFixedArcConfig() (RTKWideLaneFixedArcConfig, error) {
 		BaseM:              v.WideLane.BaseM,
 		ReferenceMode:      RTKArcReferenceMode(v.WideLane.ReferenceMode),
 		ReferenceSatellite: v.WideLane.ReferenceSatellite,
-		Options:            RTKWideLaneOptions{MinEpochs: v.WideLane.Options.MinEpochs, ToleranceCycles: v.WideLane.Options.ToleranceCycles, SkipShort: v.WideLane.Options.SkipShort},
+		Options:            RTKWideLaneOptions{MinEpochs: v.WideLane.Options.MinEpochs, ToleranceCycles: v.WideLane.Options.ToleranceCycles, HasSkipShort: true, SkipShort: v.WideLane.Options.SkipShort},
 		HasCycleSlip:       v.WideLane.HasCycleSlip,
-		CycleSlipPolicy:    RTKCycleSlipPolicy(v.WideLane.CycleSlipPolicy),
+		CycleSlipPolicy:    publicRTKCycleSlipPolicy(v.WideLane.CycleSlipPolicy),
 		CycleSlipOptions:   CycleSlipOptions{GFThresholdM: v.WideLane.CycleSlipOptions.GFThresholdM, MWThresholdCycles: v.WideLane.CycleSlipOptions.MWThresholdCycles, MinArcGapS: v.WideLane.CycleSlipOptions.MinArcGapS},
 	}
 	for _, r := range v.WideLane.ReferencePerSystem {

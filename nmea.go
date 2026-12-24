@@ -530,10 +530,28 @@ type NMEAGGAOptions struct {
 	HasCoordinateDecimals bool
 }
 
-// DefaultNMEAGGAOptions returns the sibling-interface VRS defaults. The
-// caller supplies Position and UTCSecondsOfDay before calling WriteNMEAGGA.
+// DefaultNMEAGGAOptions returns the options of a GGA sentence for a caster that
+// asks for the rover's position. Position and UTCSecondsOfDay are NaN: the
+// caller sets them before calling WriteNMEAGGA, which refuses them otherwise.
 func DefaultNMEAGGAOptions() NMEAGGAOptions {
-	return NMEAGGAOptions{Talker: "GP", HasQuality: true, Quality: 1, HasSatellitesUsed: true, SatellitesUsed: 10, HasHDOP: true, HDOP: 1, HasCoordinateDecimals: true, CoordinateDecimals: 7}
+	value, err := native.NMEAGGAOptionsInit()
+	if err != nil {
+		return NMEAGGAOptions{}
+	}
+	return NMEAGGAOptions{
+		Talker: value.Talker, UTCSecondsOfDay: value.UTCSecondsOfDay,
+		Position:   Geodetic{LatitudeRad: value.Position.LatitudeRad, LongitudeRad: value.Position.LongitudeRad, HeightM: value.Position.HeightM},
+		HasQuality: true, Quality: value.Quality, HasSatellitesUsed: true, SatellitesUsed: value.SatellitesUsed,
+		HasHDOP: true, HDOP: value.HDOP, HasCoordinateDecimals: true, CoordinateDecimals: value.CoordinateDecimals,
+	}
+}
+
+// ggaDefaults are the defaults of the fields that have one. A time and a
+// position of zero are values of their own.
+func ggaDefaults() (NMEAGGAOptions, error) {
+	value := DefaultNMEAGGAOptions()
+	value.UTCSecondsOfDay, value.Position = 0, Geodetic{}
+	return value, nil
 }
 
 // NMEAAccumulator owns an incremental native parser. Mutating Push and Finish

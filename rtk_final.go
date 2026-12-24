@@ -106,7 +106,7 @@ type RTKWideLaneFixedRINEXSolution struct {
 
 func nativeRTKRINEXStaticConfig(value RTKRINEXStaticBaselineConfig) native.RtkRinexStaticBaselineConfig {
 	value = rtkrinexStaticBaselineConfigDefaults.complete(value)
-	result := native.RtkRinexStaticBaselineConfig{BaseM: value.BaseM, ArcOptions: nativeRTKRINEXArcOptions(value.ArcOptions), ReferenceMode: uint32(value.ReferenceMode), ReferenceSatellite: value.ReferenceSatellite, ReferencePerSystem: nativeRTKArcReferences(value.ReferencePerSystem), Model: native.RtkMeasurementModel{CodeSigmaM: value.Model.CodeSigmaM, PhaseSigmaM: value.Model.PhaseSigmaM, Sagnac: value.Model.Sagnac, Stochastic: value.Model.Stochastic, ElevationWeighting: value.Model.ElevationWeighting}, BaselinePriorSigmaM: value.BaselinePriorSigmaM, AmbiguityPriorSigmaM: value.AmbiguityPriorSigmaM, InitialBaselineM: value.InitialBaselineM, UpdateOptions: nativeRTKUpdateOptions(value.UpdateOptions), Preprocessing: native.RtkArcPreprocessing{HasCycleSlip: value.Preprocessing.HasCycleSlip, CycleSlip: uint32(value.Preprocessing.CycleSlip), HasHatchWindowCap: value.Preprocessing.HasHatchWindowCap, HatchWindowCap: value.Preprocessing.HatchWindowCap, HasElevationMaskDeg: value.Preprocessing.HasElevationMaskDeg, ElevationMaskDeg: value.Preprocessing.ElevationMaskDeg}, FloatOptions: native.RtkFloatOptions{PositionTolM: value.FloatOptions.PositionTolM, AmbiguityTolM: value.FloatOptions.AmbiguityTolM, MaxIterations: value.FloatOptions.MaxIterations}, FixedOptions: native.RtkFixedOptions{PositionTolM: value.FixedOptions.PositionTolM, AmbiguityTolM: value.FixedOptions.AmbiguityTolM, MaxIterations: value.FixedOptions.MaxIterations, RatioThreshold: value.FixedOptions.RatioThreshold, PartialAmbiguityResolution: value.FixedOptions.PartialAmbiguityResolution, PartialMinAmbiguities: value.FixedOptions.PartialMinAmbiguities}, ResidualOptions: native.RtkResidualValidationOptions{ThresholdSigmaEnabled: value.ResidualOptions.ThresholdSigmaEnabled, ThresholdSigma: value.ResidualOptions.ThresholdSigma, MaxExclusions: value.ResidualOptions.MaxExclusions}}
+	result := native.RtkRinexStaticBaselineConfig{BaseM: value.BaseM, ArcOptions: nativeRTKRINEXArcOptions(value.ArcOptions), ReferenceMode: uint32(value.ReferenceMode), ReferenceSatellite: value.ReferenceSatellite, ReferencePerSystem: nativeRTKArcReferences(value.ReferencePerSystem), Model: native.RtkMeasurementModel{CodeSigmaM: value.Model.CodeSigmaM, PhaseSigmaM: value.Model.PhaseSigmaM, Sagnac: value.Model.Sagnac, Stochastic: value.Model.Stochastic, ElevationWeighting: value.Model.ElevationWeighting}, BaselinePriorSigmaM: value.BaselinePriorSigmaM, AmbiguityPriorSigmaM: value.AmbiguityPriorSigmaM, InitialBaselineM: value.InitialBaselineM, UpdateOptions: nativeRTKUpdateOptions(value.UpdateOptions), Preprocessing: nativeRTKPreprocessing(value.Preprocessing), FloatOptions: native.RtkFloatOptions{PositionTolM: value.FloatOptions.PositionTolM, AmbiguityTolM: value.FloatOptions.AmbiguityTolM, MaxIterations: value.FloatOptions.MaxIterations}, FixedOptions: native.RtkFixedOptions{PositionTolM: value.FixedOptions.PositionTolM, AmbiguityTolM: value.FixedOptions.AmbiguityTolM, MaxIterations: value.FixedOptions.MaxIterations, RatioThreshold: value.FixedOptions.RatioThreshold, PartialAmbiguityResolution: value.FixedOptions.PartialAmbiguityResolution, PartialMinAmbiguities: value.FixedOptions.PartialMinAmbiguities}, ResidualOptions: native.RtkResidualValidationOptions{ThresholdSigmaEnabled: value.ResidualOptions.ThresholdSigmaEnabled, ThresholdSigma: value.ResidualOptions.ThresholdSigma, MaxExclusions: value.ResidualOptions.MaxExclusions}}
 	return result
 }
 
@@ -132,7 +132,7 @@ func DefaultRTKRINEXStaticBaselineConfig() (RTKRINEXStaticBaselineConfig, error)
 }
 
 func publicRTKRINEXStaticConfig(value native.RtkRinexStaticBaselineConfig) RTKRINEXStaticBaselineConfig {
-	result := RTKRINEXStaticBaselineConfig{BaseM: value.BaseM, ArcOptions: publicRTKRINEXArcOptions(value.ArcOptions), ReferenceMode: RTKArcReferenceMode(value.ReferenceMode), ReferenceSatellite: value.ReferenceSatellite, Model: RTKMeasurementModel{CodeSigmaM: value.Model.CodeSigmaM, PhaseSigmaM: value.Model.PhaseSigmaM, HasSagnac: true, Sagnac: value.Model.Sagnac, Stochastic: value.Model.Stochastic, ElevationWeighting: value.Model.ElevationWeighting}, BaselinePriorSigmaM: value.BaselinePriorSigmaM, AmbiguityPriorSigmaM: value.AmbiguityPriorSigmaM, InitialBaselineM: value.InitialBaselineM, UpdateOptions: publicRTKUpdateOptions(value.UpdateOptions), Preprocessing: RTKArcPreprocessing{HasCycleSlip: value.Preprocessing.HasCycleSlip, CycleSlip: RTKCycleSlipPolicy(value.Preprocessing.CycleSlip), HasHatchWindowCap: value.Preprocessing.HasHatchWindowCap, HatchWindowCap: value.Preprocessing.HatchWindowCap, HasElevationMaskDeg: value.Preprocessing.HasElevationMaskDeg, ElevationMaskDeg: value.Preprocessing.ElevationMaskDeg}, FloatOptions: RTKFloatOptions{PositionTolM: value.FloatOptions.PositionTolM, AmbiguityTolM: value.FloatOptions.AmbiguityTolM, MaxIterations: value.FloatOptions.MaxIterations}, FixedOptions: RTKFixedOptions{PositionTolM: value.FixedOptions.PositionTolM, AmbiguityTolM: value.FixedOptions.AmbiguityTolM, MaxIterations: value.FixedOptions.MaxIterations, RatioThreshold: value.FixedOptions.RatioThreshold, PartialAmbiguityResolution: value.FixedOptions.PartialAmbiguityResolution, PartialMinAmbiguities: value.FixedOptions.PartialMinAmbiguities}, ResidualOptions: RTKResidualValidationOptions{ThresholdSigmaEnabled: value.ResidualOptions.ThresholdSigmaEnabled, ThresholdSigma: value.ResidualOptions.ThresholdSigma, MaxExclusions: value.ResidualOptions.MaxExclusions}}
+	result := RTKRINEXStaticBaselineConfig{BaseM: value.BaseM, ArcOptions: publicRTKRINEXArcOptions(value.ArcOptions), ReferenceMode: RTKArcReferenceMode(value.ReferenceMode), ReferenceSatellite: value.ReferenceSatellite, Model: RTKMeasurementModel{CodeSigmaM: value.Model.CodeSigmaM, PhaseSigmaM: value.Model.PhaseSigmaM, HasSagnac: true, Sagnac: value.Model.Sagnac, Stochastic: value.Model.Stochastic, ElevationWeighting: value.Model.ElevationWeighting}, BaselinePriorSigmaM: value.BaselinePriorSigmaM, AmbiguityPriorSigmaM: value.AmbiguityPriorSigmaM, InitialBaselineM: value.InitialBaselineM, UpdateOptions: publicRTKUpdateOptions(value.UpdateOptions), Preprocessing: publicRTKPreprocessing(value.Preprocessing), FloatOptions: RTKFloatOptions{PositionTolM: value.FloatOptions.PositionTolM, AmbiguityTolM: value.FloatOptions.AmbiguityTolM, MaxIterations: value.FloatOptions.MaxIterations}, FixedOptions: RTKFixedOptions{PositionTolM: value.FixedOptions.PositionTolM, AmbiguityTolM: value.FixedOptions.AmbiguityTolM, MaxIterations: value.FixedOptions.MaxIterations, RatioThreshold: value.FixedOptions.RatioThreshold, PartialAmbiguityResolution: value.FixedOptions.PartialAmbiguityResolution, PartialMinAmbiguities: value.FixedOptions.PartialMinAmbiguities}, ResidualOptions: RTKResidualValidationOptions{ThresholdSigmaEnabled: value.ResidualOptions.ThresholdSigmaEnabled, ThresholdSigma: value.ResidualOptions.ThresholdSigma, MaxExclusions: value.ResidualOptions.MaxExclusions}}
 	for _, reference := range value.ReferencePerSystem {
 		result.ReferencePerSystem = append(result.ReferencePerSystem, RTKArcReferenceEntry{System: GNSSSystem(reference.System), SatelliteID: reference.SatelliteID})
 	}
@@ -205,18 +205,10 @@ func SolveStaticRTKArc(epochs []RTKArcEpoch, config RTKStaticArcConfig) (*RTKSta
 		return nil, err
 	}
 	values := make([]native.RtkArcEpochInput, len(epochs))
-	useExactEpochs := false
 	for i, epoch := range epochs {
 		values[i] = nativeRTKArcEpoch(epoch)
-		useExactEpochs = useExactEpochs || epoch.PredictionEpoch != nil
 	}
-	var result *native.RtkStaticArcSolution
-	var err error
-	if useExactEpochs {
-		result, err = native.SolveStaticRtkArcV2(values, nativeRTKStaticArcConfig(config))
-	} else {
-		result, err = native.SolveStaticRtkArc(values, nativeRTKStaticArcConfig(config))
-	}
+	result, err := native.SolveStaticRtkArc(values, nativeRTKStaticArcConfig(config))
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -254,8 +246,8 @@ func SolveWideLaneFixedRINEXRTKBaseline(sp3 *SP3, base, rover *RINEXObservation,
 // RTKRINEXWideLaneOptions chooses the cycle-slip search and the wide-lane
 // estimate of SolveWideLaneFixedRINEXRTKBaselineWithOptions.
 type RTKRINEXWideLaneOptions struct {
-	// HasCycleSlip states CycleSlipPolicy when it is RTKCycleSlipError, the zero value.
-	// Otherwise zero is the engine's default.
+	// HasCycleSlip reports that CycleSlipPolicy is stated. The zero value is the
+	// default, so it is not needed.
 	HasCycleSlip bool
 	// CycleSlipPolicy says what happens to a satellite with a detected cycle slip.
 	CycleSlipPolicy RTKCycleSlipPolicy
@@ -265,7 +257,7 @@ type RTKRINEXWideLaneOptions struct {
 	NoCycleSlipSearch bool
 	// WideLane contains the controls of the integer estimate. With
 	// RTKCycleSlipSplitArc an arc between two slips can have fewer epochs than
-	// MinEpochs, which is refused unless SkipShort leaves such arcs out.
+	// MinEpochs. It is left out, or refused if HasSkipShort states false.
 	WideLane RTKWideLaneOptions
 }
 
@@ -276,16 +268,16 @@ func DefaultRTKRINEXWideLaneOptions() (RTKRINEXWideLaneOptions, error) {
 		return RTKRINEXWideLaneOptions{}, publicError(err)
 	}
 	return RTKRINEXWideLaneOptions{
-		HasCycleSlip: true, CycleSlipPolicy: RTKCycleSlipPolicy(value.CycleSlipPolicy), NoCycleSlipSearch: !value.HasCycleSlip,
+		HasCycleSlip: true, CycleSlipPolicy: publicRTKCycleSlipPolicy(value.CycleSlipPolicy), NoCycleSlipSearch: !value.HasCycleSlip,
 		CycleSlipOptions: CycleSlipOptions{GFThresholdM: value.CycleSlipOptions.GFThresholdM, MWThresholdCycles: value.CycleSlipOptions.MWThresholdCycles, MinArcGapS: value.CycleSlipOptions.MinArcGapS},
-		WideLane:         RTKWideLaneOptions{MinEpochs: value.WideLane.MinEpochs, ToleranceCycles: value.WideLane.ToleranceCycles, SkipShort: value.WideLane.SkipShort},
+		WideLane:         RTKWideLaneOptions{MinEpochs: value.WideLane.MinEpochs, ToleranceCycles: value.WideLane.ToleranceCycles, HasSkipShort: true, SkipShort: value.WideLane.SkipShort},
 	}, nil
 }
 
 func nativeRTKRINEXWideLaneOptions(value RTKRINEXWideLaneOptions) native.RtkRinexWideLaneOptions {
 	value = rtkrinexWideLaneOptionsDefaults.complete(value)
 	return native.RtkRinexWideLaneOptions{
-		HasCycleSlip: !value.NoCycleSlipSearch, CycleSlipPolicy: uint32(value.CycleSlipPolicy),
+		HasCycleSlip: !value.NoCycleSlipSearch, CycleSlipPolicy: nativeRTKCycleSlipPolicy(value.CycleSlipPolicy),
 		CycleSlipOptions: native.CycleSlipOptions{GFThresholdM: value.CycleSlipOptions.GFThresholdM, MWThresholdCycles: value.CycleSlipOptions.MWThresholdCycles, MinArcGapS: value.CycleSlipOptions.MinArcGapS},
 		WideLane:         native.RtkWideLaneOptions{MinEpochs: value.WideLane.MinEpochs, ToleranceCycles: value.WideLane.ToleranceCycles, SkipShort: value.WideLane.SkipShort},
 	}

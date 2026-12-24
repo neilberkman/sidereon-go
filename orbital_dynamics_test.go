@@ -226,8 +226,8 @@ func TestOrbitalAnalyticFixture(t *testing.T) {
 	orbitalEqual(t, ShadowGradient{Fraction: want.ShadowFraction, GradientPerKm: want.ShadowGradient})(
 		ShadowFractionWithModelAndGradient([3]float64{-7000, 6378, 0}, [3]float64{150000000, 0, 0}, EarthShadowWGS84Oblate))
 	gravity := ZonalHarmonicsEarth()
-	eh := orbitalResource[*EcksteinHechlerPropagator](t)(EcksteinHechlerPropagatorFromMeanElements(orbitalEpoch,
-		CircularElements{AKm: 7200, Ex: 0.001, Ey: 0.002, IRad: 0.5, RaanRad: 0.25, MeanLatitudeArgumentRad: 0.125}, gravity))
+	eh := orbitalResource[*EcksteinHechlerPropagator](t)(EcksteinHechlerPropagatorFromMeanElementsWithTerms(orbitalEpoch,
+		CircularElements{AKm: 7200, Ex: 0.001, Ey: 0.002, IRad: 0.5, RaanRad: 0.25, MeanLatitudeArgumentRad: 0.125}, gravity, EcksteinHechlerTermsOrekit))
 	bl := orbitalResource[*BrouwerLyddanePropagator](t)(BrouwerLyddanePropagatorFromMeanElements(orbitalEpoch,
 		AnalyticKeplerianElements{AKm: 7200, E: 0.01, IRad: 0.5, RaanRad: 0.25, ArgPerigeeRad: 0.75, MeanAnomalyRad: 0.125}, gravity, 0))
 	for _, tc := range []struct {

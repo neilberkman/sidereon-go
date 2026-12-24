@@ -605,33 +605,6 @@ func cStringOrEmpty(value *C.char) string {
 	return C.GoString(value)
 }
 
-func SolveStaticRtkArc(epochs []RtkArcEpochInput, config RtkStaticArcConfigInput) (*RtkStaticArcSolution, error) {
-	alloc := new(cRtkAlloc)
-	defer alloc.close()
-	cEpochs, epochCount, err := copyRtkArcEpochInputs(epochs, alloc)
-	if err != nil {
-		return nil, err
-	}
-	cConfig, err := copyRtkStaticArcConfig(config, alloc)
-	if err != nil {
-		return nil, err
-	}
-	var pointer *C.SidereonRtkStaticArcSolution
-	var operationErr error
-	withCThread(func() {
-		status := C.sidereon_solve_static_rtk_arc(cEpochs, epochCount, cConfig, &pointer)
-		operationErr = statusErrorLocked(uint32(status))
-		if operationErr != nil && pointer != nil {
-			C.sidereon_rtk_static_arc_solution_free(pointer)
-			pointer = nil
-		}
-	})
-	if operationErr != nil {
-		return nil, operationErr
-	}
-	return newRtkStaticArcSolution(pointer)
-}
-
 func SolveStaticRinexRtkBaseline(sp3 *SP3, base, rover *RinexObs, config RtkRinexStaticBaselineConfig) (*RtkStaticArcSolution, error) {
 	alloc := new(cRtkAlloc)
 	defer alloc.close()

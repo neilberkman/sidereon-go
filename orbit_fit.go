@@ -23,10 +23,15 @@ type OrbitFitOptions struct {
 	MuKm3PerS2 float64
 	Integrator PropagationIntegrator
 	// AbsTol is the absolute integration tolerance.
+	// RK4 refuses a value that is not the default.
 	AbsTol float64
 	// RelTol is the relative integration tolerance.
+	// Only Dormand-Prince 5(4) reads it. The other methods refuse a value that
+	// is not the default; the automatic choice runs 8(5,3).
 	RelTol float64
 	// InitialStepS is the initial integration step in seconds.
+	// Dormand-Prince 8(5,3), which the automatic choice runs, refuses a value
+	// that is not the default.
 	InitialStepS float64
 	// MinStepS is the minimum integration step in seconds.
 	MinStepS float64
@@ -34,6 +39,7 @@ type OrbitFitOptions struct {
 	// Otherwise the engine's default applies to a zero MinStepS.
 	HasMinStepS bool
 	// MaxStepS is the maximum integration step in seconds.
+	// RK4 refuses a value that is not the default.
 	MaxStepS float64
 	// MaxSteps is the maximum integration step count.
 	MaxSteps uint32
@@ -481,16 +487,16 @@ func DefaultOrbitFitEstimator() OrbitFitEstimator {
 type TrustRegionSolve uint32
 
 const (
-	// TrustRegionSolveNalgebraLU selects dense LU factorization.
-	TrustRegionSolveNalgebraLU TrustRegionSolve = iota
 	// TrustRegionSolveOwnedGaussianFirstTie selects deterministic fixed-order
-	// Gaussian elimination with partial pivoting.
-	TrustRegionSolveOwnedGaussianFirstTie
+	// Gaussian elimination with partial pivoting. It is the default.
+	TrustRegionSolveOwnedGaussianFirstTie TrustRegionSolve = iota
+	// TrustRegionSolveNalgebraLU selects dense LU factorization.
+	TrustRegionSolveNalgebraLU
 )
 
 // DefaultTrustRegionSolve returns the engine's default trust-region linear solver.
 func DefaultTrustRegionSolve() TrustRegionSolve {
-	return TrustRegionSolve(native.DefaultTrustRegionSolve())
+	return publicTrustRegionSolve(native.DefaultTrustRegionSolve())
 }
 
 // OrbitFitOptionsV2 extends OrbitFitOptions with estimator selection,
@@ -504,9 +510,8 @@ type OrbitFitOptionsV2 struct {
 	Estimator OrbitFitEstimator
 	// LinearSolve selects the dense trust-region subproblem solver.
 	LinearSolve TrustRegionSolve
-	// HasLinearSolve reports that LinearSolve is stated, also when it is
-	// TrustRegionSolveNalgebraLU. Otherwise the engine's default for orbit fits
-	// applies to that value.
+	// HasLinearSolve reports that LinearSolve is stated. The zero value is the
+	// default, so it is not needed.
 	HasLinearSolve bool
 	// HasExplicitMethod reports whether ExplicitMethod overrides Base.Integrator.
 	HasExplicitMethod bool
@@ -542,7 +547,7 @@ func nativeOrbitFitOptionsV2(value OrbitFitOptionsV2) native.OrbitFitOptionsV2 {
 	return native.OrbitFitOptionsV2{
 		Base:               nativeOrbitFitOptions(value.Base),
 		Estimator:          uint32(value.Estimator),
-		LinearSolve:        uint32(value.LinearSolve),
+		LinearSolve:        nativeTrustRegionSolve(value.LinearSolve),
 		HasExplicitMethod:  value.HasExplicitMethod,
 		ExplicitMethod:     uint32(value.ExplicitMethod),
 		GeometryThresholds: thresholds,
@@ -561,7 +566,7 @@ func publicOrbitFitOptionsV2(value native.OrbitFitOptionsV2) OrbitFitOptionsV2 {
 	return OrbitFitOptionsV2{
 		Base:               publicOrbitFitOptions(value.Base),
 		Estimator:          OrbitFitEstimator(value.Estimator),
-		LinearSolve:        TrustRegionSolve(value.LinearSolve),
+		LinearSolve:        publicTrustRegionSolve(value.LinearSolve),
 		HasLinearSolve:     true,
 		HasExplicitMethod:  value.HasExplicitMethod,
 		ExplicitMethod:     IntegrationMethod(value.ExplicitMethod),
@@ -579,7 +584,7 @@ func OrbitFitOptionsV2Defaults() (OrbitFitOptionsV2, error) {
 // OrbitFitOptionsV2TrustRegion returns extended orbit-fit options configured for
 // the damped finite-difference trust-region estimator with the selected linear solver.
 func OrbitFitOptionsV2TrustRegion(linearSolve TrustRegionSolve) (OrbitFitOptionsV2, error) {
-	value, err := native.OrbitFitOptionsV2TrustRegion(uint32(linearSolve))
+	value, err := native.OrbitFitOptionsV2TrustRegion(nativeTrustRegionSolve(linearSolve))
 	return publicOrbitFitOptionsV2(value), publicError(err)
 }
 
@@ -594,7 +599,7 @@ func OrbitFitOptionsV3Defaults() (OrbitFitOptionsV2, error) {
 // the damped finite-difference trust-region estimator with the selected linear
 // solver and populated default GeometryThresholds.
 func OrbitFitOptionsV3TrustRegion(linearSolve TrustRegionSolve) (OrbitFitOptionsV2, error) {
-	value, err := native.OrbitFitOptionsV3TrustRegion(uint32(linearSolve))
+	value, err := native.OrbitFitOptionsV3TrustRegion(nativeTrustRegionSolve(linearSolve))
 	return publicOrbitFitOptionsV2(value), publicError(err)
 }
 

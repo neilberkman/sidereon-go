@@ -439,6 +439,22 @@ func copyNMEADiagnosticList(list *C.SidereonNmeaDiagnosticList, output *[]NMEADi
 	return nil
 }
 
+func NMEAGGAOptionsInit() (NMEAGGAOptions, error) {
+	var value C.SidereonNmeaGgaOptions
+	if err := callStatus(func() uint32 { return uint32(C.sidereon_nmea_gga_options_init(&value)) }); err != nil {
+		return NMEAGGAOptions{}, err
+	}
+	return NMEAGGAOptions{
+		Talker:             string([]byte{byte(value.talker[0]), byte(value.talker[1])}),
+		UTCSecondsOfDay:    float64(value.utc_seconds_of_day),
+		Position:           Geodetic{LatitudeRad: float64(value.position.lat_rad), LongitudeRad: float64(value.position.lon_rad), HeightM: float64(value.position.height_m)},
+		Quality:            uint32(value.quality),
+		SatellitesUsed:     uint8(value.satellites_used),
+		HDOP:               float64(value.hdop),
+		CoordinateDecimals: uint8(value.coordinate_decimals),
+	}, nil
+}
+
 func WriteNMEAGGA(options NMEAGGAOptions) ([]byte, error) {
 	if len(options.Talker) != 2 {
 		return nil, invalidArgument("NMEA talker must contain exactly two bytes")

@@ -77,6 +77,7 @@ type RtkArcConfigInput struct {
 	UpdateOptions        RtkArcUpdateOptions
 	ReceiverAntenna      *RtkReceiverAntennaCorrections
 	Preprocessing        RtkArcPreprocessing
+	MinAmbiguityEpochs   int
 }
 
 type RtkDualFrequencyObservationInput struct {

@@ -291,8 +291,9 @@ func (config *PPPKinematicConfig) SetInitialState(state *PPPKinematicState) erro
 }
 
 // SetMeasurementConfig copies the measurement weights, troposphere controls
-// and range corrections of a float configuration. Its epochs, initial state
-// and solve options are not used.
+// and range corrections of a float configuration, and its correction tables if
+// it has any; without them the tables of the configuration stay. Its epochs,
+// initial state and solve options are not used.
 func (config *PPPKinematicConfig) SetMeasurementConfig(measurement PPPFloatConfig) error {
 	if config == nil || config.handle == nil {
 		return ErrClosed
@@ -301,6 +302,15 @@ func (config *PPPKinematicConfig) SetMeasurementConfig(measurement PPPFloatConfi
 		return err
 	}
 	return publicError(config.handle.SetMeasurementConfig(nativePPPFloatConfig(measurement)))
+}
+
+// SetCorrectionLookup copies correction tables into the configuration. The
+// solve applies them to its epochs, by their index. Nil removes them.
+func (config *PPPKinematicConfig) SetCorrectionLookup(lookup *PPPCorrectionLookup) error {
+	if config == nil || config.handle == nil {
+		return ErrClosed
+	}
+	return publicError(config.handle.SetCorrectionLookup(nativePPPLookup(lookup)))
 }
 
 // DefaultPPPKinematicState returns the engine's default state with its

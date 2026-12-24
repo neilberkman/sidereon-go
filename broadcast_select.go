@@ -393,6 +393,9 @@ type SPPDopplerVelocitySolution struct {
 	UsedSatelliteCount int
 	// UsedSatelliteIDs identifies the retained Doppler satellites in native solution order.
 	UsedSatelliteIDs []string
+	// ExtrapolatedSatelliteIDs names the used satellites whose state lies outside
+	// their records in the product; nil means none.
+	ExtrapolatedSatelliteIDs []string
 	// ResidualsMPerS contains metres per second.
 	ResidualsMPerS []float64
 }

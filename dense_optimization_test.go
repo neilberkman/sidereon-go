@@ -459,7 +459,7 @@ func TestDenseOptimizationFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if trlsOpts.Subproblem != TrustRegionSubproblemSciPy || trlsOpts.DiffStep != DiffStepDefault || trlsOpts.DiffStepScaling != FiniteDiffScalingUnscaled {
+	if trlsOpts.Subproblem != TrustRegionSubproblemMinpackLMPar || trlsOpts.DiffStep != DiffStepDefault || trlsOpts.DiffStepScaling != FiniteDiffScalingUnscaled {
 		t.Fatalf("unexpected DefaultTRLSSolveOptions: %+v", trlsOpts)
 	}
 	trlsProb, err := DefaultTRLSProblem(TRLSLinear)
@@ -662,15 +662,6 @@ func TestTRLSNamesTheNumberBeyondBinary64(t *testing.T) {
 	problem.M, problem.N = 3, 2
 	problem.A, problem.B = []float64{1, 0, 0, 1, 1, 1}, []float64{1e160, 1e160, 2e160}
 	problem.X0 = []float64{0, 0}
-	// SolveTRLS reports the cost as it is, the calls with options refuse it.
-	solution, err := SolveTRLS(problem)
-	if err != nil {
-		t.Fatal(err)
-	}
-	summary, err := solution.Summary()
-	if closeErr := solution.Close(); err != nil || closeErr != nil || !math.IsInf(summary.Cost, 1) {
-		t.Fatalf("SolveTRLS: cost %v (%v, %v), want +Inf", summary.Cost, err, closeErr)
-	}
 	refused := func(name string, err error) {
 		t.Helper()
 		status := requireStatusEngineError(t, name, err, StatusSolve, EngineErrorFamilyTrls, "backend")
@@ -678,6 +669,11 @@ func TestTRLSNamesTheNumberBeyondBinary64(t *testing.T) {
 			t.Fatalf("%s: detail %q", name, status.Detail)
 		}
 	}
+	solution, err := SolveTRLS(problem)
+	if solution != nil {
+		_ = solution.Close()
+	}
+	refused("SolveTRLS", err)
 	solution, err = SolveTRLSWithOptions(problem, nil)
 	if solution != nil {
 		_ = solution.Close()

@@ -11,9 +11,9 @@ const (
 )
 
 type EOPConversionOptions struct {
-	PreferBulletinB          bool
-	IncludePredictions       bool
-	UsePoleRates             bool
-	SkipMissingLOD           bool
-	SkipMissingCelestialPole bool
+	PreferBulletinB      bool
+	IncludePredictions   bool
+	UsePoleRates         bool
+	MissingLOD           uint8
+	MissingCelestialPole uint8
 }

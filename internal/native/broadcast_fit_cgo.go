@@ -143,7 +143,11 @@ func FitBroadcastEphemeris(source EphemerisSourceRef, satelliteID string, toe Na
 	err := withEphemerisSourceRef(source, nil, func(ref *C.SidereonEphemerisSourceRef, _ map[uintptr]unsafe.Pointer) error {
 		return withToken(satelliteID, "satellite ID", func(cSat *C.char) uint32 {
 			called = true
-			return uint32(C.sidereon_fit_broadcast_ephemeris(ref, cSat, cToe, cOptsPtr, &out))
+			subproblem := C.uint32_t(C.sidereon_trust_region_subproblem_default())
+			if options != nil {
+				subproblem = C.uint32_t(options.Subproblem)
+			}
+			return uint32(C.sidereon_fit_broadcast_ephemeris_with_subproblem(ref, cSat, cToe, cOptsPtr, subproblem, &out))
 		})
 	})
 	if !called {

@@ -359,6 +359,9 @@ func readSPPSolutionLocked(solution *C.SidereonSppSolution) (SPPSolution, error)
 	for i := range result.UsedSatelliteIDs {
 		result.UsedSatelliteIDs[i] = tokenFromC(ids[i])
 	}
+	if result.ExtrapolatedSatelliteIDs, err = sppExtrapolatedSatellitesLocked(solution); err != nil {
+		return SPPSolution{}, err
+	}
 
 	written, required = 0, 0
 	if err := statusErrorLocked(C.sidereon_spp_solution_residuals(solution, nil, 0, &written, &required)); err != nil {

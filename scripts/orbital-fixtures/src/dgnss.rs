@@ -9,7 +9,7 @@ use sidereon_core::ephemeris::{BroadcastEphemeris, Sp3};
 use sidereon_core::positioning::{
     solve_broadcast, solve_with_policy, spp_inputs_from_rinex_obs, Corrections,
     KlobucharCoeffs, Observation, PseudorangeCode, QzssClock, ReceiverSolution,
-    RinexSppOptions, RobustConfig, SolveInputs, SolvePolicy, SurfaceMet, TroposphereModel,
+    RobustConfig, SolveInputs, SolvePolicy, SurfaceMet, TroposphereModel,
 };
 use sidereon_core::rinex::observations::RinexObs;
 use sidereon_core::quality::{fde_spp, FdeSppOptions};
@@ -51,6 +51,7 @@ fn inputs(
     inputs.initial_guess = [4.5e6, 0.5e6, 4.5e6, 0.0];
     if atmosphere {
         inputs.corrections = Corrections { ionosphere: true, troposphere: true };
+        inputs.troposphere_model = TroposphereModel::Rtklib;
         inputs.klobuchar = KlobucharCoeffs { alpha: KLOBUCHAR_ALPHA, beta: KLOBUCHAR_BETA };
         inputs.met = SurfaceMet { pressure_hpa: 950.0, temperature_k: 280.0, relative_humidity: 0.3 };
     }
@@ -132,9 +133,9 @@ pub fn section() -> Value {
     // with the fields the legacy broadcast entry point passes: no BeiDou
     // Klobuchar, Galileo NeQuick-G, augmentation grid, or GLONASS channels, the
     // GPS QZSS clock and the RTKLIB troposphere.
-    let nav = BroadcastEphemeris::from_nav(include_str!("../../../testdata/nav/ESBC00DNK_R_20201770000_01D_MN.rnx")).unwrap();
+    let nav = crate::rtklib_selection(BroadcastEphemeris::from_nav(include_str!("../../../testdata/nav/ESBC00DNK_R_20201770000_01D_MN.rnx")).unwrap());
     let obs = RinexObs::parse(include_str!("../../../testdata/obs/ESBC00DNK_R_20201770000_01D_30S_MO_trim.rnx")).unwrap();
-    let assembled = spp_inputs_from_rinex_obs(&obs, &nav, &RinexSppOptions::default_for(&obs).unwrap()).unwrap();
+    let assembled = spp_inputs_from_rinex_obs(&obs, &nav, &crate::rtklib_options(&obs)).unwrap();
     let mut broadcast = Vec::new();
     for code in [single, free] {
         let mut solve_inputs = assembled[0].inputs.clone();

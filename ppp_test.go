@@ -133,15 +133,6 @@ func TestPPPDeterministicSP3Fixture(t *testing.T) {
 	})
 	_, err = SolvePPPAutoInitFloat(sp3, floatConfig, auto)
 	requireInvalidArgumentNaming(t, "a start state beside the automatic start", err, "PPPFloatConfig.InitialState")
-	for name, state := range map[string]func(*PPPFloatConfig, *PPPFixedConfig){
-		"PPPFloatConfig.EstimateResidualIonosphere": func(float *PPPFloatConfig, _ *PPPFixedConfig) { float.EstimateResidualIonosphere = true },
-		"PPPFixedConfig.EstimateResidualIonosphere": func(_ *PPPFloatConfig, fixed *PPPFixedConfig) { fixed.EstimateResidualIonosphere = true },
-	} {
-		float, fixed := zeroStateConfig, fixedConfig
-		state(&float, &fixed)
-		_, err := SolvePPPAutoInitFixed(sp3, float, fixed, auto)
-		requireInvalidArgumentNaming(t, name, err, name)
-	}
 	floatSolution, err := SolvePPPAutoInitFloat(sp3, zeroStateConfig, auto)
 	if err != nil {
 		t.Fatal(err)
@@ -303,7 +294,7 @@ func TestPPPAutoInitTroposphereValidatesSeedMeteorology(t *testing.T) {
 	position := floatConfig.InitialState.PositionM
 	floatConfig.InitialState = PPPFloatState{}
 	auto.SPPTroposphere = true
-	auto.SPPPressureHPA = 0
+	auto.SPPPressureHPA = -1
 
 	_, err := SolvePPPAutoInitFloat(sp3, floatConfig, auto)
 	var status *StatusError
@@ -312,20 +303,20 @@ func TestPPPAutoInitTroposphereValidatesSeedMeteorology(t *testing.T) {
 	}
 
 	disabled := auto
-	disabled.SPPTroposphere = false
+	disabled.SPPTroposphere, disabled.SPPPressureHPA = false, 0
 	disabledSolution, err := SolvePPPAutoInitFloat(sp3, floatConfig, disabled)
 	if err != nil {
-		t.Fatalf("disabled invalid SPP meteorology: %v", err)
+		t.Fatalf("seed without troposphere: %v", err)
 	}
 	t.Cleanup(func() { cleanupTestResource(t, disabledSolution.Close) })
 
 	explicit := auto
 	explicit.HasInitialGuess = true
-	explicit.SPPTroposphere = false
+	explicit.SPPTroposphere, explicit.SPPPressureHPA = false, 0
 	explicit.InitialGuessPosition = position
 	explicitSolution, err := SolvePPPAutoInitFloat(sp3, floatConfig, explicit)
 	if err != nil {
-		t.Fatalf("explicit PPP seed with invalid SPP meteorology: %v", err)
+		t.Fatalf("stated PPP seed: %v", err)
 	}
 	t.Cleanup(func() { cleanupTestResource(t, explicitSolution.Close) })
 }

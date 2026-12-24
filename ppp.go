@@ -56,6 +56,7 @@ const (
 // applies.
 type PPPAutoInitOptions struct {
 	// HasInitialGuess reports whether InitialGuessPosition and InitialGuessClockM override the native seed.
+	// No SPP seed is solved then: SPPInitialGuess, SPPTroposphere and Policy are refused.
 	HasInitialGuess bool
 	// InitialGuessPosition is an explicit ECEF receiver-position seed in metres;
 	// HasInitialGuess states it when it is zero.
@@ -64,14 +65,28 @@ type PPPAutoInitOptions struct {
 	InitialGuessClockM float64
 	// SPPInitialGuess is the SPP cold-start state [x_m, y_m, z_m, clock_m] used for per-epoch seed solves.
 	SPPInitialGuess [4]float64
-	// SPPTroposphere enables troposphere correction during each SPP seed solve; ionosphere is disabled there.
+	// SPPTroposphere corrects the troposphere in each SPP seed solve with the
+	// weather given here, whatever the PPP solve does. The ionosphere is never
+	// corrected there.
 	SPPTroposphere bool
-	// SPPPressureHPA is the SPP seed-solve atmospheric pressure in hectopascals.
+	// SPPPressureHPA is the SPP seed-solve atmospheric pressure in hectopascals. It
+	// is stated together with SPPTemperatureK and SPPRelativeHumidity; all three
+	// zero state no weather.
 	SPPPressureHPA float64
 	// SPPTemperatureK is the spp temperature k in kelvin.
 	SPPTemperatureK float64
 	// SPPRelativeHumidity is the SPP seed relative humidity as a fraction in [0, 1].
 	SPPRelativeHumidity float64
+	// HasFollowPPPTroposphere states FollowPPPTroposphere. Otherwise the engine's
+	// default applies: it is on.
+	HasFollowPPPTroposphere bool
+	// FollowPPPTroposphere corrects the troposphere in the SPP seed solve, with
+	// the weather of the PPP solve, where the PPP solve models it and
+	// SPPTroposphere is off. Without it SPPTroposphere alone decides.
+	FollowPPPTroposphere bool
+	// Policy holds the limits each SPP seed solution has to meet and the coarse
+	// search of its solve. The zero value has the engine's default limits.
+	Policy SPPSolvePolicy
 }
 
 // PPPObservation is one ionosphere-free code/phase measurement. Distances are
@@ -164,7 +179,9 @@ type PPPTroposphereOptions struct {
 	EstimateZTD bool
 	// EstimateTropoGradient enables estimation of north/east tropospheric gradients.
 	EstimateTropoGradient bool
-	// PressureHPA is the atmospheric pressure in hectopascals.
+	// PressureHPA is the atmospheric pressure at the receiver in hectopascals. It
+	// is stated together with TemperatureK and RelativeHumidity. All three zero
+	// state no weather: the standard atmosphere at the receiver's height applies.
 	PressureHPA float64
 	// TemperatureK is the temperature k in kelvin.
 	TemperatureK float64
@@ -287,9 +304,15 @@ type PPPFloatConfig struct {
 	ElevationCutoffDeg float64
 	// ResidualScreen enables native residual screening during the float solve.
 	ResidualScreen bool
-	// EstimateResidualIonosphere estimates one state per ambiguity arc. The
-	// SolvePPPAutoInit functions do not support it and refuse it.
+	// EstimateResidualIonosphere estimates one state per ambiguity arc.
+	// The solve then reports a singular geometry (StatusSolve): a common shift of
+	// the clocks, these states and the ambiguities changes no observation, so the
+	// observations cannot separate them.
 	EstimateResidualIonosphere bool
+	// CorrectionLookup holds correction tables that the solve applies to its
+	// epochs, by their index; nil applies none. A solve of one epoch reads the
+	// rows of epoch 0. The tables are borrowed until the call returns.
+	CorrectionLookup *PPPCorrectionLookup
 }
 
 // PPPFixedAmbiguityOptions controls integer ambiguity fixing.
@@ -323,9 +346,16 @@ type PPPFixedConfig struct {
 	ElevationCutoffDeg float64
 	// Ambiguity contains wavelength, offset, and ratio settings for integer fixing.
 	Ambiguity PPPFixedAmbiguityOptions
-	// EstimateResidualIonosphere estimates one state per ambiguity arc. The
-	// SolvePPPAutoInit functions do not support it and refuse it.
+	// EstimateResidualIonosphere estimates one state per ambiguity arc.
+	// The solve then reports a singular geometry (StatusSolve): a common shift of
+	// the clocks, these states and the ambiguities changes no observation, so the
+	// observations cannot separate them.
 	EstimateResidualIonosphere bool
+	// CorrectionLookup holds correction tables that the solve applies to its
+	// epochs, by their index; nil applies none. The SolvePPPAutoInit functions
+	// use one set of tables for both solves: state it in either configuration.
+	// The tables are borrowed until the call returns.
+	CorrectionLookup *PPPCorrectionLookup
 }
 
 // PPPPoleTideOptions contains IERS polar motion in arcseconds.
@@ -667,10 +697,18 @@ type PPPFixedSolution struct {
 	handle *native.PppFixedSolution
 }
 
-// Equal compares two auto-init option values through the engine.
+// Equal reports whether two auto-init option values mean the same solve.
 func (value PPPAutoInitOptions) Equal(other PPPAutoInitOptions) (bool, error) {
-	result, err := native.PppAutoInitOptionsEqual(nativePPPAutoInitOptions(value), nativePPPAutoInitOptions(other))
-	return result, publicError(err)
+	left, err := nativePPPAutoInitOptions(value)
+	if err != nil {
+		return false, err
+	}
+	right, err := nativePPPAutoInitOptions(other)
+	if err != nil {
+		return false, err
+	}
+	result, err := native.PppAutoInitOptionsEqual(left, right)
+	return result && left.FollowPPPTroposphere == right.FollowPPPTroposphere && left.Policy == right.Policy, publicError(err)
 }
 
 // Equal compares two observations through the engine.
@@ -845,9 +883,22 @@ func publicPppCorrectionsBuildError(err error) error {
 	return publicError(err)
 }
 
-func nativePPPAutoInitOptions(value PPPAutoInitOptions) native.PppAutoInitOptions {
+func nativePPPAutoInitOptions(value PPPAutoInitOptions) (native.PppAutoInitOptions, error) {
+	policy, err := nativeSolvePolicy(value.Policy)
 	value = pppAutoInitOptionsDefaults.complete(value)
-	return native.PppAutoInitOptions{HasInitialGuess: value.HasInitialGuess, InitialGuessPosition: value.InitialGuessPosition, InitialGuessClockM: value.InitialGuessClockM, SPPInitialGuess: value.SPPInitialGuess, SPPTroposphere: value.SPPTroposphere, SPPPressureHPA: value.SPPPressureHPA, SPPTemperatureK: value.SPPTemperatureK, SPPRelativeHumidity: value.SPPRelativeHumidity}
+	return native.PppAutoInitOptions{HasInitialGuess: value.HasInitialGuess, InitialGuessPosition: value.InitialGuessPosition, InitialGuessClockM: value.InitialGuessClockM, SPPInitialGuess: value.SPPInitialGuess, SPPTroposphere: value.SPPTroposphere, SPPPressureHPA: value.SPPPressureHPA, SPPTemperatureK: value.SPPTemperatureK, SPPRelativeHumidity: value.SPPRelativeHumidity, FollowPPPTroposphere: value.FollowPPPTroposphere, Policy: policy}, err
+}
+
+// nativePPPLookup keeps a lookup that is stated but has no tables apart from
+// none, so that the call reports it as closed.
+func nativePPPLookup(lookup *PPPCorrectionLookup) *native.PppCorrectionLookup {
+	if lookup != nil && lookup.handle == nil {
+		return &native.PppCorrectionLookup{}
+	}
+	if lookup == nil {
+		return nil
+	}
+	return lookup.handle
 }
 
 func nativePPPObservation(value PPPObservation) native.PppObservation {
@@ -918,7 +969,7 @@ func nativePPPFloatOptions(value PPPFloatOptions) native.PppFloatOptions {
 
 func nativePPPFloatConfig(value PPPFloatConfig) native.PppFloatConfig {
 	value = stated(value)
-	out := native.PppFloatConfig{Epochs: make([]native.PppEpoch, len(value.Epochs)), InitialState: nativePPPState(value.InitialState), Weights: nativePPPWeights(value.Weights), Troposphere: nativePPPTroposphere(value.Troposphere), Corrections: nativePPPRangeCorrections(value.Corrections), Options: nativePPPFloatOptions(value.Options), HasElevationCutoff: value.HasElevationCutoff, ElevationCutoffDeg: value.ElevationCutoffDeg, ResidualScreen: value.ResidualScreen, EstimateResidualIonosphere: value.EstimateResidualIonosphere}
+	out := native.PppFloatConfig{Epochs: make([]native.PppEpoch, len(value.Epochs)), InitialState: nativePPPState(value.InitialState), Weights: nativePPPWeights(value.Weights), Troposphere: nativePPPTroposphere(value.Troposphere), Corrections: nativePPPRangeCorrections(value.Corrections), Options: nativePPPFloatOptions(value.Options), HasElevationCutoff: value.HasElevationCutoff, ElevationCutoffDeg: value.ElevationCutoffDeg, ResidualScreen: value.ResidualScreen, EstimateResidualIonosphere: value.EstimateResidualIonosphere, CorrectionLookup: nativePPPLookup(value.CorrectionLookup)}
 	for i, epoch := range value.Epochs {
 		out.Epochs[i] = nativePPPEpoch(epoch)
 	}
@@ -928,7 +979,7 @@ func nativePPPFloatConfig(value PPPFloatConfig) native.PppFloatConfig {
 func nativePPPFixedConfig(value PPPFixedConfig) native.PppFixedConfig {
 	value = stated(value)
 	value.Ambiguity = pppFixedAmbiguityOptionsDefaults.complete(value.Ambiguity)
-	out := native.PppFixedConfig{Epochs: make([]native.PppEpoch, len(value.Epochs)), Weights: nativePPPWeights(value.Weights), Troposphere: nativePPPTroposphere(value.Troposphere), Corrections: nativePPPRangeCorrections(value.Corrections), Options: nativePPPFloatOptions(value.Options), HasElevationCutoff: value.HasElevationCutoff, ElevationCutoffDeg: value.ElevationCutoffDeg, Ambiguity: native.PppFixedAmbiguityOptions{WavelengthsM: nativePPPMapEntries(value.Ambiguity.WavelengthsM), OffsetsM: nativePPPMapEntries(value.Ambiguity.OffsetsM), RatioThreshold: value.Ambiguity.RatioThreshold}, EstimateResidualIonosphere: value.EstimateResidualIonosphere}
+	out := native.PppFixedConfig{Epochs: make([]native.PppEpoch, len(value.Epochs)), Weights: nativePPPWeights(value.Weights), Troposphere: nativePPPTroposphere(value.Troposphere), Corrections: nativePPPRangeCorrections(value.Corrections), Options: nativePPPFloatOptions(value.Options), HasElevationCutoff: value.HasElevationCutoff, ElevationCutoffDeg: value.ElevationCutoffDeg, Ambiguity: native.PppFixedAmbiguityOptions{WavelengthsM: nativePPPMapEntries(value.Ambiguity.WavelengthsM), OffsetsM: nativePPPMapEntries(value.Ambiguity.OffsetsM), RatioThreshold: value.Ambiguity.RatioThreshold}, EstimateResidualIonosphere: value.EstimateResidualIonosphere, CorrectionLookup: nativePPPLookup(value.CorrectionLookup)}
 	for i, epoch := range value.Epochs {
 		out.Epochs[i] = nativePPPEpoch(epoch)
 	}
@@ -991,7 +1042,7 @@ func nativePPPCorrectionsOptions(value PPPCorrectionsOptions) native.PppCorrecti
 // defaults.
 func DefaultPPPAutoInitOptions() (PPPAutoInitOptions, error) {
 	value, err := native.PppAutoInitOptionsInit()
-	return PPPAutoInitOptions{HasInitialGuess: value.HasInitialGuess, InitialGuessPosition: value.InitialGuessPosition, InitialGuessClockM: value.InitialGuessClockM, SPPInitialGuess: value.SPPInitialGuess, SPPTroposphere: value.SPPTroposphere, SPPPressureHPA: value.SPPPressureHPA, SPPTemperatureK: value.SPPTemperatureK, SPPRelativeHumidity: value.SPPRelativeHumidity}, publicError(err)
+	return PPPAutoInitOptions{HasInitialGuess: value.HasInitialGuess, InitialGuessPosition: value.InitialGuessPosition, InitialGuessClockM: value.InitialGuessClockM, SPPInitialGuess: value.SPPInitialGuess, SPPTroposphere: value.SPPTroposphere, SPPPressureHPA: value.SPPPressureHPA, SPPTemperatureK: value.SPPTemperatureK, SPPRelativeHumidity: value.SPPRelativeHumidity, HasFollowPPPTroposphere: err == nil, FollowPPPTroposphere: value.FollowPPPTroposphere, Policy: publicSolvePolicy(value.Policy)}, publicError(err)
 }
 
 // DefaultPPPAutoInitStrategy returns the engine's default auto-init strategy.
@@ -1325,77 +1376,25 @@ func SolvePPPFloatEpoch(sp3 *SP3, config PPPFloatConfig) (*PPPFloatSolution, err
 
 // SolvePPPAutoInitFloat solves a static float PPP arc using C's SPP auto-seed.
 func SolvePPPAutoInitFloat(sp3 *SP3, config PPPFloatConfig, options PPPAutoInitOptions) (*PPPFloatSolution, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
-	if err := checkModes(automaticStart, config, options); err != nil {
-		return nil, err
-	}
-	value, err := native.SolvePppAutoInitFloat(sp3.handle, nativePPPFloatConfig(config), nativePPPAutoInitOptions(options))
-	if err != nil {
-		return nil, publicError(err)
-	}
-	if value == nil {
-		return nil, errNilNativeHandle
-	}
-	return &PPPFloatSolution{handle: value}, nil
+	return solvePPPAutoInitFloat(EphemerisSourceRef{Kind: EphemerisSourceSP3, SP3: sp3}, config, options, nil)
 }
 
 // SolvePPPAutoInitFloatWithStrategy solves a float PPP arc using the selected
 // engine auto-initialization strategy.
 func SolvePPPAutoInitFloatWithStrategy(sp3 *SP3, config PPPFloatConfig, options PPPAutoInitOptions, strategy PPPAutoInitStrategy) (*PPPFloatSolution, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
-	if err := checkModes(automaticStart, config, options); err != nil {
-		return nil, err
-	}
-	if strategy > PPPAutoInitCanonical {
-		return nil, invalidArgument("invalid PPP auto-init strategy")
-	}
-	value, err := native.SolvePppAutoInitFloatWithStrategy(sp3.handle, nativePPPFloatConfig(config), nativePPPAutoInitOptions(options), uint32(strategy))
-	if err != nil {
-		return nil, publicError(err)
-	}
-	return &PPPFloatSolution{handle: value}, nil
+	return solvePPPAutoInitFloat(EphemerisSourceRef{Kind: EphemerisSourceSP3, SP3: sp3}, config, options, &strategy)
 }
 
 // SolvePPPAutoInitFixed solves and integer-fixes a PPP arc using C's SPP
 // auto-seed and LAMBDA route.
 func SolvePPPAutoInitFixed(sp3 *SP3, floatConfig PPPFloatConfig, fixedConfig PPPFixedConfig, options PPPAutoInitOptions) (*PPPFixedSolution, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
-	if err := checkModes(automaticStart, floatConfig, fixedConfig, options); err != nil {
-		return nil, err
-	}
-	value, err := native.SolvePppAutoInitFixed(sp3.handle, nativePPPFloatConfig(floatConfig), nativePPPFixedConfig(fixedConfig), nativePPPAutoInitOptions(options))
-	if err != nil {
-		return nil, publicError(err)
-	}
-	if value == nil {
-		return nil, errNilNativeHandle
-	}
-	return &PPPFixedSolution{handle: value}, nil
+	return solvePPPAutoInitFixed(EphemerisSourceRef{Kind: EphemerisSourceSP3, SP3: sp3}, floatConfig, fixedConfig, options, nil)
 }
 
 // SolvePPPAutoInitFixedWithStrategy solves and integer-fixes a PPP arc using
 // the selected engine auto-initialization strategy.
 func SolvePPPAutoInitFixedWithStrategy(sp3 *SP3, floatConfig PPPFloatConfig, fixedConfig PPPFixedConfig, options PPPAutoInitOptions, strategy PPPAutoInitStrategy) (*PPPFixedSolution, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
-	if err := checkModes(automaticStart, floatConfig, fixedConfig, options); err != nil {
-		return nil, err
-	}
-	if strategy > PPPAutoInitCanonical {
-		return nil, invalidArgument("invalid PPP auto-init strategy")
-	}
-	value, err := native.SolvePppAutoInitFixedWithStrategy(sp3.handle, nativePPPFloatConfig(floatConfig), nativePPPFixedConfig(fixedConfig), nativePPPAutoInitOptions(options), uint32(strategy))
-	if err != nil {
-		return nil, publicError(err)
-	}
-	return &PPPFixedSolution{handle: value}, nil
+	return solvePPPAutoInitFixed(EphemerisSourceRef{Kind: EphemerisSourceSP3, SP3: sp3}, floatConfig, fixedConfig, options, &strategy)
 }
 
 // SolvePPPFixed fixes ambiguities from a previously computed C PPP float

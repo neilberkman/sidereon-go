@@ -114,15 +114,7 @@ func TestMaxGDOPForwardedOrRefused(t *testing.T) {
 	legacy := usedSPPConfig()
 	legacy.Validation = &options
 	_, err = SolveSPP(sp3, legacy)
-	var engine *EngineError
-	if !errors.As(err, &engine) || engine.Kind != "degenerate_geometry_gdop" {
-		t.Fatalf("legacy GDOP=%+v / %v", engine, err)
-	}
-	raw := engine.TypedFields["gdop"]
-	value, err := (EngineFloat{BitsHex: raw.Object["bits_hex"].String, Decimal: raw.Object["decimal"].String}).Float64()
-	if err != nil || math.IsNaN(value) || value <= 0.01 {
-		t.Fatalf("structured GDOP=%+v parsed=%g / %v", raw, value, err)
-	}
+	assertGDOPRefusal(t, err)
 	input := v2Fixture()
 	input.Policy = SPPSolvePolicy{UseValidationOptions: true, Validation: options}
 	_, err = SolveSPPV2(sp3, input)
@@ -182,10 +174,10 @@ func TestMaxGDOPForwardedOrRefused(t *testing.T) {
 	_, err = SolveSPPWithDopplerVelocity(sp3, input, nil)
 	assertGDOPRefusal(t, err)
 	_, _, err = SolveStaticPositionSP3(sp3, []StaticPositionEpoch{{Inputs: input}}, nil)
-	requireInvalidArgumentNaming(t, "static GDOP", err, "policy.validation")
+	requireStatusCode(t, "static GDOP", err, StatusSolve)
 	base := dgnssObservations(legacy.Observations)
 	_, err = SolveDGNSSPosition(sp3, [3]float64{legacy.InitialGuess[0], legacy.InitialGuess[1], legacy.InitialGuess[2]}, base, base, legacy)
-	requireInvalidArgumentNaming(t, "DGNSS GDOP", err, "policy.validation")
+	requireStatusCode(t, "DGNSS GDOP", err, StatusSolve)
 }
 
 func assertGDOPRefusal(t *testing.T, err error) {
@@ -282,7 +274,7 @@ func TestBroadcastGDOPPolicies(t *testing.T) {
 	assertGDOPRefusal(t, err)
 	input.Base.Models = SPPModelOptions{}
 	_, _, err = SolveStaticPositionBroadcast(b, []StaticPositionEpoch{{Inputs: input}}, nil)
-	requireInvalidArgumentNaming(t, "static GDOP", err, "policy.validation")
+	requireStatusCode(t, "static GDOP", err, StatusSolve)
 }
 
 func assertFDEGDOPRefusal(t *testing.T, err error) {

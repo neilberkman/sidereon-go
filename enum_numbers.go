@@ -1,5 +1,7 @@
 package sidereon
 
+import "sidereon.dev/go/v4/internal/native"
+
 // The zero value of a constant type is the engine's default. The native
 // library numbers some of these choices in another order, because the numbers
 // of a released C enumeration stay. Each table holds the native number of the
@@ -34,8 +36,14 @@ var (
 	relposAmbiguityModeNumbers      = nativeNumbers{3, 0, 1, 2}
 	inertialSimulationOutputNumbers = nativeNumbers{1, 0}
 	sp3SpeedBoundNumbers            = nativeNumbers{1, 0, 2}
-	dopplerEarthRotationNumbers     = nativeNumbers{0, 1}
-	sbasIonoVarianceModelNumbers    = nativeNumbers{0, 1}
+	dopplerEarthRotationNumbers     = nativeNumbers{1, 0}
+	sbasIonoVarianceModelNumbers    = nativeNumbers{1, 0}
+	broadcastSelectionPolicyNumbers = nativeNumbers{1, 0}
+	ecksteinHechlerTermsNumbers     = nativeNumbers{1, 0}
+	trustRegionSubproblemNumbers    = nativeNumbers{1, 0}
+	trustRegionSolveNumbers         = nativeNumbers{1, 0}
+	pcMethodNumbers                 = nativeNumbers{2, 0, 1}
+	cycleSlipPolicyNumbers          = nativeNumbers{2, 0, 1}
 )
 
 func nativeOpsMode(value OpsMode) uint32 { return opsModeNumbers.native(uint32(value)) }
@@ -88,4 +96,36 @@ func nativeDopplerEarthRotation(value DopplerEarthRotation) uint32 {
 
 func nativeSBASIonoVarianceModel(value SBASIonoVarianceModel) uint32 {
 	return sbasIonoVarianceModelNumbers.native(uint32(value))
+}
+
+func nativeBroadcastSelectionPolicy(value BroadcastSelectionPolicy) uint32 {
+	return broadcastSelectionPolicyNumbers.native(uint32(value))
+}
+
+func publicBroadcastSelectionPolicy(value uint32) BroadcastSelectionPolicy {
+	return BroadcastSelectionPolicy(broadcastSelectionPolicyNumbers.public(value))
+}
+
+func nativeEcksteinHechlerTerms(value EcksteinHechlerTerms) native.EcksteinHechlerTerms {
+	return native.EcksteinHechlerTerms(ecksteinHechlerTermsNumbers.native(uint32(value)))
+}
+
+func nativeTrustRegionSolve(value TrustRegionSolve) uint32 {
+	return trustRegionSolveNumbers.native(uint32(value))
+}
+
+func publicTrustRegionSolve(value uint32) TrustRegionSolve {
+	return TrustRegionSolve(trustRegionSolveNumbers.public(value))
+}
+
+func nativePCMethod(value PCMethod) uint32 { return pcMethodNumbers.native(uint32(value)) }
+
+func publicPCMethod(value uint32) PCMethod { return PCMethod(pcMethodNumbers.public(value)) }
+
+func nativeRTKCycleSlipPolicy(value RTKCycleSlipPolicy) uint32 {
+	return cycleSlipPolicyNumbers.native(uint32(value))
+}
+
+func publicRTKCycleSlipPolicy(value uint32) RTKCycleSlipPolicy {
+	return RTKCycleSlipPolicy(cycleSlipPolicyNumbers.public(value))
 }

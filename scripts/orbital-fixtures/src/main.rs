@@ -27,7 +27,7 @@ use sidereon_core::astro::{
     frames::TdbEarthOrientationProvider,
     propagator::{
         analytic::{
-            BrouwerLyddanePropagator, CircularElements, EcksteinHechlerPropagator,
+            BrouwerLyddanePropagator, CircularElements, EcksteinHechlerPropagator, EcksteinHechlerTerms,
             KeplerianElements, ZonalHarmonics,
         },
         decay::{estimate_decay, DecayConfig},
@@ -50,6 +50,9 @@ use sidereon_core::{
         score_orbit, OrbitScoreOptions, PredictedSp3, SisreWeightSelection, SisreWeights,
     },
 };
+use sidereon_core::ephemeris::BroadcastEphemeris;
+use sidereon_core::positioning::{RinexSppOptions, TroposphereModel};
+use sidereon_core::rinex::{nav::BroadcastSelectionPolicy, observations::RinexObs};
 use std::{error::Error, sync::Arc};
 
 /// The engine release of Cargo.lock, as the reference files name it.
@@ -60,6 +63,20 @@ fn core_release() -> String {
         .and_then(|rest| rest.split('"').next())
         .expect("Cargo.lock names sidereon-core");
     format!("crates.io:sidereon-core@{version}")
+}
+
+/// The options of a RINEX file with the troposphere model of RTKLIB, which the
+/// reference values are from.
+pub fn rtklib_options(obs: &RinexObs) -> RinexSppOptions {
+    let mut options = RinexSppOptions::default_for(obs).unwrap();
+    options.troposphere_model = TroposphereModel::Rtklib;
+    options
+}
+
+/// The records that RTKLIB selects, which the reference values are from.
+pub fn rtklib_selection(mut nav: BroadcastEphemeris) -> BroadcastEphemeris {
+    nav.set_selection_policy(BroadcastSelectionPolicy::RtklibNearestReference);
+    nav
 }
 
 fn exact_float(value: f64) -> serde_json::Value {
@@ -162,7 +179,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         EarthShadowModel::Wgs84Oblate,
     )?;
     let gravity = ZonalHarmonics::earth();
-    let eh = EcksteinHechlerPropagator::from_mean_elements(
+    let eh = EcksteinHechlerPropagator::from_mean_elements_with_terms(
         epoch,
         CircularElements {
             a_km: 7200.0,
@@ -173,6 +190,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             mean_latitude_argument_rad: 0.125,
         },
         &gravity,
+        EcksteinHechlerTerms::Orekit,
     )?;
     let bl = BrouwerLyddanePropagator::from_mean_elements(
         epoch,

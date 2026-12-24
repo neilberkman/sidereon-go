@@ -13,7 +13,7 @@ import (
 // commit and coordination records beside one stable exact-product path.
 const ExactCacheControlDirectory = native.ExactCacheControlDirectory
 
-const defaultExactCacheLockTimeout = 30 * time.Second
+const defaultExactCacheLockTimeout = native.ExactCacheLockTimeoutMS * time.Millisecond
 
 // CacheLockTimeoutError reports that a bounded exact-cache writer lock could
 // not be acquired. The underlying StatusError is available through Unwrap.
@@ -101,7 +101,7 @@ type ExactProductCache struct {
 }
 
 // NewExactProductCache opens a lock-owning cache transaction using the engine
-// default of a 30-second lock timeout.
+// default of a 30-minute lock timeout.
 func NewExactProductCache(stablePath string, identity ProductIdentity, source DistributionSource) (*ExactProductCache, error) {
 	return OpenExactProductCache(stablePath, identity, source, defaultExactCacheLockTimeout)
 }

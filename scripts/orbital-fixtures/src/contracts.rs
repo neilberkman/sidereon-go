@@ -65,6 +65,7 @@ fn analytic(pins: &mut Map<String, Value>) {
     let initial = CartesianState::new(epoch, [7000.0, 20.0, 30.0], [0.0, 7.5, 1.0]);
     let gravity = ZonalHarmonics::earth();
     let eh_options = MeanConversionOptions::ECKSTEIN_HECHLER_DEFAULT;
+    let terms = analytic::EcksteinHechlerTerms::Orekit;
     let bl_options = MeanConversionOptions::BROUWER_LYDDANE_DEFAULT;
     values(
         pins,
@@ -78,7 +79,7 @@ fn analytic(pins: &mut Map<String, Value>) {
             .unwrap(),
         ),
     );
-    let eh_mean = analytic::eckstein_hechler_mean_elements(&initial, &gravity, eh_options).unwrap();
+    let eh_mean = analytic::eckstein_hechler_mean_elements_with_terms(&initial, &gravity, eh_options, terms).unwrap();
     let bl_mean = analytic::brouwer_lyddane_mean_elements(&initial, &gravity, bl_options).unwrap();
     values(
         pins,
@@ -98,7 +99,12 @@ fn analytic(pins: &mut Map<String, Value>) {
         pins,
         "EH_OSCULATING",
         circular(
-            analytic::eckstein_hechler_osculating_elements(&eh_mean.elements, &gravity).unwrap(),
+            analytic::eckstein_hechler_osculating_elements_with_terms(
+                &eh_mean.elements,
+                &gravity,
+                terms,
+            )
+            .unwrap(),
         ),
     );
     values(
@@ -109,7 +115,7 @@ fn analytic(pins: &mut Map<String, Value>) {
         ),
     );
 
-    let eh = EcksteinHechlerPropagator::new(&initial, &gravity, eh_options).unwrap();
+    let eh = EcksteinHechlerPropagator::new_with_terms(&initial, &gravity, eh_options, terms).unwrap();
     let bl = BrouwerLyddanePropagator::new(&initial, &gravity, 0.0, bl_options).unwrap();
     values(pins, "EH_PROPAGATOR_MEAN", circular(eh.mean_elements()));
     let epochs = [epoch + 120.0, epoch - 60.0];

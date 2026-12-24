@@ -94,17 +94,18 @@ type SPPMetadata struct {
 	GeometryQuality     SPPGeometryQuality
 }
 type SPPSolution struct {
-	RTKLIBSingleClockDOP   *Dop
-	PositionM              [3]float64
-	ReceiverClockS         float64
-	UsedSatelliteCount     int
-	UsedSatelliteIDs       []string
-	ResidualsM             []float64
-	PseudorangeVariancesM2 []float64
-	Weights                []float64
-	DOP                    *Dop
-	Geodetic               *Geodetic
-	Metadata               SPPMetadata
+	RTKLIBSingleClockDOP     *Dop
+	PositionM                [3]float64
+	ReceiverClockS           float64
+	UsedSatelliteCount       int
+	UsedSatelliteIDs         []string
+	ExtrapolatedSatelliteIDs []string
+	ResidualsM               []float64
+	PseudorangeVariancesM2   []float64
+	Weights                  []float64
+	DOP                      *Dop
+	Geodetic                 *Geodetic
+	Metadata                 SPPMetadata
 }
 type SppSolutionHandle struct{}
 
@@ -155,6 +156,8 @@ type StaticPositionOptionsInput struct {
 	RobustEnabled    bool
 	Robust           NativeSPPRobustConfig
 	Models           NativeSPPModelOptions
+	// Subproblem is the native number of the trust-region step.
+	Subproblem uint32
 }
 type RtkRinexStaticBaselineConfig struct {
 	BaseM                [3]float64
@@ -178,6 +181,7 @@ type StaticReferenceStationRinexConfigInput struct {
 	EnableCarrierRTK   bool
 	WithGeodetic       bool
 	Carrier            RtkRinexStaticBaselineConfig
+	CodePolicy         *NativeSPPSolvePolicy
 }
 type StaticPositionClockBias struct {
 	EpochIndex int

@@ -149,17 +149,18 @@ func (a *DGNSSApplied) Dropped(index int) (string, error) {
 // ionosphere and troposphere off. config.Ionosphere, Troposphere and stated
 // Klobuchar or meteorology values therefore return StatusInvalidArgument with
 // the name of the field. config.PseudorangeCode applies to
-// the base corrections and to the rover solve. The DGNSS solve takes no solve
-// policy: a config.Validation with HasMaxGDOP set, or with any other limit
-// that differs from SPPInputsV2Init's Policy.Validation, returns
-// StatusInvalidArgument, as do non-zero config.Models, because the solve always
-// uses the GPS QZSS clock and the RTKLIB troposphere.
+// the base corrections, and with config.Validation and config.Models.QZSSClock
+// to the rover solve. A rover position outside the limits of config.Validation
+// returns StatusSolve and no solution.
 func SolveDGNSSPosition(sp3 *SP3, basePosition [3]float64, base, rover []DGNSSObservation, config SPPConfig) (*DGNSSSolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
 	}
 	if err := checkModes(differentialSolve, config); err != nil {
 		return nil, err
+	}
+	if config.Models != (SPPModelOptions{}) || config.Validation != nil {
+		return SolveDGNSSPositionV2(sp3, basePosition, base, rover, SPPInputsV2{Base: config})
 	}
 	handle, err := native.SolveDgnssPosition(sp3.handle, basePosition, nativeDGNSSObservations(base), nativeDGNSSObservations(rover), nativeSPPConfig(config))
 	if err != nil {
@@ -171,16 +172,15 @@ func SolveDGNSSPosition(sp3 *SP3, basePosition [3]float64, base, rover []DGNSSOb
 // SolveDGNSSPositionV2 is SolveDGNSSPosition with the V2 SPP inputs: the
 // robust loss (RobustEnabled, Robust), input.Base.PseudorangeCode, and the
 // GLONASS channels reach the DGNSS solve. The channels set the carrier by
-// which a GLONASS satellite's uncorrected-ionosphere variance is scaled.
+// which a GLONASS satellite's uncorrected-ionosphere variance is scaled. The
+// limits and the coarse search of input.Policy and Models.QZSSClock apply to
+// the rover solve; a position the limits refuse returns StatusSolve and no
+// solution.
 //
-// The DGNSS solve applies no atmospheric correction and takes no solve policy,
-// so these inputs return StatusInvalidArgument instead of being ignored:
-// input.Base.Ionosphere, input.Base.Troposphere, BeidouKlobucharEnabled, a
-// Policy (or input.Base.Validation) with coarse search enabled or with a
-// validation limit that differs from SPPInputsV2Init's, and non-zero Models in
-// input or input.Base, and Klobuchar or meteorology values, which only those
-// switches would apply. Validation limits count as stated without
-// Policy.UseValidationOptions too.
+// The DGNSS solve applies no atmospheric correction, so these inputs return
+// StatusInvalidArgument instead of being ignored: input.Base.Ionosphere,
+// input.Base.Troposphere, BeidouKlobucharEnabled, a troposphere model, and
+// Klobuchar or meteorology values, which only those switches would apply.
 func SolveDGNSSPositionV2(sp3 *SP3, basePosition [3]float64, base, rover []DGNSSObservation, input SPPInputsV2) (*DGNSSSolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
@@ -189,7 +189,12 @@ func SolveDGNSSPositionV2(sp3 *SP3, basePosition [3]float64, base, rover []DGNSS
 	if err != nil {
 		return nil, publicError(err)
 	}
-	handle, err := native.SolveDgnssPositionV2(sp3.handle, basePosition, nativeDGNSSObservations(base), nativeDGNSSObservations(rover), nativeInput)
+	var handle *native.DgnssSolution
+	if hasModels(nativeInput) {
+		handle, err = native.SolveDgnssPositionV3(sp3.handle, basePosition, nativeDGNSSObservations(base), nativeDGNSSObservations(rover), nativeSppV3FromV2(nativeInput))
+	} else {
+		handle, err = native.SolveDgnssPositionV2(sp3.handle, basePosition, nativeDGNSSObservations(base), nativeDGNSSObservations(rover), nativeInput)
+	}
 	if err != nil {
 		return nil, publicError(err)
 	}

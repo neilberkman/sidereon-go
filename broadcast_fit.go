@@ -45,6 +45,8 @@ type BroadcastFitOptions struct {
 	GTol float64
 	// MaxNFEV is the maximum number of residual evaluations.
 	MaxNFEV int
+	// Subproblem selects the step of the trust-region solver.
+	Subproblem TrustRegionSubproblem
 }
 
 // BroadcastFitAccuracy reports position, orbit URE, clock, and combined URE
@@ -102,6 +104,7 @@ func broadcastFitOptionsToNative(v BroadcastFitOptions) native.BroadcastFitOptio
 		XTol:         v.XTol,
 		GTol:         v.GTol,
 		MaxNFEV:      v.MaxNFEV,
+		Subproblem:   trustRegionSubproblemNumbers.native(uint32(v.Subproblem)),
 	}
 }
 
@@ -204,7 +207,8 @@ func FitBroadcastEphemeris(source EphemerisSourceRef, satelliteID string, toe GN
 
 // BroadcastRecordFitAccuracy evaluates differences between a GPS LNAV or CNAV
 // broadcast record and an ephemeris source over the fit sample grid. Passing
-// nil for options uses DefaultBroadcastFitOptions.
+// nil for options uses DefaultBroadcastFitOptions. No fit runs here, so
+// Subproblem has no effect.
 func BroadcastRecordFitAccuracy(source EphemerisSourceRef, record BroadcastRecord, options *BroadcastFitOptions) (BroadcastFitAccuracy, error) {
 	nSrc, err := nativeEphemerisSourceRef(source)
 	if err != nil {

@@ -376,59 +376,8 @@ func ApplyDgnssCorrections(observations []DgnssCodeObservation, corrections *Dgn
 	return newDgnssApplied(pointer)
 }
 
-// errDgnssModels refuses SPP model options on DGNSS solves: the native DGNSS
-// solve always uses the GPS QZSS clock and the RTKLIB troposphere.
-func errDgnssModels() error {
-	return invalidArgument("DGNSS solves use the GPS QZSS clock and the RTKLIB troposphere; SPP model options are not supported")
-}
-
-// dgnssPolicyRefusedByC reports whether C refuses the solve policy of inputs
-// itself: the native DGNSS solve refuses an enabled max_gdop before it reads
-// anything else, so that refusal keeps precedence over the ones made here.
-func dgnssPolicyRefusedByC(inputs *C.SidereonSppInputsV2) bool {
-	return bool(inputs.policy.use_validation_options) && bool(inputs.policy.validation.max_gdop_enabled)
-}
-
-// refuseDgnssPolicy refuses a solve policy that differs from C's default. The
-// core DGNSS driver solves the corrected rover with no solve policy, so
-// validation limits and coarse search would be accepted and not applied.
-// Validation limits are read only when UseValidationOptions is set, and the
-// seed count only when coarse search is enabled.
-func refuseDgnssPolicy(inputs *C.SidereonSppInputsV2) error {
-	var defaults C.SidereonSppInputsV2
-	var initErr error
-	withCThread(func() {
-		initErr = statusErrorLocked(uint32(C.sidereon_spp_inputs_v2_init(&defaults)))
-	})
-	if initErr != nil {
-		return initErr
-	}
-	policy, want := inputs.policy, defaults.policy.validation
-	refuse := func(field string) error {
-		return invalidArgument("the DGNSS solve applies no solve policy; " + field + " is not the default")
-	}
-	if bool(policy.use_validation_options) {
-		v := policy.validation
-		switch {
-		case v.max_pdop_enabled != want.max_pdop_enabled || (bool(v.max_pdop_enabled) && v.max_pdop != want.max_pdop):
-			return refuse("validation MaxPDOP")
-		case v.min_plausible_radius_m != want.min_plausible_radius_m:
-			return refuse("validation MinPlausibleRadiusM")
-		case v.max_plausible_radius_m != want.max_plausible_radius_m:
-			return refuse("validation MaxPlausibleRadiusM")
-		case v.max_converged_residual_rms_m != want.max_converged_residual_rms_m:
-			return refuse("validation MaxConvergedResidualRMSM")
-		}
-	}
-	if bool(policy.coarse_search_enabled) {
-		return refuse("CoarseSearchEnabled")
-	}
-	return nil
-}
-
 // SolveDgnssPosition solves with the legacy SPP fields. The atmospheric
-// fields of config are passed to C, whose DGNSS solve replaces them; a
-// validation other than C's default is refused.
+// fields of config are passed to C, whose DGNSS solve replaces them.
 func SolveDgnssPosition(sp3 *SP3, basePosition [3]float64, base, rover []DgnssCodeObservation, config SPPConfig) (*DgnssSolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
@@ -439,22 +388,13 @@ func SolveDgnssPosition(sp3 *SP3, basePosition [3]float64, base, rover []DgnssCo
 	if err != nil {
 		return nil, err
 	}
-	if !dgnssPolicyRefusedByC(inputs) {
-		if config.Models != (NativeSPPModelOptions{}) {
-			return nil, errDgnssModels()
-		}
-		if err := refuseDgnssPolicy(inputs); err != nil {
-			return nil, err
-		}
-	}
 	return solveDgnssPosition(sp3, basePosition, base, rover, inputs, alloc)
 }
 
 // SolveDgnssPositionV2 solves with the V2 SPP inputs. The robust loss, the
 // pseudorange code, and the GLONASS channels reach the solve. The ionosphere,
-// troposphere, and BeiDou Klobuchar switches, SPP model options, and a solve
-// policy other than C's default are refused, because the DGNSS solve applies
-// none of them.
+// troposphere, and BeiDou Klobuchar switches are refused, because the DGNSS
+// solve applies none of them.
 func SolveDgnssPositionV2(sp3 *SP3, basePosition [3]float64, base, rover []DgnssCodeObservation, value SppInputsV2) (*DgnssSolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
@@ -465,24 +405,16 @@ func SolveDgnssPositionV2(sp3 *SP3, basePosition [3]float64, base, rover []Dgnss
 	if err != nil {
 		return nil, err
 	}
-	if !dgnssPolicyRefusedByC(inputs) {
-		if value.Models != (NativeSPPModelOptions{}) || value.Base.Models != (NativeSPPModelOptions{}) {
-			return nil, errDgnssModels()
-		}
-		atmospheric := func(field string) error {
-			return invalidArgument("the DGNSS solve applies no atmospheric correction; " + field + " must be false")
-		}
-		switch {
-		case value.Base.Ionosphere:
-			return nil, atmospheric("Base.Ionosphere")
-		case value.Base.Troposphere:
-			return nil, atmospheric("Base.Troposphere")
-		case value.BeidouEnabled:
-			return nil, atmospheric("BeidouKlobucharEnabled")
-		}
-		if err := refuseDgnssPolicy(inputs); err != nil {
-			return nil, err
-		}
+	atmospheric := func(field string) error {
+		return invalidArgument("the DGNSS solve applies no atmospheric correction; " + field + " must be false")
+	}
+	switch {
+	case value.Base.Ionosphere:
+		return nil, atmospheric("Base.Ionosphere")
+	case value.Base.Troposphere:
+		return nil, atmospheric("Base.Troposphere")
+	case value.BeidouEnabled:
+		return nil, atmospheric("BeidouKlobucharEnabled")
 	}
 	return solveDgnssPosition(sp3, basePosition, base, rover, inputs, alloc)
 }

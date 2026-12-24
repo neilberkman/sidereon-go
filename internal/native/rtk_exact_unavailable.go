@@ -2,12 +2,6 @@
 
 package native
 
-func SolveRtkArcV2([]RtkArcEpochInput, RtkArcConfigInput) (*RtkArcSolution, error) {
-	return nil, unavailable()
-}
-func SolveStaticRtkArcV2([]RtkArcEpochInput, RtkStaticArcConfigInput) (*RtkStaticArcSolution, error) {
-	return nil, unavailable()
-}
 func FixWideLaneRtkArcV2([]RtkDualFrequencyArcEpochInput, RtkWideLaneConfigInput) (*RtkWideLaneArcSolution, error) {
 	return nil, unavailable()
 }

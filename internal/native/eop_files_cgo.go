@@ -47,11 +47,11 @@ func DefaultEOPConversionOptions() (EOPConversionOptions, error) {
 		raw = C.sidereon_eop_conversion_options_v1_default()
 	})
 	return EOPConversionOptions{
-		PreferBulletinB:          raw.prefer_bulletin_b != 0,
-		IncludePredictions:       raw.include_predictions != 0,
-		UsePoleRates:             raw.use_pole_rates != 0,
-		SkipMissingLOD:           raw.skip_missing_lod != 0,
-		SkipMissingCelestialPole: raw.skip_missing_celestial_pole != 0,
+		PreferBulletinB:      raw.prefer_bulletin_b != 0,
+		IncludePredictions:   raw.include_predictions != 0,
+		UsePoleRates:         raw.use_pole_rates != 0,
+		MissingLOD:           uint8(raw.skip_missing_lod),
+		MissingCelestialPole: uint8(raw.skip_missing_celestial_pole),
 	}, nil
 }
 
@@ -69,12 +69,8 @@ func cEOPConversionOptions(options *EOPConversionOptions) (*C.SidereonEopConvers
 	if options.UsePoleRates {
 		raw.use_pole_rates = 1
 	}
-	if options.SkipMissingLOD {
-		raw.skip_missing_lod = 1
-	}
-	if options.SkipMissingCelestialPole {
-		raw.skip_missing_celestial_pole = 1
-	}
+	raw.skip_missing_lod = C.uint8_t(options.MissingLOD)
+	raw.skip_missing_celestial_pole = C.uint8_t(options.MissingCelestialPole)
 	return &raw, raw
 }
 

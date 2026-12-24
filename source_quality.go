@@ -99,11 +99,13 @@ type SourceLocateOptions struct {
 	HasMaxNFEV bool
 	// MaxNFEV is the optional maximum number of nonlinear function evaluations.
 	MaxNFEV int
+	// Subproblem selects the step of the trust-region solver.
+	Subproblem TrustRegionSubproblem
 }
 
 func nativeSourceLocateOptions(value SourceLocateOptions) native.NativeSourceLocateOptions {
 	value = sourceLocateOptionsDefaults.complete(value)
-	return native.NativeSourceLocateOptions{Mode: int(value.Mode), ReferenceSensor: value.ReferenceSensor, TimingSigmaS: value.TimingSigmaS, FScaleS: value.FScaleS, Loss: uint32(value.Loss), HasFTOL: value.HasFTOL, FTOL: value.FTOL, HasXTOL: value.HasXTOL, XTOL: value.XTOL, HasGTOL: value.HasGTOL, GTOL: value.GTOL, HasMaxNFEV: value.HasMaxNFEV, MaxNFEV: value.MaxNFEV}
+	return native.NativeSourceLocateOptions{Subproblem: trustRegionSubproblemNumbers.native(uint32(value.Subproblem)), Mode: int(value.Mode), ReferenceSensor: value.ReferenceSensor, TimingSigmaS: value.TimingSigmaS, FScaleS: value.FScaleS, Loss: uint32(value.Loss), HasFTOL: value.HasFTOL, FTOL: value.FTOL, HasXTOL: value.HasXTOL, XTOL: value.XTOL, HasGTOL: value.HasGTOL, GTOL: value.GTOL, HasMaxNFEV: value.HasMaxNFEV, MaxNFEV: value.MaxNFEV}
 }
 
 func sourceLocateOptions(value native.NativeSourceLocateOptions) SourceLocateOptions {
@@ -744,8 +746,20 @@ type SolutionValidationOptions struct {
 	MaxPDOP, MinPlausibleRadiusM, MaxPlausibleRadiusM, MaxConvergedResidualRMSM float64
 }
 
-// SolutionValidationOptionsInit returns native receiver-validation defaults.
+// SolutionValidationOptionsInit returns the limits that each receiver solve has
+// by default: a radius between the smallest and the largest of the Earth's
+// surface with a margin, and an RMS of the residuals up to 10 km.
 func SolutionValidationOptionsInit() (SolutionValidationOptions, error) {
-	value, err := native.SolutionValidationOptionsInit()
+	return publicValidationOptions(native.SolutionValidationOptionsInit())
+}
+
+// SolutionValidationOptionsNone returns limits that accept every solution with a
+// finite position, finite residuals and full-rank geometry. Given to a solve
+// they switch its default limits off.
+func SolutionValidationOptionsNone() (SolutionValidationOptions, error) {
+	return publicValidationOptions(native.SolutionValidationOptionsNone())
+}
+
+func publicValidationOptions(value native.NativeSolutionValidationOptions, err error) (SolutionValidationOptions, error) {
 	return SolutionValidationOptions{HasMaxGDOP: value.HasMaxGDOP, MaxGDOP: value.MaxGDOP, HasMaxPDOP: value.HasMaxPDOP, MaxPDOP: value.MaxPDOP, MinPlausibleRadiusM: value.MinPlausibleRadiusM, MaxPlausibleRadiusM: value.MaxPlausibleRadiusM, MaxConvergedResidualRMSM: value.MaxConvergedResidualRMSM}, publicError(err)
 }

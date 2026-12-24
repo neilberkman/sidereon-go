@@ -6,12 +6,6 @@ package native
 #cgo CFLAGS: -I${SRCDIR}/include
 #include <sidereon.h>
 #include <stdlib.h>
-enum SidereonStatus sidereon_solve_rtk_arc_v2(
-    const SidereonRtkArcEpochV2 *, size_t,
-    const struct SidereonRtkArcConfig *, struct SidereonRtkArcSolution **);
-enum SidereonStatus sidereon_solve_static_rtk_arc_v2(
-    const SidereonRtkArcEpochV2 *, size_t,
-    const struct SidereonRtkStaticArcConfig *, struct SidereonRtkStaticArcSolution **);
 enum SidereonStatus sidereon_fix_wide_lane_rtk_arc_v2(
     const SidereonRtkDualFrequencyArcEpochV2 *, size_t,
     const struct SidereonRtkWideLaneArcConfig *, struct SidereonRtkWideLaneArcSolution **);
@@ -119,10 +113,14 @@ func copyRtkDualFrequencyEpochsV2(values []RtkDualFrequencyArcEpochInput, exactE
 	return &rows[0], count, nil
 }
 
-func SolveRtkArcV2(epochs []RtkArcEpochInput, config RtkArcConfigInput) (*RtkArcSolution, error) {
+func SolveRtkArc(epochs []RtkArcEpochInput, config RtkArcConfigInput) (*RtkArcSolution, error) {
 	alloc := new(cRtkAlloc)
 	defer alloc.close()
 	cConfig, err := copyRtkArcConfig(config, alloc)
+	if err != nil {
+		return nil, err
+	}
+	minEpochs, err := checkedNativeSize(config.MinAmbiguityEpochs)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +139,7 @@ func SolveRtkArcV2(epochs []RtkArcEpochInput, config RtkArcConfigInput) (*RtkArc
 			return copyErr
 		}
 		withCThread(func() {
-			status := C.sidereon_solve_rtk_arc_v2(cEpochs, count, cConfig, &pointer)
+			status := C.sidereon_solve_rtk_arc_v3(cEpochs, count, cConfig, minEpochs, &pointer)
 			copyErr = statusErrorLocked(uint32(status))
 			if copyErr != nil && pointer != nil {
 				C.sidereon_rtk_arc_solution_free(pointer)
@@ -157,10 +155,14 @@ func SolveRtkArcV2(epochs []RtkArcEpochInput, config RtkArcConfigInput) (*RtkArc
 	return newRtkArcSolution(pointer)
 }
 
-func SolveStaticRtkArcV2(epochs []RtkArcEpochInput, config RtkStaticArcConfigInput) (*RtkStaticArcSolution, error) {
+func SolveStaticRtkArc(epochs []RtkArcEpochInput, config RtkStaticArcConfigInput) (*RtkStaticArcSolution, error) {
 	alloc := new(cRtkAlloc)
 	defer alloc.close()
 	cConfig, err := copyRtkStaticArcConfig(config, alloc)
+	if err != nil {
+		return nil, err
+	}
+	minEpochs, err := checkedNativeSize(config.Arc.MinAmbiguityEpochs)
 	if err != nil {
 		return nil, err
 	}
@@ -179,7 +181,7 @@ func SolveStaticRtkArcV2(epochs []RtkArcEpochInput, config RtkStaticArcConfigInp
 			return copyErr
 		}
 		withCThread(func() {
-			status := C.sidereon_solve_static_rtk_arc_v2(cEpochs, count, cConfig, &pointer)
+			status := C.sidereon_solve_static_rtk_arc_v3(cEpochs, count, cConfig, minEpochs, &pointer)
 			copyErr = statusErrorLocked(uint32(status))
 			if copyErr != nil && pointer != nil {
 				C.sidereon_rtk_static_arc_solution_free(pointer)

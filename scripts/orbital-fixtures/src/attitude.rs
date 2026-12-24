@@ -8,7 +8,7 @@ use sidereon_core::astro::frames::{
     Iers2010EarthOrientationProvider, Iers2010EopSample, TdbEarthOrientationProvider,
 };
 use sidereon_core::astro::propagator::analytic::{
-    BrouwerLyddanePropagator, CircularElements, EcksteinHechlerPropagator, KeplerianElements,
+    BrouwerLyddanePropagator, CircularElements, EcksteinHechlerPropagator, EcksteinHechlerTerms, KeplerianElements,
     ZonalHarmonics,
 };
 use sidereon_core::astro::propagator::{
@@ -84,10 +84,10 @@ pub fn attitude() -> (Value, Value) {
         "../../../testdata/rtk/GBM0MGXRAP_20201770000_01D_05M_ORB_120epoch.sp3"
     ))
     .unwrap();
-    let nav = BroadcastEphemeris::from_nav(include_str!(
+    let nav = crate::rtklib_selection(BroadcastEphemeris::from_nav(include_str!(
         "../../../testdata/nav/ESBC00DNK_R_20201770000_01D_MN.rnx"
     ))
-    .unwrap();
+    .unwrap());
     let orientation = TdbEarthOrientationProvider::new();
     let satellite = "G03".parse().unwrap();
     let sp3_gps = sp3.epochs_j2000_seconds()[0] + 1200.0;
@@ -133,10 +133,10 @@ pub fn attitude() -> (Value, Value) {
         OrbitAttitudeTrajectory::from_orbit_source(&broadcast, satellite, &orientation)
             .sample(nav_tdb),
     );
-    let mut mixed_nav = BroadcastEphemeris::from_nav(include_str!(
+    let mut mixed_nav = crate::rtklib_selection(BroadcastEphemeris::from_nav(include_str!(
         "../../../testdata/nav/BRD400DLR_S_20261800000_01H_MN_trim.rnx"
     ))
-    .unwrap();
+    .unwrap());
     let modern_epoch = tdb_from_tt_j2000_seconds(j2000_seconds(2026, 6, 29, 0, 0, 0.0) + 51.184);
     let modern_eop = Iers2010EopSample {
         mjd_utc: 61219,
@@ -196,7 +196,7 @@ pub fn attitude() -> (Value, Value) {
 
     let epoch = 646_315_200.25;
     let gravity = ZonalHarmonics::earth();
-    let eh = EcksteinHechlerPropagator::from_mean_elements(
+    let eh = EcksteinHechlerPropagator::from_mean_elements_with_terms(
         epoch,
         CircularElements {
             a_km: 7200.0,
@@ -207,6 +207,7 @@ pub fn attitude() -> (Value, Value) {
             mean_latitude_argument_rad: 0.125,
         },
         &gravity,
+        EcksteinHechlerTerms::Orekit,
     )
     .unwrap();
     evaluate(

@@ -360,6 +360,8 @@ const (
 	SP3ErrorReasonNotMultiple SP3ErrorReason = 16
 	// SP3ErrorReasonBeforeGPSEpoch records that means the epoch precedes the GPS epoch.
 	SP3ErrorReasonBeforeGPSEpoch SP3ErrorReason = 17
+	// SP3ErrorReasonOutOfRange reports a value outside the range of its field.
+	SP3ErrorReasonOutOfRange SP3ErrorReason = 18
 	// SP3ErrorReasonOther records that preserves another validation reason.
 	SP3ErrorReasonOther SP3ErrorReason = 255
 )

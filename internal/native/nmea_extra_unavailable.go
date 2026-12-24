@@ -50,3 +50,5 @@ func (*NMEAAccumulator) EpochRecords() ([][]byte, error)                { return
 func (*NMEAAccumulator) Diagnostics() ([]NMEADiagnostic, error)         { return nil, unavailable() }
 func (*NMEAAccumulator) EpochDiagnostics(int) ([]NMEADiagnostic, error) { return nil, unavailable() }
 func WriteNMEAGGA(NMEAGGAOptions) ([]byte, error)                       { return nil, unavailable() }
+
+func NMEAGGAOptionsInit() (NMEAGGAOptions, error) { return NMEAGGAOptions{}, unavailable() }

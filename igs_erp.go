@@ -175,11 +175,21 @@ func (e *IGSERP) Records() (IGSERPDocument, error) {
 
 // ToIERS2010Provider converts the IGS ERP table into an IERS2010EarthOrientationProvider for frame and propagation APIs.
 // A table with adjacent records out of order or more than 37 days apart is refused.
+// A day without celestial pole offsets keeps them as missing, and a
+// transformation that needs them is refused; ToIERS2010ProviderWithPolicy
+// chooses otherwise.
 func (e *IGSERP) ToIERS2010Provider(restoreZonalTides bool) (*IERS2010EarthOrientationProvider, error) {
+	return e.ToIERS2010ProviderWithPolicy(restoreZonalTides, EOPMissingFieldKeep)
+}
+
+// ToIERS2010ProviderWithPolicy is ToIERS2010Provider with a policy for the days
+// without celestial pole offsets. Zero offsets leave out up to about 0.45
+// milliarcseconds: 14 mm on the ground and 60 mm at a GPS orbit.
+func (e *IGSERP) ToIERS2010ProviderWithPolicy(restoreZonalTides bool, missingCelestialPole EOPMissingFieldPolicy) (*IERS2010EarthOrientationProvider, error) {
 	if e == nil || e.native == nil {
 		return nil, ErrClosed
 	}
-	provider, err := e.native.ToIERS2010Provider(restoreZonalTides)
+	provider, err := e.native.ToIERS2010Provider(restoreZonalTides, uint32(missingCelestialPole))
 	if err != nil {
 		return nil, publicError(err)
 	}
