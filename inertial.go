@@ -127,7 +127,7 @@ func nativeInertialModel(value InertialIMUModel) native.NativeInertialIMUModel {
 }
 func nativeInertialSimulationOptions(value InertialSimulationOptions) native.NativeInertialSimulationOptions {
 	value = inertialSimulationOptionsDefaults.complete(value)
-	return native.NativeInertialSimulationOptions{Output: inertialSimulationOutputNumbers.native(uint32(value.Output)), Seed: value.Seed, InitialAccelBias: value.InitialAccelBiasMPerS2, InitialGyroBias: value.InitialGyroBiasRadPerS, AccelScaleMisalignment: value.AccelScaleMisalignment, GyroScaleMisalignment: value.GyroScaleMisalignment, HasRateRandomWalk: value.HasRateRandomWalk, AccelRandomWalk: value.AccelRateRandomWalkMPerS2SqrtS, GyroRandomWalk: value.GyroRateRandomWalkRadPerSSqrtS}
+	return native.NativeInertialSimulationOptions{Output: nativeInertialSimulationOutput(value.Output), Seed: value.Seed, InitialAccelBias: value.InitialAccelBiasMPerS2, InitialGyroBias: value.InitialGyroBiasRadPerS, AccelScaleMisalignment: value.AccelScaleMisalignment, GyroScaleMisalignment: value.GyroScaleMisalignment, HasRateRandomWalk: value.HasRateRandomWalk, AccelRandomWalk: value.AccelRateRandomWalkMPerS2SqrtS, GyroRandomWalk: value.GyroRateRandomWalkRadPerSSqrtS}
 }
 func publicInertialSimulatorState(value native.NativeInertialSimulatorState) InertialSimulatorState {
 	return InertialSimulatorState{AccelBiasMPerS2: value.AccelBias, GyroBiasRadPerS: value.GyroBias, AccelRateRandomWalkMPerS2: value.AccelRateRandomWalk, GyroRateRandomWalkRadPerS: value.GyroRateRandomWalk}

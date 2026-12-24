@@ -10,8 +10,12 @@ type StaticPositionEpoch struct {
 	// Inputs contains the SPP V2 observations and receiver-time/model settings for
 	// this epoch. Models and Policy hold for the whole solve: those that
 	// StaticPositionOptions leaves out are taken from the epochs that state them,
-	// and epochs that state different ones return StatusInvalidArgument. An epoch
-	// that enables robust reweighting is refused; StaticPositionOptions states it.
+	// and epochs that state different ones return StatusInvalidArgument. A zero
+	// value there counts as left out: one epoch with TroposphereRTKLIB gives that
+	// model to epochs with TroposphereSaastamoinenNiell, which is zero, without a
+	// comparison of the two. The InitialGuess of an epoch is not used; the solve
+	// starts from StaticPositionOptions.InitialPositionM. An epoch that enables
+	// robust reweighting is refused; StaticPositionOptions states it.
 	Inputs SPPInputsV2
 	// Weights contains positive observation multipliers aligned with Inputs.Base.Observations.
 	Weights []float64
@@ -292,7 +296,7 @@ func nativeStaticOptions(value *StaticPositionOptions) (*native.StaticPositionOp
 	if err != nil {
 		return nil, err
 	}
-	return &native.StaticPositionOptionsInput{Subproblem: trustRegionSubproblemNumbers.native(uint32(value.Subproblem)), InitialPositionM: value.InitialPositionM, WithGeodetic: true, RobustEnabled: value.RobustEnabled, Robust: robust, Models: native.NativeSPPModelOptions{QZSSClock: uint32(value.Models.QZSSClock), TroposphereModel: uint32(value.Models.TroposphereModel)}}, nil
+	return &native.StaticPositionOptionsInput{Subproblem: nativeTrustRegionSubproblem(value.Subproblem), InitialPositionM: value.InitialPositionM, WithGeodetic: true, RobustEnabled: value.RobustEnabled, Robust: robust, Models: native.NativeSPPModelOptions{QZSSClock: uint32(value.Models.QZSSClock), TroposphereModel: uint32(value.Models.TroposphereModel)}}, nil
 }
 
 // DefaultStaticPositionOptions returns C's static-position defaults.

@@ -58,7 +58,7 @@ const (
 
 // RelposAmbiguityMode controls carrier ambiguity resolution. The zero value is
 // the engine's default.
-type RelposAmbiguityMode = native.RelposAmbiguityMode
+type RelposAmbiguityMode uint32
 
 const (
 	// RelposAmbiguityFixAndHold constrains ambiguities after fixing.
@@ -241,7 +241,7 @@ func DefaultRelposOptions() RelposOptions {
 func relposOptionsFromNative(v native.RelposOptions) RelposOptions {
 	return RelposOptions{
 		Mode: v.Mode, HasDynamics: true, Dynamics: v.Dynamics, Frequencies: v.Frequencies, Systems: v.Systems,
-		HasElevationMaskRad: true, ElevationMaskRad: v.ElevationMaskRad, AmbiguityMode: RelposAmbiguityMode(relposAmbiguityModeNumbers.public(uint32(v.AmbiguityMode))), GLONASSAmbiguityMode: v.GLONASSAmbiguityMode,
+		HasElevationMaskRad: true, ElevationMaskRad: v.ElevationMaskRad, AmbiguityMode: publicRelposAmbiguityMode(uint32(v.AmbiguityMode)), GLONASSAmbiguityMode: v.GLONASSAmbiguityMode,
 		BeiDouAmbiguities: v.BeiDouAmbiguities, HasAmbiguityFilter: true, AmbiguityFilter: v.AmbiguityFilter,
 		HasMaxOutage: true, MaxOutage: v.MaxOutage, MinLock: v.MinLock, HasMinFix: true, MinFix: v.MinFix,
 		HasMinFixSatellites: true, MinFixSatellites: v.MinFixSatellites, HasMinHoldSatellites: true, MinHoldSatellites: v.MinHoldSatellites, HasMinDropSatellites: true, MinDropSatellites: v.MinDropSatellites,
@@ -368,7 +368,7 @@ func relposOptionsToNative(v RelposOptions) native.RelposOptions {
 	v = relposOptionsDefaults.complete(v)
 	return native.RelposOptions{
 		Mode: v.Mode, Dynamics: v.Dynamics, Frequencies: v.Frequencies, Systems: v.Systems,
-		ElevationMaskRad: v.ElevationMaskRad, AmbiguityMode: RelposAmbiguityMode(relposAmbiguityModeNumbers.native(uint32(v.AmbiguityMode))), GLONASSAmbiguityMode: v.GLONASSAmbiguityMode,
+		ElevationMaskRad: v.ElevationMaskRad, AmbiguityMode: native.RelposAmbiguityMode(nativeRelposAmbiguityMode(v.AmbiguityMode)), GLONASSAmbiguityMode: v.GLONASSAmbiguityMode,
 		BeiDouAmbiguities: v.BeiDouAmbiguities, AmbiguityFilter: v.AmbiguityFilter,
 		MaxOutage: v.MaxOutage, MinLock: v.MinLock, MinFix: v.MinFix,
 		MinFixSatellites: v.MinFixSatellites, MinHoldSatellites: v.MinHoldSatellites, MinDropSatellites: v.MinDropSatellites,

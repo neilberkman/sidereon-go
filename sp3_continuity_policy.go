@@ -146,11 +146,11 @@ func nativeSP3ContinuityPolicy(value SP3ContinuityPolicy) native.Sp3ContinuityOp
 	case value.HasResidualToleranceM:
 		kind, tolerance = residualToleranceFixed, value.ResidualToleranceM
 	}
-	return native.Sp3ContinuityOptions{SpeedBoundKind: sp3SpeedBoundNumbers.native(uint32(value.SpeedBoundKind)), OrbitClass: uint32(value.OrbitClass), ExplicitMaxSpeedMPS: value.ExplicitMaxSpeedMPS, ResidualToleranceKind: kind, ResidualToleranceM: tolerance, OrbitTolerance: nativeSP3OrbitTolerance(value.OrbitTolerance), GapThresholdFactor: value.GapThresholdFactor}
+	return native.Sp3ContinuityOptions{SpeedBoundKind: nativeSP3SpeedBoundKind(value.SpeedBoundKind), OrbitClass: uint32(value.OrbitClass), ExplicitMaxSpeedMPS: value.ExplicitMaxSpeedMPS, ResidualToleranceKind: kind, ResidualToleranceM: tolerance, OrbitTolerance: nativeSP3OrbitTolerance(value.OrbitTolerance), GapThresholdFactor: value.GapThresholdFactor}
 }
 
 func publicSP3ContinuityPolicy(value native.Sp3ContinuityOptions) SP3ContinuityPolicy {
-	policy := SP3ContinuityPolicy{SpeedBoundKind: SP3SpeedBoundKind(sp3SpeedBoundNumbers.public(value.SpeedBoundKind)), OrbitClass: SP3OrbitClass(value.OrbitClass), ExplicitMaxSpeedMPS: value.ExplicitMaxSpeedMPS, HasResidualToleranceEnabled: true, ResidualToleranceEnabled: value.ResidualToleranceKind != residualToleranceOff, GapThresholdFactor: value.GapThresholdFactor}
+	policy := SP3ContinuityPolicy{SpeedBoundKind: publicSP3SpeedBoundKind(value.SpeedBoundKind), OrbitClass: SP3OrbitClass(value.OrbitClass), ExplicitMaxSpeedMPS: value.ExplicitMaxSpeedMPS, HasResidualToleranceEnabled: true, ResidualToleranceEnabled: value.ResidualToleranceKind != residualToleranceOff, GapThresholdFactor: value.GapThresholdFactor}
 	if value.ResidualToleranceKind == residualToleranceFixed {
 		policy.HasResidualToleranceM, policy.ResidualToleranceM = true, value.ResidualToleranceM
 	}

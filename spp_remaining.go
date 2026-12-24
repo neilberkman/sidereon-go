@@ -93,7 +93,8 @@ type RINEXSPPOptions struct {
 	HasIonosphere bool
 	InitialGuess  [4]float64
 	// PressureHPA, TemperatureK and RelativeHumidity are the weather at the
-	// receiver, stated together; see SPPConfig.PressureHPA.
+	// receiver, stated together; a humidity of 0 beside the other two is dry air.
+	// See SPPConfig.PressureHPA.
 	PressureHPA, TemperatureK, RelativeHumidity float64
 	RobustEnabled                               bool
 	Robust                                      SPPRobustConfig

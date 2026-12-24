@@ -61,11 +61,19 @@ func TestPPPSolvesTakeTables(t *testing.T) {
 func TestPPPStartHasLimits(t *testing.T) {
 	sp3, config, _, auto := pppFixture(t)
 	config.InitialState = PPPFloatState{}
-	if !auto.FollowPPPTroposphere || !auto.HasFollowPPPTroposphere {
-		t.Fatalf("default start %+v", auto)
+	if full := pppAutoInitOptionsDefaults.complete(PPPAutoInitOptions{}); auto.FollowPPPTroposphere || auto.HasFollowPPPTroposphere || !full.FollowPPPTroposphere {
+		t.Fatalf("default start %+v, completed %+v", auto, full)
 	}
+	both := auto
+	both.SPPTroposphere = true
+	orbitalResource[*PPPFloatSolution](t)(SolvePPPAutoInitFloat(sp3, config, both))
+	both.HasFollowPPPTroposphere = true
+	orbitalResource[*PPPFloatSolution](t)(SolvePPPAutoInitFloat(sp3, config, both))
+	both.FollowPPPTroposphere = true
+	_, err := SolvePPPAutoInitFloat(sp3, config, both)
+	requireInvalidArgumentNaming(t, "two tropospheres of the start", err, "FollowPPPTroposphere")
 	auto.Policy = SPPSolvePolicy{Validation: SolutionValidationOptions{HasMaxPDOP: true, MaxPDOP: 0.01}}
-	_, err := SolvePPPAutoInitFloat(sp3, config, auto)
+	_, err = SolvePPPAutoInitFloat(sp3, config, auto)
 	requireStatusCode(t, "seed with a PDOP above the limit", err, StatusSolve)
 	auto.Policy = SPPSolvePolicy{CoarseSearchSeeds: 16}
 	orbitalResource[*PPPFloatSolution](t)(SolvePPPAutoInitFloat(sp3, config, auto))

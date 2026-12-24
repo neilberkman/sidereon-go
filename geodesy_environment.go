@@ -1288,7 +1288,8 @@ func NRLMSISE00(input AtmosphereInput) (AtmosphereOutput, error) {
 //
 // Three zeros state no weather: the values of DefaultMet, of the standard
 // atmosphere at sea level, apply. The receiver solves differ: without stated
-// weather they take the standard atmosphere at the height of the receiver.
+// weather they take the standard atmosphere at the height of the receiver. A
+// humidity of 0 beside a pressure and a temperature is dry air.
 type Met struct {
 	PressureHPa      float64
 	TemperatureK     float64

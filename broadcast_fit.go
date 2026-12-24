@@ -104,7 +104,7 @@ func broadcastFitOptionsToNative(v BroadcastFitOptions) native.BroadcastFitOptio
 		XTol:         v.XTol,
 		GTol:         v.GTol,
 		MaxNFEV:      v.MaxNFEV,
-		Subproblem:   trustRegionSubproblemNumbers.native(uint32(v.Subproblem)),
+		Subproblem:   nativeTrustRegionSubproblem(v.Subproblem),
 	}
 }
 
