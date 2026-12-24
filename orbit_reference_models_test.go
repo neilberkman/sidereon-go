@@ -366,15 +366,9 @@ func TestExplicitIntegrationMethodFixture(t *testing.T) {
 	state, dense, err := PropagateStateWithDenseOutputAndMethod(config, method, 300, PropagationEnvironment{}, nil)
 	if dense != nil {
 		closeAfterTest(t, dense)
-		t.Fatal("explicit DP853 returned a dense output handle")
+		t.Fatal("explicit DP853 returned a dense output")
 	}
-	var propagation *EngineError
-	var status *StatusError
-	if !errors.As(err, &status) || status.Code != StatusInvalidArgument ||
-		!errors.As(err, &propagation) || propagation.Family != EngineErrorFamilyPropagation || propagation.Kind != "invalid_input" {
-		t.Fatalf("explicit DP853 dense output error = %v, want an invalid input propagation error", err)
-	}
-	orbitalEqual(t, CartesianState{})(state, nil)
+	orbitalEqual(t, states[0])(state, err)
 	want := referenceField[[][]referenceFloat](t, fx, "dp853_state")
 	got := states[0]
 	orbitalEqual(t, 300.0)(got.EpochTDBSeconds, nil)

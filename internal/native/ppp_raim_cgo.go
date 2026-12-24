@@ -373,19 +373,18 @@ func pppRaimFde(sp3 *SP3, config PppFloatConfig, raim PppRaimConfig, solve bool)
 		return nil, ErrClosed
 	}
 	var output *C.SidereonPppRaimFdeResult
-	err := pppRead(sp3.handle, func(pointer unsafe.Pointer) error {
+	err := withPppLookup(config.CorrectionLookup, func(pointers []unsafe.Pointer, tables *C.SidereonPppCorrectionLookup) error {
 		arena := &pppArena{}
 		defer arena.close()
-		legacy, conversionErr := cPppFloatConfig(config, arena, true)
+		cConfig, conversionErr := cPppFloatConfigV2(config, arena, true)
 		if conversionErr != nil {
 			return conversionErr
 		}
-		v2 := C.SidereonPppFloatConfigV2{legacy: legacy, estimate_residual_ionosphere: C.bool(config.EstimateResidualIonosphere)}
 		if solve {
-			return statusErrorLocked(uint32(C.sidereon_ppp_solve_float_epoch_with_raim((*C.SidereonSp3)(pointer), &v2, cPppRaimConfig(raim), &output)))
+			return statusErrorLocked(uint32(C.sidereon_ppp_solve_float_epoch_with_raim_v2((*C.SidereonSp3)(pointers[0]), &cConfig, tables, cPppRaimConfig(raim), &output)))
 		}
-		return statusErrorLocked(uint32(C.sidereon_ppp_raim_fde_float_epoch((*C.SidereonSp3)(pointer), &v2, cPppRaimConfig(raim), &output)))
-	})
+		return statusErrorLocked(uint32(C.sidereon_ppp_raim_fde_float_epoch_v2((*C.SidereonSp3)(pointers[0]), &cConfig, tables, cPppRaimConfig(raim), &output)))
+	}, sp3.handle)
 	runtime.KeepAlive(sp3)
 	if err != nil {
 		if output != nil {

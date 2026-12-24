@@ -718,13 +718,14 @@ type NativeSppDopplerObservation struct {
 // solution. Residuals are metres per second; the covariance is the native
 // row-major unit-variance 4x4 matrix.
 type NativeSppDopplerVelocity struct {
-	VelocityMPerS      [3]float64
-	ClockDriftSPerS    float64
-	SpeedMPerS         float64
-	StateCovariance    [16]float64
-	UsedSatelliteCount int
-	UsedSatelliteIDs   []string
-	ResidualsMPerS     []float64
+	VelocityMPerS            [3]float64
+	ClockDriftSPerS          float64
+	SpeedMPerS               float64
+	StateCovariance          [16]float64
+	UsedSatelliteCount       int
+	UsedSatelliteIDs         []string
+	ExtrapolatedSatelliteIDs []string
+	ResidualsMPerS           []float64
 }
 
 type NativeSppDopplerResult struct {
@@ -807,6 +808,9 @@ func readVelocitySolutionLocked(solution *C.SidereonVelocitySolution) (NativeSpp
 	result.UsedSatelliteIDs = make([]string, actualIDs)
 	for index := range result.UsedSatelliteIDs {
 		result.UsedSatelliteIDs[index] = tokenFromC(ids[index])
+	}
+	if result.ExtrapolatedSatelliteIDs, err = velocityExtrapolatedSatellitesLocked(solution); err != nil {
+		return NativeSppDopplerVelocity{}, err
 	}
 	written, required = 0, 0
 	if err := statusErrorLocked(C.sidereon_velocity_solution_residuals(solution, nil, 0, &written, &required)); err != nil {

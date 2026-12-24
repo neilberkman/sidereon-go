@@ -1,15 +1,17 @@
 package sidereon
 
 import (
-	"fmt"
-
 	"sidereon.dev/go/v4/internal/native"
 )
 
 // StaticPositionEpoch is one pseudorange epoch in a static-position solve.
 // Weights, when present, are positive multipliers aligned with Observations.
 type StaticPositionEpoch struct {
-	// Inputs contains the SPP V2 observations and receiver-time/model settings for this epoch.
+	// Inputs contains the SPP V2 observations and receiver-time/model settings for
+	// this epoch. Models and Policy hold for the whole solve: those that
+	// StaticPositionOptions leaves out are taken from the epochs that state them,
+	// and epochs that state different ones return StatusInvalidArgument. An epoch
+	// that enables robust reweighting is refused; StaticPositionOptions states it.
 	Inputs SPPInputsV2
 	// Weights contains positive observation multipliers aligned with Inputs.Base.Observations.
 	Weights []float64
@@ -31,6 +33,8 @@ type StaticPositionOptions struct {
 	Robust SPPRobustConfig
 	// Models selects QZSS clock and troposphere variants for every epoch.
 	Models SPPModelOptions
+	// Subproblem selects the step of the trust-region solver.
+	Subproblem TrustRegionSubproblem
 }
 
 // StaticPositionErrorKind is the solver's typed outcome category.
@@ -254,21 +258,29 @@ func nativeStaticEpochs(values []StaticPositionEpoch, options *StaticPositionOpt
 		return nil, err
 	}
 	result := make([]native.StaticPositionEpochInput, len(values))
-	var models native.NativeSPPModelOptions
-	if options != nil {
-		models = native.NativeSPPModelOptions{QZSSClock: uint32(options.Models.QZSSClock), TroposphereModel: uint32(options.Models.TroposphereModel)}
-	}
 	for i, value := range values {
-		inputs, err := nativeSppV2(value.Inputs)
+		inputs, err := nativeSppV2For(staticSolve, value.Inputs)
 		if err != nil {
 			return nil, err
-		}
-		if hasModels(inputs) && inputs.Models != models {
-			return nil, &StatusError{Code: StatusInvalidArgument, Text: "invalid argument", Detail: fmt.Sprintf("epochs[%d]: the models differ from StaticPositionOptions.Models, which holds for the whole solve", i)}
 		}
 		result[i] = native.StaticPositionEpochInput{Inputs: inputs, Weights: append([]float64(nil), value.Weights...)}
 	}
 	return result, nil
+}
+
+// staticEpochsForV3 returns the epochs for the V3 calls, which alone take the
+// models of an epoch and the trust-region step, or nil if none is stated.
+func staticEpochsForV3(epochs []native.StaticPositionEpochInput, options *StaticPositionOptions) []native.StaticPositionEpochV3Input {
+	stated := options != nil && options.Subproblem != TrustRegionSubproblemMinpackLMPar
+	result := make([]native.StaticPositionEpochV3Input, len(epochs))
+	for i, epoch := range epochs {
+		result[i] = native.StaticPositionEpochV3Input{Inputs: nativeSppV3FromV2(epoch.Inputs), Weights: epoch.Weights}
+		stated = stated || hasModels(epoch.Inputs)
+	}
+	if !stated {
+		return nil
+	}
+	return result
 }
 
 func nativeStaticOptions(value *StaticPositionOptions) (*native.StaticPositionOptionsInput, error) {
@@ -280,7 +292,7 @@ func nativeStaticOptions(value *StaticPositionOptions) (*native.StaticPositionOp
 	if err != nil {
 		return nil, err
 	}
-	return &native.StaticPositionOptionsInput{InitialPositionM: value.InitialPositionM, WithGeodetic: true, RobustEnabled: value.RobustEnabled, Robust: robust, Models: native.NativeSPPModelOptions{QZSSClock: uint32(value.Models.QZSSClock), TroposphereModel: uint32(value.Models.TroposphereModel)}}, nil
+	return &native.StaticPositionOptionsInput{Subproblem: trustRegionSubproblemNumbers.native(uint32(value.Subproblem)), InitialPositionM: value.InitialPositionM, WithGeodetic: true, RobustEnabled: value.RobustEnabled, Robust: robust, Models: native.NativeSPPModelOptions{QZSSClock: uint32(value.Models.QZSSClock), TroposphereModel: uint32(value.Models.TroposphereModel)}}, nil
 }
 
 // DefaultStaticPositionOptions returns C's static-position defaults.
@@ -300,7 +312,7 @@ func solveStaticPositionBroadcast(source *BroadcastEphemeris, epochs []StaticPos
 	if source == nil || source.handle == nil {
 		return nil, 0, ErrClosed
 	}
-	if err := checkModes(anyUse, epochs); err != nil {
+	if err := checkModes(staticSolve, epochs); err != nil {
 		return nil, 0, err
 	}
 	cOptions, err := nativeStaticOptions(options)
@@ -311,7 +323,13 @@ func solveStaticPositionBroadcast(source *BroadcastEphemeris, epochs []StaticPos
 	if err != nil {
 		return nil, 0, err
 	}
-	h, kind, err := native.SolveStaticPositionBroadcast(source.handle, nativeEpochs, cOptions)
+	var h *native.StaticPositionSolution
+	var kind uint32
+	if complete := staticEpochsForV3(nativeEpochs, options); complete != nil {
+		h, kind, err = native.SolveStaticPositionBroadcastV3(source.handle, complete, cOptions, native.NequickGArithmeticExact)
+	} else {
+		h, kind, err = native.SolveStaticPositionBroadcast(source.handle, nativeEpochs, cOptions)
+	}
 	if err != nil {
 		return nil, StaticPositionErrorKind(kind), publicError(err)
 	}
@@ -328,7 +346,7 @@ func SolveStaticPositionSP3(source *SP3, epochs []StaticPositionEpoch, options *
 	if source == nil || source.handle == nil {
 		return nil, 0, ErrClosed
 	}
-	if err := checkModes(anyUse, epochs); err != nil {
+	if err := checkModes(staticSolve, epochs); err != nil {
 		return nil, 0, err
 	}
 	cOptions, err := nativeStaticOptions(options)
@@ -339,7 +357,13 @@ func SolveStaticPositionSP3(source *SP3, epochs []StaticPositionEpoch, options *
 	if err != nil {
 		return nil, 0, err
 	}
-	h, kind, err := native.SolveStaticPositionSP3(source.handle, nativeEpochs, cOptions)
+	var h *native.StaticPositionSolution
+	var kind uint32
+	if complete := staticEpochsForV3(nativeEpochs, options); complete != nil {
+		h, kind, err = native.SolveStaticPositionSP3V3(source.handle, complete, cOptions, native.NequickGArithmeticExact)
+	} else {
+		h, kind, err = native.SolveStaticPositionSP3(source.handle, nativeEpochs, cOptions)
+	}
 	if err != nil {
 		return nil, StaticPositionErrorKind(kind), publicError(err)
 	}
@@ -548,6 +572,10 @@ type StaticReferenceStationRinexConfig struct {
 	WithGeodetic bool
 	// Carrier contains the RTK static-baseline configuration used when carrier processing is enabled.
 	Carrier RTKRINEXStaticBaselineConfig
+	// CodePolicy holds the limits the code-DGNSS solution has to meet and the
+	// coarse search of its solve; nil has the engine's default limits. It applies
+	// only with EnableCodeDGNSS.
+	CodePolicy *SPPSolvePolicy
 }
 
 // StaticReferenceStationMode identifies the static-reference processing mode.
@@ -657,7 +685,15 @@ func SolveStaticReferenceStationRINEX(sp3 *SP3, reference, rover *RINEXObservati
 	if sp3 == nil || sp3.handle == nil || reference == nil || reference.handle == nil || rover == nil || rover.handle == nil {
 		return nil, ErrClosed
 	}
-	h, err := native.SolveStaticReferenceStationRinex(nativeSP3(sp3), nativeRinexObs(reference), nativeRinexObs(rover), native.StaticReferenceStationRinexConfigInput{ReferencePositionM: config.ReferencePositionM, EnableCodeDGNSS: config.EnableCodeDGNSS, EnableCarrierRTK: config.EnableCarrierRTK, WithGeodetic: true, Carrier: nativeRTKRINEXStaticConfig(config.Carrier)})
+	var policy *native.NativeSPPSolvePolicy
+	if config.CodePolicy != nil {
+		value, err := nativeSolvePolicy(*config.CodePolicy)
+		if err != nil {
+			return nil, err
+		}
+		policy = &value
+	}
+	h, err := native.SolveStaticReferenceStationRinex(nativeSP3(sp3), nativeRinexObs(reference), nativeRinexObs(rover), native.StaticReferenceStationRinexConfigInput{ReferencePositionM: config.ReferencePositionM, EnableCodeDGNSS: config.EnableCodeDGNSS, EnableCarrierRTK: config.EnableCarrierRTK, WithGeodetic: true, Carrier: nativeRTKRINEXStaticConfig(config.Carrier), CodePolicy: policy})
 	if err != nil {
 		return nil, publicError(err)
 	}

@@ -641,7 +641,7 @@ func sppInputsV3FromC(raw C.SidereonSppInputsV3) (SppInputsV3, error) {
 	}
 	models := NativeSPPModelOptions{
 		QZSSClock:        uint32(raw.models.qzss_clock),
-		TroposphereModel: uint32(raw.models.troposphere_model),
+		TroposphereModel: troposphereModelFromC(raw.models.troposphere_model),
 	}
 	base.Models = models
 	return SppInputsV3{
@@ -1075,35 +1075,57 @@ func ClassifyGeometryQuality(rank, nParams int, redundancy int32, conditionNumbe
 
 // --- Polymorphic PPP Auto-Init ---
 
-func SolvePppAutoInitFloatWithSource(src EphemerisSourceRef, config PppFloatConfig, options PppAutoInitOptions, strategy *uint32) (*PppFloatSolution, error) {
+// pppAutoInit calls fn with the source, the correction lookup and the options
+// of a solve that starts itself. Without a strategy the engine's default holds.
+func pppAutoInit(src EphemerisSourceRef, lookup *PppCorrectionLookup, options PppAutoInitOptions, strategy *uint32, fn func(*C.SidereonEphemerisSourceRef, *C.SidereonPppCorrectionLookup, *C.SidereonPppAutoInitOptionsV2, C.uint32_t) error) error {
 	if strategy != nil && *strategy > PppAutoInitCanonicalValue {
-		return nil, invalidArgument("invalid PPP auto-init strategy")
+		return invalidArgument("invalid PPP auto-init strategy")
 	}
-	var output *C.SidereonPppFloatSolution
-	err := withEphemerisSourceRef(src, nil, func(ref *C.SidereonEphemerisSourceRef, _ map[uintptr]unsafe.Pointer) error {
-		var opErr error
-		withCThread(func() {
-			arena := &pppArena{}
-			defer arena.close()
-			cConfig, convErr := cPppFloatConfig(config, arena, false)
-			if convErr != nil {
-				opErr = convErr
-				return
+	var extra []lockTarget
+	if lookup != nil {
+		if lookup.handle == nil {
+			return ErrClosed
+		}
+		extra = []lockTarget{{key: uintptr(unsafe.Pointer(lookup.handle)), lock: lookup.handle.with}}
+	}
+	err := withEphemerisSourceRef(src, extra, func(ref *C.SidereonEphemerisSourceRef, resolved map[uintptr]unsafe.Pointer) error {
+		return withCThreadError(func() error {
+			cOptions, err := cPppAutoInitV2(options)
+			if err != nil {
+				return err
 			}
-			cAuto := cPppAutoInit(options)
-			var status C.enum_SidereonStatus
-			if strategy == nil {
-				status = C.sidereon_solve_ppp_auto_init_float_with_source(ref, &cConfig, &cAuto, &output)
-			} else {
-				status = C.sidereon_solve_ppp_auto_init_float_with_source_and_strategy(ref, &cConfig, &cAuto, C.uint32_t(*strategy), &output)
+			var selected C.enum_SidereonPppAutoInitStrategy
+			if strategy != nil {
+				selected = C.enum_SidereonPppAutoInitStrategy(*strategy)
+			} else if err := statusErrorLocked(uint32(C.sidereon_ppp_auto_init_strategy_default(&selected))); err != nil {
+				return err
 			}
-			opErr = statusErrorLocked(uint32(status))
-			if opErr != nil && output != nil {
-				C.sidereon_ppp_float_solution_free(output)
-				output = nil
+			var tables *C.SidereonPppCorrectionLookup
+			if lookup != nil {
+				tables = (*C.SidereonPppCorrectionLookup)(resolved[extra[0].key])
 			}
+			return fn(ref, tables, &cOptions, C.uint32_t(selected))
 		})
-		return opErr
+	})
+	runtime.KeepAlive(lookup)
+	return err
+}
+
+func SolvePppAutoInitFloatWithSource(src EphemerisSourceRef, config PppFloatConfig, options PppAutoInitOptions, strategy *uint32) (*PppFloatSolution, error) {
+	var output *C.SidereonPppFloatSolution
+	err := pppAutoInit(src, config.CorrectionLookup, options, strategy, func(ref *C.SidereonEphemerisSourceRef, tables *C.SidereonPppCorrectionLookup, cOptions *C.SidereonPppAutoInitOptionsV2, selected C.uint32_t) error {
+		arena := &pppArena{}
+		defer arena.close()
+		cConfig, err := cPppFloatConfigV2(config, arena, false)
+		if err != nil {
+			return err
+		}
+		err = statusErrorLocked(uint32(C.sidereon_solve_ppp_auto_init_float_v2(ref, &cConfig, tables, cOptions, selected, &output)))
+		if err != nil && output != nil {
+			C.sidereon_ppp_float_solution_free(output)
+			output = nil
+		}
+		return err
 	})
 	if err != nil {
 		return nil, err
@@ -1111,40 +1133,27 @@ func SolvePppAutoInitFloatWithSource(src EphemerisSourceRef, config PppFloatConf
 	return newPppFloatSolution(output)
 }
 
+// SolvePppAutoInitFixedWithSource solves with the correction lookup of the
+// float configuration.
 func SolvePppAutoInitFixedWithSource(src EphemerisSourceRef, floatConfig PppFloatConfig, fixedConfig PppFixedConfig, options PppAutoInitOptions, strategy *uint32) (*PppFixedSolution, error) {
-	if strategy != nil && *strategy > PppAutoInitCanonicalValue {
-		return nil, invalidArgument("invalid PPP auto-init strategy")
-	}
 	var output *C.SidereonPppFixedSolution
-	err := withEphemerisSourceRef(src, nil, func(ref *C.SidereonEphemerisSourceRef, _ map[uintptr]unsafe.Pointer) error {
-		var opErr error
-		withCThread(func() {
-			arena := &pppArena{}
-			defer arena.close()
-			cFloat, floatErr := cPppFloatConfig(floatConfig, arena, false)
-			if floatErr != nil {
-				opErr = floatErr
-				return
-			}
-			cFixed, fixedErr := cPppFixedConfig(fixedConfig, arena)
-			if fixedErr != nil {
-				opErr = fixedErr
-				return
-			}
-			cAuto := cPppAutoInit(options)
-			var status C.enum_SidereonStatus
-			if strategy == nil {
-				status = C.sidereon_solve_ppp_auto_init_fixed_with_source(ref, &cFloat, &cFixed, &cAuto, &output)
-			} else {
-				status = C.sidereon_solve_ppp_auto_init_fixed_with_source_and_strategy(ref, &cFloat, &cFixed, &cAuto, C.uint32_t(*strategy), &output)
-			}
-			opErr = statusErrorLocked(uint32(status))
-			if opErr != nil && output != nil {
-				C.sidereon_ppp_fixed_solution_free(output)
-				output = nil
-			}
-		})
-		return opErr
+	err := pppAutoInit(src, floatConfig.CorrectionLookup, options, strategy, func(ref *C.SidereonEphemerisSourceRef, tables *C.SidereonPppCorrectionLookup, cOptions *C.SidereonPppAutoInitOptionsV2, selected C.uint32_t) error {
+		arena := &pppArena{}
+		defer arena.close()
+		cFloat, err := cPppFloatConfigV2(floatConfig, arena, false)
+		if err != nil {
+			return err
+		}
+		cFixed, err := cPppFixedConfigV2(fixedConfig, arena)
+		if err != nil {
+			return err
+		}
+		err = statusErrorLocked(uint32(C.sidereon_solve_ppp_auto_init_fixed_v2(ref, &cFloat, &cFixed, tables, cOptions, selected, &output)))
+		if err != nil && output != nil {
+			C.sidereon_ppp_fixed_solution_free(output)
+			output = nil
+		}
+		return err
 	})
 	if err != nil {
 		return nil, err

@@ -107,8 +107,8 @@ func checkAttitudeEvaluation(t *testing.T, value GNSSAttitudeEvaluation, want re
 
 func TestOrbitAttitudeTurnTimingFixture(t *testing.T) {
 	fx := readReferenceFields(t, "attitude")
-	orbit := orbitalResource[*EcksteinHechlerPropagator](t)(EcksteinHechlerPropagatorFromMeanElements(0,
-		CircularElements{AKm: 26560, IRad: .409, MeanLatitudeArgumentRad: 4.9}, ZonalHarmonicsEarth()))
+	orbit := orbitalResource[*EcksteinHechlerPropagator](t)(EcksteinHechlerPropagatorFromMeanElementsWithTerms(0,
+		CircularElements{AKm: 26560, IRad: .409, MeanLatitudeArgumentRad: 4.9}, ZonalHarmonicsEarth(), EcksteinHechlerTermsOrekit))
 	trajectory := orbitalResource[*OrbitAttitudeTrajectory](t)(OrbitAttitudeTrajectoryFromEcksteinHechler(orbit))
 	gps := orbitalResource[*GNSSAttitudeLaw](t)(GNSSAttitudeLawForBlock(GNSSBlockGPSIIR, 0))
 	galileo := orbitalResource[*GNSSAttitudeLaw](t)(GNSSAttitudeLawGalileoIOVYawRate(.002))

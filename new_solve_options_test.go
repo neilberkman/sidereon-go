@@ -1,0 +1,427 @@
+//go:build cgo && ((darwin && (amd64 || arm64)) || (linux && (amd64 || arm64) && (sidereon_use_system_lib || (sidereon_linux_glibc && !sidereon_linux_musl) || (sidereon_linux_musl && !sidereon_linux_glibc))) || (windows && amd64))
+
+package sidereon
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"reflect"
+	"testing"
+)
+
+func pppFloatPosition(t *testing.T) func(*PPPFloatSolution, error) [3]float64 {
+	return func(solution *PPPFloatSolution, err error) [3]float64 {
+		t.Helper()
+		return orbitalResult[[3]float64](t)(orbitalResource[*PPPFloatSolution](t)(solution, err).Position())
+	}
+}
+
+// TestPPPSolvesTakeResidualIonosphereAndTables checks that the solves with an
+// automatic start estimate the residual ionosphere and apply correction tables
+// as the solves with a stated start do.
+func TestPPPSolvesTakeResidualIonosphereAndTables(t *testing.T) {
+	sp3, config, fixed, auto := pppFixture(t)
+	start := config
+	start.InitialState = PPPFloatState{}
+	position := pppFloatPosition(t)
+	source := EphemerisSourceFromSP3(sp3)
+
+	residual, residualFixed := start, fixed
+	residual.EstimateResidualIonosphere, residualFixed.EstimateResidualIonosphere = true, true
+	for name, solve := range map[string]func() (*PPPFloatSolution, error){
+		"SP3":    func() (*PPPFloatSolution, error) { return SolvePPPAutoInitFloat(sp3, residual, auto) },
+		"source": func() (*PPPFloatSolution, error) { return SolvePPPAutoInitFloatWithSource(source, residual, auto) },
+	} {
+		solution, err := solve()
+		if err != nil {
+			// The states share a direction with the clocks and the ambiguities.
+			requireStatusCode(t, name+" with a state per arc", err, StatusSolve)
+			continue
+		}
+		closeAfterTest(t, solution)
+		if states := orbitalResult[[]PPPResidualIonosphere](t)(solution.ResidualIonosphere()); len(states) != 6 {
+			t.Errorf("%s: %d residual ionosphere states, want 6", name, len(states))
+		}
+	}
+	if solution, err := SolvePPPAutoInitFixed(sp3, start, residualFixed, auto); err == nil {
+		closeAfterTest(t, solution)
+		if states := orbitalResult[[]PPPResidualIonosphere](t)(solution.ResidualIonosphere()); len(states) != 6 {
+			t.Errorf("fixed: %d residual ionosphere states, want 6", len(states))
+		}
+	} else {
+		requireStatusCode(t, "fixed with a state per arc", err, StatusSolve)
+	}
+
+	options := PPPCorrectionsOptions{SolidEarthTide: true}
+	tables := orbitalResource[*PPPCorrectionLookup](t)(BuildPPPLookup(sp3, config.Epochs, config.InitialState.PositionM, options))
+	tide := orbitalResult[[]PPPEpochVectorCorrection](t)(tables.Tide())
+	if len(tide) != 1 {
+		t.Fatalf("tide rows %+v", tide)
+	}
+	plain := position(SolvePPPAutoInitFloat(sp3, start, auto))
+	corrected, stated := start, config
+	corrected.CorrectionLookup, stated.CorrectionLookup = tables, tables
+	want := position(SolvePPPFloat(sp3, stated))
+	for name, got := range map[string][3]float64{
+		"SP3":    position(SolvePPPAutoInitFloat(sp3, corrected, auto)),
+		"source": position(SolvePPPAutoInitFloatWithSource(source, corrected, auto)),
+	} {
+		for axis := range got {
+			if math.Abs(got[axis]-want[axis]) > 1e-4 {
+				t.Errorf("%s with tables: %v, stated start %v", name, got, want)
+			}
+		}
+		if moved := math.Hypot(got[0]-plain[0], got[2]-plain[2]); moved < 1e-3 {
+			t.Errorf("%s: the tables move the position by %g m", name, moved)
+		}
+	}
+	other := orbitalResource[*PPPCorrectionLookup](t)(DefaultPPPCorrectionLookup())
+	fixed.CorrectionLookup = other
+	_, err := SolvePPPAutoInitFixed(sp3, corrected, fixed, auto)
+	requireInvalidArgumentNaming(t, "two sets of tables", err, "CorrectionLookup")
+}
+
+func TestPPPStartHasLimits(t *testing.T) {
+	sp3, config, _, auto := pppFixture(t)
+	config.InitialState = PPPFloatState{}
+	if !auto.FollowPPPTroposphere || !auto.HasFollowPPPTroposphere {
+		t.Fatalf("default start %+v", auto)
+	}
+	auto.Policy = SPPSolvePolicy{Validation: SolutionValidationOptions{HasMaxPDOP: true, MaxPDOP: 0.01}}
+	_, err := SolvePPPAutoInitFloat(sp3, config, auto)
+	requireStatusCode(t, "seed with a PDOP above the limit", err, StatusSolve)
+	auto.Policy = SPPSolvePolicy{CoarseSearchSeeds: 16}
+	orbitalResource[*PPPFloatSolution](t)(SolvePPPAutoInitFloat(sp3, config, auto))
+}
+
+func TestExtrapolationIsStated(t *testing.T) {
+	sp3 := orbitalResource[*SP3](t)(LoadSP3(readPositioningFixture(t, "trimmed.sp3")))
+	epochs := orbitalResult[[]float64](t)(sp3.Epochs())
+	inside, outside := epochs[len(epochs)-1], epochs[len(epochs)-1]+300
+	receiver := ECEF{X: 4484137.56, Y: 550578.02, Z: 4487569.62}
+	samples := orbitalResource[*PreciseEphemerisSamples](t)(BuildPreciseEphemerisSamples(orbitalResult[[]PreciseEphemerisSample](t)(sp3.PreciseSamples())))
+	interpolant := orbitalResource[*PreciseEphemerisInterpolant](t)(BuildPreciseEphemerisInterpolantFromSP3(sp3))
+	encoded, _, err := sp3.ArtifactBytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	artifact, _, err := OpenPreciseInterpolantArtifact(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	closeAfterTest(t, artifact)
+	for name, product := range map[string]struct {
+		source EphemerisSourceRef
+		state  func(bool) error
+	}{
+		"SP3":         {EphemerisSourceFromSP3(sp3), sp3.SetExtrapolation},
+		"interpolant": {EphemerisSourceFromPreciseInterpolant(interpolant), interpolant.SetExtrapolation},
+		"artifact":    {EphemerisSourceFromPreciseArtifact(artifact), artifact.SetExtrapolation},
+	} {
+		orbitalEqual(t, false)(EphemerisExtrapolatesAtJ2000S(product.source, "G08", inside))
+		orbitalEqual(t, true)(EphemerisExtrapolatesAtJ2000S(product.source, "G08", outside))
+		predict := func(at float64) error {
+			rows, err := product.source.PredictObservablesBatch([]PredictRequest{{SatelliteID: "G08", ReceiverECEF: receiver, TRxJ2000S: at}}, nil)
+			if err != nil {
+				return err
+			}
+			if !rows[0].OK {
+				return fmt.Errorf("%+v", rows[0].Error)
+			}
+			return nil
+		}
+		if err := predict(inside); err != nil {
+			t.Errorf("%s inside the records: %v", name, err)
+		}
+		if err := predict(outside); err == nil {
+			t.Errorf("%s: a prediction outside the records without a statement", name)
+		}
+		if err := errors.Join(product.state(true), predict(outside)); err != nil {
+			t.Errorf("%s with extrapolation: %v", name, err)
+		}
+		if err := errors.Join(product.state(true), predict(inside+2000)); err == nil {
+			t.Errorf("%s: a prediction 2000 s outside the records", name)
+		}
+		if err := product.state(false); err != nil {
+			t.Fatal(err)
+		}
+		if err := predict(outside); err == nil {
+			t.Errorf("%s: extrapolation stays on", name)
+		}
+	}
+	ranges := func() bool {
+		_, err := samples.PredictRanges([]PredictRequest{{SatelliteID: "G08", ReceiverECEF: receiver, TRxJ2000S: outside}}, nil)
+		return err == nil
+	}
+	if ranges() {
+		t.Error("samples: a range outside the records without a statement")
+	}
+	if err := samples.SetExtrapolation(true); err != nil || !ranges() {
+		t.Errorf("samples with extrapolation: range %t, %v", ranges(), err)
+	}
+	var closed *SP3
+	if err := closed.SetExtrapolation(true); !errors.Is(err, ErrClosed) {
+		t.Errorf("closed SP3: %v", err)
+	}
+}
+
+func TestCoarseGeoidIsTheOldGrid(t *testing.T) {
+	lat, lon := 47*math.Pi/180, 8*math.Pi/180
+	coarse := orbitalResult[float64](t)(CoarseGeoidUndulation(lat, lon))
+	fine := orbitalResult[float64](t)(GeoidUndulation(lat, lon))
+	// EGM96 has 48 m near Zurich.
+	if math.Abs(fine-48) > 2 || math.Abs(coarse-fine) < 1 {
+		t.Errorf("one-degree grid %g m, 30-degree grid %g m", fine, coarse)
+	}
+	if rows := orbitalResult[[]float64](t)(CoarseGeoidUndulationsRad([]GeoidPointRad{{LatitudeRad: lat, LongitudeRad: lon}})); len(rows) != 1 || rows[0] != coarse {
+		t.Errorf("in radians %v, want %g", rows, coarse)
+	}
+	degrees := orbitalResult[[]float64](t)(CoarseGeoidUndulationsDeg([]GeoidPointDeg{{LatitudeDeg: 47, LongitudeDeg: 8}}))
+	if len(degrees) != 1 || math.Abs(degrees[0]-coarse) > 1e-9 {
+		t.Errorf("in degrees %v, want %g", degrees, coarse)
+	}
+	if _, err := CoarseGeoidUndulation(math.NaN(), 0); err == nil {
+		t.Error("a latitude that is not a number was accepted")
+	}
+}
+
+// TestSBASDefaultsFollowTheGrid stores one band of grid points and asks for
+// the defaults before and after.
+func TestSBASDefaultsFollowTheGrid(t *testing.T) {
+	store := orbitalResource[*SBASCorrectionStore](t)(NewSBASCorrectionStore())
+	epoch := GNSSWeekTow{System: GPST, Week: 2400, TOWSeconds: 10}
+	at := 2400*604800 + 10 - 630763200.0
+	usable := func(want bool) {
+		t.Helper()
+		orbitalEqual(t, want)(store.HasUsableIonosphereGrid("S20", at))
+		config := orbitalResult[SPPConfig](t)(store.DefaultSPPConfig("S20", at))
+		if config.Ionosphere != want || config.TRxJ2000S != at || config.Troposphere {
+			t.Errorf("defaults %+v, want the ionosphere %t", config, want)
+		}
+	}
+	usable(false)
+	mask := []sbasTestBitField{{4, 1}, {4, 0}, {2, 1}}
+	for i := range 201 {
+		mask = append(mask, sbasTestBitField{1, uint64(map[bool]int{true: 1}[i < 15])})
+	}
+	delays := []sbasTestBitField{{4, 0}, {4, 0}}
+	for range 15 {
+		delays = append(delays, sbasTestBitField{9, 20}, sbasTestBitField{4, 5})
+	}
+	delays = append(delays, sbasTestBitField{2, 1})
+	for _, message := range [][]byte{encodeSBAS226ForTest(18, mask...), encodeSBAS226ForTest(26, delays...)} {
+		block := orbitalResource[*SBASBlock](t)(DecodeSBASBlock(message, SBASWireBody226))
+		if err := store.Ingest(block, "S20", epoch); err != nil {
+			t.Fatal(err)
+		}
+	}
+	usable(true)
+	at += 7200
+	usable(false)
+}
+
+func TestNoLimitsAcceptAnyFix(t *testing.T) {
+	_, nav := statedOptionsSources(t)
+	config := broadcastEpoch(t, nav)
+	for i := range config.Observations {
+		config.Observations[i].PseudorangeM += float64(i%3) * 3e5
+	}
+	if _, err := SolveBroadcast(nav, config); err == nil {
+		t.Fatal("the default limits accept residuals of 100 km")
+	}
+	none := orbitalResult[SolutionValidationOptions](t)(SolutionValidationOptionsNone())
+	config.Validation = &none
+	orbitalResult[SPPSolution](t)(SolveBroadcast(nav, config))
+
+	sp3, ppp, _, _ := pppFixture(t)
+	epoch := ppp.Epochs[0]
+	config = SPPConfig{TRxJ2000S: epoch.TRxJ2000S, TRxSecondOfDayS: 43200, DayOfYear: 176}
+	for _, row := range epoch.Observations {
+		config.Observations = append(config.Observations, SPPObservation{SatelliteID: row.SatelliteID, PseudorangeM: row.CodeM})
+	}
+	exact := orbitalResult[SPPSolution](t)(SolveSPP(sp3, config))
+	if rows := len(config.Observations); len(exact.Weights) != rows || len(exact.PseudorangeVariancesM2) != rows {
+		t.Errorf("weights %v, variances %v, want %d of each", exact.Weights, exact.PseudorangeVariancesM2, rows)
+	}
+	for i := range config.Observations {
+		config.Observations[i].PseudorangeM += float64(i%3) * 3e5
+	}
+	if _, err := SolveSPP(sp3, config); err == nil {
+		t.Error("SP3: the default limits accept residuals of 100 km")
+	}
+	config.Validation = &none
+	orbitalResult[SPPSolution](t)(SolveSPP(sp3, config))
+}
+
+func TestGGADefaultsNeedTimeAndPosition(t *testing.T) {
+	options := DefaultNMEAGGAOptions()
+	if !math.IsNaN(options.Position.LatitudeRad) || !math.IsNaN(options.UTCSecondsOfDay) {
+		t.Fatalf("defaults %+v", options)
+	}
+	if _, err := WriteNMEAGGA(options); err == nil {
+		t.Error("a sentence without a position was written")
+	}
+}
+
+func TestShortArcsAreLeftOut(t *testing.T) {
+	epochs, config := syntheticRTKArcInput(t)
+	last := len(epochs) - 1
+	// A sixth satellite: an epoch keeps five, also with short arcs.
+	const wavelength = 0.190293672798365
+	for i := range epochs {
+		for _, rows := range []*[]RTKArcObservation{&epochs[i].Base, &epochs[i].Rover} {
+			for _, row := range *rows {
+				if row.SatelliteID == "G05" {
+					row.SatelliteID, row.AmbiguityID = "G07", "G07"
+					*rows = append(*rows, row)
+				}
+			}
+		}
+		for _, row := range epochs[i].SatellitePositions {
+			if row.SatelliteID == "G05" {
+				row.SatelliteID = "G07"
+				epochs[i].SatellitePositions = append(epochs[i].SatellitePositions, row)
+			}
+		}
+	}
+	config.Wavelengths = append(config.Wavelengths, RTKFloatMapEntry{ID: "G07", Value: wavelength})
+	config.Offsets = append(config.Offsets, RTKFloatMapEntry{ID: "G07"})
+	for _, rows := range []*[]RTKArcObservation{&epochs[last].Base, &epochs[last].Rover} {
+		for i := range *rows {
+			if (*rows)[i].SatelliteID == "G06" {
+				(*rows)[i].AmbiguityID = "G06#2"
+			}
+		}
+	}
+	config.Wavelengths = append(config.Wavelengths, RTKFloatMapEntry{ID: "G06#2", Value: wavelength})
+	config.Offsets = append(config.Offsets, RTKFloatMapEntry{ID: "G06#2"})
+	used := func(least int) int {
+		config.MinAmbiguityEpochs = least
+		solution := orbitalResource[*RTKArcSolution](t)(SolveRTKArc(epochs, config))
+		return orbitalResult[RTKArcEpochMetadata](t)(solution.EpochMetadata(last)).UsedSatelliteCount
+	}
+	if usual, two, every := used(0), used(2), used(1); usual != 5 || two != usual || every != 6 {
+		t.Errorf("satellites of the last epoch: default %d, two epochs %d, one epoch %d", usual, two, every)
+	}
+	config.MinAmbiguityEpochs = -1
+	if _, err := SolveRTKArc(epochs, config); err == nil {
+		t.Error("a negative number of epochs was accepted")
+	}
+}
+
+func TestReferenceStationTakesACodePolicy(t *testing.T) {
+	sp3, reference, rover := rinexRTKFixture(t)
+	config := orbitalResult[StaticReferenceStationRinexConfig](t)(DefaultStaticReferenceStationRinexConfig())
+	config.ReferencePositionM = [3]float64{3582105.291, 532589.7313, 5232754.8054}
+	config.CodePolicy = &SPPSolvePolicy{Validation: SolutionValidationOptions{HasMaxPDOP: true, MaxPDOP: 0.01}}
+	config.HasEnableCarrierRTK, config.EnableCarrierRTK = true, false
+	if solution, err := SolveStaticReferenceStationRINEX(sp3, reference, rover, config); err == nil {
+		_ = solution.Close()
+		t.Error("a PDOP limit of 0.01 accepted the code solution")
+	}
+	config.CodePolicy.Validation.MaxPDOP = 1000
+	orbitalResource[*StaticReferenceStationSolution](t)(SolveStaticReferenceStationRINEX(sp3, reference, rover, config))
+	config.HasEnableCarrierRTK, config.EnableCarrierRTK, config.HasEnableCodeDGNSS, config.EnableCodeDGNSS = true, true, true, false
+	_, err := SolveStaticReferenceStationRINEX(sp3, reference, rover, config)
+	requireInvalidArgumentNaming(t, "a code policy without the code solve", err, "CodePolicy")
+}
+
+func TestContinuityToleranceFollowsTheOrbit(t *testing.T) {
+	sp3 := orbitalResource[*SP3](t)(LoadSP3(readPositioningFixture(t, "GAP_G01_20201760000_15M.sp3")))
+	policy := orbitalResult[SP3ContinuityPolicy](t)(DefaultSP3ContinuityPolicy(SP3OrbitClassMEOGNSS))
+	report := func(policy SP3ContinuityPolicy) string {
+		t.Helper()
+		return string(orbitalResult[[]byte](t)(sp3.ContinuityReportJSON(policy)))
+	}
+	usual := report(policy)
+	if zero := report(SP3ContinuityPolicy{SpeedBoundKind: policy.SpeedBoundKind, OrbitClass: policy.OrbitClass}); zero != usual {
+		t.Errorf("without a tolerance %s, default %s", zero, usual)
+	}
+	defaults := orbitalResult[SP3OrbitResidualTolerance](t)(DefaultSP3OrbitResidualTolerance())
+	if defaults.BaseM <= 0 || defaults.BoundFactor <= 0 || defaults.MaximumM <= defaults.BaseM || !defaults.BuiltInLimits {
+		t.Fatalf("orbit tolerance %+v", defaults)
+	}
+	policy.OrbitTolerance = &defaults
+	if stated := report(policy); stated != usual {
+		t.Errorf("stated defaults %s, default %s", stated, usual)
+	}
+	tight := defaults
+	tight.HasBaseM, tight.BaseM, tight.HasBoundFactor, tight.BoundFactor, tight.MaximumM = true, 1e-9, true, 0, 1e-9
+	policy.OrbitTolerance = &tight
+	if stated := report(policy); stated == usual {
+		t.Error("a tolerance of a nanometre changes nothing")
+	}
+	policy.HasResidualToleranceM, policy.ResidualToleranceM = true, 1
+	_, err := sp3.ContinuityReportJSON(policy)
+	requireInvalidArgumentNaming(t, "two tolerances", err, "OrbitTolerance")
+}
+
+// TestERPWithoutCelestialPoleOffsets reads a file that has no dX and dY.
+func TestERPWithoutCelestialPoleOffsets(t *testing.T) {
+	data, err := os.ReadFile("testdata/igs_erp/jpl10007.erp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	erp := orbitalResource[*IGSERP](t)(ParseIGSERP(data))
+	const epoch = (51247.0 - 51544.5) * 86400
+	for name, provider := range map[string]func() (*IERS2010EarthOrientationProvider, error){
+		"default": func() (*IERS2010EarthOrientationProvider, error) { return erp.ToIERS2010Provider(true) },
+		"kept missing": func() (*IERS2010EarthOrientationProvider, error) {
+			return erp.ToIERS2010ProviderWithPolicy(true, EOPMissingFieldKeep)
+		},
+	} {
+		if _, err := orbitalResource[*IERS2010EarthOrientationProvider](t)(provider()).OrientationAtTDBSeconds(epoch); err == nil {
+			t.Errorf("%s: an orientation without dX and dY", name)
+		}
+	}
+	zero := orbitalResource[*IERS2010EarthOrientationProvider](t)(erp.ToIERS2010ProviderWithPolicy(true, EOPMissingFieldZero))
+	if _, err := zero.OrientationAtTDBSeconds(epoch); err != nil {
+		t.Errorf("read as zero: %v", err)
+	}
+	if _, err := erp.ToIERS2010ProviderWithPolicy(true, EOPMissingFieldPolicy(9)); err == nil {
+		t.Error("an unknown policy was accepted")
+	}
+}
+
+func TestStaticSolveTakesTheRobustChoiceFromItsOptions(t *testing.T) {
+	_, nav := statedOptionsSources(t)
+	config := broadcastEpoch(t, nav)
+	robust := SPPInputsV2{Base: config, RobustEnabled: true}
+	_, _, err := SolveStaticPositionBroadcast(nav, []StaticPositionEpoch{{Inputs: robust}}, nil)
+	requireInvalidArgumentNaming(t, "robust weights of one epoch", err, "robust")
+}
+
+func TestConicalShadowHasNoMoon(t *testing.T) {
+	conical := nativeRadiationShadowOptions(RadiationShadowOptions{ShadowFunction: ShadowFunctionConical})
+	if conical.MoonEclipseEnabled {
+		t.Error("a conical Earth shadow turns the eclipse by the Moon on")
+	}
+	if !nativeRadiationShadowOptions(RadiationShadowOptions{}).MoonEclipseEnabled {
+		t.Error("the default leaves the eclipse by the Moon off")
+	}
+}
+
+func TestEcksteinHechlerDefaultIsThePublishedTheory(t *testing.T) {
+	epoch, gravity := 646315200.25, DefaultZonalHarmonics()
+	mean := CircularElements{AKm: 7200, Ex: .001, Ey: .002, IRad: .5, RaanRad: .25, MeanLatitudeArgumentRad: .125}
+	at := func(options ...EcksteinHechlerTerms) CartesianState {
+		if len(options) == 0 {
+			return orbitalResult[CartesianState](t)(orbitalResource[*EcksteinHechlerPropagator](t)(EcksteinHechlerPropagatorFromMeanElements(epoch, mean, gravity)).Propagate(epoch + 600))
+		}
+		return orbitalResult[CartesianState](t)(orbitalResource[*EcksteinHechlerPropagator](t)(EcksteinHechlerPropagatorFromMeanElementsWithTerms(epoch, mean, gravity, options[0])).Propagate(epoch + 600))
+	}
+	usual, published, orekit := at(), at(EcksteinHechlerTermsPublished), at(EcksteinHechlerTermsOrekit)
+	if !reflect.DeepEqual(usual, published) || reflect.DeepEqual(usual, orekit) {
+		t.Errorf("default %+v, published %+v, Orekit %+v", usual, published, orekit)
+	}
+}
+
+func TestRetryableProductStatus(t *testing.T) {
+	for status, want := range map[int]bool{200: false, 404: false, 429: true, 500: true, 503: true} {
+		if got := anotherAttemptMayHelp(&HTTPStatusError{Status: status}); got != want {
+			t.Errorf("status %d: retried %t, want %t", status, got, want)
+		}
+	}
+}

@@ -292,21 +292,49 @@ func (config *PppKinematicConfig) SetInitialState(state *PppKinematicState) erro
 }
 
 // SetMeasurementConfig copies the weights, troposphere and correction inputs
-// of a float configuration. The initial float state is not read.
+// of a float configuration, and its correction lookup if it has one. The
+// initial float state is not read.
 func (config *PppKinematicConfig) SetMeasurementConfig(input PppFloatConfig) error {
-	if config == nil || config.handle == nil {
-		return ErrClosed
-	}
-	err := pppMutate(config.handle, func(pointer unsafe.Pointer) error {
+	return config.set(input.CorrectionLookup, func(pointer *C.SidereonPppKinematicConfig, tables *C.SidereonPppCorrectionLookup) error {
 		arena := &pppArena{}
 		defer arena.close()
-		cInput, conversionErr := cPppFloatConfig(input, arena, false)
-		if conversionErr != nil {
-			return conversionErr
+		cInput, err := cPppFloatConfig(input, arena, false)
+		if err != nil {
+			return err
 		}
-		return statusErrorLocked(uint32(C.sidereon_ppp_kinematic_config_set_measurement_config((*C.SidereonPppKinematicConfig)(pointer), &cInput)))
+		if err := statusErrorLocked(uint32(C.sidereon_ppp_kinematic_config_set_measurement_config(pointer, &cInput))); err != nil || tables == nil {
+			return err
+		}
+		return statusErrorLocked(uint32(C.sidereon_ppp_kinematic_config_set_correction_lookup(pointer, tables)))
+	})
+}
+
+// SetCorrectionLookup copies the correction tables; nil removes them.
+func (config *PppKinematicConfig) SetCorrectionLookup(lookup *PppCorrectionLookup) error {
+	return config.set(lookup, func(pointer *C.SidereonPppKinematicConfig, tables *C.SidereonPppCorrectionLookup) error {
+		return statusErrorLocked(uint32(C.sidereon_ppp_kinematic_config_set_correction_lookup(pointer, tables)))
+	})
+}
+
+func (config *PppKinematicConfig) set(lookup *PppCorrectionLookup, fn func(*C.SidereonPppKinematicConfig, *C.SidereonPppCorrectionLookup) error) error {
+	if config == nil || config.handle == nil || lookup != nil && lookup.handle == nil {
+		return ErrClosed
+	}
+	inputs := []nativeHandleInput{{positioning: config.handle, exclusive: true}}
+	if lookup != nil {
+		inputs = append(inputs, nativeHandleInput{positioning: lookup.handle})
+	}
+	err := withNativeHandles(inputs, func(pointers []unsafe.Pointer) error {
+		return withCThreadError(func() error {
+			var tables *C.SidereonPppCorrectionLookup
+			if lookup != nil {
+				tables = (*C.SidereonPppCorrectionLookup)(pointers[1])
+			}
+			return fn((*C.SidereonPppKinematicConfig)(pointers[0]), tables)
+		})
 	})
 	runtime.KeepAlive(config)
+	runtime.KeepAlive(lookup)
 	return err
 }
 

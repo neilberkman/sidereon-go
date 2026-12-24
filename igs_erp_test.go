@@ -85,7 +85,7 @@ func TestIGSERPFixture(t *testing.T) {
 	}
 
 	// Conversion to IERS2010EarthOrientationProvider matches engine orientation bit-for-bit.
-	prov, err := erp.ToIERS2010Provider(false)
+	prov, err := erp.ToIERS2010ProviderWithPolicy(false, EOPMissingFieldZero)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestIGSERPFixture(t *testing.T) {
 		}
 	}
 
-	jplProv, err := jpl.ToIERS2010Provider(true)
+	jplProv, err := jpl.ToIERS2010ProviderWithPolicy(true, EOPMissingFieldZero)
 	if err != nil {
 		t.Fatal(err)
 	}

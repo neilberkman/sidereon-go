@@ -61,6 +61,8 @@ type TrajectoryFitOptions struct {
 	FScaleM        float64
 	MaxNFEVPresent bool
 	MaxNFEV        int
+	// Subproblem is the native number of the trust-region step.
+	Subproblem uint32
 }
 
 type TrajectoryComponent struct {

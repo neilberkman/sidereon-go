@@ -70,12 +70,12 @@ const (
 type PPPPrepCycleSlipPolicy uint32
 
 const (
+	// PPPPrepCycleSlipPolicySplitArc starts a new ambiguity arc at the slip. It is the default.
+	PPPPrepCycleSlipPolicySplitArc PPPPrepCycleSlipPolicy = iota
 	// PPPPrepCycleSlipPolicyError refuses the preparation.
-	PPPPrepCycleSlipPolicyError PPPPrepCycleSlipPolicy = PPPPrepCycleSlipPolicy(native.PppPrepCycleSlipPolicyErrorValue)
+	PPPPrepCycleSlipPolicyError
 	// PPPPrepCycleSlipPolicyDropSatellite drops the affected satellite.
-	PPPPrepCycleSlipPolicyDropSatellite PPPPrepCycleSlipPolicy = PPPPrepCycleSlipPolicy(native.PppPrepCycleSlipPolicyDropSatelliteValue)
-	// PPPPrepCycleSlipPolicySplitArc starts a new ambiguity arc at the slip.
-	PPPPrepCycleSlipPolicySplitArc PPPPrepCycleSlipPolicy = PPPPrepCycleSlipPolicy(native.PppPrepCycleSlipPolicySplitArcValue)
+	PPPPrepCycleSlipPolicyDropSatellite
 )
 
 // PPPCycleSlipConfig controls the dual-frequency cycle-slip detector. Start
@@ -816,7 +816,7 @@ func PreparePPPWideLaneFixedEpochs(epochs []PPPDualFrequencyEpoch, wideLane PPPW
 	if err != nil {
 		return nil, err
 	}
-	handle, err := native.PppPrepareWidelaneFixedEpochs(values, native.PppWideLanePrepOptions{MinEpochs: wideLane.MinEpochs, ToleranceCycles: wideLane.ToleranceCycles}, uint32(policy), *nativeCycleSlipOptions(&cycleSlip))
+	handle, err := native.PppPrepareWidelaneFixedEpochs(values, native.PppWideLanePrepOptions{MinEpochs: wideLane.MinEpochs, ToleranceCycles: wideLane.ToleranceCycles}, cycleSlipPolicyNumbers.native(uint32(policy)), *nativeCycleSlipOptions(&cycleSlip))
 	if err != nil {
 		return nil, publicError(err)
 	}

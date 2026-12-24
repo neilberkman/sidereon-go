@@ -18,6 +18,7 @@ use sidereon_core::astro::covariance::Covariance6;
 use sidereon_core::astro::forces::{
     DragForce, DragParameters, ForceModel, SourcedDragForce, SpaceWeather, SpaceWeatherSource,
 };
+use sidereon_core::astro::math::least_squares::TrustRegionSubproblem;
 use sidereon_core::astro::propagator::decay::{
     estimate_decay_with_source, estimate_decay_with_source_and_context, DecayConfig,
 };
@@ -88,7 +89,7 @@ use sidereon_core::satellite_events::{
     sp3_orbit_events, EventEvidence, GapFitOptions, SatelliteEventReport, Sp3OrbitEventOptions,
 };
 use sidereon_core::rtcm::{MsmHeader, MsmKind, MsmMessage, MsmSatellite, MsmSignal};
-use sidereon_core::sbas::store::{SbasIgp, SbasIonoGrid};
+use sidereon_core::sbas::store::{SbasIgp, SbasIonoGrid, SbasIonoVarianceModel};
 use sidereon_core::{GnssSatelliteId, GnssSystem};
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -238,10 +239,10 @@ fn ionex_height_section(fixtures: &Path) -> Value {
 
 fn emission_media_v2_section(fixtures: &Path) -> Value {
     let sp3 = Sp3::parse(&std::fs::read(fixtures.join("trimmed.sp3")).unwrap()).unwrap();
-    let nav = BroadcastEphemeris::from_nav(
+    let nav = crate::rtklib_selection(BroadcastEphemeris::from_nav(
         &std::fs::read_to_string(fixtures.join("nav/ESBC00DNK_R_20201770000_01D_MN.rnx")).unwrap(),
     )
-    .unwrap();
+    .unwrap());
     let ionex = Ionex::parse(&std::fs::read(fixtures.join("ionex/synthetic_2map_7x7.20i")).unwrap())
         .unwrap();
 
@@ -400,12 +401,17 @@ fn tropo_section() -> Value {
     })
 }
 
+/// The grid with the variances of RTKLIB, which the reference values are from.
+fn rtklib_variance(grid: SbasIonoGrid) -> SbasIonoGrid {
+    grid.with_variance_model(SbasIonoVarianceModel::RtklibAgeScaled)
+}
+
 fn spp_v3_section(fixtures: &Path) -> Value {
     let sp3 = Sp3::parse(&std::fs::read(fixtures.join("trimmed.sp3")).unwrap()).unwrap();
-    let nav = BroadcastEphemeris::from_nav(
+    let nav = crate::rtklib_selection(BroadcastEphemeris::from_nav(
         &std::fs::read_to_string(fixtures.join("nav/ESBC00DNK_R_20201770000_01D_MN.rnx")).unwrap(),
     )
-    .unwrap();
+    .unwrap());
     let obs = RinexObs::parse(
         &std::fs::read_to_string(fixtures.join("obs/ESBC00DNK_R_20201770000_01D_30S_MO_trim.rnx"))
             .unwrap(),
@@ -429,7 +435,7 @@ fn spp_v3_section(fixtures: &Path) -> Value {
             });
         }
     }
-    let sbas_grid = SbasIonoGrid::new(igps, 1);
+    let sbas_grid = rtklib_variance(SbasIonoGrid::new(igps, 1));
 
     let make_sp3_obs = |rx: [f64; 3], epoch: f64| -> (Vec<Observation>, Vec<DopplerObservation>) {
         let mut code_obs = Vec::new();
@@ -512,9 +518,10 @@ fn spp_v3_section(fixtures: &Path) -> Value {
     let dop_sp3 =
         solve_with_doppler_velocity_with_options(&sp3, &in1, &dop1, true, dop_opts).unwrap();
 
-    let esbc_opts = RinexSppOptions::default_for(&obs)
+    let mut esbc_opts = RinexSppOptions::default_for(&obs)
         .unwrap()
         .with_galileo_ionosphere(GalileoIonosphereModel::NequickG);
+    esbc_opts.met = SurfaceMet::STANDARD_SEA_LEVEL;
     let esbc_epochs = spp_inputs_from_rinex_obs(&obs, &nav, &esbc_opts).unwrap();
     let mut nav_in = esbc_epochs[0].inputs.clone();
     nav_in.troposphere_model = TroposphereModel::SaastamoinenNiell;
@@ -567,6 +574,7 @@ fn spp_v3_section(fixtures: &Path) -> Value {
     let mut static_opts = StaticSolveOptions::default();
     static_opts.initial_position_m = [rover_pos[0] + 10.0, rover_pos[1] - 10.0, rover_pos[2] + 5.0];
     static_opts.with_geodetic = true;
+    static_opts.subproblem = TrustRegionSubproblem::SciPy;
     static_opts.qzss_clock = QzssClock::Separate;
     static_opts.troposphere_model = TroposphereModel::SaastamoinenNiell;
     let static_sp3 = solve_static(
@@ -620,16 +628,16 @@ fn spp_v3_section(fixtures: &Path) -> Value {
 }
 
 fn rinex_spp_v3_section(fixtures: &Path) -> Value {
-    let nav = BroadcastEphemeris::from_nav(
+    let nav = crate::rtklib_selection(BroadcastEphemeris::from_nav(
         &std::fs::read_to_string(fixtures.join("nav/ESBC00DNK_R_20201770000_01D_MN.rnx")).unwrap(),
     )
-    .unwrap();
+    .unwrap());
     let obs = RinexObs::parse(
         &std::fs::read_to_string(fixtures.join("obs/ESBC00DNK_R_20201770000_01D_30S_MO_trim.rnx"))
             .unwrap(),
     )
     .unwrap();
-    let default_opts = RinexSppOptions::default_for(&obs).unwrap();
+    let default_opts = crate::rtklib_options(&obs);
     let default_inputs = spp_inputs_from_rinex_obs(&obs, &nav, &default_opts).unwrap();
     let default_sol =
         solve_spp_from_rinex_obs(&nav, &obs, &default_opts, false, SolvePolicy::default()).unwrap();
@@ -1214,6 +1222,7 @@ fn space_weather_policy_section() -> Value {
 
     let decay_state = CartesianState::new(epoch_s, [6528.137, 0.0, 0.0], [0.0, 7.814, 0.0]);
     let mut decay_cfg = DecayConfig::new(drag);
+    decay_cfg.force_model = sidereon_core::astro::propagator::driver::PropagationForceModel::TwoBody;
     decay_cfg.scan_step_s = 30.0;
     decay_cfg.max_duration_s = 86_400.0;
     let source = SpaceWeatherSource::TableWithPolicy(table.clone(), lenient);
@@ -1476,7 +1485,7 @@ fn spp_batch_v3_serial_section(fixtures: &Path) -> Value {
             });
         }
     }
-    let grid = SbasIonoGrid::new(igps, 2);
+    let grid = rtklib_variance(SbasIonoGrid::new(igps, 2));
 
     let base_inputs = |epoch: f64| -> SolveInputs {
         let mut i = SolveInputs::default();
@@ -1498,6 +1507,7 @@ fn spp_batch_v3_serial_section(fixtures: &Path) -> Value {
             temperature_k: 296.0,
             relative_humidity: 0.7,
         };
+        i.troposphere_model = TroposphereModel::Rtklib;
         i
     };
     let nequick = GalileoNequickCoeffs {
@@ -1587,10 +1597,10 @@ fn spp_batch_v3_serial_section(fixtures: &Path) -> Value {
 /// and the troposphere model each change the solution and the QZSS clock does
 /// not; the generator asserts all three.
 fn rinex_epoch_inputs_v3_section(fixtures: &Path) -> Value {
-    let nav = BroadcastEphemeris::from_nav(
+    let nav = crate::rtklib_selection(BroadcastEphemeris::from_nav(
         &std::fs::read_to_string(fixtures.join("nav/ESBC00DNK_R_20201770000_01D_MN.rnx")).unwrap(),
     )
-    .unwrap();
+    .unwrap());
     let obs = RinexObs::parse(
         &std::fs::read_to_string(fixtures.join("obs/ESBC00DNK_R_20201770000_01D_30S_MO_trim.rnx"))
             .unwrap(),
@@ -1601,6 +1611,7 @@ fn rinex_epoch_inputs_v3_section(fixtures: &Path) -> Value {
         .with_galileo_ionosphere(GalileoIonosphereModel::NequickG);
     options.qzss_clock = QzssClock::Separate;
     options.troposphere_model = TroposphereModel::SaastamoinenNiell;
+    options.met = SurfaceMet::STANDARD_SEA_LEVEL;
     let epochs = spp_inputs_from_rinex_obs(&obs, &nav, &options).unwrap();
     let inputs = &epochs[0].inputs;
     let gal = inputs.galileo_nequick.unwrap();
@@ -1614,10 +1625,12 @@ fn rinex_epoch_inputs_v3_section(fixtures: &Path) -> Value {
     qzss_gps.qzss_clock = QzssClock::Gps;
     let mut rtklib_tropo = inputs.clone();
     rtklib_tropo.troposphere_model = TroposphereModel::Rtklib;
+    rtklib_tropo.met = SurfaceMet::UNSTATED;
     let mut v2_view = inputs.clone();
     v2_view.galileo_nequick = None;
     v2_view.qzss_clock = QzssClock::Gps;
     v2_view.troposphere_model = TroposphereModel::Rtklib;
+    v2_view.met = SurfaceMet::UNSTATED;
     let s_no_nequick = solve(&no_nequick);
     let s_qzss_gps = solve(&qzss_gps);
     let s_rtklib = solve(&rtklib_tropo);

@@ -859,11 +859,16 @@ type IntegratorOptions struct {
 	// Integrator is integrator as SidereonPropagationIntegrator.
 	Integrator PropagationIntegrator
 	// AbsTol is the absolute error tolerance. Dormand–Prince 8(5,3)
-	// in 4.4 uses a position tolerance in kilometres.
+	// uses a position tolerance in kilometres.
+	// RK4 refuses a value that is not the default.
 	AbsTol float64
 	// RelTol is relative error tolerance.
+	// Only Dormand-Prince 5(4) reads it. The other methods refuse a value that
+	// is not the default; the automatic choice runs 8(5,3).
 	RelTol float64
 	// InitialStepS is initial step in seconds.
+	// Dormand-Prince 8(5,3), which the automatic choice runs, refuses a value
+	// that is not the default.
 	InitialStepS float64
 	// MinStepS is minimum step in seconds.
 	MinStepS float64
@@ -871,6 +876,7 @@ type IntegratorOptions struct {
 	// Otherwise the engine's default applies to a zero MinStepS.
 	HasMinStepS bool
 	// MaxStepS is maximum step in seconds.
+	// RK4 refuses a value that is not the default.
 	MaxStepS float64
 	// MaxSteps is maximum integration steps.
 	MaxSteps uint32
@@ -1058,10 +1064,13 @@ type RadiationShadowOptions struct {
 	ShadowFunction ShadowFunction
 	// EarthShadowModel is earth figure as SidereonEarthShadowModel.
 	EarthShadowModel EarthShadowModel
-	// MoonEclipseEnabled is whether the Moon is included under apparent-disc occultation.
+	// MoonEclipseEnabled is whether the Moon is included under apparent-disc
+	// occultation. The conical shadow has no Moon: true is refused beside
+	// ShadowFunctionConical, also where it comes from the default options.
 	MoonEclipseEnabled bool
 	// HasMoonEclipseEnabled reports that MoonEclipseEnabled is stated, also when it is false.
-	// Otherwise the engine's default applies unless it is true.
+	// Otherwise the engine's default applies unless it is true, and
+	// ShadowFunctionConical turns the Moon off.
 	HasMoonEclipseEnabled bool
 }
 
@@ -2315,6 +2324,9 @@ func publicRadiationShadowOptions(value native.RadiationShadowOptions) Radiation
 }
 
 func nativeRadiationShadowOptions(value RadiationShadowOptions) native.RadiationShadowOptions {
+	if value.ShadowFunction == ShadowFunctionConical {
+		value.HasMoonEclipseEnabled = true
+	}
 	value = radiationShadowOptionsDefaults.complete(value)
 	return native.RadiationShadowOptions{
 		ShadowFunction:     native.ShadowFunction(value.ShadowFunction),

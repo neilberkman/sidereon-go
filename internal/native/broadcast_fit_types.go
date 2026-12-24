@@ -21,6 +21,8 @@ type BroadcastFitOptions struct {
 	XTol         float64
 	GTol         float64
 	MaxNFEV      int
+	// Subproblem is the native number of the trust-region step.
+	Subproblem uint32
 }
 
 // BroadcastFitAccuracy mirrors SidereonBroadcastFitAccuracy.

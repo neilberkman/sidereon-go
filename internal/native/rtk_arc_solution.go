@@ -91,6 +91,7 @@ type RtkArcConfigInput struct {
 	UpdateOptions        RtkArcUpdateOptions
 	ReceiverAntenna      *RtkReceiverAntennaCorrections
 	Preprocessing        RtkArcPreprocessing
+	MinAmbiguityEpochs   int
 }
 
 type RtkDualFrequencyObservationInput struct {
@@ -620,33 +621,6 @@ func copyRtkIonosphereFreeConfig(value RtkIonosphereFreeConfigInput, alloc *cRtk
 	config := (*C.SidereonRtkIonosphereFreeArcConfig)(memory)
 	*config = C.SidereonRtkIonosphereFreeArcConfig{base_m: [3]C.double{C.double(value.BaseM[0]), C.double(value.BaseM[1]), C.double(value.BaseM[2])}, initial_baseline_m: [3]C.double{C.double(value.InitialBaselineM[0]), C.double(value.InitialBaselineM[1]), C.double(value.InitialBaselineM[2])}, reference_mode: C.uint32_t(value.ReferenceMode), reference_satellite: referenceSatellite, reference_per_system: references, reference_per_system_count: referenceCount, apply_troposphere: C.bool(value.ApplyTroposphere)}
 	return config, nil
-}
-
-func SolveRtkArc(epochs []RtkArcEpochInput, config RtkArcConfigInput) (*RtkArcSolution, error) {
-	alloc := new(cRtkAlloc)
-	defer alloc.close()
-	cEpochs, epochCount, err := copyRtkArcEpochInputs(epochs, alloc)
-	if err != nil {
-		return nil, err
-	}
-	cConfig, err := copyRtkArcConfig(config, alloc)
-	if err != nil {
-		return nil, err
-	}
-	var pointer *C.SidereonRtkArcSolution
-	var operationErr error
-	withCThread(func() {
-		status := C.sidereon_solve_rtk_arc(cEpochs, epochCount, cConfig, &pointer)
-		operationErr = statusErrorLocked(uint32(status))
-		if operationErr != nil && pointer != nil {
-			C.sidereon_rtk_arc_solution_free(pointer)
-			pointer = nil
-		}
-	})
-	if operationErr != nil {
-		return nil, operationErr
-	}
-	return newRtkArcSolution(pointer)
 }
 
 func FixWideLaneRtkArc(epochs []RtkDualFrequencyArcEpochInput, config RtkWideLaneConfigInput) (*RtkWideLaneArcSolution, error) {

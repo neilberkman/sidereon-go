@@ -55,6 +55,10 @@ func TestOrbitAttitudeSP3(t *testing.T) {
 func TestOrbitAttitudeBroadcast(t *testing.T) {
 	law := orbitalResource[*GNSSAttitudeLaw](t)(GNSSAttitudeLawOrbitNormal())
 	nav := orbitalResource[*BroadcastEphemeris](t)(ParseBroadcastEphemeris(readPositioningFixture(t, "nav/ESBC00DNK_R_20201770000_01D_MN.rnx")))
+	// The reference values are those of the record RTKLIB selects.
+	if err := nav.SetOptions(BroadcastOptions{SelectionPolicy: BroadcastSelectionRTKLIBNearestReference}); err != nil {
+		t.Fatal(err)
+	}
 	trajectory := orbitalResource[*OrbitAttitudeTrajectory](t)(OrbitAttitudeTrajectoryFromBroadcast(nav, "G03", nil))
 	source := orbitalResource[*BroadcastOrbit](t)(NewBroadcastOrbit(nav, orbitalClockEpoch(GPST, 0)))
 	if err := nav.Close(); err != nil {
@@ -203,7 +207,7 @@ func TestOrbitAttitudeSampled(t *testing.T) {
 func ecksteinHechlerAttitude(t *testing.T) *OrbitAttitudeTrajectory {
 	t.Helper()
 	elements := CircularElements{AKm: 7200, Ex: 0.001, Ey: 0.002, IRad: 0.5, RaanRad: 0.25, MeanLatitudeArgumentRad: 0.125}
-	propagator := orbitalResource[*EcksteinHechlerPropagator](t)(EcksteinHechlerPropagatorFromMeanElements(orbitalEpoch, elements, ZonalHarmonicsEarth()))
+	propagator := orbitalResource[*EcksteinHechlerPropagator](t)(EcksteinHechlerPropagatorFromMeanElementsWithTerms(orbitalEpoch, elements, ZonalHarmonicsEarth(), EcksteinHechlerTermsOrekit))
 	trajectory := orbitalResource[*OrbitAttitudeTrajectory](t)(OrbitAttitudeTrajectoryFromEcksteinHechler(propagator))
 	if err := propagator.Close(); err != nil {
 		t.Fatal(err)

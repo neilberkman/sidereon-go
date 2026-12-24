@@ -58,13 +58,14 @@ type NativeSppDopplerObservation struct {
 }
 
 type NativeSppDopplerVelocity struct {
-	VelocityMPerS      [3]float64
-	ClockDriftSPerS    float64
-	SpeedMPerS         float64
-	StateCovariance    [16]float64
-	UsedSatelliteCount int
-	UsedSatelliteIDs   []string
-	ResidualsMPerS     []float64
+	VelocityMPerS            [3]float64
+	ClockDriftSPerS          float64
+	SpeedMPerS               float64
+	StateCovariance          [16]float64
+	UsedSatelliteCount       int
+	UsedSatelliteIDs         []string
+	ExtrapolatedSatelliteIDs []string
+	ResidualsMPerS           []float64
 }
 
 type NativeSppDopplerResult struct {

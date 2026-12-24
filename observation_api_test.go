@@ -591,6 +591,10 @@ func TestObservablesRoutesWithCommittedProducts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The reference values are those of the record RTKLIB selects.
+	if err := broadcast.SetOptions(BroadcastOptions{SelectionPolicy: BroadcastSelectionRTKLIBNearestReference}); err != nil {
+		t.Fatal(err)
+	}
 	defer func() {
 		if err := broadcast.Close(); err != nil {
 			t.Error(err)

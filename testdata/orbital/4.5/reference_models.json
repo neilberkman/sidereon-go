@@ -4623,7 +4623,7 @@
       "default_trust_region_solve": 0,
       "options_default": {
         "estimator": 0,
-        "linear_solve": 1,
+        "linear_solve": 0,
         "abs_tol": "0x3e112e0be826d695",
         "rel_tol": "0x3d719799812dea11",
         "solver_gtol": "0x3d719799812dea11",
@@ -4636,7 +4636,7 @@
       },
       "options_trust_region_lu": {
         "estimator": 2,
-        "linear_solve": 0,
+        "linear_solve": 1,
         "abs_tol": "0x3e112e0be826d695",
         "rel_tol": "0x3d719799812dea11",
         "solver_gtol": "0x3d719799812dea11",
@@ -4649,7 +4649,7 @@
       },
       "options_trust_region_gaussian": {
         "estimator": 2,
-        "linear_solve": 1,
+        "linear_solve": 0,
         "abs_tol": "0x3e112e0be826d695",
         "rel_tol": "0x3d719799812dea11",
         "solver_gtol": "0x3d719799812dea11",
@@ -4687,18 +4687,18 @@
             "satellite": "G08",
             "epoch_tdb_s": "0x41c3429f8d9796f8",
             "position_km": [
-              "0x40d998951b614406",
-              "0xc0a78c07be3c402a",
-              "0xc0957c851e6d0630"
+              "0x40d998951b60bc83",
+              "0xc0a78c07be3ec8fa",
+              "0xc0957c851e73475e"
             ],
             "velocity_km_s": [
-              "0x3fdac3792997e8ac",
-              "0x40016383e84597eb",
-              "0x4009a318e232f99d"
+              "0x3fdac379299fec69",
+              "0x40016383e845ea06",
+              "0x4009a318e2336631"
             ],
-            "seed_rms_3d_m": "0x4064cd2d2cb25e5f",
-            "fit_rms_3d_m": "0x401708046aa9e80a",
-            "iterations": 4
+            "seed_rms_3d_m": "0x4064cd2d2cbbc449",
+            "fit_rms_3d_m": "0x401708046ab6e5b2",
+            "iterations": 5
           }
         ]
       },
@@ -4708,18 +4708,18 @@
             "satellite": "G08",
             "epoch_tdb_s": "0x41c3429f8d9796f8",
             "position_km": [
-              "0x40d998951b614406",
-              "0xc0a78c07be3c402a",
-              "0xc0957c851e6d0630"
+              "0x40d998951b60bc83",
+              "0xc0a78c07be3ec8fa",
+              "0xc0957c851e73475e"
             ],
             "velocity_km_s": [
-              "0x3fdac3792997e8ac",
-              "0x40016383e84597eb",
-              "0x4009a318e232f99d"
+              "0x3fdac379299fec69",
+              "0x40016383e845ea06",
+              "0x4009a318e2336631"
             ],
-            "seed_rms_3d_m": "0x4064cd2d2cb25e5f",
-            "fit_rms_3d_m": "0x401708046aa9e80a",
-            "iterations": 4
+            "seed_rms_3d_m": "0x4064cd2d2cbbc449",
+            "fit_rms_3d_m": "0x401708046ab6e5b2",
+            "iterations": 5
           }
         ]
       },
@@ -4760,7 +4760,7 @@
               "0x4009a318e2336385"
             ],
             "seed_rms_3d_m": "0x4064cd2d2e7673c6",
-            "fit_rms_3d_m": "0x401708077912ff6d",
+            "fit_rms_3d_m": "0x401708077912ff6f",
             "iterations": 5
           }
         ]
@@ -4949,18 +4949,18 @@
             "satellite": "G08",
             "epoch_tdb_s": "0x41c3429f8d9796f8",
             "position_km": [
-              "0x40d998951b614406",
-              "0xc0a78c07be3c402a",
-              "0xc0957c851e6d0630"
+              "0x40d998951b60bc83",
+              "0xc0a78c07be3ec8fa",
+              "0xc0957c851e73475e"
             ],
             "velocity_km_s": [
-              "0x3fdac3792997e8ac",
-              "0x40016383e84597eb",
-              "0x4009a318e232f99d"
+              "0x3fdac379299fec69",
+              "0x40016383e845ea06",
+              "0x4009a318e2336631"
             ],
-            "seed_rms_3d_m": "0x4064cd2d2cb25e5f",
-            "fit_rms_3d_m": "0x401708046aa9e80a",
-            "iterations": 4
+            "seed_rms_3d_m": "0x4064cd2d2cbbc449",
+            "fit_rms_3d_m": "0x401708046ab6e5b2",
+            "iterations": 5
           }
         ]
       }

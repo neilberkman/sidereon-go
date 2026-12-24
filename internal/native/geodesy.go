@@ -505,6 +505,12 @@ func GeoidUndulation(latRad, lonRad float64) (float64, error) {
 	})
 }
 
+func CoarseGeoidUndulation(latRad, lonRad float64) (float64, error) {
+	return scalarGeoidCall(func(out *C.double) uint32 {
+		return C.sidereon_coarse_geoid_undulation(C.double(latRad), C.double(lonRad), out)
+	})
+}
+
 func OrthometricHeight(ellipsoidalHeightM, latRad, lonRad float64) (float64, error) {
 	return scalarGeoidCall(func(out *C.double) uint32 {
 		return C.sidereon_orthometric_height_m(C.double(ellipsoidalHeightM), C.double(latRad), C.double(lonRad), out)
@@ -552,6 +558,10 @@ func geoidUndulations(points []GeoidPoint, kind uint32) ([]float64, error) {
 			return C.sidereon_geoid_undulations_deg(input, C.size_t(len(cPoints)), out, length, written, required)
 		case 2:
 			return C.sidereon_egm96_undulations_rad(input, C.size_t(len(cPoints)), out, length, written, required)
+		case 4:
+			return C.sidereon_coarse_geoid_undulations_rad(input, C.size_t(len(cPoints)), out, length, written, required)
+		case 5:
+			return C.sidereon_coarse_geoid_undulations_deg(input, C.size_t(len(cPoints)), out, length, written, required)
 		default:
 			return C.sidereon_egm96_undulations_deg(input, C.size_t(len(cPoints)), out, length, written, required)
 		}
@@ -560,5 +570,11 @@ func geoidUndulations(points []GeoidPoint, kind uint32) ([]float64, error) {
 
 func GeoidUndulationsRad(points []GeoidPoint) ([]float64, error) { return geoidUndulations(points, 0) }
 func GeoidUndulationsDeg(points []GeoidPoint) ([]float64, error) { return geoidUndulations(points, 1) }
+func CoarseGeoidUndulationsRad(points []GeoidPoint) ([]float64, error) {
+	return geoidUndulations(points, 4)
+}
+func CoarseGeoidUndulationsDeg(points []GeoidPoint) ([]float64, error) {
+	return geoidUndulations(points, 5)
+}
 func EGM96UndulationsRad(points []GeoidPoint) ([]float64, error) { return geoidUndulations(points, 2) }
 func EGM96UndulationsDeg(points []GeoidPoint) ([]float64, error) { return geoidUndulations(points, 3) }

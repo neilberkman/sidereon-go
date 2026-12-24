@@ -23,12 +23,12 @@ type TCAPCOptionsV2 struct {
 }
 
 // DefaultTCAPCOptionsV2 returns the engine defaults for TCAPCOptionsV2
-// (PCMethodFosterEqualArea with both default covariance flags enabled).
+// (PCMethodAlfano2005 with both default covariance flags enabled).
 func DefaultTCAPCOptionsV2() (TCAPCOptionsV2, error) {
 	v, err := native.DefaultTCAPCOptionsV2()
 	return TCAPCOptionsV2{
 		HardBodyRadiusKm:              v.HardBodyRadiusKm,
-		Method:                        PCMethod(v.Method),
+		Method:                        publicPCMethod(v.Method),
 		UseDefaultPrimaryCovariance:   v.UseDefaultPrimaryCovariance,
 		PrimaryCovarianceKm2:          v.PrimaryCovarianceKm2,
 		UseDefaultSecondaryCovariance: v.UseDefaultSecondaryCovariance,
@@ -42,7 +42,7 @@ func nativeTCAPCOptionsV2(v TCAPCOptionsV2) native.TCAPCOptionsV2 {
 	v.UseDefaultSecondaryCovariance = v.UseDefaultSecondaryCovariance || v.SecondaryCovarianceKm2 == [3][3]float64{}
 	return native.TCAPCOptionsV2{
 		HardBodyRadiusKm:              v.HardBodyRadiusKm,
-		Method:                        uint32(v.Method),
+		Method:                        nativePCMethod(v.Method),
 		UseDefaultPrimaryCovariance:   v.UseDefaultPrimaryCovariance,
 		PrimaryCovarianceKm2:          v.PrimaryCovarianceKm2,
 		UseDefaultSecondaryCovariance: v.UseDefaultSecondaryCovariance,
@@ -70,7 +70,7 @@ func DefaultTCAPropagatedCovariancePCOptionsV2() (TCAPropagatedCovariancePCOptio
 	}
 	return TCAPropagatedCovariancePCOptions{
 		HardBodyRadiusKm:     v.HardBodyRadiusKm,
-		Method:               PCMethod(v.Method),
+		Method:               publicPCMethod(v.Method),
 		PrimaryCovariance0:   v.PrimaryCovariance0,
 		SecondaryCovariance0: v.SecondaryCovariance0,
 		ForceModel:           publicPropagationForceModel(v.ForceModel),

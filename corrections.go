@@ -348,6 +348,38 @@ func (s *SBASCorrectionStore) PreferredGEO(tJ2000S float64) (string, bool, error
 	return v, p, publicError(e)
 }
 
+// HasUsableIonosphereGrid reports whether the store has an ionospheric grid of
+// the GEO that a solve at an epoch in seconds after J2000 can use: one with grid
+// points that is neither expired nor withdrawn.
+func (s *SBASCorrectionStore) HasUsableIonosphereGrid(geo string, tJ2000S float64) (bool, error) {
+	if s == nil || s.handle == nil {
+		return false, ErrClosed
+	}
+	value, err := s.handle.HasUsableIonoGrid(geo, tJ2000S)
+	return value, publicError(err)
+}
+
+// DefaultSPPConfig returns the engine's defaults for a solve with the
+// corrections of the GEO at an epoch in seconds after J2000. TRxJ2000S is that
+// epoch. Ionosphere is on where the store has a usable grid of the GEO then,
+// which is part of the corrections the GEO broadcasts; a value set afterwards
+// applies as it is. The caller sets the observations and the time of day.
+func (s *SBASCorrectionStore) DefaultSPPConfig(geo string, tJ2000S float64) (SPPConfig, error) {
+	if s == nil || s.handle == nil {
+		return SPPConfig{}, ErrClosed
+	}
+	defaults, err := SPPInputsV2Init()
+	if err != nil {
+		return SPPConfig{}, err
+	}
+	config := defaults.Base
+	config.TRxJ2000S, config.Ionosphere, err = s.handle.SPPInputsInit(geo, tJ2000S)
+	if err != nil {
+		return SPPConfig{}, publicError(err)
+	}
+	return config, nil
+}
+
 // ReadyGEOs returns detached GEO identifiers ready at a J2000 epoch.
 func (s *SBASCorrectionStore) ReadyGEOs(tJ2000S float64) ([]string, error) {
 	if s == nil || s.handle == nil {

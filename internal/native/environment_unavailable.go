@@ -174,10 +174,13 @@ func EGM96OrthometricHeight(float64, float64, float64) (float64, error) {
 func EGM96EllipsoidalHeight(float64, float64, float64) (float64, error) {
 	return 0, unavailable()
 }
-func GeoidUndulationsRad([]GeoidPoint) ([]float64, error) { return nil, unavailable() }
-func GeoidUndulationsDeg([]GeoidPoint) ([]float64, error) { return nil, unavailable() }
-func EGM96UndulationsRad([]GeoidPoint) ([]float64, error) { return nil, unavailable() }
-func EGM96UndulationsDeg([]GeoidPoint) ([]float64, error) { return nil, unavailable() }
+func CoarseGeoidUndulation(float64, float64) (float64, error)   { return 0, unavailable() }
+func CoarseGeoidUndulationsRad([]GeoidPoint) ([]float64, error) { return nil, unavailable() }
+func CoarseGeoidUndulationsDeg([]GeoidPoint) ([]float64, error) { return nil, unavailable() }
+func GeoidUndulationsRad([]GeoidPoint) ([]float64, error)       { return nil, unavailable() }
+func GeoidUndulationsDeg([]GeoidPoint) ([]float64, error)       { return nil, unavailable() }
+func EGM96UndulationsRad([]GeoidPoint) ([]float64, error)       { return nil, unavailable() }
+func EGM96UndulationsDeg([]GeoidPoint) ([]float64, error)       { return nil, unavailable() }
 
 type DtedLookupOptions struct{ Interpolation uint32 }
 type LonLatDeg struct {

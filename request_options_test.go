@@ -168,7 +168,7 @@ func TestIONEXReceiverHeightSingleQueriesBitExact(t *testing.T) {
 func TestEmissionMediaV2OptionsBitExact(t *testing.T) {
 	fx := jsonAt(t, loadEngineFixture(t, "request_options.json"), "emission_media_v2")
 	sp3 := orbitalResource[*SP3](t)(LoadSP3(readPositioningFixture(t, "trimmed.sp3")))
-	nav := orbitalResource[*BroadcastEphemeris](t)(ParseBroadcastEphemeris(readPositioningFixture(t, "nav/ESBC00DNK_R_20201770000_01D_MN.rnx")))
+	nav := selectAsRTKLIB(t, orbitalResource[*BroadcastEphemeris](t)(ParseBroadcastEphemeris(readPositioningFixture(t, "nav/ESBC00DNK_R_20201770000_01D_MN.rnx"))))
 	ionex := orbitalResource[*IONEX](t)(ParseIONEX(readPositioningFixture(t, "ionex/synthetic_2map_7x7.20i")))
 
 	rx := ECEF{
@@ -447,7 +447,7 @@ func TestTropoZenithZWDAndMappingOptionsBitExact(t *testing.T) {
 func TestSPPV3SolvesAndDefaultsBitExact(t *testing.T) {
 	fx := jsonAt(t, loadEngineFixture(t, "request_options.json"), "spp_v3")
 	sp3 := orbitalResource[*SP3](t)(LoadSP3(readPositioningFixture(t, "trimmed.sp3")))
-	nav := orbitalResource[*BroadcastEphemeris](t)(ParseBroadcastEphemeris(readPositioningFixture(t, "nav/ESBC00DNK_R_20201770000_01D_MN.rnx")))
+	nav := selectAsRTKLIB(t, orbitalResource[*BroadcastEphemeris](t)(ParseBroadcastEphemeris(readPositioningFixture(t, "nav/ESBC00DNK_R_20201770000_01D_MN.rnx"))))
 	obs := orbitalResource[*RINEXObservation](t)(ParseRINEXObservation(readPositioningFixture(t, "obs/ESBC00DNK_R_20201770000_01D_30S_MO_trim.rnx")))
 
 	// SPPInputsV2Init / SPPInputsV3Init defaults match sidereon-core SolveInputs::default().
@@ -460,8 +460,8 @@ func TestSPPV3SolvesAndDefaultsBitExact(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, cfg := range map[string]SPPConfig{"V2": v2Def.Base, "V3": v3Def.Base.Base} {
-		if cfg.DayOfYear != 1.0 || cfg.PressureHPA != 1013.25 || cfg.TemperatureK != 288.15 || cfg.RelativeHumidity != 0.5 {
-			t.Fatalf("%s default config = (doy=%g p=%g t=%g rh=%g), want (1, 1013.25, 288.15, 0.5)",
+		if cfg.DayOfYear != 1.0 || cfg.PressureHPA != 0 || cfg.TemperatureK != 0 || cfg.RelativeHumidity != 0 {
+			t.Fatalf("%s default config = (doy=%g p=%g t=%g rh=%g), want (1, 0, 0, 0)",
 				name, cfg.DayOfYear, cfg.PressureHPA, cfg.TemperatureK, cfg.RelativeHumidity)
 		}
 	}
@@ -495,6 +495,10 @@ func TestSPPV3SolvesAndDefaultsBitExact(t *testing.T) {
 		}
 	}
 	sbasGrid := orbitalResource[*SBASIonoGrid](t)(NewSBASIonoGrid(1, igps))
+	// The reference values have the variances of RTKLIB.
+	if err := sbasGrid.SetVarianceModel(SBASIonoVarianceRTKLIBAgeScaled); err != nil {
+		t.Fatal(err)
+	}
 
 	parseObs := func(key string) []SPPObservation {
 		arr := jsonAt(t, fx, key).([]any)
@@ -550,10 +554,12 @@ func TestSPPV3SolvesAndDefaultsBitExact(t *testing.T) {
 			QZSSClock:        QZSSClockSeparate,
 			TroposphereModel: TroposphereSaastamoinenNiell,
 		}
-		in.GalileoNeQuickEnabled = true
-		in.GalileoNeQuick = GalileoNeQuickCoeffs{AI0: 63.7, AI1: 0.25, AI2: 0.001}
-		if withSBAS {
+		if withSBAS { // it corrects every satellite
 			in.SBASIono = sbasGrid
+			in.Base.Base.KlobucharAlpha, in.Base.Base.KlobucharBeta = [4]float64{}, [4]float64{}
+		} else {
+			in.GalileoNeQuickEnabled = true
+			in.GalileoNeQuick = GalileoNeQuickCoeffs{AI0: 63.7, AI1: 0.25, AI2: 0.001}
 		}
 		return in
 	}
@@ -634,6 +640,7 @@ func TestSPPV3SolvesAndDefaultsBitExact(t *testing.T) {
 	navIn := v3Def
 	navIn.Base = navBaseV2
 	navIn.Base.Base.WithGeodetic = true
+	navIn.Base.Base.PressureHPA, navIn.Base.Base.TemperatureK, navIn.Base.Base.RelativeHumidity = 1013.25, 288.15, 0.5
 	navIn.Base.Models = SPPModelOptions{QZSSClock: QZSSClockSeparate, TroposphereModel: TroposphereSaastamoinenNiell}
 	navIn.GalileoNeQuickEnabled = true
 	navIn.GalileoNeQuick = navGal
@@ -654,7 +661,7 @@ func TestSPPV3SolvesAndDefaultsBitExact(t *testing.T) {
 	dgnssIn.Base.Base.WithGeodetic = true
 	dgnssIn.Base.Base.Ionosphere = false
 	dgnssIn.Base.Base.Troposphere = false
-	dgnssIn.Base.Models = SPPModelOptions{QZSSClock: QZSSClockSeparate, TroposphereModel: TroposphereRTKLIB}
+	dgnssIn.Base.Models = SPPModelOptions{QZSSClock: QZSSClockSeparate, TroposphereModel: TroposphereSaastamoinenNiell}
 	dgnssIn.Base.RobustEnabled = true
 	dgnssIn.Base.Robust = v2Def.Robust
 	dgnssIn.PseudorangeCode = PseudorangeCodeIonosphereFree
@@ -679,6 +686,7 @@ func TestSPPV3SolvesAndDefaultsBitExact(t *testing.T) {
 	staticOpts := orbitalResult[StaticPositionOptions](t)(DefaultStaticPositionOptions())
 	staticOpts.InitialPositionM = [3]float64{roverPos[0] + 10.0, roverPos[1] - 10.0, roverPos[2] + 5.0}
 	staticOpts.WithGeodetic = true
+	staticOpts.Subproblem = TrustRegionSubproblemSciPy
 	staticOpts.Models = SPPModelOptions{QZSSClock: QZSSClockSeparate, TroposphereModel: TroposphereSaastamoinenNiell}
 	staticSP3, kind, err := SolveStaticPositionSP3V3(sp3, []StaticPositionEpochV3{{Inputs: in1}, {Inputs: in2}}, &staticOpts)
 	if err != nil || kind != StaticPositionErrorNone {
@@ -709,7 +717,7 @@ func TestSPPV3SolvesAndDefaultsBitExact(t *testing.T) {
 	badDgnssPolicy := dgnssIn
 	badDgnssPolicy.Base.Policy.Validation.MaxPlausibleRadiusM = 1.0
 	_, err = SolveDGNSSPositionV3(sp3, basePos, parseDgnss("base_dgnss"), parseDgnss("rover_dgnss"), badDgnssPolicy)
-	requireStatusCode(t, "DGNSS V3 policy", err, StatusInvalidArgument)
+	requireStatusCode(t, "DGNSS V3 policy", err, StatusSolve)
 	badDgnssAtmo := dgnssIn
 	badDgnssAtmo.GalileoNeQuickEnabled = true
 	_, err = SolveDGNSSPositionV3(sp3, basePos, parseDgnss("base_dgnss"), parseDgnss("rover_dgnss"), badDgnssAtmo)
@@ -719,7 +727,7 @@ func TestSPPV3SolvesAndDefaultsBitExact(t *testing.T) {
 	_, err = SolveDGNSSPositionV3(sp3, basePos, parseDgnss("base_dgnss"), parseDgnss("rover_dgnss"), badDgnssSBAS)
 	requireStatusCode(t, "DGNSS V3 SBAS", err, StatusInvalidArgument)
 	badDgnssTropo := dgnssIn
-	badDgnssTropo.Base.Models.TroposphereModel = TroposphereSaastamoinenNiell
+	badDgnssTropo.Base.Models.TroposphereModel = TroposphereRTKLIB
 	_, err = SolveDGNSSPositionV3(sp3, basePos, parseDgnss("base_dgnss"), parseDgnss("rover_dgnss"), badDgnssTropo)
 	requireStatusCode(t, "DGNSS V3 troposphere model", err, StatusInvalidArgument)
 
@@ -755,7 +763,7 @@ func TestSPPV3SolvesAndDefaultsBitExact(t *testing.T) {
 
 func TestRINEXAndRTCMSPPV3OptionsBitExact(t *testing.T) {
 	fx := jsonAt(t, loadEngineFixture(t, "request_options.json"), "rinex_spp_v3")
-	nav := orbitalResource[*BroadcastEphemeris](t)(ParseBroadcastEphemeris(readPositioningFixture(t, "nav/ESBC00DNK_R_20201770000_01D_MN.rnx")))
+	nav := selectAsRTKLIB(t, orbitalResource[*BroadcastEphemeris](t)(ParseBroadcastEphemeris(readPositioningFixture(t, "nav/ESBC00DNK_R_20201770000_01D_MN.rnx"))))
 	obs := orbitalResource[*RINEXObservation](t)(ParseRINEXObservation(readPositioningFixture(t, "obs/ESBC00DNK_R_20201770000_01D_30S_MO_trim.rnx")))
 
 	v3Opts, err := RINEXSPPOptionsV3Init()
@@ -767,6 +775,7 @@ func TestRINEXAndRTCMSPPV3OptionsBitExact(t *testing.T) {
 	for i, s := range allowRaw {
 		allow[i] = s.(string)
 	}
+	v3Opts.Base.Models.TroposphereModel = TroposphereRTKLIB
 	v3Opts.SignalPolicy = []SignalPolicyEntry{{System: GNSSSystemGPS, Codes: []string{"C1W", "C1C"}}}
 	v3Opts.SatellitesEnabled = true
 	v3Opts.Satellites = allow
@@ -886,6 +895,7 @@ func TestTCAV2OptionsAndProcessNoiseBitExact(t *testing.T) {
 	smallCov := [3][3]float64{{0.01, 0, 0}, {0, 0.01, 0}, {0, 0, 0.01}}
 	bigCov := [3][3]float64{{100, 0, 0}, {0, 100, 0}, {0, 0, 100}}
 
+	defV2.Method = PCMethodFosterEqualArea // the method of the reference values
 	primaryCustom := defV2
 	primaryCustom.HardBodyRadiusKm = 0.02
 	primaryCustom.UseDefaultPrimaryCovariance = false

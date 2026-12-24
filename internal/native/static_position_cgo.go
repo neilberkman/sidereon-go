@@ -28,6 +28,8 @@ type StaticPositionOptionsInput struct {
 	RobustEnabled    bool
 	Robust           NativeSPPRobustConfig
 	Models           NativeSPPModelOptions
+	// Subproblem is the native number of the trust-region step.
+	Subproblem uint32
 }
 
 type StaticReferenceStationRinexConfigInput struct {
@@ -36,6 +38,7 @@ type StaticReferenceStationRinexConfigInput struct {
 	EnableCarrierRTK   bool
 	WithGeodetic       bool
 	Carrier            RtkRinexStaticBaselineConfig
+	CodePolicy         *NativeSPPSolvePolicy
 }
 
 type StaticPositionClockBias struct {
@@ -971,10 +974,17 @@ func SolveStaticReferenceStationRinex(sp3 *SP3, reference, rover *RinexObs, valu
 	}
 	config := (*C.SidereonStaticReferenceStationRinexConfig)(mem)
 	*config = C.SidereonStaticReferenceStationRinexConfig{reference_position_m: [3]C.double{C.double(value.ReferencePositionM[0]), C.double(value.ReferencePositionM[1]), C.double(value.ReferencePositionM[2])}, enable_code_dgnss: C.bool(value.EnableCodeDGNSS), enable_carrier_rtk: C.bool(value.EnableCarrierRTK), with_geodetic: C.bool(value.WithGeodetic), carrier: *carrier}
+	var policy *C.SidereonSppSolvePolicy
+	if value.CodePolicy != nil {
+		policy = new(C.SidereonSppSolvePolicy)
+		if err := nativePolicy(*value.CodePolicy, policy); err != nil {
+			return nil, err
+		}
+	}
 	var out *C.SidereonStaticReferenceStationSolution
 	err = withNativeHandles([]nativeHandleInput{{positioning: sp3.handle}, {resource: reference.resource}, {resource: rover.resource}}, func(pointers []unsafe.Pointer) error {
 		return withCThreadError(func() error {
-			status := C.sidereon_solve_static_reference_station_rinex((*C.SidereonSp3)(pointers[0]), (*C.SidereonRinexObs)(pointers[1]), (*C.SidereonRinexObs)(pointers[2]), config, &out)
+			status := C.sidereon_solve_static_reference_station_rinex_v2((*C.SidereonSp3)(pointers[0]), (*C.SidereonRinexObs)(pointers[1]), (*C.SidereonRinexObs)(pointers[2]), config, policy, &out)
 			e := statusErrorLocked(uint32(status))
 			if e != nil && out != nil {
 				C.sidereon_static_reference_station_solution_free(out)

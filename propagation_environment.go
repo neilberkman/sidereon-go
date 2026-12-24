@@ -117,8 +117,10 @@ func estimateDecayWithContext(initial CartesianState, config DecayConfig, table 
 }
 
 // PropagateStateWithDenseOutput propagates a GCRF state to an absolute epoch
-// in TDB seconds past J2000 and requests continuous DP5(4) output. Close the
-// dense output when done. RK4 returns nil output. A zero-duration DP5(4) arc
+// in TDB seconds past J2000 and requests continuous output. Close the dense
+// output when done. DP5(4) has a continuous solution. DP8(5,3), stated or chosen
+// by the automatic integrator, returns its accepted steps as points without one;
+// use DP5(4) to evaluate between them. RK4 returns nil output. A zero-duration DP5(4) arc
 // returns an empty output. It sums additionalForces in slice order after
 // the configured forces and drag.
 func PropagateStateWithDenseOutput(config PropagationConfig, targetTDBSeconds float64, environment PropagationEnvironment, additionalForces []Force) (CartesianState, *DenseOutput, error) {
@@ -147,9 +149,8 @@ func PropagateStateWithMethod(config PropagationConfig, method IntegrationMethod
 
 // PropagateStateWithDenseOutputAndMethod propagates to an absolute TDB epoch with the selected method.
 // Close the dense output when done. Dormand–Prince 5(4) supplies a dense output
-// handle. RK4 returns nil output. Explicit Dormand–Prince 8(5,3) returns a
-// propagation error for this request. Use PropagateStateWithMethod to sample
-// the Dormand–Prince 8(5,3) trajectory at selected epochs.
+// handle. RK4 and Dormand–Prince 8(5,3) return the final state and nil output.
+// Use PropagateStateWithMethod to sample their trajectory at selected epochs.
 func PropagateStateWithDenseOutputAndMethod(config PropagationConfig, method IntegrationMethod, targetTDBSeconds float64, environment PropagationEnvironment, additionalForces []Force) (CartesianState, *DenseOutput, error) {
 	if err := checkModes(anyUse, config); err != nil {
 		return CartesianState{}, nil, err

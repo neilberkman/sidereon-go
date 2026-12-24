@@ -15,7 +15,7 @@ func TestSP3FullContinuityPolicyRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if policy.SpeedBoundKind != SP3SpeedBoundOrbitClass || policy.OrbitClass != SP3OrbitClassMEOGNSS || !policy.ResidualToleranceEnabled || policy.ResidualToleranceM != 1 || policy.GapThresholdFactor != 1.5 {
+	if policy.SpeedBoundKind != SP3SpeedBoundOrbitClass || policy.OrbitClass != SP3OrbitClassMEOGNSS || !policy.ResidualToleranceEnabled || policy.HasResidualToleranceM || policy.ResidualToleranceM != 0 || policy.GapThresholdFactor != 1.5 {
 		t.Fatalf("native continuity defaults = %+v", policy)
 	}
 	data, err := os.ReadFile("testdata/trimmed.sp3")
@@ -35,7 +35,7 @@ func TestSP3FullContinuityPolicyRoutes(t *testing.T) {
 	if err := json.Unmarshal(report, &reportValue); err != nil {
 		t.Fatalf("continuity report is invalid JSON: %v", err)
 	}
-	for _, field := range []string{"attested", "defects", "pairs_checked", "residuals_checked", "residuals_skipped"} {
+	for _, field := range []string{"attested", "defects", "pairs_checked", "residuals_checked", "residuals_skipped", "untested"} {
 		if _, ok := reportValue[field]; !ok {
 			t.Errorf("continuity report is missing %q: %s", field, report)
 		}
@@ -48,7 +48,7 @@ func TestSP3FullContinuityPolicyRoutes(t *testing.T) {
 	if err := json.Unmarshal(verdict, &verdictValue); err != nil {
 		t.Fatalf("continuity verdict is invalid JSON: %v", err)
 	}
-	for _, field := range []string{"decision", "accepted", "influencing_defects", "all_defects"} {
+	for _, field := range []string{"decision", "accepted", "influencing_defects", "all_defects", "influencing_untested"} {
 		if _, ok := verdictValue[field]; !ok {
 			t.Errorf("continuity verdict is missing %q: %s", field, verdict)
 		}

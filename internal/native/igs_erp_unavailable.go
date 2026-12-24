@@ -10,6 +10,6 @@ func (*IGSERP) EvaluateAtUTCMJD(float64, *IGSERPEvalOptions) (IGSERPValue, error
 	return IGSERPValue{}, unavailable()
 }
 func (*IGSERP) RecordsJSON() ([]byte, error) { return nil, unavailable() }
-func (*IGSERP) ToIERS2010Provider(bool) (*IERS2010EarthOrientationProvider, error) {
+func (*IGSERP) ToIERS2010Provider(bool, uint32) (*IERS2010EarthOrientationProvider, error) {
 	return nil, unavailable()
 }

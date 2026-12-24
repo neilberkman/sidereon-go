@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -32,6 +33,7 @@ func loadTestSP3AndNav(t *testing.T) (*SP3, *BroadcastEphemeris, *RINEXObservati
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = nav.Close() })
+	selectAsRTKLIB(t, nav)
 
 	obsBytes, err := os.ReadFile(filepath.Join("testdata", "obs", "ESBC00DNK_R_20201770000_01D_30S_MO_trim.rnx"))
 	if err != nil {
@@ -253,6 +255,13 @@ func TestSBASIonoGridSPPV3FDEV2AndRAIMForSolution(t *testing.T) {
 		t.Fatal(err)
 	}
 	v3SBAS.Base = v2
+	v3SBAS.Base.Models.TroposphereModel = TroposphereRTKLIB
+	for _, each := range []*SBASIonoGrid{grid, gridZero} {
+		if err := each.SetVarianceModel(SBASIonoVarianceRTKLIBAgeScaled); err != nil {
+			t.Fatal(err)
+		}
+	}
+	v3SBAS.Base.Base.KlobucharAlpha, v3SBAS.Base.Base.KlobucharBeta = [4]float64{}, [4]float64{}
 	v3SBAS.SBASIono = grid
 	sbasSPPH, err := SolveSPPV3(EphemerisSourceFromBroadcast(nav), v3SBAS)
 	if err != nil {
@@ -305,6 +314,7 @@ func TestSBASIonoGridSPPV3FDEV2AndRAIMForSolution(t *testing.T) {
 		t.Fatal(err)
 	}
 	v3SF.Base = v2
+	v3SF.Base.Models.TroposphereModel = TroposphereRTKLIB
 	if v3SF.PseudorangeCode != PseudorangeCodeSingleFrequency {
 		t.Fatalf("default PseudorangeCode = %v, want SingleFrequency", v3SF.PseudorangeCode)
 	}
@@ -407,10 +417,18 @@ func TestSBASIonoGridSPPV3FDEV2AndRAIMForSolution(t *testing.T) {
 		}
 	}
 
+	// The engine values of the same solve, with the default troposphere model.
+	var noNequick [3]uint64
+	for i := range noNequick {
+		text := jsonAt(t, loadEngineFixture(t, "request_options.json"), "rinex_epoch_inputs_v3", "no_nequick", "position", i).(string)
+		noNequick[i] = orbitalResult[uint64](t)(strconv.ParseUint(text, 16, 64))
+	}
+
 	// Pin SPPInputsV3.Models overriding non-zero Base.Models back to zero-value defaults.
 	v3Models := v3SF
 	v3Models.Base.Models = SPPModelOptions{QZSSClock: QZSSClockSeparate, TroposphereModel: TroposphereSaastamoinenNiell}
 	v3Models.Models = nil
+	v3Models.Base.Base.PressureHPA, v3Models.Base.Base.TemperatureK, v3Models.Base.Base.RelativeHumidity = 1013.25, 288.15, 0.5
 	snSPPH, err := SolveSPPV3(EphemerisSourceFromBroadcast(nav), v3Models)
 	if err != nil {
 		t.Fatal(err)
@@ -420,11 +438,12 @@ func TestSBASIonoGridSPPV3FDEV2AndRAIMForSolution(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantModelSN := [3]uint64{0x414b544c0b40ff92, 0x412040db9d645d82, 0x4153f61cd8ca4e30}
+	wantModelSN := noNequick
 	assertPosBits("SolveSPPV3(Base.Models=SaastamoinenNiell, Models=nil)", snSol.PositionM, wantModelSN)
 
 	defaultModels := SPPModelOptions{QZSSClock: QZSSClockGPS, TroposphereModel: TroposphereRTKLIB}
 	v3Models.Models = &defaultModels
+	v3Models.Base.Base.PressureHPA, v3Models.Base.Base.TemperatureK, v3Models.Base.Base.RelativeHumidity = 0, 0, 0 // not read by the RTKLIB model
 	overrideSPPH, err := SolveSPPV3(EphemerisSourceFromBroadcast(nav), v3Models)
 	if err != nil {
 		t.Fatal(err)
@@ -441,12 +460,20 @@ func TestSBASIonoGridSPPV3FDEV2AndRAIMForSolution(t *testing.T) {
 		t.Fatal(err)
 	}
 	v3.Base = v2
-	v3.Base.BeidouKlobucharEnabled = true
-	v3.Base.BeidouKlobucharAlpha = [4]float64{1.1e-8, 2.2e-8, -5.9e-8, 0.0}
-	v3.Base.BeidouKlobucharBeta = [4]float64{9.0e4, 1.6e4, -1.3e5, 0.0}
-	v3.GalileoNeQuickEnabled = true
-	v3.GalileoNeQuick = GalileoNeQuickCoeffs{AI0: 42.5, AI1: 0.12, AI2: -0.002}
 	v3.SBASIono = grid
+	// The grid corrects every satellite: other coefficients beside it are refused.
+	_, err = SolveSPPV3(EphemerisSourceFromBroadcast(nav), v3)
+	requireInvalidArgumentNaming(t, "Klobuchar beside a grid", err, "klobuchar_alpha")
+	v3.Base.Base.KlobucharAlpha, v3.Base.Base.KlobucharBeta = [4]float64{}, [4]float64{}
+	for name, change := range map[string]func(*SPPInputsV3){
+		"beidou_klobuchar": func(v *SPPInputsV3) { v.Base.BeidouKlobucharAlpha = [4]float64{1.1e-8, 2.2e-8, -5.9e-8, 0.0} },
+		"galileo_nequick":  func(v *SPPInputsV3) { v.GalileoNeQuick = GalileoNeQuickCoeffs{AI0: 42.5, AI1: 0.12, AI2: -0.002} },
+	} {
+		beside := v3
+		change(&beside)
+		_, err = SolveSPPV3(EphemerisSourceFromBroadcast(nav), beside)
+		requireInvalidArgumentNaming(t, name+" beside a grid", err, name)
+	}
 
 	solHandle, err := SolveSPPV3(EphemerisSourceFromBroadcast(nav), v3)
 	if err != nil {
@@ -629,7 +656,9 @@ func TestSBASIonoGridSPPV3FDEV2AndRAIMForSolution(t *testing.T) {
 	v3MaxGDOP.Base.Policy = SPPSolvePolicy{CoarseSearchEnabled: true, CoarseSearchSeeds: 4}
 	v3SP3MaxGDOP.Base.Policy = v3MaxGDOP.Base.Policy
 	for _, tc := range maxGDOPCases {
-		requireStatusCode(t, tc.name+" coarse search", tc.call(), StatusInvalidArgument)
+		if err := tc.call(); err != nil {
+			t.Errorf("%s coarse search: %v", tc.name, err)
+		}
 	}
 	_ = sp3
 }
@@ -708,6 +737,7 @@ func TestRINEXObsSPPWithSourceAndPPPAutoInitWithSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	baseV2Opts.Models.TroposphereModel = TroposphereRTKLIB
 	neqOpts := baseV2Opts.WithGalileoIonosphere(GalileoNeQuickG)
 	klobOpts := baseV2Opts.WithGalileoIonosphere(GalileoGPSKlobuchar)
 

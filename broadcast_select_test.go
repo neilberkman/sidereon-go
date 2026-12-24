@@ -62,6 +62,9 @@ func TestBroadcastSelectAndComparisonRoutes(t *testing.T) {
 	}
 	receiver := [3]float64{1.1e6, 2.2e6, 3.3e6}
 	synthetic := SPPConfig{TRxJ2000S: commonEpoch, TRxSecondOfDayS: 43200, DayOfYear: 177, InitialGuess: [4]float64{1e6, 2e6, 3e6, 0}, WithGeodetic: false}
+	// The synthetic receiver is inside the Earth.
+	unlimited := orbitalResult[SolutionValidationOptions](t)(SolutionValidationOptionsNone())
+	synthetic.Validation = &unlimited
 	seenSatellites := make(map[string]bool)
 	for _, record := range info {
 		satellite := record.SatelliteID
@@ -252,6 +255,7 @@ func TestBroadcastSelectAndComparisonRoutes(t *testing.T) {
 	comparisonJD := comparisonEpoch/86400 + 2451545
 	comparisonWhole := math.Floor(comparisonJD)
 	comparisonFraction := comparisonJD - comparisonWhole
+	selectAsRTKLIB(t, broadcast)
 	comparison, err := CompareBroadcast(broadcast, comparisonSP3, []string{"G08"}, []CompareEpoch{{BroadcastTJ2000S: comparisonEpoch, PreciseJDWhole: comparisonWhole, PreciseJDFraction: comparisonFraction, PrecisePlusJDWhole: comparisonWhole, PrecisePlusJDFraction: comparisonFraction, PreciseMinusJDWhole: comparisonWhole, PreciseMinusJDFraction: comparisonFraction}}, 1)
 	if err != nil {
 		t.Fatalf("CompareBroadcast: %v", err)

@@ -28,10 +28,10 @@ const (
 type TroposphereModel uint32
 
 const (
+	// TroposphereSaastamoinenNiell uses Saastamoinen zenith delay with Niell mapping. It is the default.
+	TroposphereSaastamoinenNiell TroposphereModel = iota
 	// TroposphereRTKLIB uses the RTKLIB troposphere model.
-	TroposphereRTKLIB TroposphereModel = iota
-	// TroposphereSaastamoinenNiell uses Saastamoinen zenith delay with Niell mapping.
-	TroposphereSaastamoinenNiell
+	TroposphereRTKLIB
 )
 
 // SPPModelOptions selects model variants used by SPP, RINEX, and static solves.
@@ -66,6 +66,8 @@ type SPPConfig struct {
 	// DayOfYear is the one-based fractional day of year used by atmospheric models.
 	DayOfYear float64
 	// InitialGuess is [ECEF x, y, z, receiver clock range bias], all in metres.
+	// A clock without a position is refused, because a solve without a position
+	// finds its own start; a static solve reads the clock alone.
 	InitialGuess [4]float64
 	// Ionosphere requests the Klobuchar ionosphere correction.
 	Ionosphere bool
@@ -80,10 +82,11 @@ type SPPConfig struct {
 	KlobucharAlpha [4]float64
 	// KlobucharBeta contains the four Klobuchar beta coefficients [b0, b1, b2, b3].
 	KlobucharBeta [4]float64
-	// PressureHPA is the atmospheric pressure in hectopascals. PressureHPA,
-	// TemperatureK and RelativeHumidity have an effect only with Models.TroposphereModel
-	// TroposphereSaastamoinenNiell; the default model TroposphereRTKLIB has its own
-	// atmosphere. Without Troposphere they are refused.
+	// PressureHPA is the atmospheric pressure at the receiver in hectopascals.
+	// PressureHPA, TemperatureK and RelativeHumidity are stated together. All three
+	// zero state no weather: the troposphere correction takes the standard
+	// atmosphere at the receiver's height. Stated weather is refused without
+	// Troposphere, and with TroposphereRTKLIB, which has its own atmosphere.
 	PressureHPA float64
 	// TemperatureK is the temperature in kelvin; see PressureHPA.
 	TemperatureK float64
@@ -163,6 +166,10 @@ type SPPSolution struct {
 	UsedSatelliteCount int
 	// UsedSatelliteIDs contains a detached copy; nil means this field is absent.
 	UsedSatelliteIDs []string
+	// ExtrapolatedSatelliteIDs names the used satellites whose state lies outside
+	// their records in the product; nil means none. A solve accepts such states up
+	// to 900 s past the records, where the orbit error can reach decimetres.
+	ExtrapolatedSatelliteIDs []string
 	// ResidualsM is the residuals m in metres.
 	ResidualsM []float64
 	// PseudorangeVariancesM2 contains the estimator variance for each used row.
@@ -180,11 +187,12 @@ type SPPSolution struct {
 func publicSPPSolution(result native.SPPSolution) SPPSolution {
 	out := SPPSolution{
 		PositionM: result.PositionM, ReceiverClockS: result.ReceiverClockS,
-		UsedSatelliteCount:     result.UsedSatelliteCount,
-		UsedSatelliteIDs:       append([]string(nil), result.UsedSatelliteIDs...),
-		ResidualsM:             append([]float64(nil), result.ResidualsM...),
-		PseudorangeVariancesM2: append([]float64(nil), result.PseudorangeVariancesM2...),
-		Weights:                append([]float64(nil), result.Weights...),
+		UsedSatelliteCount:       result.UsedSatelliteCount,
+		UsedSatelliteIDs:         append([]string(nil), result.UsedSatelliteIDs...),
+		ExtrapolatedSatelliteIDs: append([]string(nil), result.ExtrapolatedSatelliteIDs...),
+		ResidualsM:               append([]float64(nil), result.ResidualsM...),
+		PseudorangeVariancesM2:   append([]float64(nil), result.PseudorangeVariancesM2...),
+		Weights:                  append([]float64(nil), result.Weights...),
 		Metadata: SPPMetadata{
 			Iterations: result.Metadata.Iterations, Converged: result.Metadata.Converged, Status: result.Metadata.Status,
 			IonosphereApplied: result.Metadata.IonosphereApplied, TroposphereApplied: result.Metadata.TroposphereApplied,
@@ -221,7 +229,7 @@ func SolveSPP(sp3 *SP3, config SPPConfig) (SPPSolution, error) {
 	if err := checkModes(anyUse, config); err != nil {
 		return SPPSolution{}, err
 	}
-	if config.Models != (SPPModelOptions{}) {
+	if config.Models != (SPPModelOptions{}) || config.Validation != nil {
 		input := SPPInputsV2{Base: config, Models: config.Models}
 		input.Base.Validation = nil
 		policy := SPPSolvePolicy{}
@@ -280,13 +288,14 @@ func nativeSPPConfig(config SPPConfig) native.SPPConfig {
 
 func fromNativeSPPSolution(result native.SPPSolution) SPPSolution {
 	out := SPPSolution{
-		PositionM:              result.PositionM,
-		ReceiverClockS:         result.ReceiverClockS,
-		UsedSatelliteCount:     result.UsedSatelliteCount,
-		UsedSatelliteIDs:       append([]string(nil), result.UsedSatelliteIDs...),
-		ResidualsM:             append([]float64(nil), result.ResidualsM...),
-		PseudorangeVariancesM2: append([]float64(nil), result.PseudorangeVariancesM2...),
-		Weights:                append([]float64(nil), result.Weights...),
+		PositionM:                result.PositionM,
+		ReceiverClockS:           result.ReceiverClockS,
+		UsedSatelliteCount:       result.UsedSatelliteCount,
+		UsedSatelliteIDs:         append([]string(nil), result.UsedSatelliteIDs...),
+		ExtrapolatedSatelliteIDs: append([]string(nil), result.ExtrapolatedSatelliteIDs...),
+		ResidualsM:               append([]float64(nil), result.ResidualsM...),
+		PseudorangeVariancesM2:   append([]float64(nil), result.PseudorangeVariancesM2...),
+		Weights:                  append([]float64(nil), result.Weights...),
 		Metadata: SPPMetadata{
 			Iterations:          result.Metadata.Iterations,
 			Converged:           result.Metadata.Converged,

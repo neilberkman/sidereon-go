@@ -155,6 +155,17 @@ func (s *VelocitySolution) UsedSatelliteIDs() ([]string, error) {
 	return append([]string(nil), value...), publicError(err)
 }
 
+// ExtrapolatedSatelliteIDs returns the used satellites whose state lies outside
+// their records in the product. A solve accepts such states up to 900 s past the
+// records, where the orbit error can reach decimetres.
+func (s *VelocitySolution) ExtrapolatedSatelliteIDs() ([]string, error) {
+	if s == nil || s.handle == nil {
+		return nil, ErrClosed
+	}
+	value, err := s.handle.ExtrapolatedSatelliteIDs()
+	return value, publicError(err)
+}
+
 // Velocity returns receiver ECEF velocity in meters per second.
 func (s *VelocitySolution) Velocity() ([3]float64, error) {
 	if s == nil || s.handle == nil {

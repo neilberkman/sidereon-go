@@ -20,12 +20,12 @@ func TestEclipseSeasonsTurnsGeometryAndConstellation(t *testing.T) {
 	el2 := el1
 	el2.RaanRad = 60.0 * math.Pi / 180.0
 
-	prop1, err := EcksteinHechlerPropagatorFromMeanElements(start, el1, gravity)
+	prop1, err := EcksteinHechlerPropagatorFromMeanElementsWithTerms(start, el1, gravity, EcksteinHechlerTermsOrekit)
 	if err != nil {
 		t.Fatalf("prop1: %v", err)
 	}
 	defer func() { _ = prop1.Close() }()
-	prop2, err := EcksteinHechlerPropagatorFromMeanElements(start, el2, gravity)
+	prop2, err := EcksteinHechlerPropagatorFromMeanElementsWithTerms(start, el2, gravity, EcksteinHechlerTermsOrekit)
 	if err != nil {
 		t.Fatalf("prop2: %v", err)
 	}
@@ -58,9 +58,11 @@ func TestEclipseSeasonsTurnsGeometryAndConstellation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DefaultSeasonOptions: %v", err)
 	}
-	if opts.LimitKind != EclipseSeasonLimitPenumbra || !opts.ShadowPasses {
+	if opts.LimitKind != EclipseSeasonLimitPenumbra || !opts.ShadowPasses || opts.EarthModel != EarthShadowWGS84Oblate {
 		t.Fatalf("unexpected DefaultSeasonOptions: %+v", opts)
 	}
+	// The reference values below are those of a spherical Earth.
+	opts.HasEarthModel, opts.EarthModel = true, EarthShadowSpherical
 
 	limitRad, err := EclipseSeasonYawRateBetaLimitRad(0.00836*math.Pi/180.0, 0.11*math.Pi/180.0)
 	if err != nil {

@@ -72,8 +72,7 @@ var switchedFields = map[reflect.Type]map[string][]string{
 	reflect.TypeFor[RTKResidualValidationOptions](): {
 		"ThresholdSigmaEnabled": {"ThresholdSigma"},
 	},
-	reflect.TypeFor[SBASIGP]():             {"HasGIVEVariance": {"GIVEVarianceM2"}},
-	reflect.TypeFor[SP3ContinuityPolicy](): {"ResidualToleranceEnabled": {"ResidualToleranceM"}},
+	reflect.TypeFor[SBASIGP](): {"HasGIVEVariance": {"GIVEVarianceM2"}},
 	reflect.TypeFor[SP3MergeOptions](): {
 		"OutlierRejectEnabled":       {"OutlierRejectPositionTolerance", "OutlierRejectClockTolerance"},
 		"TargetEpochIntervalEnabled": {"TargetEpochIntervalS"},

@@ -430,7 +430,6 @@ fn gap_fit_section(fixtures: &Path) -> Value {
             gap.fit.force_model = force_model;
             gap.fit.integrator = IntegratorKind::Rk4;
             gap.fit.integrator_options.initial_step = 600.0;
-            gap.fit.integrator_options.max_step = 600.0;
             gap.fit.propagation_context = built_in(mode);
             let mut options = Sp3OrbitEventOptions::default();
             options.satellites =

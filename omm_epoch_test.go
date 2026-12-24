@@ -4,6 +4,7 @@ package sidereon
 
 import (
 	"math"
+	"regexp"
 	"testing"
 )
 
@@ -76,6 +77,29 @@ func TestSGP4StateEpochsUseEngineJ2000Seconds(t *testing.T) {
 		}
 		if math.Float64bits(state.EpochJ2000S) != math.Float64bits(want) {
 			t.Fatalf("%+v: epoch %.17g, want %.17g", date, state.EpochJ2000S, want)
+		}
+	}
+}
+
+// TestMinutesAndJulianDatesHaveTheSameEpoch propagates over a leap second and
+// over many days: both ways to state a time give one epoch and one state.
+func TestMinutesAndJulianDatesHaveTheSameEpoch(t *testing.T) {
+	data := regexp.MustCompile(`(?m)^EPOCH\s*=.*$`).ReplaceAll(readOMMFixture(t, "25544.kvn"), []byte("EPOCH = 2016-12-31T23:50:00.123456"))
+	satellite := orbitalResource[*SGP4Satellite](t)(NewSGP4SatelliteFromOMM(orbitalResource[*OMM](t)(ParseOMMKVN(data))))
+	epoch := orbitalResult[JulianDate](t)(satellite.Epoch())
+	for _, minutes := range []float64{0, 9.99, 10, 10.5, 1430, 1441, 2880.123, 43200.7, 525600.25, -5, -1441.3, -43200.7} {
+		got := orbitalResult[TEMEState](t)(satellite.PropagateMinutesSinceEpoch(minutes))
+		days := math.Floor(minutes / 1440)
+		want := orbitalResult[TEMEState](t)(satellite.PropagateJulianDate(JulianDate{Whole: epoch.Whole + days, Fraction: epoch.Fraction + (minutes-days*1440)/1440}))
+		// One unit in the last place of the epoch, and 1e-9 km for a last-bit
+		// difference of the time in the propagation.
+		if math.Abs(got.EpochJ2000S-want.EpochJ2000S) > 1.2e-7 {
+			t.Errorf("%g minutes: epoch %.9f, Julian date %.9f", minutes, got.EpochJ2000S, want.EpochJ2000S)
+		}
+		for axis := range got.PositionKm {
+			if math.Abs(got.PositionKm[axis]-want.PositionKm[axis]) > 1e-9 {
+				t.Errorf("%g minutes: position %v, Julian date %v", minutes, got.PositionKm, want.PositionKm)
+			}
 		}
 	}
 }

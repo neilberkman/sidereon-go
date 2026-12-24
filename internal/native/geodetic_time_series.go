@@ -65,6 +65,8 @@ type TrajectoryFitOptions struct {
 	FScaleM        float64
 	MaxNFEVPresent bool
 	MaxNFEV        int
+	// Subproblem is the native number of the trust-region step.
+	Subproblem uint32
 }
 type TrajectoryComponent struct {
 	PositionM, VelocityMPerYr float64
@@ -464,7 +466,13 @@ func FitGeodeticTrajectory(s GeodeticPositionSeries, m TrajectoryModel, o *Traje
 		cop = &co
 	}
 	var out *C.SidereonGeodeticTrajectory
-	e = callStatus(func() uint32 { return uint32(C.sidereon_geodetic_fit_trajectory(cs, cm, cop, &out)) })
+	e = callStatus(func() uint32 {
+		subproblem := C.uint32_t(C.sidereon_trust_region_subproblem_default())
+		if o != nil {
+			subproblem = C.uint32_t(o.Subproblem)
+		}
+		return uint32(C.sidereon_geodetic_fit_trajectory_with_subproblem(cs, cm, cop, subproblem, &out))
+	})
 	if e != nil {
 		if out != nil {
 			withCThread(func() { C.sidereon_geodetic_trajectory_free(out) })

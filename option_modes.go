@@ -19,6 +19,8 @@ const (
 	analyticBody         = "analytic body"
 	automaticFaultOrder  = "automatic fault order"
 	differentialSolve    = "differential solve"
+	staticSolve          = "static solve"
+	continuityOfMerge    = "continuity of a merge"
 	entriesWithCN0       = "entries with a carrier-to-noise density"
 )
 
@@ -99,10 +101,12 @@ func newModeTable() map[reflect.Type]modeOptions {
 
 func addPositioningModes(add func(reflect.Type, modeOptions)) {
 	const ionosphere, troposphere = "applies only with Ionosphere", "applies only with Troposphere"
+	const clockOnly = "has a clock without a position"
 	add(reflect.TypeFor[SPPConfig](), withDefaults(sppConfigDefaults,
 		never(differentialSolve, "does not apply to a DGNSS solve, whose differential removes the common path delays", "Ionosphere", "Troposphere"),
 		when(func(v SPPConfig) bool { return v.Ionosphere }, ionosphere, "KlobucharAlpha", "KlobucharBeta"),
 		when(func(v SPPConfig) bool { return v.Troposphere }, troposphere, "PressureHPA", "TemperatureK", "RelativeHumidity", "Models.TroposphereModel"),
+		when(func(v SPPConfig) bool { return startsAtPosition(v.InitialGuess) }, clockOnly, "InitialGuess").exceptFor(staticSolve),
 	))
 	add(reflect.TypeFor[SPPInputsV2](), withSwitches(sppInputsV2Defaults,
 		when(func(v SPPInputsV2) bool { return v.Base.Ionosphere }, ionosphere, "BeidouKlobucharAlpha", "BeidouKlobucharBeta"),
@@ -111,6 +115,9 @@ func addPositioningModes(add func(reflect.Type, modeOptions)) {
 	add(reflect.TypeFor[SPPInputsV3](), withSwitches(sppInputsV3Defaults,
 		when(func(v SPPInputsV3) bool { return v.Base.Base.Ionosphere }, ionosphere, "GalileoNeQuick", "SBASIono"),
 		when(func(v SPPInputsV3) bool { return v.Base.Base.Troposphere }, troposphere, "Models.TroposphereModel"),
+	))
+	add(reflect.TypeFor[RINEXSPPOptions](), withDefaults(rinexsppOptionsDefaults,
+		when(func(v RINEXSPPOptions) bool { return startsAtPosition(v.InitialGuess) }, clockOnly, "InitialGuess"),
 	))
 	add(reflect.TypeFor[RTKLIBSPPInputs](), withoutDefaults[RTKLIBSPPInputs](
 		when(func(v RTKLIBSPPInputs) bool { return v.Ionosphere }, ionosphere, "KlobucharAlpha", "KlobucharBeta"),
@@ -161,18 +168,14 @@ func addPPPModes(add func(reflect.Type, modeOptions)) {
 		when(func(v PPPTroposphereOptions) bool { return v.Enabled }, "applies only with Enabled", "EstimateZTD", "EstimateTropoGradient", "PressureHPA", "TemperatureK", "RelativeHumidity", "Mapping"),
 		when(func(v PPPTroposphereOptions) bool { return v.Enabled && v.Mapping != PPPTropoMappingNiell }, "applies only with Enabled and PPPTropoMappingVMF1", "VMFSamples"),
 	))
-	const start, unsupported = "does not apply to a solve that starts itself", "is not supported in a solve that starts itself"
+	const start = "does not apply to a solve that starts itself"
 	const measurement = "does not apply to a kinematic measurement configuration"
 	add(reflect.TypeFor[PPPFloatConfig](), withoutDefaults[PPPFloatConfig](
 		never(automaticStart, start, "InitialState"),
-		never(automaticStart, unsupported, "EstimateResidualIonosphere"),
 		never(kinematicMeasurement, measurement, "HasElevationCutoff", "ElevationCutoffDeg", "ResidualScreen", "EstimateResidualIonosphere"),
 	))
-	add(reflect.TypeFor[PPPFixedConfig](), withoutDefaults[PPPFixedConfig](
-		never(automaticStart, unsupported, "EstimateResidualIonosphere"),
-	))
 	add(reflect.TypeFor[PPPAutoInitOptions](), withDefaults(pppAutoInitOptionsDefaults,
-		when(func(v PPPAutoInitOptions) bool { return !v.HasInitialGuess }, "does not apply beside a stated initial guess", "SPPInitialGuess", "SPPTroposphere"),
+		when(func(v PPPAutoInitOptions) bool { return !v.HasInitialGuess }, "does not apply beside a stated initial guess", "SPPInitialGuess", "SPPTroposphere", "FollowPPPTroposphere", "Policy"),
 		when(func(v PPPAutoInitOptions) bool { return !v.HasInitialGuess && v.SPPTroposphere }, "applies only with SPPTroposphere and without a stated initial guess", "SPPPressureHPA", "SPPTemperatureK", "SPPRelativeHumidity"),
 	))
 	add(reflect.TypeFor[PPPCorrectionsOptions](), withoutDefaults[PPPCorrectionsOptions](
@@ -182,6 +185,10 @@ func addPPPModes(add func(reflect.Type, modeOptions)) {
 		when(func(v PPPKinematicMotionModel) bool { return v.Kind != PPPKinematicMotionHold }, "applies only with PPPKinematicMotionConstantVelocity", "VelocityMS"),
 	))
 }
+
+// startsAtPosition reports an initial guess with a position. A solve that has
+// none finds its own start and does not read the clock.
+func startsAtPosition(guess [4]float64) bool { return [3]float64(guess[:3]) != [3]float64{} }
 
 // referenceModes returns the rules of the reference satellites of a type.
 func referenceModes[T any](mode func(T) RTKArcReferenceMode) []modeRule {
@@ -209,12 +216,15 @@ func addRTKModes(add func(reflect.Type, modeOptions)) {
 	add(reflect.TypeFor[RTKArcConfig](), withDefaults(rtkArcConfigDefaults,
 		referenceModes(func(v RTKArcConfig) RTKArcReferenceMode { return v.ReferenceMode })...,
 	))
+	add(reflect.TypeFor[RTKArcPreprocessing](), withoutDefaults[RTKArcPreprocessing](
+		when(func(v RTKArcPreprocessing) bool { return !v.NoCycleSlipSearch }, "does not apply with NoCycleSlipSearch", "CycleSlip"),
+	))
 	add(reflect.TypeFor[RTKIonosphereFreeArcConfig](), withDefaults(rtkIonosphereFreeArcConfigDefaults,
 		referenceModes(func(v RTKIonosphereFreeArcConfig) RTKArcReferenceMode { return v.ReferenceMode })...,
 	))
 	add(reflect.TypeFor[RTKWideLaneArcConfig](), withDefaults(rtkWideLaneArcConfigDefaults, append(
 		referenceModes(func(v RTKWideLaneArcConfig) RTKArcReferenceMode { return v.ReferenceMode }),
-		when(func(v RTKWideLaneArcConfig) bool { return v.HasCycleSlip }, "applies only with a cycle-slip search", "CycleSlipOptions"),
+		when(func(v RTKWideLaneArcConfig) bool { return !v.NoCycleSlipSearch }, "does not apply with NoCycleSlipSearch", "CycleSlipPolicy", "CycleSlipOptions"),
 	)...))
 	add(reflect.TypeFor[RTKStaticArcConfig](), withDefaults(rtkStaticArcConfigDefaults, sequentialFields("Arc.")))
 	add(reflect.TypeFor[RTKRINEXStaticBaselineConfig](), withDefaults(rtkrinexStaticBaselineConfigDefaults, append(
@@ -239,11 +249,13 @@ func addRTKModes(add func(reflect.Type, modeOptions)) {
 		when(func(v RTKWideLaneFixedArcConfig) bool { return sameReference(v, v.StaticConfig.Arc) }, wideLaneReference, "StaticConfig.Arc.ReferenceMode", "StaticConfig.Arc.ReferenceSatellite", "StaticConfig.Arc.ReferencePerSystem"),
 		when(func(v RTKWideLaneFixedArcConfig) bool { return sameReference(v, v.SequentialConfig) }, wideLaneReference, "SequentialConfig.ReferenceMode", "SequentialConfig.ReferenceSatellite", "SequentialConfig.ReferencePerSystem"),
 		never(anyUse, wideLaneMaps, "StaticConfig.Arc.Wavelengths", "StaticConfig.Arc.Offsets", "SequentialConfig.Wavelengths", "SequentialConfig.Offsets"),
+		never(anyUse, "does not apply here", "StaticConfig.Arc.MinAmbiguityEpochs", "SequentialConfig.MinAmbiguityEpochs"),
 	))
 	add(reflect.TypeFor[StaticReferenceStationRinexConfig](), withDefaults(staticReferenceStationRinexConfigDefaults,
 		when(func(v StaticReferenceStationRinexConfig) bool {
 			return !v.EnableCarrierRTK || v.Carrier.BaseM == v.ReferencePositionM
 		}, "does not apply here; ReferencePositionM is used", "Carrier.BaseM"),
+		when(func(v StaticReferenceStationRinexConfig) bool { return v.EnableCodeDGNSS }, "applies only with EnableCodeDGNSS", "CodePolicy"),
 	))
 	const fixing, holding = "does not apply with RelposAmbiguityOff", "applies only with RelposAmbiguityFixAndHold"
 	add(reflect.TypeFor[RelposOptions](), withDefaults(relposOptionsDefaults,
@@ -389,6 +401,9 @@ func addAnalysisModes(add func(reflect.Type, modeOptions)) {
 		when(func(v SP3ContinuityPolicy) bool {
 			return v.SpeedBoundKind != SP3SpeedBoundOrbitClass && v.SpeedBoundKind != SP3SpeedBoundNone
 		}, "applies only with SP3SpeedBoundExplicit", "ExplicitMaxSpeedMPS"),
+		when(func(v SP3ContinuityPolicy) bool { return v.ResidualToleranceEnabled }, "applies only with ResidualToleranceEnabled", "ResidualToleranceM"),
+		when(func(v SP3ContinuityPolicy) bool { return v.ResidualToleranceEnabled && !v.HasResidualToleranceM }, "applies only with ResidualToleranceEnabled and without ResidualToleranceM", "OrbitTolerance"),
+		never(continuityOfMerge, "does not apply to an SP3 merge", "OrbitTolerance"),
 	))
 	add(reflect.TypeFor[SourceLocateOptions](), withDefaults(sourceLocateOptionsDefaults,
 		when(func(v SourceLocateOptions) bool { return v.Mode != SourceSolveTOA }, "applies only with SourceSolveTDOA", "ReferenceSensor"),
@@ -506,7 +521,7 @@ func checkArithmetic(arithmetic NequickGArithmetic, epochs ...SPPInputsV3) error
 // checkStaticModels refuses a troposphere model where no epoch corrects the
 // troposphere. The models of a static solve hold for all its epochs.
 func checkStaticModels(options *StaticPositionOptions, epochs int, troposphere func(int) bool) error {
-	if options == nil || options.Models.TroposphereModel == TroposphereRTKLIB || epochs == 0 {
+	if options == nil || options.Models.TroposphereModel == TroposphereSaastamoinenNiell || epochs == 0 {
 		return nil
 	}
 	for i := range epochs {

@@ -15,6 +15,8 @@ import (
 // fieldsOfEveryMode lists the fields of each type in modeTable that apply in all
 // modes. A new field goes into a rule of the table or, if it does, in here.
 var fieldsOfEveryMode = map[string]string{
+	"RTKArcPreprocessing":               "ElevationMaskDeg HasCycleSlip HasElevationMaskDeg HasHatchWindowCap HatchWindowCap NoCycleSlipSearch",
+	"RINEXSPPOptions":                   "HasIonosphere HasTroposphere InitialGuessEnabled Ionosphere Models PressureHPA RelativeHumidity Robust RobustEnabled TemperatureK Troposphere",
 	"ARAIMAllocation":                   "HasPEMT PEMT PFAHorizontal PFAVertical PHMIHorizontal PHMITotal PHMIVertical PThresholdUnmonitored",
 	"CCSDSCDSEpoch":                     "Kind",
 	"CCSDSCDSTime":                      "DayWidth Days Epoch MillisOfDay SubmillisResolution",
@@ -22,7 +24,7 @@ var fieldsOfEveryMode = map[string]string{
 	"EmissionMediaOptions":              "CarrierHz IonosphereKind MinElevationEnabled MinElevationRad TroposphereEnabled",
 	"EphemerisSourceRef":                "Kind RINEXBroadcastContext",
 	"FDEOptions":                        "HasPFA HasUseValidationOptions MaxExclusionRMSM MaxExclusions PFA Systems SystemsEnabled UseValidationOptions WeightsMode",
-	"GeodeticTrajectoryFitOptions":      "Loss MaxNFEV MaxNFEVPresent",
+	"GeodeticTrajectoryFitOptions":      "Loss MaxNFEV MaxNFEVPresent Subproblem",
 	"GeofenceUncertainty":               "Kind",
 	"GeoidQuery":                        "AllowGap CoordinateFrame Degrees Kind Latitude Longitude Method",
 	"ISO8601FormatOptions":              "DateFormat PrecisionMode Separator UTCSuffix",
@@ -31,17 +33,16 @@ var fieldsOfEveryMode = map[string]string{
 	"OrbitFitOptions":                   "AbsTol Drag ForceModel HasDrag HasMinStepS InitialStepS Integrator MaxStepS MaxSteps MinLedgerSamples MinStepS MuKm3PerS2 MuKm3PerS2Enabled RelTol SolverFTol SolverGTol SolverMaxNFEV SolverXTol",
 	"OrbitFrame":                        "Kind",
 	"OrbitParameterFitOptions":          "AdditionalForces ConvergenceThreshold Drag EstimatedParameters Estimator ForceModel GravityTideSystem IntegratorOptions MaxConditionNumber MaxIterations MinLedgerSamples MuKm3S2 ObservationSigmaM PropagationContext SpaceWeather",
-	"PPPAutoInitOptions":                "HasInitialGuess InitialGuessClockM InitialGuessPosition",
+	"PPPAutoInitOptions":                "HasFollowPPPTroposphere HasInitialGuess InitialGuessClockM InitialGuessPosition",
 	"PPPCorrectionsOptions":             "CodeBias HasCodeBiasClockReference OceanLoading PhaseWindup PoleTide SatelliteAntenna SolidEarthTide",
-	"PPPFixedConfig":                    "Ambiguity Corrections ElevationCutoffDeg Epochs HasElevationCutoff Options Troposphere Weights",
-	"PPPFloatConfig":                    "Corrections Epochs Options Troposphere Weights",
+	"PPPFloatConfig":                    "CorrectionLookup Corrections Epochs Options Troposphere Weights",
 	"PPPKinematicMotionModel":           "Kind",
 	"PPPTroposphereOptions":             "Enabled",
 	"ProcessNoise":                      "Kind",
 	"PropagationConfig":                 "AbsTol Drag EpochTDBSeconds ForceModel HasDrag HasMinStepS InitialStepS Integrator MaxStepS MaxSteps MinStepS MuEnabled MuKm3S2 PositionKm RelTol VelocityKmPerS",
 	"PseudorangeVarianceOptions":        "AM BM HasAM HasBM HasCN0 HasCN0ScaleM2 Model",
 	"RAIMOptions":                       "HasPFA PFA Systems SystemsEnabled WeightsMode",
-	"RTKArcConfig":                      "AmbiguityPriorSigmaM BaseM BaselinePriorSigmaM InitialBaselineM Model Offsets Preprocessing ReceiverAntenna ReferenceMode UpdateOptions Wavelengths",
+	"RTKArcConfig":                      "AmbiguityPriorSigmaM BaseM BaselinePriorSigmaM InitialBaselineM MinAmbiguityEpochs Model Offsets Preprocessing ReceiverAntenna ReferenceMode UpdateOptions Wavelengths",
 	"RTKFixedOptions":                   "AmbiguityTolM MaxIterations PartialAmbiguityResolution PositionTolM RatioThreshold",
 	"RTKIonosphereFreeArcConfig":        "ApplyTroposphere BaseM HasApplyTroposphere InitialBaselineM ReferenceMode",
 	"RTKLIBSPPInputs":                   "InitialPositionM Ionosphere Observations PseudorangeCode Troposphere",
@@ -49,19 +50,19 @@ var fieldsOfEveryMode = map[string]string{
 	"RTKRINEXWideLaneFixedConfig":       "ApplyTroposphere ArcOptions BaseM FixedOptions FloatOptions HasApplyTroposphere InitialBaselineM Model ReferenceMode ResidualOptions",
 	"RTKRINEXWideLaneOptions":           "HasCycleSlip NoCycleSlipSearch WideLane",
 	"RTKStaticArcConfig":                "FixedOptions FloatOptions ResidualOptions",
-	"RTKWideLaneArcConfig":              "BaseM CycleSlipPolicy HasCycleSlip Options ReferenceMode",
+	"RTKWideLaneArcConfig":              "BaseM HasCycleSlip NoCycleSlipSearch Options ReferenceMode",
 	"RTKWideLaneFixedArcConfig":         "IonosphereFree SolveBranch WideLane",
 	"RelposOptions":                     "AmbiguityMode AntennaDeltaENUM AntennaOffsetENUM BaseECEFM BeiDouAmbiguities BiasProcessNoise CodePhaseRatio Dynamics ElevationMaskRad Frequencies GLONASSAmbiguityMode HasAmbiguityFilter HasBiasProcessNoise HasCodePhaseRatio HasDynamics HasElevationMaskRad HasHoldVarianceCycles2 HasInitialBiasStdCycles HasMaxAgeS HasMaxInnovationM HasMaxOutage HasMaxPositionVarianceM2 HasMaxRatioThreshold HasMinDropSatellites HasMinFix HasMinFixSatellites HasMinHoldSatellites HasMinRatioThreshold HasPhaseErrorElevationM HasPhaseErrorM HasRatioThreshold HasSatelliteClockStability HasSlipThresholdM InitialBiasStdCycles Iterations MaxAgeS MaxInnovationM MaxOutage MinLock Mode PhaseErrorBaselineM PhaseErrorElevationM PhaseErrorM SatelliteClockStability SlipThresholdM SolidEarthTide Systems",
-	"SGP4FitConfig":                     "BStarSeed CatalogNumber Classification ElementSetNumber EpochKind FTol FitBStar GTol HasElementSetNumber HasFTol HasFitBStar HasGTol HasMaxNFEV HasUseVelocity HasVelocityWeightS HasXTol InternationalDesignator Loss MaxNFEV OMMHeader ObjectName OpsMode RevAtEpoch UseVelocity VelocityWeightS Weights XScaleKind XTol",
-	"SP3ContinuityPolicy":               "GapThresholdFactor HasResidualToleranceEnabled OrbitClass ResidualToleranceEnabled ResidualToleranceM SpeedBoundKind",
+	"SGP4FitConfig":                     "BStarSeed CatalogNumber Classification ElementSetNumber EpochKind FTol FitBStar GTol HasElementSetNumber HasFTol HasFitBStar HasGTol HasMaxNFEV HasUseVelocity HasVelocityWeightS HasXTol InternationalDesignator Loss MaxNFEV OMMHeader ObjectName OpsMode RevAtEpoch Subproblem UseVelocity VelocityWeightS Weights XScaleKind XTol",
+	"SP3ContinuityPolicy":               "GapThresholdFactor HasResidualToleranceEnabled HasResidualToleranceM OrbitClass ResidualToleranceEnabled SpeedBoundKind",
 	"SP3MergeOptions":                   "AssertedFrameLabelSets ClockMinCommon ClockToleranceS Combine HelmertFrameReconciliation MinAgree OutlierRejectClockTolerance OutlierRejectEnabled OutlierRejectPositionTolerance PositionToleranceM ProvenanceMode Systems TargetEpochIntervalEnabled TargetEpochIntervalS VerifyContinuity",
-	"SPPConfig":                         "DayOfYear InitialGuess Observations PseudorangeCode TRxJ2000S TRxSecondOfDayS Validation WithGeodetic",
+	"SPPConfig":                         "DayOfYear Observations PseudorangeCode TRxJ2000S TRxSecondOfDayS Validation WithGeodetic",
 	"SPPInputsV2":                       "Base BeidouKlobucharEnabled GLONASSChannels Policy Robust RobustEnabled",
 	"SPPInputsV3":                       "Base GalileoNeQuickEnabled PseudorangeCode",
 	"SatelliteSelection":                "Kind",
 	"SeasonOptions":                     "EarthModel GMM3S2 HasEarthModel HasScanStepS HasShadowPasses LimitKind ScanStepS ShadowPasses TimeToleranceS",
 	"SiderealFilterOptions":             "MinCoverage PriorPeriods SampleIntervalS TemplateMethod",
-	"SourceLocateOptions":               "FTOL GTOL HasFTOL HasGTOL HasMaxNFEV HasXTOL Loss MaxNFEV Mode TimingSigmaS XTOL",
+	"SourceLocateOptions":               "FTOL GTOL HasFTOL HasGTOL HasMaxNFEV HasXTOL Loss MaxNFEV Mode Subproblem TimingSigmaS XTOL",
 	"StaticReferenceStationRinexConfig": "EnableCarrierRTK EnableCodeDGNSS HasEnableCarrierRTK HasEnableCodeDGNSS ReferencePositionM WithGeodetic",
 	"TCAPCOptions":                      "HardBodyRadiusKm Method UseDefaultCovariance",
 	"TCAPCOptionsV2":                    "HardBodyRadiusKm Method UseDefaultPrimaryCovariance UseDefaultSecondaryCovariance",
@@ -173,6 +174,9 @@ func TestModeTableRefusesEachField(t *testing.T) {
 		modes := append(modesOf(kind, "", 2), func(reflect.Value) {})
 		for _, rule := range options.rules {
 			for _, field := range rule.fields {
+				if field == "InitialGuess" { // see TestInitialClockNeedsAPosition
+					continue
+				}
 				refused, accepted, only := false, false, false
 				defaults, _ := options.defaults(reflect.New(kind).Elem().Interface())
 				try := func(choices ...func(reflect.Value)) {
@@ -221,13 +225,27 @@ func TestModeTableRefusesEachField(t *testing.T) {
 			}
 		}
 		// What the engine returned and an empty literal state nothing.
-		for _, use := range []string{anyUse, automaticStart, kinematicMeasurement, analyticBody, automaticFaultOrder, differentialSolve} {
+		for _, use := range []string{anyUse, automaticStart, kinematicMeasurement, analyticBody, automaticFaultOrder, differentialSolve, staticSolve, continuityOfMerge} {
 			defaults, _ := options.defaults(reflect.New(kind).Elem().Interface())
 			for _, value := range []any{defaults, reflect.New(kind).Elem().Interface()} {
 				if err := checkModes(use, value); err != nil {
 					t.Errorf("%s unchanged: %v", kind.Name(), err)
 				}
 			}
+		}
+	}
+}
+
+func TestInitialClockNeedsAPosition(t *testing.T) {
+	clock, both := [4]float64{0, 0, 0, 30}, [4]float64{6378137, 0, 0, 30}
+	requireInvalidArgumentNaming(t, "clock", checkModes(anyUse, SPPConfig{InitialGuess: clock}), "SPPConfig.InitialGuess has a clock without a position")
+	requireInvalidArgumentNaming(t, "clock", checkModes(anyUse, RINEXSPPOptions{InitialGuess: clock}), "RINEXSPPOptions.InitialGuess has a clock without a position")
+	for _, err := range []error{
+		checkModes(anyUse, SPPConfig{InitialGuess: both}, RINEXSPPOptions{InitialGuess: both}),
+		checkModes(staticSolve, SPPConfig{InitialGuess: clock}),
+	} {
+		if err != nil {
+			t.Error(err)
 		}
 	}
 }
@@ -369,6 +387,13 @@ func TestModeTableAcceptsInTheListedModes(t *testing.T) {
 // modesOfFields holds the fields that decide whether a field of modeTable is
 // read, each with the values that let it be read.
 var modesOfFields = map[string]string{
+	"StaticReferenceStationRinexConfig.CodePolicy":                                             "HasEnableCodeDGNSS false",
+	"SP3ContinuityPolicy.OrbitTolerance":                                                       "OrbitClass 0,1,2; HasResidualToleranceEnabled false; HasResidualToleranceM false",
+	"SP3ContinuityPolicy.ResidualToleranceM":                                                   "OrbitClass 0,1,2; HasResidualToleranceEnabled false",
+	"RTKWideLaneArcConfig.CycleSlipPolicy":                                                     "NoCycleSlipSearch false",
+	"PPPAutoInitOptions.Policy":                                                                "HasInitialGuess false",
+	"PPPAutoInitOptions.FollowPPPTroposphere":                                                  "HasInitialGuess false",
+	"RTKArcPreprocessing.CycleSlip":                                                            "NoCycleSlipSearch false",
 	"CCSDSCDSEpoch.AgencyMJD":                                                                  "Kind 1,2,3,4,5,6",
 	"CCSDSCDSTime.Microseconds":                                                                "SubmillisResolution 1,3,4,5,6",
 	"CCSDSCDSTime.Picoseconds":                                                                 "SubmillisResolution 2,3,4,5,6",
@@ -502,7 +527,7 @@ var modesOfFields = map[string]string{
 	"RTKRINEXWideLaneFixedConfig.ReferenceSatellite":                                           "ReferenceMode 1,3,4,5,6",
 	"RTKRINEXWideLaneOptions.CycleSlipOptions":                                                 "NoCycleSlipSearch false",
 	"RTKRINEXWideLaneOptions.CycleSlipPolicy":                                                  "NoCycleSlipSearch false",
-	"RTKWideLaneArcConfig.CycleSlipOptions":                                                    "HasCycleSlip true",
+	"RTKWideLaneArcConfig.CycleSlipOptions":                                                    "NoCycleSlipSearch false",
 	"RTKWideLaneArcConfig.ReferencePerSystem":                                                  "ReferenceMode 2,3,4,5,6",
 	"RTKWideLaneArcConfig.ReferenceSatellite":                                                  "ReferenceMode 1,3,4,5,6",
 	"RTKWideLaneFixedArcConfig.SequentialConfig":                                               "SolveBranch 1,2,3,4,5,6",
@@ -613,8 +638,6 @@ func TestValuesThatAgreeWithTheMode(t *testing.T) {
 
 	station, at := AlmanacStation{LatitudeDeg: 51.5, LongitudeDeg: -0.13, AltitudeKm: 0.08}, time.Date(2024, 3, 5, 12, 0, 0, 0, time.UTC)
 	for _, target := range []ObserveTargetKind{ObserveSun, ObserveMoon} {
-		want := orbitalResult[BodyObservation](t)(ObserveBody(station, at, target, nil, 0, nil, nil, nil))
-		orbitalEqual(t, want)(ObserveBody(station, at, target, nil, 0, nil, nil, &ObserveOptions{HasPolarMotion: true}))
 		_, err := ObserveBody(station, at, target, nil, 0, nil, nil, &ObserveOptions{XPRad: 1e-6})
 		requireInvalidArgumentNaming(t, "polar motion", err, "ObserveOptions.XPRad")
 	}

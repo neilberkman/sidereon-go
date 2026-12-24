@@ -14,9 +14,9 @@ import (
 func TestGalileoIonosphereFixture(t *testing.T) {
 	fx := readReferenceFields(t, "rtklib")
 	nav := readPositioningFixture(t, "nav/ESBC00DNK_R_20201770000_01D_MN.rnx")
-	broadcast := orbitalResource[*BroadcastEphemeris](t)(ParseBroadcastEphemeris(nav))
+	broadcast := selectAsRTKLIB(t, orbitalResource[*BroadcastEphemeris](t)(ParseBroadcastEphemeris(nav)))
 	obs := orbitalResource[*RINEXObservation](t)(ParseRINEXObservation(readPositioningFixture(t, "obs/ESBC00DNK_R_20201770000_01D_30S_MO_trim.rnx")))
-	defaults := orbitalResult[RINEXSPPOptions](t)(RINEXSPPOptionsInit())
+	defaults := rtklibTroposphere(t)
 	options := defaults.WithGalileoIonosphere(GalileoNeQuickG)
 	orbitalEqual(t, GalileoNeQuickG)(options.GalileoIonosphere, nil)
 	gps := orbitalResource[*RINEXSPPInputs](t)(SPPInputsFromRINEXObs(obs, broadcast, &defaults))
@@ -32,7 +32,6 @@ func TestGalileoIonosphereFixture(t *testing.T) {
 	}
 	solutions := orbitalResource[*RINEXSPPSolutions](t)
 	checkSolution("klobuchar", solutions(gps.Solve(broadcast, false, nil)))
-	checkSolution("klobuchar", solutions(SolveSPPFromRINEXObs(broadcast, obs, nil, false, nil)))
 	checkSolution("klobuchar", solutions(SolveSPPFromRINEXObs(broadcast, obs, &defaults, false, nil)))
 	klobuchar := defaults.WithGalileoIonosphere(GalileoGPSKlobuchar)
 	explicitGPS := orbitalResource[*RINEXSPPInputs](t)(SPPInputsFromRINEXObsV2(obs, broadcast, &klobuchar))

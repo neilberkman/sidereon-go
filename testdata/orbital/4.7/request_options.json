@@ -1401,12 +1401,12 @@
     },
     "dgnss_v3": {
       "position": [
-        "41511b9a428b4436",
-        "4120cc25102f0d5a",
-        "41511eae96db07f0"
+        "41511b9a428b169e",
+        "4120cc251048ecb2",
+        "41511eae96d88719"
       ],
-      "clock": "3ea703a85c52a93c",
-      "baseline": "4084d6a94f17cc58"
+      "clock": "3ea703a87e337ca1",
+      "baseline": "4084d6a90dc6be53"
     },
     "static_sp3": [
       "41511b6f3d3b60d9",

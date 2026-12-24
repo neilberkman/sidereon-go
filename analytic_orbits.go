@@ -242,27 +242,27 @@ func NewBrouwerLyddanePropagatorWithOrekitTerms(initial CartesianState, gravity 
 type EcksteinHechlerTerms uint32
 
 const (
+	// EcksteinHechlerTermsPublished selects the published 1970 Eckstein-Hechler terms. It is the default.
+	EcksteinHechlerTermsPublished EcksteinHechlerTerms = iota
 	// EcksteinHechlerTermsOrekit selects Orekit's short-periodic Eckstein-Hechler terms.
-	EcksteinHechlerTermsOrekit EcksteinHechlerTerms = EcksteinHechlerTerms(native.EcksteinHechlerTermsOrekit)
-	// EcksteinHechlerTermsPublished selects the published 1970 Eckstein-Hechler terms.
-	EcksteinHechlerTermsPublished EcksteinHechlerTerms = EcksteinHechlerTerms(native.EcksteinHechlerTermsPublished)
+	EcksteinHechlerTermsOrekit
 )
 
 // EcksteinHechlerMeanElementsWithTerms converts an osculating state to Eckstein-Hechler mean elements using explicit theory terms.
 func EcksteinHechlerMeanElementsWithTerms(state AnalyticCartesian, gravity ZonalHarmonics, options MeanConversionOptions, terms EcksteinHechlerTerms) (MeanElements[CircularElements], error) {
-	value, err := native.ComputeEcksteinHechlerMeanElementsWithTerms(nativeAnalyticCartesian(state), nativeZonalHarmonics(gravity), nativeMeanConversionOptions(ecksteinHechlerOptionsDefaults.complete(options)), native.EcksteinHechlerTerms(terms))
+	value, err := native.ComputeEcksteinHechlerMeanElementsWithTerms(nativeAnalyticCartesian(state), nativeZonalHarmonics(gravity), nativeMeanConversionOptions(ecksteinHechlerOptionsDefaults.complete(options)), nativeEcksteinHechlerTerms(terms))
 	return publicEcksteinHechlerMeanElements(value), publicError(err)
 }
 
 // EcksteinHechlerOsculatingElementsWithTerms converts mean circular elements to osculating elements using explicit theory terms.
 func EcksteinHechlerOsculatingElementsWithTerms(mean CircularElements, gravity ZonalHarmonics, terms EcksteinHechlerTerms) (CircularElements, error) {
-	value, err := native.EcksteinHechlerOsculatingElementsWithTerms(nativeCircularElements(mean), nativeZonalHarmonics(gravity), native.EcksteinHechlerTerms(terms))
+	value, err := native.EcksteinHechlerOsculatingElementsWithTerms(nativeCircularElements(mean), nativeZonalHarmonics(gravity), nativeEcksteinHechlerTerms(terms))
 	return publicCircularElements(value), publicError(err)
 }
 
 // EcksteinHechlerPropagatorFromMeanElementsWithTerms initializes an Eckstein-Hechler propagator from mean elements with explicit theory terms.
 func EcksteinHechlerPropagatorFromMeanElementsWithTerms(epochTDBSeconds float64, mean CircularElements, gravity ZonalHarmonics, terms EcksteinHechlerTerms) (*EcksteinHechlerPropagator, error) {
-	value, err := native.EcksteinHechlerPropagatorFromMeanElementsWithTerms(epochTDBSeconds, nativeCircularElements(mean), nativeZonalHarmonics(gravity), native.EcksteinHechlerTerms(terms))
+	value, err := native.EcksteinHechlerPropagatorFromMeanElementsWithTerms(epochTDBSeconds, nativeCircularElements(mean), nativeZonalHarmonics(gravity), nativeEcksteinHechlerTerms(terms))
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -271,7 +271,7 @@ func EcksteinHechlerPropagatorFromMeanElementsWithTerms(epochTDBSeconds float64,
 
 // NewEcksteinHechlerPropagatorWithTerms constructs an Eckstein-Hechler propagator from an osculating state with explicit theory terms.
 func NewEcksteinHechlerPropagatorWithTerms(initial CartesianState, gravity ZonalHarmonics, options MeanConversionOptions, terms EcksteinHechlerTerms) (*EcksteinHechlerPropagator, error) {
-	value, err := native.EcksteinHechlerPropagatorNewWithTerms(nativeCartesian(initial), nativeZonalHarmonics(gravity), nativeMeanConversionOptions(ecksteinHechlerOptionsDefaults.complete(options)), native.EcksteinHechlerTerms(terms))
+	value, err := native.EcksteinHechlerPropagatorNewWithTerms(nativeCartesian(initial), nativeZonalHarmonics(gravity), nativeMeanConversionOptions(ecksteinHechlerOptionsDefaults.complete(options)), nativeEcksteinHechlerTerms(terms))
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -281,5 +281,5 @@ func NewEcksteinHechlerPropagatorWithTerms(initial CartesianState, gravity Zonal
 // Terms returns the Eckstein-Hechler short-periodic coefficient variant used by the propagator.
 func (propagator *EcksteinHechlerPropagator) Terms() (EcksteinHechlerTerms, error) {
 	value, err := native.EcksteinHechlerPropagatorTerms(nativeEcksteinHechlerPropagatorHandle(propagator))
-	return EcksteinHechlerTerms(value), publicError(err)
+	return EcksteinHechlerTerms(ecksteinHechlerTermsNumbers.public(uint32(value))), publicError(err)
 }

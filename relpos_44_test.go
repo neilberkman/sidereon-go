@@ -71,8 +71,8 @@ func requireSameRelposOptions(t *testing.T, public RelposOptions, engine native.
 	p, e := reflect.ValueOf(public), reflect.ValueOf(engine)
 	for _, field := range exportedFields(p.Type()) {
 		got, want := p.FieldByIndex(field.Index), e.FieldByName(field.Name)
-		if strings.HasSuffix(field.Name, "AmbiguityMode") {
-			// These have their default at zero and another number in C.
+		if field.Name == "AmbiguityMode" {
+			// Its default is zero, which is another number in C.
 			mode := reflect.New(got.Type()).Elem()
 			mode.SetUint(uint64(relposAmbiguityModeNumbers.native(uint32(got.Uint()))))
 			got = mode
@@ -190,6 +190,7 @@ func TestRTKLIBSatelliteNumbersFixture(t *testing.T) {
 func TestRTKLIBRelposFixture(t *testing.T) {
 	fx := readReferenceFields(t, "relpos")
 	options := DefaultRelposOptions()
+	options.Dynamics = true
 	_, err := NewRTKLIBRelpos(options)
 	requireModelError(t, err, EngineErrorFamilyRelpos, "invalid_options")
 	options.Dynamics = false

@@ -279,6 +279,10 @@ func TestSolveSPPBatchV3SerialBitExact(t *testing.T) {
 		}
 	}
 	grid := orbitalResource[*SBASIonoGrid](t)(NewSBASIonoGrid(2, igps))
+	// The reference values have the variances of RTKLIB.
+	if err := grid.SetVarianceModel(SBASIonoVarianceRTKLIBAgeScaled); err != nil {
+		t.Fatal(err)
+	}
 
 	defaults, err := SPPInputsV3Init()
 	if err != nil {
@@ -301,10 +305,7 @@ func TestSolveSPPBatchV3SerialBitExact(t *testing.T) {
 		in.Base.Base.Troposphere = true
 		in.Base.Base.KlobucharAlpha = [4]float64{4.6566e-09, 1.4901e-08, -5.9605e-08, -1.1921e-07}
 		in.Base.Base.KlobucharBeta = [4]float64{81920.0, 98304.0, -65536.0, -524290.0}
-		in.Base.Base.PressureHPA = 1005.0
-		in.Base.Base.TemperatureK = 296.0
-		in.Base.Base.RelativeHumidity = 0.7
-		in.Base.Base.WithGeodetic = false
+		in.Base.Models.TroposphereModel = TroposphereRTKLIB
 		return in
 	}
 	nequick := GalileoNeQuickCoeffs{AI0: 28.25, AI1: 0.0078125, AI2: 0.010071}
@@ -312,10 +313,10 @@ func TestSolveSPPBatchV3SerialBitExact(t *testing.T) {
 	e0.GalileoNeQuickEnabled = true
 	e0.GalileoNeQuick = nequick
 	e0.Base.Models = SPPModelOptions{QZSSClock: QZSSClockSeparate, TroposphereModel: TroposphereSaastamoinenNiell}
-	e0.Base.Base.WithGeodetic = true
+	e0.Base.Base.PressureHPA, e0.Base.Base.TemperatureK, e0.Base.Base.RelativeHumidity = 1005, 296, 0.7
 	e1 := makeEpoch(1)
-	e1.GalileoNeQuickEnabled = true
-	e1.GalileoNeQuick = nequick
+	// The grid corrects every satellite, so the epoch has no other coefficients.
+	e1.Base.Base.KlobucharAlpha, e1.Base.Base.KlobucharBeta = [4]float64{}, [4]float64{}
 	e1.SBASIono = grid
 	e2Default := makeEpoch(2)
 	validation, err := SolutionValidationOptionsInit()
@@ -390,9 +391,10 @@ func TestSolveSPPBatchV3SerialBitExact(t *testing.T) {
 	qzssGPS := e0
 	qzssGPS.Base.Models.QZSSClock = QZSSClockGPS
 	rtklibTropo := e0
-	rtklibTropo.Base.Models.TroposphereModel = TroposphereRTKLIB
-	noSBAS := e1
-	noSBAS.SBASIono = nil
+	rtklibTropo.Base.Models.TroposphereModel = TroposphereRTKLIB // reads no weather
+	rtklibTropo.Base.Base.PressureHPA, rtklibTropo.Base.Base.TemperatureK, rtklibTropo.Base.Base.RelativeHumidity = 0, 0, 0
+	noSBAS := makeEpoch(1)
+	noSBAS.GalileoNeQuick = nequick
 	contrast := orbitalResource[*SPPBatch](t)(SolveSPPBatchV3Serial(sp3, []SPPInputsV3{noNeQuick, qzssGPS, rtklibTropo, noSBAS, e2Default}))
 	for i, tc := range []struct {
 		key  string
@@ -478,10 +480,10 @@ func TestSolveSPPBatchV3SerialBitExact(t *testing.T) {
 // against the engine's assembled inputs and their solve. The epoch holds
 // Galileo but no QZSS observations: switching off NeQuick-G or selecting the
 // RTKLIB troposphere each changes the solution, and the QZSS clock does not.
-// EpochInputs, the V2 view, lacks all three and solves to a third result.
+// EpochInputs, the V2 view, lacks the NeQuick-G coefficients.
 func TestRINEXSPPEpochInputsV3BitExact(t *testing.T) {
 	fx := jsonAt(t, loadEngineFixture(t, "request_options.json"), "rinex_epoch_inputs_v3")
-	nav := orbitalResource[*BroadcastEphemeris](t)(ParseBroadcastEphemeris(readPositioningFixture(t, "nav/ESBC00DNK_R_20201770000_01D_MN.rnx")))
+	nav := selectAsRTKLIB(t, orbitalResource[*BroadcastEphemeris](t)(ParseBroadcastEphemeris(readPositioningFixture(t, "nav/ESBC00DNK_R_20201770000_01D_MN.rnx"))))
 	obs := orbitalResource[*RINEXObservation](t)(ParseRINEXObservation(readPositioningFixture(t, "obs/ESBC00DNK_R_20201770000_01D_30S_MO_trim.rnx")))
 	options, err := RINEXSPPOptionsV3Init()
 	if err != nil {
@@ -489,6 +491,7 @@ func TestRINEXSPPEpochInputsV3BitExact(t *testing.T) {
 	}
 	options.Base.GalileoIonosphere = GalileoNeQuickG
 	options.Base.Models = SPPModelOptions{QZSSClock: QZSSClockSeparate, TroposphereModel: TroposphereSaastamoinenNiell}
+	options.Base.PressureHPA, options.Base.TemperatureK, options.Base.RelativeHumidity = 1013.25, 288.15, 0.5
 	inputs := orbitalResource[*RINEXSPPInputs](t)(SPPInputsFromRINEXObsV3(obs, nav, &options))
 	count, err := inputs.Count()
 	if err != nil || int64(count) != jsonInt(t, jsonAt(t, fx, "epoch_count")) {
@@ -520,13 +523,13 @@ func TestRINEXSPPEpochInputsV3BitExact(t *testing.T) {
 	}
 	requireBits(t, "obs_prs", prs, jsonAt(t, fx, "obs_prs"))
 
-	// The V2 view of the same epoch is unchanged and carries none of the three.
+	// The V2 view of the same epoch is the same without the NeQuick-G coefficients.
 	v2, err := inputs.EpochInputs(0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v2.Models != (SPPModelOptions{}) {
-		t.Fatalf("EpochInputs models = %+v", v2.Models)
+	if v2.Models != v3.Base.Models {
+		t.Fatalf("EpochInputs models = %+v, want %+v", v2.Models, v3.Base.Models)
 	}
 	if len(v2.Base.Observations) != len(v3.Base.Base.Observations) || v2.Base.TRxJ2000S != v3.Base.Base.TRxJ2000S || v2.Base.KlobucharAlpha != v3.Base.Base.KlobucharAlpha {
 		t.Fatal("EpochInputs and EpochInputsV3 disagree on the V2 fields")
@@ -552,12 +555,36 @@ func TestRINEXSPPEpochInputsV3BitExact(t *testing.T) {
 	checkSol("no NeQuick-G", solve("no NeQuick-G", noNeQuick), "no_nequick")
 	rtklib := v3
 	rtklib.Base.Models.TroposphereModel = TroposphereRTKLIB
+	rtklib.Base.Base.PressureHPA, rtklib.Base.Base.TemperatureK, rtklib.Base.Base.RelativeHumidity = 0, 0, 0
 	checkSol("RTKLIB troposphere", solve("RTKLIB troposphere", rtklib), "rtklib_tropo")
+	// Without stated weather the standard atmosphere at the receiver applies.
+	usual := v3
+	usual.Base.Base.PressureHPA, usual.Base.Base.TemperatureK, usual.Base.Base.RelativeHumidity = 0, 0, 0
+	receiver := orbitalResult[Geodetic](t)(ECEFToGeodetic(ECEF{full.PositionM[0], full.PositionM[1], full.PositionM[2]}))
+	kelvin := 288.15 - 0.0065*receiver.HeightM
+	atHeight := v3
+	atHeight.Base.Base.TemperatureK, atHeight.Base.Base.RelativeHumidity = kelvin, 0.5
+	atHeight.Base.Base.PressureHPA = 1013.25 * math.Pow(kelvin/288.15, 5.2559)
+	unstated, stated := solve("no weather", usual), solve("weather at the receiver", atHeight)
+	for axis := range unstated.PositionM {
+		if math.Abs(unstated.PositionM[axis]-stated.PositionM[axis]) > 1e-3 {
+			t.Errorf("no weather gives %v, the standard atmosphere %v", unstated.PositionM, stated.PositionM)
+			break
+		}
+	}
+	if math.Abs(unstated.PositionM[2]-full.PositionM[2]) < 0.01 {
+		t.Error("sea-level weather is read as no weather")
+	}
 	qzssGPS := v3
 	qzssGPS.Base.Models.QZSSClock = QZSSClockGPS
 	checkSol("QZSS on the GPS clock", solve("QZSS on the GPS clock", qzssGPS), "full")
 	viewV2 := solve("V2 view", SPPInputsV3{Base: v2})
-	checkSol("V2 view", viewV2, "v2_view")
+	checkSol("V2 view", viewV2, "no_nequick")
+	rtklib = v3
+	rtklib.GalileoNeQuickEnabled, rtklib.GalileoNeQuick = false, GalileoNeQuickCoeffs{}
+	rtklib.Base.Models.TroposphereModel = TroposphereRTKLIB
+	rtklib.Base.Base.PressureHPA, rtklib.Base.Base.TemperatureK, rtklib.Base.Base.RelativeHumidity = 0, 0, 0
+	checkSol("RTKLIB models", solve("RTKLIB models", rtklib), "v2_view")
 	if viewV2.PositionM == full.PositionM {
 		t.Fatal("the V2 view solved to the V3 result")
 	}

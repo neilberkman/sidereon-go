@@ -44,6 +44,8 @@ type NativeSourceLocateOptions struct {
 	GTOL                  float64
 	HasMaxNFEV            bool
 	MaxNFEV               int
+	// Subproblem is the native number of the trust-region step.
+	Subproblem uint32
 }
 
 type NativeSourceCovariance struct {
@@ -172,5 +174,9 @@ func PseudorangeVariance(float64, NativePseudorangeVarianceOptions) (float64, er
 	return 0, unavailable()
 }
 func SolutionValidationOptionsInit() (NativeSolutionValidationOptions, error) {
+	return NativeSolutionValidationOptions{}, unavailable()
+}
+
+func SolutionValidationOptionsNone() (NativeSolutionValidationOptions, error) {
 	return NativeSolutionValidationOptions{}, unavailable()
 }

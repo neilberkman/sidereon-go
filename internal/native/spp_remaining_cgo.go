@@ -309,7 +309,7 @@ func makeSppModels(value NativeSPPModelOptions) (*C.SidereonSppModelOptions, err
 	if value.QZSSClock > 1 || value.TroposphereModel > 1 {
 		return nil, invalidArgument("invalid SPP model selector")
 	}
-	return &C.SidereonSppModelOptions{qzss_clock: C.uint32_t(value.QZSSClock), troposphere_model: C.uint32_t(value.TroposphereModel)}, nil
+	return &C.SidereonSppModelOptions{qzss_clock: C.uint32_t(value.QZSSClock), troposphere_model: troposphereModelToC(value.TroposphereModel)}, nil
 }
 
 func makeSppV2(value SppInputsV2, alloc *cRtkAlloc) (*C.SidereonSppInputsV2, error) {

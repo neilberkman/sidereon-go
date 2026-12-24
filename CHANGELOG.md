@@ -105,8 +105,151 @@ All notable changes to this module are documented here.
   `RTKRINEXWideLaneOptions` and `DefaultRTKRINEXWideLaneOptions`: the wide-lane
   fixed baseline with a choice of the cycle-slip search and of the wide-lane
   estimate.
+- Add `CorrectionLookup` to `PPPFloatConfig` and `PPPFixedConfig` and
+  `(*PPPKinematicConfig).SetCorrectionLookup`: the correction tables of a
+  `PPPCorrectionLookup` in the float, fixed, self-starting, RAIM and kinematic
+  solves. The float and the fixed step of a self-starting fixed solve take the
+  same tables.
+- Add `FollowPPPTroposphere` with `HasFollowPPPTroposphere` and `Policy` to
+  `PPPAutoInitOptions`: whether the code solves that find the start correct the
+  troposphere as the PPP solve does, and their limits and coarse search.
+- Add `SetExtrapolation` to `SP3`, `PreciseEphemerisSamples`,
+  `PreciseEphemerisInterpolant` and `PreciseInterpolantArtifact`: allow
+  predictions up to 900 s outside the records. `EphemerisExtrapolatesAtJ2000S`,
+  `SPPSolution.ExtrapolatedSatelliteIDs` and
+  `(*VelocitySolution).ExtrapolatedSatelliteIDs` tell where a state is
+  extrapolated.
+- Add `SolutionValidationOptionsNone`: limits that accept every solution.
+- Add `CoarseGeoidUndulation`, `CoarseGeoidUndulationsRad` and
+  `CoarseGeoidUndulationsDeg`, which read the 30-degree grid that the functions
+  without `Coarse` read before.
+- Add `EOPMissingFieldPolicy`, `MissingLOD` and `MissingCelestialPole` in
+  `EOPConversionOptions` and `(*IGSERP).ToIERS2010ProviderWithPolicy`: what a
+  blank length of day or pole offset means.
+- Add `(*SBASCorrectionStore).DefaultSPPConfig` and `HasUsableIonosphereGrid`.
+  The configuration has `Ionosphere` on where the store has a usable grid of the
+  satellite at the receive time. A `SPPConfig` literal has it off, as before.
+- Add `CodePolicy` to `StaticReferenceStationRinexConfig`: the limits and the
+  coarse search of its code solves.
+- Add `MinAmbiguityEpochs` to `RTKArcConfig` and `NoCycleSlipSearch` to the RTK
+  arc and RINEX options with a cycle-slip policy, and `HasSkipShort` to
+  `RTKWideLaneOptions`.
+- Add `OrbitTolerance` and `HasResidualToleranceM` to `SP3ContinuityPolicy`,
+  `SP3OrbitResidualTolerance`, `SP3OrbitLimits` and
+  `DefaultSP3OrbitResidualTolerance`: a continuity tolerance that follows the
+  orbit of each satellite.
+- Add `Subproblem` to `StaticPositionOptions`, `SGP4FitConfig`,
+  `BroadcastFitOptions`, `SourceLocateOptions` and `GeodeticTrajectoryFitOptions`:
+  the step of their trust-region solver. `TrustRegionSubproblemSciPy` is the
+  step of 4.7.0.
+- Add `SP3ErrorReasonOutOfRange`.
 
 ### Changed
+
+- The defaults of the native library changed. They apply where an option is left
+  out and in the functions without the option; state the old value for the old
+  result.
+
+  | Default | New | Old |
+  | --- | --- | --- |
+  | Limits of a receiver solve without a stated limit | radius 6,344,752 to 8,378,137 m, residual RMS up to 10 km, full rank | none |
+  | `TroposphereModel` | `TroposphereSaastamoinenNiell` | `TroposphereRTKLIB` |
+  | `BroadcastSelectionPolicy` | `BroadcastSelectionLatestUsable` | `BroadcastSelectionRTKLIBNearestReference` |
+  | `DopplerEarthRotation` | `DopplerEarthRotationRangeDerivative` | `DopplerEarthRotationRTKLIBResdop` |
+  | `SBASIonoVarianceModel` | `SBASIonoVarianceDO229` | `SBASIonoVarianceRTKLIBAgeScaled` |
+  | `PCMethod` | `PCMethodAlfano2005` | `PCMethodFosterEqualArea` |
+  | `EcksteinHechlerTerms` | `EcksteinHechlerTermsPublished` | `EcksteinHechlerTermsOrekit` |
+  | Earth shadow of `SeasonOptions` | `EarthShadowWGS84Oblate` | `EarthShadowSpherical` |
+  | Step of the nonlinear fits and solves, `TrustRegionSubproblem` | `TrustRegionSubproblemMinpackLMPar` | `TrustRegionSubproblemSciPy` |
+  | `DefaultTrustRegionSolve`, and `LinearSolve` left out of an `OrbitFitOptionsV2` literal | `TrustRegionSolveOwnedGaussianFirstTie` | `TrustRegionSolveNalgebraLU` |
+  | Troposphere of the code solves that start a PPP solve | that of the PPP solve | off |
+  | Cycle slips in RTK arcs and static RINEX baselines | `RTKCycleSlipSplitArc` | not searched, `NoCycleSlipSearch` |
+  | Fewest epochs of a part of a split RTK arc | 2 | 1 |
+  | Cycle slips in `SolveWideLaneFixedRINEXRTKBaseline` | `RTKCycleSlipSplitArc` | `RTKCycleSlipDropSatellite` |
+  | `RTKWideLaneOptions` there | 10 epochs, 0.5 cycles, `SkipShort` on | 2 epochs, 0.5 cycles, `SkipShort` off |
+  | `RTKWideLaneOptions` of `DefaultRTKWideLaneFixedArcConfig` | 10 epochs, 0.5 cycles, `SkipShort` on | 2 epochs, 0.5 cycles, `SkipShort` off |
+  | `RelposOptions.Dynamics` | off | on |
+  | `RelposGLONASSAmbiguityMode` | `RelposGLONASSOff` | `RelposGLONASSFixAndHold` |
+  | Blank length of day, dX and dY in Earth orientation data | missing | 0 |
+  | Geoid grid | EGM96, 1 degree | 30 degrees |
+  | Continuity tolerance of SP3 orbits | follows the orbit | 1 m |
+  | Integrator of a trust-region orbit fit | Dormand-Prince 8(5,3) | 5(4) |
+  | Wait for an exact-cache lock | 30 minutes | 30 s |
+
+  - The troposphere model moves positions up by 0.2 to 0.5 m.
+  - The Doppler convention changes the range rate of a GPS satellite by 2 to
+    12 mm/s.
+  - The Eckstein-Hechler terms move positions by about 21 m at an eccentricity of
+    0.001.
+  - The geoid grids differ by 20 m RMS over the Earth.
+  - Eclipse seasons of GNSS and geostationary orbits end 0.5 to 2 hours earlier or
+    start as much later.
+  - The step of the nonlinear fits leads to the same minimum by another path.
+    Broadcast fits keep their bits. Sources move by less than 1e-9 m,
+    single-epoch positions by up to 8e-9 m and with robust weights by up to
+    0.4 mm, static solves with robust weights by up to 0.5 mm, reduced orbits by
+    7 mm and TLE fits of a geostationary orbit by up to 1 m. The single-epoch
+    solves and the reduced-orbit fits have no option for the old step.
+  - `OrbitFitOptionsV2Defaults` returned `TrustRegionSolveOwnedGaussianFirstTie`
+    before too.
+  - `MinAmbiguityEpochs` is an option of the arc solves only. The static RINEX
+    baselines and the reference-station solves use 2; `NoCycleSlipSearch` gives
+    their old arcs.
+  - A provider from an IGS ERP file without `dX` and `dY` refuses its epochs.
+    `ToIERS2010ProviderWithPolicy` with `EOPMissingFieldZero` reads them as 0.
+  - `NewRTKLIBRelpos` accepts the default options. It refuses `Dynamics` and
+    GLONASS fix and hold.
+- Without stated weather (pressure, temperature and humidity all zero) the
+  troposphere correction of a receiver solve takes the standard atmosphere at the
+  height of the receiver. Zeros were refused. Stated weather takes effect as
+  stated, also 1013.25 hPa, 288.15 K and 0.5, the values that the functions that
+  return defaults had. Those functions return zeros now. At a height of 267 m the
+  two differ by 0.3 m in height.
+- Predictions, transmit times and state batches refuse an epoch before the first
+  or after the last record of the satellite in a precise product. They
+  extrapolated up to 900 s without a sign of it; `SetExtrapolation` allows that.
+  Receiver solves still extrapolate and name the satellites.
+- An integrator option that the running method does not read is refused with
+  `StatusInvalidArgument` unless it has the default value: `RelTol` and the
+  initial step with Dormand-Prince 8(5,3), which the automatic choice runs, and
+  the tolerances and the smallest and largest step with RK4. They had no effect.
+- `SolveSPP` with SP3 orbits returns `Weights` and `PseudorangeVariancesM2` for
+  every model; they were empty for the default. A fix outside `Validation` is an
+  `EngineError` with the limit in `cause`, as in the other solves; the limit was
+  the error itself.
+- An RTK filter goes on through an epoch with fewer than three double
+  differences. Such an epoch could fail with a singular geometry. A wide-lane
+  solve in which every part is too short reports the count and the minimum.
+- `EstimateResidualIonosphere` reaches the PPP functions that start themselves,
+  which ignored it. Like the other PPP solves with it, they report a singular
+  geometry: the observations cannot separate these states from the clocks and the
+  ambiguities.
+- `RelposGLONASSOff` leaves the GLONASS ambiguities float. It resolved them as
+  `RelposGLONASSOn` does.
+- SP3 epochs labelled `:60` have a place of their own between `:59` and `:00`, in
+  merges and clock alignment too. Precise samples from cubic clock data keep an
+  epoch with a fraction of a second; it was put on the whole second, which moved a
+  satellite by up to 3.2 km.
+- UT1 - UTC in the last microseconds before a leap second and inside it is that of
+  the ending day. It was one second too large.
+- Atmospheric drag has a density where the temperature of NRLMSISE-00 leaves its
+  range, at high latitudes between about 108 and 119 km with a daily `Ap` above
+  about 200. The density fell towards zero, or the propagation failed.
+- The troposphere of the single-point and PPP solves covers receivers from
+  5,000 m below the ellipsoid to 84,852 m above it. It was zero below -100 m and
+  above 10,000 m. The RTKLIB model keeps its limits.
+- The lighting ratio with the Earth and Moon terms of Orekit is never below 0.
+- A least-squares solve whose cost is beyond the range of `float64` fails with
+  `StatusSolve`. It could return an infinite cost.
+- The SP3 continuity checks do not judge a sample whose prediction lies outside
+  its nodes. The report names such samples in `untested`, the verdict in
+  `influencing_untested`, and a window that they can influence is not attested.
+- A coarse search takes at most 10,000 seeds, and when it finds no solution its
+  error names the limit that refused a position. Replica generation and the
+  functions that make a list from a start, an end and a step refuse a request that
+  no memory holds.
+- `PropagateStateWithDenseOutputAndMethod` with Dormand-Prince 8(5,3) returns the
+  final state and no dense output, as with RK4. It was refused.
 
 - `EpochJ2000S` of the states that `(*TLE).Propagate`, `PropagateTLEBatch`
   and `(*SatelliteConstellation).Propagate` return is the `float64` nearest to
@@ -134,8 +277,14 @@ All notable changes to this module are documented here.
 - `SolveFDE`, `SolveFDEBroadcast`, `SolveRobustFDE` and
   `SolveRobustFDEBroadcast` apply `SPPConfig.Models`, which they dropped. The
   V2 and source forms apply the limits of `Base.Policy` and `Base.Validation`.
-  They dropped them, except `MaxGDOP`, which they refused; a coarse search,
-  which they also dropped, is refused.
+  They dropped them, except `MaxGDOP`, which they refused. A coarse search, which
+  they also dropped, applies too.
+- `SolveDGNSSPosition`, its V2 and V3 forms, the solves with placement
+  pseudoranges and the static solves apply the stated limits, the coarse search
+  and `QZSSClock`. They ignored the limits, or refused them. A static solve takes a
+  setting that its epochs state alike for the whole solve; epochs that state
+  different ones are refused, and so are robust weights in an epoch, which it
+  ignored.
 - `SolveSPPBatchSerial`, `SolveSPPBatchParallel`, `SolveSPPBatchSerialV3` and
   `SolveSPPBatchParallelV3` solve an epoch with the limits and the coarse search
   that it states. The first two dropped them, except `MaxGDOP`, which they
@@ -143,13 +292,12 @@ All notable changes to this module are documented here.
   of the batch applies to the epochs that state none. Two different policies for
   an epoch are refused.
 - `SolveSPPBatchSerial` and `SolveSPPBatchParallel` apply the `Models` of each
-  epoch. They dropped them; positions with `TroposphereSaastamoinenNiell` or
-  another QZSS clock change.
+  epoch. They dropped them.
 - `SolveBroadcast` of `SBASCorrectionStore` and `SSRCorrectionStore` applies
   `SPPConfig.Models` and `Validation`, which it dropped.
 - `SPPInputsV2.Base.Models` applies when `SPPInputsV2.Models` is unset. It was
   dropped. Two different values are refused, and so is a static-position epoch
-  whose models differ from `StaticPositionOptions.Models`.
+  whose models differ from stated `StaticPositionOptions.Models`.
 - A gravitational parameter stated with `PropagationForceModelEarthPhaseA` or
   `PropagationForceModelEarthPhaseB` is refused with `StatusInvalidArgument`.
   It was ignored. This holds for propagation, orbit fits, parameter fits and
@@ -182,11 +330,16 @@ All notable changes to this module are documented here.
     without `Ionosphere`; pressure, temperature, humidity and
     `Models.TroposphereModel` without `Troposphere`; both switches and the data in
     a DGNSS solve. `RINEXSPPOptions` accepts such data, because `HasIonosphere`
-    and `HasTroposphere` state there that the correction is off. `SolveSPP` with
-    SP3 orbits returned `Weights` and `PseudorangeVariancesM2` for
-    `TroposphereSaastamoinenNiell` without `Troposphere`, at the same position.
-  - `InitialState` and `EstimateResidualIonosphere` in the PPP functions that
-    start themselves.
+    and `HasTroposphere` state there that the correction is off.
+  - `NequickGArithmeticFast` where no solve uses NeQuick-G, coefficients of
+    another ionosphere model beside an SBAS grid, and weather with
+    `TroposphereRTKLIB`.
+  - An initial clock without an initial position in a single-epoch solve.
+  - `InitialState` in the PPP functions that start themselves, and
+    `SPPInitialGuess`, `SPPTroposphere` and `Policy` beside `InitialGuessPosition`.
+  - The Moon with `ShadowFunctionConical`, polar motion for the Sun and the Moon in
+    `ObserveBody`, and the direction of energy of `LambertBattin` without a
+    revolution.
   - `ForceComponents` with a model other than `PropagationForceModelComposite`;
     `PropagationForceModelEarthPhaseA` and `PropagationForceModelEarthPhaseB`
     accept the components that they use.
@@ -210,8 +363,6 @@ All notable changes to this module are documented here.
   and only to a host that the engine allows for the source. This holds for direct
   downloads and listings too, and `CheckRedirect` of a stated `http.Client` is not
   used. A redirect of an archive to a login page is a `RedirectPolicyError`.
-- `DefaultRelposOptions` and `DefaultRelposOptionsV2` have `Dynamics` off, which
-  was on. `NewRTKLIBRelpos` refuses receiver dynamics.
 - A field that is left at its zero value in an option type has the engine's
   default, the same value as in the function that returns the defaults. Before,
   the zero was passed on. Examples, new against old for a field left out:
@@ -220,8 +371,8 @@ All notable changes to this module are documented here.
   - `BodyObserveOptions` and `ObserveOptions`: light time, deflection and
     aberration on; were off.
   - `RINEXSPPOptions`: ionosphere and troposphere on; were off.
-  - Pressure, temperature and humidity all zero: 1013.25 hPa, 288.15 K and
-    0.5; were 0.
+  - `Met`: pressure, temperature and humidity all zero have the values of
+    `DefaultMet`; were 0.
   - F10.7, its 81-day mean and Ap all zero: 150, 150 and 4; were 0.
   - `SpaceWeatherPolicy`: interpolated and predicted values allowed; were
     refused. `RequireGeomagnetic` on; was off.
@@ -234,8 +385,10 @@ All notable changes to this module are documented here.
   - `RTKArcUpdateOptions`, `PPPFixedAmbiguityOptions` and
     `RTKFixedOptions.RatioThreshold`: 3; was 0.
   - `GeodesicPolygonOptions`: signed area; was unsigned.
-  - `ForceModel` of `DecayConfig` and `TCAPropagatedCovariancePCOptions`:
-    two-body with J2, as in the functions that return defaults; was two-body.
+  - `ForceModel` left out of a `DecayConfig` or `TCAPropagatedCovariancePCOptions`
+    literal: two-body with J2; was two-body. `DefaultDecayConfig` and
+    `DefaultTCAPropagatedCovariancePCOptionsV2` returned two-body with J2 before
+    too.
   - `StationTideOptions` without a term: the solid Earth tide; was no tide.
   - `TCAPCOptions` and `TCAPCOptionsV2` without a covariance: the engine's
     covariance of 1 km²; was a zero covariance.
@@ -265,10 +418,29 @@ All notable changes to this module are documented here.
   | `RelposAmbiguityOff` | 1 | 0 |
   | `RelposAmbiguityContinuous` | 2 | 1 |
   | `RelposAmbiguityInstantaneous` | 3 | 2 |
-  | `RelposGLONASSFixAndHold` | 0 | 3 |
-  | `RelposGLONASSOff` | 1 | 0 |
-  | `RelposGLONASSOn` | 2 | 1 |
-  | `RelposGLONASSAutocal` | 3 | 2 |
+  | `TroposphereSaastamoinenNiell` | 0 | 1 |
+  | `TroposphereRTKLIB` | 1 | 0 |
+  | `BroadcastSelectionLatestUsable` | 0 | 1 |
+  | `BroadcastSelectionRTKLIBNearestReference` | 1 | 0 |
+  | `DopplerEarthRotationRangeDerivative` | 0 | 1 |
+  | `DopplerEarthRotationRTKLIBResdop` | 1 | 0 |
+  | `SBASIonoVarianceDO229` | 0 | 1 |
+  | `SBASIonoVarianceRTKLIBAgeScaled` | 1 | 0 |
+  | `EcksteinHechlerTermsPublished` | 0 | 1 |
+  | `EcksteinHechlerTermsOrekit` | 1 | 0 |
+  | `TrustRegionSubproblemMinpackLMPar` | 0 | 1 |
+  | `TrustRegionSubproblemSciPy` | 1 | 0 |
+  | `TrustRegionSolveOwnedGaussianFirstTie` | 0 | 1 |
+  | `TrustRegionSolveNalgebraLU` | 1 | 0 |
+  | `PCMethodAlfano2005` | 0 | 2 |
+  | `PCMethodFosterEqualArea` | 1 | 0 |
+  | `PCMethodFosterNumerical` | 2 | 1 |
+  | `RTKCycleSlipSplitArc` | 0 | 2 |
+  | `RTKCycleSlipError` | 1 | 0 |
+  | `RTKCycleSlipDropSatellite` | 2 | 1 |
+  | `PPPPrepCycleSlipPolicySplitArc` | 0 | 2 |
+  | `PPPPrepCycleSlipPolicyError` | 1 | 0 |
+  | `PPPPrepCycleSlipPolicyDropSatellite` | 2 | 1 |
   | `SP3SpeedBoundOrbitClass` | 0 | 1 |
   | `SP3SpeedBoundNone` | 1 | 0 |
   | `InertialSimulationIncrement` | 0 | 1 |

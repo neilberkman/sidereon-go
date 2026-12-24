@@ -37,7 +37,8 @@ func loadDGNSSFixture(t *testing.T) dgnssFixture {
 	f.config = SPPConfig{
 		TRxJ2000S: 646272000.0, TRxSecondOfDayS: 43200.0, DayOfYear: 176.5,
 		InitialGuess: [4]float64{4.5e6, 0.5e6, 4.5e6, 0}, Ionosphere: true, Troposphere: true, WithGeodetic: true,
-		PressureHPA: 950.0, TemperatureK: 280.0, RelativeHumidity: 0.3,
+		// The reference values have the model of RTKLIB, which reads no weather.
+		Models: SPPModelOptions{TroposphereModel: TroposphereRTKLIB},
 	}
 	for i := 0; i < 4; i++ {
 		f.config.KlobucharAlpha[i] = jsonFloat(t, jsonAt(t, golden, "klobuchar_alpha", i))
@@ -55,6 +56,7 @@ func withoutAtmosphere(config SPPConfig) SPPConfig {
 	config.Ionosphere, config.Troposphere = false, false
 	config.KlobucharAlpha, config.KlobucharBeta = [4]float64{}, [4]float64{}
 	config.PressureHPA, config.TemperatureK, config.RelativeHumidity = 0, 0, 0
+	config.Models = SPPModelOptions{}
 	return config
 }
 
@@ -159,12 +161,10 @@ func TestDGNSSSolvesMatchTheEngine(t *testing.T) {
 	}
 }
 
-// TestDGNSSRefusesInputsItDoesNotApply pins the refusals of inputs the DGNSS
-// solve does not apply: the atmospheric switches of SolveDGNSSPositionV2, a
-// solve policy or validation other than the default, and model options. An
-// enabled max GDOP keeps C's own refusal. A value that only a switched-off
-// correction would read is refused by its name.
-func TestDGNSSRefusesInputsItDoesNotApply(t *testing.T) {
+// TestDGNSSAppliesPoliciesAndRefusesTheAtmosphere checks that the limits, the
+// coarse search and the QZSS clock reach the rover solve, and that the
+// atmospheric switches and the values only they apply are refused by name.
+func TestDGNSSAppliesPoliciesAndRefusesTheAtmosphere(t *testing.T) {
 	f := loadDGNSSFixture(t)
 	plain := withoutAtmosphere(f.config)
 	solve := func(config SPPConfig) error {
@@ -176,6 +176,13 @@ func TestDGNSSRefusesInputsItDoesNotApply(t *testing.T) {
 	}
 	solveV2 := func(input SPPInputsV2) error {
 		s, err := SolveDGNSSPositionV2(f.sp3, f.basePosition, f.base, f.rover, input)
+		if err == nil {
+			_ = s.Close()
+		}
+		return err
+	}
+	solveV3 := func(input SPPInputsV3) error {
+		s, err := SolveDGNSSPositionV3(f.sp3, f.basePosition, f.base, f.rover, input)
 		if err == nil {
 			_ = s.Close()
 		}
@@ -219,48 +226,45 @@ func TestDGNSSRefusesInputsItDoesNotApply(t *testing.T) {
 		requireInvalidArgumentNaming(t, "v1 "+field, solve(config), "SPPConfig."+field)
 	}
 
+	// A policy applies to the rover solve: what it refuses gives no solution.
 	policies := []struct {
 		name   string
 		policy SPPSolvePolicy
-		field  string
 	}{
-		{"max plausible radius", policy(func(v *SolutionValidationOptions) { v.MaxPlausibleRadiusM = 1 }), "MaxPlausibleRadiusM"},
-		{"min plausible radius", policy(func(v *SolutionValidationOptions) { v.MinPlausibleRadiusM = 1 }), "MinPlausibleRadiusM"},
-		{"max residual RMS", policy(func(v *SolutionValidationOptions) { v.MaxConvergedResidualRMSM = 1e-9 }), "MaxConvergedResidualRMSM"},
-		{"max PDOP", policy(func(v *SolutionValidationOptions) { v.HasMaxPDOP, v.MaxPDOP = true, 1e-6 }), "MaxPDOP"},
-		{"coarse search", SPPSolvePolicy{CoarseSearchEnabled: true, CoarseSearchSeeds: 3}, "CoarseSearchEnabled"},
+		{"max plausible radius", policy(func(v *SolutionValidationOptions) { v.MaxPlausibleRadiusM = v.MinPlausibleRadiusM + 1 })},
+		{"min plausible radius", policy(func(v *SolutionValidationOptions) { v.MinPlausibleRadiusM = v.MaxPlausibleRadiusM - 1 })},
+		{"max residual RMS", policy(func(v *SolutionValidationOptions) { v.MaxConvergedResidualRMSM = 1e-15 })},
+		{"max PDOP", policy(func(v *SolutionValidationOptions) { v.HasMaxPDOP, v.MaxPDOP = true, 1e-6 })},
+		{"max GDOP", policy(func(v *SolutionValidationOptions) { v.HasMaxGDOP, v.MaxGDOP = true, 1e-6 })},
 	}
 	for _, c := range policies {
-		requireInvalidArgumentNaming(t, "v2 "+c.name, solveV2(SPPInputsV2{Base: plain, Policy: c.policy}), c.field)
-		if c.policy.UseValidationOptions {
-			validation := c.policy.Validation
-			viaBase := plain
-			viaBase.Validation = &validation
-			requireInvalidArgumentNaming(t, "v2 base "+c.name, solveV2(SPPInputsV2{Base: viaBase}), c.field)
-			config := plain
-			config.Validation = &validation
-			requireInvalidArgumentNaming(t, "v1 "+c.name, solve(config), c.field)
-		}
+		requireStatusCode(t, "v2 "+c.name, solveV2(SPPInputsV2{Base: plain, Policy: c.policy}), StatusSolve)
+		requireStatusCode(t, "v3 "+c.name, solveV3(SPPInputsV3{Base: SPPInputsV2{Base: plain, Policy: c.policy}}), StatusSolve)
+		validation := c.policy.Validation
+		config := plain
+		config.Validation = &validation
+		requireStatusCode(t, "v2 base "+c.name, solveV2(SPPInputsV2{Base: config}), StatusSolve)
+		requireStatusCode(t, "v1 "+c.name, solve(config), StatusSolve)
+	}
+	// A limit is stated without its switches too.
+	requireStatusCode(t, "v2 limit without the switch", solveV2(SPPInputsV2{Base: plain, Policy: SPPSolvePolicy{Validation: SolutionValidationOptions{MaxPDOP: 1e-6}}}), StatusSolve)
+	// The coarse search finds the rover from a start that gives no fix.
+	far := plain
+	far.InitialGuess = [4]float64{5e7, 0, 0, 0}
+	if err := solve(far); err == nil {
+		t.Error("the initial guess gives a fix without a coarse search")
+	}
+	if err := solveV2(SPPInputsV2{Base: far, Policy: SPPSolvePolicy{CoarseSearchSeeds: 16}}); err != nil {
+		t.Errorf("coarse search: %v", err)
 	}
 
-	// Limits and a seed count are stated without their switches too.
-	requireInvalidArgumentNaming(t, "v2 limit without the switch", solveV2(SPPInputsV2{Base: plain, Policy: SPPSolvePolicy{Validation: SolutionValidationOptions{MaxPDOP: 1e-6}}}), "MaxPDOP")
-	requireInvalidArgumentNaming(t, "v2 seeds without the switch", solveV2(SPPInputsV2{Base: plain, Policy: SPPSolvePolicy{CoarseSearchSeeds: 3}}), "CoarseSearchEnabled")
-
-	// A GDOP limit is refused like every other stated limit.
-	maxGDOP := limits
-	maxGDOP.HasMaxGDOP, maxGDOP.MaxGDOP = true, 1e-6
-	maxGDOP.MaxPlausibleRadiusM = 1
-	gdopConfig := plain
-	gdopConfig.Validation = &maxGDOP
-	gdopConfig.Models = SPPModelOptions{QZSSClock: QZSSClockSeparate}
-	requireInvalidArgumentNaming(t, "v1 max GDOP", solve(gdopConfig), "policy.validation")
-	requireInvalidArgumentNaming(t, "v2 max GDOP", solveV2(SPPInputsV2{Base: SPPConfig{Ionosphere: true}, Policy: SPPSolvePolicy{UseValidationOptions: true, Validation: maxGDOP}}), "policy.validation")
-
-	withModels := plain
-	withModels.Models = SPPModelOptions{QZSSClock: QZSSClockSeparate}
-	requireInvalidArgumentNaming(t, "v1 models", solve(withModels), "model options")
-	requireInvalidArgumentNaming(t, "v2 models", solveV2(SPPInputsV2{Base: plain, Models: SPPModelOptions{QZSSClock: QZSSClockSeparate}}), "model options")
+	// The QZSS clock model reaches the rover solve; without a QZSS satellite it
+	// changes nothing.
+	separate := plain
+	separate.Models = SPPModelOptions{QZSSClock: QZSSClockSeparate}
+	if err := errors.Join(solve(separate), solveV2(SPPInputsV2{Base: plain, Models: separate.Models})); err != nil {
+		t.Errorf("QZSS clock: %v", err)
+	}
 }
 
 // TestPseudorangeCodeReachesSPPAndFDE pins SPPConfig.PseudorangeCode on the
@@ -327,6 +331,7 @@ func TestPseudorangeCodeReachesSPPAndFDE(t *testing.T) {
 	for i, code := range []PseudorangeCode{PseudorangeCodeSingleFrequency, PseudorangeCodeIonosphereFree} {
 		config := epoch.Base
 		config.PseudorangeCode = code
+		config.Models.TroposphereModel = TroposphereRTKLIB
 		s, err := SolveBroadcast(nav, config)
 		if err != nil {
 			t.Fatalf("SolveBroadcast %v: %v", code, err)
@@ -344,9 +349,7 @@ func TestPseudorangeCodeReachesSPPAndFDE(t *testing.T) {
 
 // TestFDEPassesKlobucharCoefficients pins that the Klobuchar coefficients of
 // SPPConfig reach SolveFDE: with the ionosphere and troposphere corrections on,
-// the FDE solve matches sidereon-core's quality::fde_spp by bits. (The
-// meteorology is passed as well; the RTKLIB troposphere of this entry point
-// does not read it.)
+// the FDE solve matches sidereon-core's quality::fde_spp by bits.
 func TestFDEPassesKlobucharCoefficients(t *testing.T) {
 	f := loadDGNSSFixture(t)
 	options, err := DefaultFDEOptions()

@@ -30,7 +30,7 @@ use sidereon_core::astro::math::least_squares::{NetlibNumerics, SolveOptions};
 use sidereon_core::astro::propagator::analytic::{
     brouwer_lyddane_mean_elements_with_orekit_terms,
     brouwer_lyddane_osculating_elements_with_orekit_terms, BrouwerLyddanePropagator,
-    CircularElements, EcksteinHechlerPropagator, KeplerianElements, MeanConversionOptions,
+    CircularElements, EcksteinHechlerPropagator, EcksteinHechlerTerms, KeplerianElements, MeanConversionOptions,
     ZonalHarmonics,
 };
 use sidereon_core::astro::propagator::{
@@ -101,10 +101,10 @@ fn rtklib_section(fixtures: &Path) -> Value {
         .unwrap();
 
     // RTKLIB broadcast SPP at the first ESBC observation epoch.
-    let nav = BroadcastEphemeris::from_nav(
+    let nav = crate::rtklib_selection(BroadcastEphemeris::from_nav(
         &std::fs::read_to_string(fixtures.join("nav/ESBC00DNK_R_20201770000_01D_MN.rnx")).unwrap(),
     )
-    .unwrap();
+    .unwrap());
     let obs_doc = RinexObs::parse(
         &std::fs::read_to_string(fixtures.join("obs/ESBC00DNK_R_20201770000_01D_30S_MO_trim.rnx"))
             .unwrap(),
@@ -112,7 +112,7 @@ fn rtklib_section(fixtures: &Path) -> Value {
     .unwrap();
     let first = &obs_doc.epochs[0];
     use sidereon_core::positioning::{
-        spp_inputs_from_rinex_obs, GalileoIonosphereModel, RinexSppOptions,
+        spp_inputs_from_rinex_obs, GalileoIonosphereModel,
     };
     let solve = |options| {
         let assembled = spp_inputs_from_rinex_obs(&obs_doc, &nav, &options).unwrap();
@@ -126,7 +126,7 @@ fn rtklib_section(fixtures: &Path) -> Value {
         .unwrap();
         (inputs.galileo_nequick, solution)
     };
-    let defaults = RinexSppOptions::default_for(&obs_doc).unwrap();
+    let defaults = crate::rtklib_options(&obs_doc);
     let (coeffs, default_solution) = solve(defaults.clone());
     assert!(coeffs.is_none());
     let (gal, gal_solution) =
@@ -172,7 +172,7 @@ fn rtklib_section(fixtures: &Path) -> Value {
         sbas_iono: None,
         glonass_channels: BTreeMap::new(),
         met: Default::default(),
-        troposphere_model: Default::default(),
+        troposphere_model: sidereon_core::positioning::TroposphereModel::Rtklib,
         robust: None,
         pseudorange_code: PseudorangeCode::SingleFrequency,
         qzss_clock: Default::default(),
@@ -755,7 +755,7 @@ fn chi2_section() -> Value {
 
 fn attitude_section() -> Value {
     let gravity = ZonalHarmonics::earth();
-    let turn_orbit = EcksteinHechlerPropagator::from_mean_elements(
+    let turn_orbit = EcksteinHechlerPropagator::from_mean_elements_with_terms(
         0.0,
         CircularElements {
             a_km: 26560.0,
@@ -766,6 +766,7 @@ fn attitude_section() -> Value {
             mean_latitude_argument_rad: 4.9,
         },
         &gravity,
+        EcksteinHechlerTerms::Orekit,
     )
     .unwrap();
     let traj = OrbitAttitudeTrajectory::from_eckstein_hechler(&turn_orbit);
@@ -1721,10 +1722,10 @@ fn api_45_section(fixtures: &Path) -> Value {
     };
     use sidereon_core::staleness::StalenessPolicy;
 
-    let nav = BroadcastEphemeris::from_nav(
+    let nav = crate::rtklib_selection(BroadcastEphemeris::from_nav(
         &std::fs::read_to_string(fixtures.join("nav/ESBC00DNK_R_20201770000_01D_MN.rnx")).unwrap(),
     )
-    .unwrap();
+    .unwrap());
     let sp3_bytes = std::fs::read(fixtures.join("trimmed.sp3")).unwrap();
     let sp3 = Sp3::parse(&sp3_bytes).unwrap();
     let sp3_text = std::str::from_utf8(&sp3_bytes).unwrap();
@@ -1802,7 +1803,7 @@ fn api_45_section(fixtures: &Path) -> Value {
 
     // GNSS attitude batch APIs and geometric provider.
     let gravity = ZonalHarmonics::earth();
-    let turn_orbit = EcksteinHechlerPropagator::from_mean_elements(
+    let turn_orbit = EcksteinHechlerPropagator::from_mean_elements_with_terms(
         0.0,
         CircularElements {
             a_km: 26560.0,
@@ -1813,9 +1814,10 @@ fn api_45_section(fixtures: &Path) -> Value {
             mean_latitude_argument_rad: 4.9,
         },
         &gravity,
+        EcksteinHechlerTerms::Orekit,
     )
     .unwrap();
-    let second_orbit = EcksteinHechlerPropagator::from_mean_elements(
+    let second_orbit = EcksteinHechlerPropagator::from_mean_elements_with_terms(
         0.0,
         CircularElements {
             a_km: 26560.0,
@@ -1826,6 +1828,7 @@ fn api_45_section(fixtures: &Path) -> Value {
             mean_latitude_argument_rad: 1.2,
         },
         &gravity,
+        EcksteinHechlerTerms::Orekit,
     )
     .unwrap();
     let traj = OrbitAttitudeTrajectory::from_eckstein_hechler(&turn_orbit);
@@ -1938,8 +1941,8 @@ fn api_45_section(fixtures: &Path) -> Value {
         _ => unreachable!(),
     };
     let tr_solve_code = |s: TrustRegionSolve| match s {
-        TrustRegionSolve::NalgebraLu => 0u32,
-        TrustRegionSolve::OwnedGaussianFirstTie => 1u32,
+        TrustRegionSolve::NalgebraLu => 1u32,
+        TrustRegionSolve::OwnedGaussianFirstTie => 0u32,
     };
     let format_fit_opts = |o: &OrbitFitOptions| {
         let (has_explicit_method, explicit_method) = match o.integrator_options.method {
@@ -1988,6 +1991,13 @@ fn api_45_section(fixtures: &Path) -> Value {
     let opts_tr_lu = OrbitFitOptions::trust_region(TrustRegionSolve::NalgebraLu);
     let opts_tr_gauss = OrbitFitOptions::trust_region(TrustRegionSolve::OwnedGaussianFirstTie);
 
+    // The fits of the reference values integrate with Dormand-Prince 5(4).
+    let dp54 = |mut options: OrbitFitOptions| {
+        options.integrator_options.method = Some(IntegrationMethod::DormandPrince54);
+        options
+    };
+    let (fit_lu, fit_gauss) = (dp54(opts_tr_lu.clone()), dp54(opts_tr_gauss.clone()));
+
     let g08: GnssSatelliteId = "G08".parse().unwrap();
     let g10: GnssSatelliteId = "G10".parse().unwrap();
     let orientation = TdbEarthOrientationProvider::new();
@@ -2000,13 +2010,13 @@ fn api_45_section(fixtures: &Path) -> Value {
         "options_trust_region_lu": format_fit_opts(&opts_tr_lu),
         "options_trust_region_gaussian": format_fit_opts(&opts_tr_gauss),
         "sp3_g08_normalized_qr": format_report(&fit_sp3_precise_orbit(&sp3, g08, &opts_nqr).unwrap()),
-        "sp3_g08_trust_region_lu": format_report(&fit_sp3_precise_orbit(&sp3, g08, &opts_tr_lu).unwrap()),
-        "sp3_g08_trust_region_gaussian": format_report(&fit_sp3_precise_orbit(&sp3, g08, &opts_tr_gauss).unwrap()),
+        "sp3_g08_trust_region_lu": format_report(&fit_sp3_precise_orbit(&sp3, g08, &fit_lu).unwrap()),
+        "sp3_g08_trust_region_gaussian": format_report(&fit_sp3_precise_orbit(&sp3, g08, &fit_gauss).unwrap()),
         "sp3_ecef_g08_normalized_qr": format_report(&fit_sp3_ecef_precise_orbit(&sp3, g08, &orientation, &opts_nqr).unwrap()),
-        "sp3_ecef_g08_trust_region_lu": format_report(&fit_sp3_ecef_precise_orbit(&sp3, g08, &orientation, &opts_tr_lu).unwrap()),
+        "sp3_ecef_g08_trust_region_lu": format_report(&fit_sp3_ecef_precise_orbit(&sp3, g08, &orientation, &fit_lu).unwrap()),
         "sp3_ecef_selected_normalized_qr": format_report(&fit_sp3_ecef_precise_orbits(&sp3, &[g08, g10], &orientation, &opts_nqr).unwrap()),
         "sp3_ecef_all_normalized_qr": format_report(&fit_all_sp3_ecef_precise_orbits(&sp3, &orientation, &opts_nqr).unwrap()),
-        "samples_g08_trust_region_gaussian": format_report(&fit_precise_ephemeris_sample_orbit(&sp3_samples, g08, &opts_tr_gauss).unwrap()),
+        "samples_g08_trust_region_gaussian": format_report(&fit_precise_ephemeris_sample_orbit(&sp3_samples, g08, &fit_gauss).unwrap()),
     });
 
     // Split-epoch satellite velocity queries across every exposed source.
@@ -2094,11 +2104,13 @@ fn api_45_section(fixtures: &Path) -> Value {
             sat_clock_drift_s_s: 0.0,
         })
         .collect();
-    let spp_doppler = sidereon_core::positioning::solve_with_doppler_velocity(
+    let spp_doppler = sidereon_core::positioning::solve_with_doppler_velocity_with_options(
         &sp3,
         &spp_inputs,
         &doppler_rows,
         false,
+        sidereon_core::positioning::DopplerVelocityOptions::default()
+            .with_earth_rotation(sidereon_core::positioning::DopplerEarthRotation::RtklibResdop),
     )
     .unwrap();
     let doppler_vel = spp_doppler.velocity.as_ref().unwrap();

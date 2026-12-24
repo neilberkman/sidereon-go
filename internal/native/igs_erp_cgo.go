@@ -105,7 +105,7 @@ func (e *IGSERP) RecordsJSON() ([]byte, error) {
 	return result, err
 }
 
-func (e *IGSERP) ToIERS2010Provider(restoreZonalTides bool) (*IERS2010EarthOrientationProvider, error) {
+func (e *IGSERP) ToIERS2010Provider(restoreZonalTides bool, missingCelestialPole uint32) (*IERS2010EarthOrientationProvider, error) {
 	if e == nil || e.handle == nil {
 		return nil, ErrClosed
 	}
@@ -116,7 +116,7 @@ func (e *IGSERP) ToIERS2010Provider(restoreZonalTides bool) (*IERS2010EarthOrien
 	var provider *C.SidereonIers2010EarthOrientationProvider
 	err := e.handle.with(func(pointer unsafe.Pointer) error {
 		return callStatus(func() uint32 {
-			return uint32(C.sidereon_igs_erp_to_iers2010_provider((*C.SidereonIgsErp)(pointer), restore, &provider))
+			return uint32(C.sidereon_igs_erp_to_iers2010_provider_with_policy((*C.SidereonIgsErp)(pointer), restore, C.uint32_t(missingCelestialPole), &provider))
 		})
 	})
 	runtime.KeepAlive(e)

@@ -56,6 +56,8 @@ type NativeSourceLocateOptions struct {
 	GTOL                  float64
 	HasMaxNFEV            bool
 	MaxNFEV               int
+	// Subproblem is the native number of the trust-region step.
+	Subproblem uint32
 }
 
 type NativeSourceCovariance struct {
@@ -275,7 +277,7 @@ func newSourceSolution(pointer *C.SidereonSourceSolution) (*SourceSolution, erro
 	return &SourceSolution{handle: handle}, nil
 }
 
-func locateSource(sensors []NativeSourceSensor, arrivals []float64, speed float64, options *NativeSourceLocateOptions, includeInfluence bool, withOptions bool) (*SourceSolution, error) {
+func locateSource(sensors []NativeSourceSensor, arrivals []float64, speed float64, options *NativeSourceLocateOptions, includeInfluence bool) (*SourceSolution, error) {
 	if len(sensors) == 0 || len(sensors) != len(arrivals) {
 		return nil, invalidArgument("source sensors and arrival times must be non-empty and have equal lengths")
 	}
@@ -297,18 +299,15 @@ func locateSource(sensors []NativeSourceSensor, arrivals []float64, speed float6
 			return nil, err
 		}
 		optionsPointer = &cOptions
-	} else if withOptions {
-		optionsPointer = nil
 	}
 	var output *C.SidereonSourceSolution
 	var operationErr error
 	withCThread(func() {
-		var status C.enum_SidereonStatus
-		if withOptions {
-			status = C.sidereon_locate_source_with((*C.SidereonSourceSensor)(sensorMemory), count, (*C.double)(arrivalMemory), C.double(speed), optionsPointer, C.bool(includeInfluence), &output)
-		} else {
-			status = C.sidereon_locate_source((*C.SidereonSourceSensor)(sensorMemory), count, (*C.double)(arrivalMemory), C.double(speed), optionsPointer, &output)
+		subproblem := C.uint32_t(C.sidereon_trust_region_subproblem_default())
+		if options != nil {
+			subproblem = C.uint32_t(options.Subproblem)
 		}
+		status := C.sidereon_locate_source_with_subproblem((*C.SidereonSourceSensor)(sensorMemory), count, (*C.double)(arrivalMemory), C.double(speed), optionsPointer, C.bool(includeInfluence), subproblem, &output)
 		operationErr = statusErrorLocked(uint32(status))
 		if operationErr != nil && output != nil {
 			C.sidereon_source_solution_free(output)
@@ -322,11 +321,11 @@ func locateSource(sensors []NativeSourceSensor, arrivals []float64, speed float6
 }
 
 func LocateSource(sensors []NativeSourceSensor, arrivals []float64, speed float64, options *NativeSourceLocateOptions) (*SourceSolution, error) {
-	return locateSource(sensors, arrivals, speed, options, true, false)
+	return locateSource(sensors, arrivals, speed, options, true)
 }
 
 func LocateSourceWith(sensors []NativeSourceSensor, arrivals []float64, speed float64, options *NativeSourceLocateOptions, includeInfluence bool) (*SourceSolution, error) {
-	return locateSource(sensors, arrivals, speed, options, includeInfluence, true)
+	return locateSource(sensors, arrivals, speed, options, includeInfluence)
 }
 
 func sourceCovarianceFromC(value C.SidereonSourceCovariance) (NativeSourceCovariance, error) {
@@ -853,6 +852,12 @@ func validateReceiverSolutionLocked(solution *C.SidereonSppSolution, options Nat
 	}
 	input := cSolutionValidationOptions(options)
 	return statusErrorLocked(uint32(C.sidereon_validate_receiver_solution(solution, &input)))
+}
+
+func SolutionValidationOptionsNone() (NativeSolutionValidationOptions, error) {
+	var output C.SidereonSppValidationOptions
+	err := callStatus(func() uint32 { return uint32(C.sidereon_spp_validation_options_none(&output)) })
+	return NativeSolutionValidationOptions{HasMaxGDOP: bool(output.max_gdop_enabled), MaxGDOP: float64(output.max_gdop), HasMaxPDOP: bool(output.max_pdop_enabled), MaxPDOP: float64(output.max_pdop), MinPlausibleRadiusM: float64(output.min_plausible_radius_m), MaxPlausibleRadiusM: float64(output.max_plausible_radius_m), MaxConvergedResidualRMSM: float64(output.max_converged_residual_rms_m)}, err
 }
 
 func SolutionValidationOptionsInit() (NativeSolutionValidationOptions, error) {

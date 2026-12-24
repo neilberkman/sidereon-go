@@ -195,9 +195,19 @@ func TestInitialOrbitsAndLambertBitExact(t *testing.T) {
 		requireState(t, name, got.PositionKm, got.VelocityKmPerS, row)
 	}
 	for _, row := range jsonAt(t, fx, "lambert").([]any) {
-		v1, v2, err := LambertBattin(jsonVec3(t, jsonAt(t, row, "r1")), jsonVec3(t, jsonAt(t, row, "r2")), jsonVec3(t, jsonAt(t, row, "v1")),
-			LambertDirection(jsonInt(t, jsonAt(t, row, "direction"))), LambertEnergy(jsonInt(t, jsonAt(t, row, "energy"))),
-			int(jsonInt(t, jsonAt(t, row, "revolutions"))), jsonFloat(t, jsonAt(t, row, "dt")))
+		revolutions := int(jsonInt(t, jsonAt(t, row, "revolutions")))
+		solve := func(energy LambertEnergy) ([3]float64, [3]float64, error) {
+			return LambertBattin(jsonVec3(t, jsonAt(t, row, "r1")), jsonVec3(t, jsonAt(t, row, "r2")), jsonVec3(t, jsonAt(t, row, "v1")),
+				LambertDirection(jsonInt(t, jsonAt(t, row, "direction"))), energy, revolutions, jsonFloat(t, jsonAt(t, row, "dt")))
+		}
+		energy := LambertEnergy(jsonInt(t, jsonAt(t, row, "energy")))
+		if revolutions == 0 && energy == LambertHighEnergy {
+			// Without a revolution there is one transfer.
+			_, _, err := solve(energy)
+			requireInvalidArgumentNaming(t, "energy without revolutions", err, "at least one revolution")
+			energy = LambertLowEnergy
+		}
+		v1, v2, err := solve(energy)
 		if want := jsonAt(t, row, "transfer"); !refused(t, "Lambert", err, want) {
 			requireState(t, "Lambert", v1, v2, want)
 		}

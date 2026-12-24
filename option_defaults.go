@@ -44,7 +44,7 @@ var ownFields = map[string]bool{
 	"UseValidationOptions": true, "HasUseValidationOptions": true,
 	"UseDefaultPrimaryCovariance": true, "PrimaryCovarianceKm2": true,
 	"UseDefaultSecondaryCovariance": true, "SecondaryCovarianceKm2": true,
-	"ExplicitMaxSpeedMPS": true, "ResidualToleranceM": true,
+	"ExplicitMaxSpeedMPS": true,
 }
 
 // statedBy names the flag of a field where it is not Has and the field name.
@@ -213,7 +213,7 @@ var (
 	metDefaults                          = engineDefaults(DefaultMet)
 	midasOptionsDefaults                 = engineDefaults(DefaultMIDASOptions)
 	moonElevationOptionsDefaults         = engineDefaults(DefaultMoonElevationOptions)
-	nmeaggaOptionsDefaults               = engineDefaults(withoutError(DefaultNMEAGGAOptions))
+	nmeaggaOptionsDefaults               = engineDefaults(ggaDefaults)
 	normalizedQROptionsDefaults          = engineDefaults(withoutError(DefaultNormalizedQROptions))
 	observablesOptionsDefaults           = engineDefaults(NewObservablesOptions)
 	observeOptionsDefaults               = engineDefaults(DefaultObserveOptions)
@@ -262,6 +262,7 @@ var (
 	siderealFilterOptionsDefaults        = engineDefaults(DefaultSiderealFilterOptions)
 	solutionValidationOptionsDefaults    = engineDefaults(SolutionValidationOptionsInit)
 	sourceLocateOptionsDefaults          = engineDefaults(SourceLocateOptionsInit)
+	sp3OrbitResidualToleranceDefaults    = engineDefaults(DefaultSP3OrbitResidualTolerance)
 	sp3OrbitEventOptionsDefaults         = engineDefaults(DefaultSP3OrbitEventOptions)
 	spaceWeatherDefaults                 = engineDefaults(DefaultSpaceWeather)
 	spaceWeatherPolicyDefaults           = engineDefaults(DefaultSpaceWeatherPolicy)

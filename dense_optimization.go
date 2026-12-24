@@ -697,14 +697,17 @@ func (q *DenseQPSolution) ActiveSet() ([]DenseQPConstraint, error) {
 	return out, nil
 }
 
-// TrustRegionSubproblem selects the trust-region subproblem solver used by TRLS.
+// TrustRegionSubproblem selects the step of the trust-region solver, in TRLS, the
+// static solves, the TLE and broadcast fits, the source localization and the
+// geodetic trajectory fit.
 type TrustRegionSubproblem uint32
 
 const (
-	// TrustRegionSubproblemSciPy selects the SciPy exact trust-region subproblem solver.
-	TrustRegionSubproblemSciPy TrustRegionSubproblem = TrustRegionSubproblem(native.TrustRegionSubproblemSciPyValue)
 	// TrustRegionSubproblemMinpackLMPar selects the MINPACK lmpar Levenberg-Marquardt parameter solver.
-	TrustRegionSubproblemMinpackLMPar TrustRegionSubproblem = TrustRegionSubproblem(native.TrustRegionSubproblemMinpackLMParValue)
+	// It is the default.
+	TrustRegionSubproblemMinpackLMPar TrustRegionSubproblem = iota
+	// TrustRegionSubproblemSciPy selects the SciPy exact trust-region subproblem solver.
+	TrustRegionSubproblemSciPy
 )
 
 // DiffStepKind selects how TRLS chooses finite-difference Jacobian step sizes.
@@ -750,7 +753,7 @@ func DefaultTRLSSolveOptions() (TRLSSolveOptions, error) {
 		return TRLSSolveOptions{}, publicError(err)
 	}
 	return TRLSSolveOptions{
-		Subproblem:      TrustRegionSubproblem(v.Subproblem),
+		Subproblem:      TrustRegionSubproblem(trustRegionSubproblemNumbers.public(v.Subproblem)),
 		DiffStep:        DiffStepKind(v.DiffStep),
 		DiffStepScaling: FiniteDiffScaling(v.DiffStepScaling),
 		DiffStepScalar:  v.DiffStepScalar,
@@ -762,7 +765,7 @@ func nativeTRLSSolveOptions(options *TRLSSolveOptions) *native.TRLSSolveOptions 
 		return nil
 	}
 	return &native.TRLSSolveOptions{
-		Subproblem:      uint32(options.Subproblem),
+		Subproblem:      trustRegionSubproblemNumbers.native(uint32(options.Subproblem)),
 		DiffStep:        uint32(options.DiffStep),
 		DiffStepScaling: uint32(options.DiffStepScaling),
 		DiffStepScalar:  options.DiffStepScalar,

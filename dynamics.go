@@ -194,10 +194,15 @@ type DecayConfig struct {
 	// Integrator is the propagation integrator.
 	Integrator PropagationIntegrator
 	// AbsTol is the absolute solver tolerance.
+	// RK4 refuses a value that is not the default.
 	AbsTol float64
 	// RelTol is the relative solver tolerance.
+	// Only Dormand-Prince 5(4) reads it. The other methods refuse a value that
+	// is not the default; the automatic choice runs 8(5,3).
 	RelTol float64
 	// InitialStepS is the initial integration step in seconds.
+	// Dormand-Prince 8(5,3), which the automatic choice runs, refuses a value
+	// that is not the default.
 	InitialStepS float64
 	// MinStepS is the minimum integration step in seconds.
 	MinStepS float64
@@ -205,6 +210,7 @@ type DecayConfig struct {
 	// Otherwise the engine's default applies to a zero MinStepS.
 	HasMinStepS bool
 	// MaxStepS is the maximum integration step in seconds.
+	// RK4 refuses a value that is not the default.
 	MaxStepS float64
 	// MaxSteps is the maximum solver step count.
 	MaxSteps uint32

@@ -6,6 +6,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"math"
 	"reflect"
 	"regexp"
 	"strings"
@@ -28,7 +29,7 @@ func testDefault[T any](t *testing.T, name string, load func() (T, error)) {
 		var zero T
 		got := defaults.complete(zero)
 		compareDefaults(t, reflect.TypeFor[T]().Name(), reflect.ValueOf(got), reflect.ValueOf(want))
-		if again := defaults.complete(want); !reflect.DeepEqual(again, want) {
+		if again := defaults.complete(want); !sameValue(reflect.ValueOf(again), reflect.ValueOf(want)) {
 			t.Errorf("the defaults changed:\n%+v\n%+v", again, want)
 		}
 		checkStatedFields(t, defaults, want)
@@ -50,6 +51,10 @@ func checkFlagsSet(t *testing.T, path string, value reflect.Value) {
 			continue
 		}
 		flag := value.FieldByName("Has" + field.Name)
+		// WithGeodetic has no effect.
+		if field.Type.Kind() == reflect.Bool && value.Field(i).Bool() && !flag.IsValid() && !stateFlag(value, field.Name) && !ownFields[field.Name] && field.Name != "WithGeodetic" && !wholeTypes[value.Type()] && !groupedField(value, field.Name) {
+			t.Errorf("%s.%s is on by default and has no flag to turn it off", path, field.Name)
+		}
 		// The flags of drag, solar radiation pressure and the explicit method turn them on.
 		enables := field.Type.Kind() == reflect.Struct || field.Name == "ExplicitMethod"
 		if !enables && flag.IsValid() && flag.Kind() == reflect.Bool && !flag.Bool() && !value.Field(i).IsZero() {
@@ -57,6 +62,20 @@ func checkFlagsSet(t *testing.T, path string, value reflect.Value) {
 		}
 		checkFlagsSet(t, path+"."+field.Name, value.Field(i))
 	}
+}
+
+// groupedField reports whether the field belongs to a group of the value.
+func groupedField(value reflect.Value, name string) bool {
+	for _, group := range fieldGroups {
+		found, complete := false, true
+		for _, each := range group {
+			found, complete = found || each == name, complete && value.FieldByName(each).IsValid()
+		}
+		if found && complete {
+			return true
+		}
+	}
+	return false
 }
 
 // compareDefaults reports the fields that differ, except those that the
@@ -75,7 +94,7 @@ func compareDefaults(t *testing.T, path string, got, want reflect.Value) {
 				return
 			}
 		}
-		if !reflect.DeepEqual(got.Interface(), want.Interface()) {
+		if !sameValue(got, want) {
 			t.Errorf("%s = %v, want %v", path, got, want)
 		}
 		return
@@ -143,7 +162,8 @@ func TestSelectionNumbers(t *testing.T) {
 		"IONEXMappingPolicy": ionexMappingPolicyNumbers, "EarthShadowModel": earthShadowModelNumbers,
 		"DTEDInterpolation": dtedInterpolationNumbers, "RelposAmbiguityMode": relposAmbiguityModeNumbers,
 		"InertialSimulationOutput": inertialSimulationOutputNumbers, "SP3SpeedBoundKind": sp3SpeedBoundNumbers,
-		"DopplerEarthRotation": dopplerEarthRotationNumbers, "SBASIonoVarianceModel": sbasIonoVarianceModelNumbers,
+		"DopplerEarthRotation": dopplerEarthRotationNumbers, "PCMethod": pcMethodNumbers, "SBASIonoVarianceModel": sbasIonoVarianceModelNumbers,
+		"TrustRegionSubproblem": trustRegionSubproblemNumbers,
 	}
 	for name, numbers := range tables {
 		for public := range uint32(len(numbers)) {
@@ -167,6 +187,8 @@ func TestSelectionNumbers(t *testing.T) {
 		name      string
 		got, want uint32
 	}{
+		{"TrustRegionSubproblemMinpackLMPar", trustRegionSubproblemNumbers.native(uint32(TrustRegionSubproblemMinpackLMPar)), 1},
+		{"TrustRegionSubproblemSciPy", trustRegionSubproblemNumbers.native(uint32(TrustRegionSubproblemSciPy)), 0},
 		{"OpsModeAFSPC", nativeOpsMode(OpsModeAFSPC), 0},
 		{"OpsModeImproved", nativeOpsMode(OpsModeImproved), 1},
 		{"PropagationIntegratorDP54", nativePropagationIntegrator(PropagationIntegratorDP54), 0},
@@ -192,10 +214,15 @@ func TestSelectionNumbers(t *testing.T) {
 		{"RelposAmbiguityContinuous", relposAmbiguityModeNumbers.native(uint32(RelposAmbiguityContinuous)), 1},
 		{"RelposAmbiguityInstantaneous", relposAmbiguityModeNumbers.native(uint32(RelposAmbiguityInstantaneous)), 2},
 		{"RelposAmbiguityFixAndHold", relposAmbiguityModeNumbers.native(uint32(RelposAmbiguityFixAndHold)), 3},
-		{"RelposGLONASSOff", relposAmbiguityModeNumbers.native(uint32(RelposGLONASSOff)), 0},
-		{"RelposGLONASSOn", relposAmbiguityModeNumbers.native(uint32(RelposGLONASSOn)), 1},
-		{"RelposGLONASSAutocal", relposAmbiguityModeNumbers.native(uint32(RelposGLONASSAutocal)), 2},
-		{"RelposGLONASSFixAndHold", relposAmbiguityModeNumbers.native(uint32(RelposGLONASSFixAndHold)), 3},
+		{"PCMethodFosterEqualArea", nativePCMethod(PCMethodFosterEqualArea), 0},
+		{"PCMethodFosterNumerical", nativePCMethod(PCMethodFosterNumerical), 1},
+		{"PCMethodAlfano2005", nativePCMethod(PCMethodAlfano2005), 2},
+		{"BroadcastSelectionRTKLIBNearestReference", nativeBroadcastSelectionPolicy(BroadcastSelectionRTKLIBNearestReference), 0},
+		{"BroadcastSelectionLatestUsable", nativeBroadcastSelectionPolicy(BroadcastSelectionLatestUsable), 1},
+		{"RelposGLONASSOff", uint32(RelposGLONASSOff), 0},
+		{"RelposGLONASSOn", uint32(RelposGLONASSOn), 1},
+		{"RelposGLONASSAutocal", uint32(RelposGLONASSAutocal), 2},
+		{"RelposGLONASSFixAndHold", uint32(RelposGLONASSFixAndHold), 3},
 	}
 	for _, row := range numbers {
 		if row.got != row.want {
@@ -324,6 +351,7 @@ func TestOptionDefaults(t *testing.T) {
 	testDefault(t, "DefaultSiderealFilterOptions", DefaultSiderealFilterOptions)
 	testDefault(t, "SolutionValidationOptionsInit", SolutionValidationOptionsInit)
 	testDefault(t, "SourceLocateOptionsInit", SourceLocateOptionsInit)
+	testDefault(t, "DefaultSP3OrbitResidualTolerance", DefaultSP3OrbitResidualTolerance)
 	testDefault(t, "DefaultSP3OrbitEventOptions", DefaultSP3OrbitEventOptions)
 	testDefault(t, "DefaultSpaceWeather", DefaultSpaceWeather)
 	testDefault(t, "DefaultSpaceWeatherPolicy", DefaultSpaceWeatherPolicy)
@@ -450,7 +478,7 @@ func TestEmptyOptionsConvertToDefaults(t *testing.T) {
 	requireSameConversion(t, "SpaceWeather", DefaultSpaceWeather, passed(nativeSpaceWeather))
 	requireSameConversion(t, "DecayConfig", DefaultDecayConfig, passed(nativeDecayConfig))
 	requireSameConversion(t, "SeasonOptions", DefaultSeasonOptions, passed(seasonOptionsToNative))
-	requireSameConversion(t, "EOPConversionOptions", DefaultEOPConversionOptions, passedPointer(nativeEOPConversionOptions))
+	requireSameConversion(t, "EOPConversionOptions", DefaultEOPConversionOptions, passedPointerWithError(nativeEOPConversionOptions))
 	requireSameConversion(t, "SPPInputsV3", SPPInputsV3Init, passedWithError(nativeSppV3))
 	requireSameConversion(t, "PseudorangeVarianceOptions", PseudorangeVarianceOptionsInit, passed(nativeVarianceOptions))
 	requireSameConversion(t, "ExactCacheSingleFlightOptions", DefaultExactCacheSingleFlightOptions, passedWithError(nativeExactCacheSingleFlightOptions))
@@ -473,7 +501,7 @@ func TestEmptyOptionsConvertToDefaults(t *testing.T) {
 	requireSameConversion(t, "IntegratorOptions", withoutError(DefaultIntegratorOptions), passed(nativeIntegratorOptions))
 	requireSameConversion(t, "RadiationShadowOptions", withoutError(DefaultRadiationShadowOptions), passed(nativeRadiationShadowOptions))
 	requireSameConversion(t, "ZonalHarmonics", withoutError(DefaultZonalHarmonics), passed(nativeZonalHarmonics))
-	requireSameConversion(t, "PPPAutoInitOptions", DefaultPPPAutoInitOptions, passed(nativePPPAutoInitOptions))
+	requireSameConversion(t, "PPPAutoInitOptions", DefaultPPPAutoInitOptions, passedWithError(nativePPPAutoInitOptions))
 	requireSameConversion(t, "PPPMeasurementWeights", DefaultPPPMeasurementWeights, passed(nativePPPWeights))
 	requireSameConversion(t, "PPPTroposphereOptions", DefaultPPPTroposphereOptions, passed(nativePPPTroposphere))
 	requireSameConversion(t, "PPPRangeCorrections", DefaultPPPRangeCorrections, passed(nativePPPRangeCorrections))
@@ -525,12 +553,17 @@ func TestDefaultsThatDependOnTheOptions(t *testing.T) {
 		got, expected := nativeSP3ContinuityPolicy(SP3ContinuityPolicy{OrbitClass: class}), nativeSP3ContinuityPolicy(want)
 		// The explicit speed is read only with SP3SpeedBoundExplicit.
 		got.ExplicitMaxSpeedMPS, expected.ExplicitMaxSpeedMPS = 0, 0
-		if got != expected {
+		// The tolerance that follows the orbit has no value in metres.
+		if !math.IsNaN(got.ResidualToleranceM) || !math.IsNaN(expected.ResidualToleranceM) {
+			t.Errorf("tolerance of class %d = %v and %v, want none", class, got.ResidualToleranceM, expected.ResidualToleranceM)
+		}
+		got.ResidualToleranceM, expected.ResidualToleranceM = 0, 0
+		if got != expected || got.ResidualToleranceKind != residualToleranceOrbit {
 			t.Errorf("continuity of class %d = %+v, want %+v", class, got, expected)
 		}
 	}
 	off := nativeSP3ContinuityPolicy(SP3ContinuityPolicy{SpeedBoundKind: SP3SpeedBoundExplicit, HasResidualToleranceEnabled: true})
-	if off.ResidualToleranceEnabled || off.ExplicitMaxSpeedMPS != 0 {
+	if off.ResidualToleranceKind != residualToleranceOff || off.ExplicitMaxSpeedMPS != 0 {
 		t.Errorf("stated continuity options = %+v", off)
 	}
 

@@ -12,6 +12,7 @@ type SignalPolicyEntry struct {
 	// System identifies the GNSS constellation for Codes.
 	System GNSSSystem
 	// Codes lists RINEX observation codes in priority order, such as "C1W" or "C1C".
+	// An empty list leaves the satellites of System out.
 	Codes []string
 }
 
@@ -130,9 +131,8 @@ func SolveSPPFromRINEXObsV3(broadcast *BroadcastEphemeris, obs *RINEXObservation
 // SolveSPPFromRINEXObsV3WithNequickGArithmetic is SolveSPPFromRINEXObsV3 with
 // the NeQuick-G arithmetic given by nequickGArithmetic. The choice applies
 // where the solve evaluates NeQuick-G: with Base.GalileoIonosphere set to
-// GalileoNeQuickG and Base.Ionosphere set. Without Ionosphere
-// NequickGArithmeticFast is refused; otherwise both values give the same
-// result. An unknown value returns StatusInvalidArgument.
+// GalileoNeQuickG and Base.Ionosphere set. Otherwise NequickGArithmeticFast is
+// refused. An unknown value returns StatusInvalidArgument.
 func SolveSPPFromRINEXObsV3WithNequickGArithmetic(broadcast *BroadcastEphemeris, obs *RINEXObservation, options *RINEXSPPOptionsV3, withGeodetic bool, policy *SPPSolvePolicy, nequickGArithmetic NequickGArithmetic) (*RINEXSPPSolutions, error) {
 	if broadcast == nil || broadcast.handle == nil || obs == nil || obs.handle == nil {
 		return nil, ErrClosed
@@ -189,8 +189,8 @@ func SolveSPPFromRINEXObsWithSourceV3(source EphemerisSourceRef, obs *RINEXObser
 // SolveSPPFromRINEXObsWithSourceV3 with the NeQuick-G arithmetic given by
 // nequickGArithmetic. The choice applies where the solve evaluates NeQuick-G:
 // with Base.GalileoIonosphere set to GalileoNeQuickG and Base.Ionosphere set.
-// Without Ionosphere NequickGArithmeticFast is refused; otherwise both values
-// give the same result. An unknown value returns StatusInvalidArgument.
+// Otherwise NequickGArithmeticFast is refused. An unknown value returns
+// StatusInvalidArgument.
 func SolveSPPFromRINEXObsWithSourceV3WithNequickGArithmetic(source EphemerisSourceRef, obs *RINEXObservation, options *RINEXSPPOptionsV3, withGeodetic bool, policy *SPPSolvePolicy, nequickGArithmetic NequickGArithmetic) (*RINEXSPPSolutions, error) {
 	if obs == nil || obs.handle == nil {
 		return nil, ErrClosed

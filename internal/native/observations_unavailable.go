@@ -1243,3 +1243,10 @@ func (*ObservationQcReport) Satellites() ([]NativeObservationQcSatellite, error)
 func (*ObservationQcReport) Signals(bool) ([]NativeObservationQcSignal, error) {
 	return nil, unavailable()
 }
+
+func (*SBASCorrectionStore) HasUsableIonoGrid(string, float64) (bool, error) {
+	return false, unavailable()
+}
+func (*SBASCorrectionStore) SPPInputsInit(string, float64) (float64, bool, error) {
+	return 0, false, unavailable()
+}

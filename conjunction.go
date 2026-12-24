@@ -52,12 +52,12 @@ type CollisionPC struct {
 type PCMethod uint32
 
 const (
+	// PCMethodAlfano2005 selects the Alfano 2005 PC method. It is the default.
+	PCMethodAlfano2005 PCMethod = iota
 	// PCMethodFosterEqualArea selects the Foster equal-area PC method.
-	PCMethodFosterEqualArea PCMethod = PCMethod(native.PCMethodFosterEqualAreaValue)
+	PCMethodFosterEqualArea
 	// PCMethodFosterNumerical selects the Foster numerical PC method.
-	PCMethodFosterNumerical PCMethod = PCMethod(native.PCMethodFosterNumericalValue)
-	// PCMethodAlfano2005 selects the Alfano 2005 PC method.
-	PCMethodAlfano2005 PCMethod = PCMethod(native.PCMethodAlfano2005Value)
+	PCMethodFosterNumerical
 )
 
 // PropagationForceModel selects the gravity and force model of a propagation.
@@ -122,7 +122,7 @@ func EncounterPlaneCovariance(frame EncounterFrame, covarianceKm2 [3][3]float64)
 // CollisionProbability computes Pc from two ECI states, their 3x3 position
 // covariances in km^2, a hard-body radius in km, and a C PCMethod.
 func CollisionProbability(object1, object2 ConjunctionState, hardBodyRadiusKm float64, method PCMethod) (CollisionPC, error) {
-	value, err := native.CollisionProbability(nativeConjunctionState(object1), nativeConjunctionState(object2), hardBodyRadiusKm, uint32(method))
+	value, err := native.CollisionProbability(nativeConjunctionState(object1), nativeConjunctionState(object2), hardBodyRadiusKm, nativePCMethod(method))
 	return publicCollisionPC(value), publicError(err)
 }
 
@@ -243,10 +243,15 @@ type TCAPropagatedCovariancePCOptions struct {
 	// Integrator is the propagation integrator.
 	Integrator PropagationIntegrator
 	// AbsTol is the absolute solver tolerance.
+	// RK4 refuses a value that is not the default.
 	AbsTol float64
 	// RelTol is the relative solver tolerance.
+	// Only Dormand-Prince 5(4) reads it. The other methods refuse a value that
+	// is not the default; the automatic choice runs 8(5,3).
 	RelTol float64
-	// InitialStepSeconds is the initial step seconds in seconds.
+	// InitialStepSeconds is the initial step in seconds.
+	// Dormand-Prince 8(5,3), which the automatic choice runs, refuses a value
+	// that is not the default.
 	InitialStepSeconds float64
 	// MinStepSeconds is the min step seconds in seconds.
 	MinStepSeconds float64
@@ -311,7 +316,7 @@ func TCATEMEToGCRSPositionCovariance(covarianceTEMEKm2 [3][3]float64, epoch Juli
 
 func nativeTCAPCOptions(value TCAPCOptions) native.TCAPCOptions {
 	stated := value.PrimaryCovarianceKm2 != [3][3]float64{} || value.SecondaryCovarianceKm2 != [3][3]float64{}
-	return native.TCAPCOptions{HardBodyRadiusKm: value.HardBodyRadiusKm, Method: uint32(value.Method), UseDefaultCovariance: value.UseDefaultCovariance || !stated, PrimaryCovarianceKm2: value.PrimaryCovarianceKm2, SecondaryCovarianceKm2: value.SecondaryCovarianceKm2}
+	return native.TCAPCOptions{HardBodyRadiusKm: value.HardBodyRadiusKm, Method: nativePCMethod(value.Method), UseDefaultCovariance: value.UseDefaultCovariance || !stated, PrimaryCovarianceKm2: value.PrimaryCovarianceKm2, SecondaryCovarianceKm2: value.SecondaryCovarianceKm2}
 }
 
 // TCACollisionProbability computes Pc in GCRS for a TEME candidate already
@@ -371,7 +376,7 @@ func FindTCAConjunctionsWithPropagatedCovarianceFromTLEs(primaryLine1, primaryLi
 			ForceOptions:         orbitOptional(pcOptions.ForceOptions, nativeTCAForceOptions),
 			ProcessNoise:         nativeNoise,
 			HardBodyRadiusKm:     pcOptions.HardBodyRadiusKm,
-			Method:               uint32(pcOptions.Method),
+			Method:               nativePCMethod(pcOptions.Method),
 			PrimaryCovariance0:   pcOptions.PrimaryCovariance0,
 			SecondaryCovariance0: pcOptions.SecondaryCovariance0,
 			ForceModel:           nativePropagationForceModel(pcOptions.ForceModel),

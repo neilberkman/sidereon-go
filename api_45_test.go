@@ -207,10 +207,10 @@ func TestRINEXSPPUndefinedReceiveTimeFixture(t *testing.T) {
 
 func TestGNSSAttitudeBatchAndProviderFixture(t *testing.T) {
 	fx := referenceField[referenceFields](t, readReferenceFields(t, "api_45"), "attitude_batch")
-	turnOrbit := orbitalResource[*EcksteinHechlerPropagator](t)(EcksteinHechlerPropagatorFromMeanElements(0,
-		CircularElements{AKm: 26560, IRad: 0.409, MeanLatitudeArgumentRad: 4.9}, ZonalHarmonicsEarth()))
-	secondOrbit := orbitalResource[*EcksteinHechlerPropagator](t)(EcksteinHechlerPropagatorFromMeanElements(0,
-		CircularElements{AKm: 26560, IRad: 0.96, RaanRad: 0.5, MeanLatitudeArgumentRad: 1.2}, ZonalHarmonicsEarth()))
+	turnOrbit := orbitalResource[*EcksteinHechlerPropagator](t)(EcksteinHechlerPropagatorFromMeanElementsWithTerms(0,
+		CircularElements{AKm: 26560, IRad: 0.409, MeanLatitudeArgumentRad: 4.9}, ZonalHarmonicsEarth(), EcksteinHechlerTermsOrekit))
+	secondOrbit := orbitalResource[*EcksteinHechlerPropagator](t)(EcksteinHechlerPropagatorFromMeanElementsWithTerms(0,
+		CircularElements{AKm: 26560, IRad: 0.96, RaanRad: 0.5, MeanLatitudeArgumentRad: 1.2}, ZonalHarmonicsEarth(), EcksteinHechlerTermsOrekit))
 	trajectory := orbitalResource[*OrbitAttitudeTrajectory](t)(OrbitAttitudeTrajectoryFromEcksteinHechler(turnOrbit))
 	secondTrajectory := orbitalResource[*OrbitAttitudeTrajectory](t)(OrbitAttitudeTrajectoryFromEcksteinHechler(secondOrbit))
 	gps := orbitalResource[*GNSSAttitudeLaw](t)(GNSSAttitudeLawForBlock(GNSSBlockGPSIIR, 0))
@@ -344,6 +344,9 @@ func TestOrbitFitOptionsV2AndEstimatorsFixture(t *testing.T) {
 
 	optsNQR := optsDefault
 	optsNQR.Estimator = OrbitFitEstimatorNormalizedQR
+
+	// The reference fits integrate with Dormand-Prince 5(4).
+	optsTRLU.ExplicitMethod, optsTRGauss.ExplicitMethod = IntegrationMethodDormandPrince54, IntegrationMethodDormandPrince54
 
 	cases := []struct {
 		name string

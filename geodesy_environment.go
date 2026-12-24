@@ -377,7 +377,8 @@ func (g *EGM96FifteenMinuteGeoid) Close() error {
 	return publicError(g.native.Close())
 }
 
-// GeoidUndulation returns the embedded geoid undulation in metres.
+// GeoidUndulation returns the geoid undulation in metres from the embedded EGM96
+// one-degree grid.
 func GeoidUndulation(latitudeRad, longitudeRad float64) (float64, error) {
 	value, err := native.GeoidUndulation(latitudeRad, longitudeRad)
 	return value, publicError(err)
@@ -413,7 +414,7 @@ func EGM96EllipsoidalHeight(orthometricHeightM, latitudeRad, longitudeRad float6
 	return value, publicError(err)
 }
 
-func geoidUndulationsRad(points []GeoidPointRad, egm96 bool) ([]float64, error) {
+func geoidUndulationsRad(points []GeoidPointRad, undulations func([]native.GeoidPoint) ([]float64, error)) ([]float64, error) {
 	if err := checkedEnvironmentAllocation(len(points), unsafe.Sizeof(native.GeoidPoint{})); err != nil {
 		return nil, err
 	}
@@ -421,17 +422,11 @@ func geoidUndulationsRad(points []GeoidPointRad, egm96 bool) ([]float64, error) 
 	for i, point := range points {
 		nativePoints[i] = native.GeoidPoint{Latitude: point.LatitudeRad, Longitude: point.LongitudeRad}
 	}
-	var value []float64
-	var err error
-	if egm96 {
-		value, err = native.EGM96UndulationsRad(nativePoints)
-	} else {
-		value, err = native.GeoidUndulationsRad(nativePoints)
-	}
+	value, err := undulations(nativePoints)
 	return value, publicError(err)
 }
 
-func geoidUndulationsDeg(points []GeoidPointDeg, egm96 bool) ([]float64, error) {
+func geoidUndulationsDeg(points []GeoidPointDeg, undulations func([]native.GeoidPoint) ([]float64, error)) ([]float64, error) {
 	if err := checkedEnvironmentAllocation(len(points), unsafe.Sizeof(native.GeoidPoint{})); err != nil {
 		return nil, err
 	}
@@ -439,36 +434,47 @@ func geoidUndulationsDeg(points []GeoidPointDeg, egm96 bool) ([]float64, error) 
 	for i, point := range points {
 		nativePoints[i] = native.GeoidPoint{Latitude: point.LatitudeDeg, Longitude: point.LongitudeDeg}
 	}
-	var value []float64
-	var err error
-	if egm96 {
-		value, err = native.EGM96UndulationsDeg(nativePoints)
-	} else {
-		value, err = native.GeoidUndulationsDeg(nativePoints)
-	}
+	value, err := undulations(nativePoints)
 	return value, publicError(err)
 }
 
-// GeoidUndulationsRad returns embedded geoid undulations for copied input
-// points in input order.
-// GeoidUndulationsRad returns geoid undulations in metres for radian coordinates.
+// GeoidUndulationsRad returns geoid undulations in metres from the embedded
+// EGM96 one-degree grid for radian coordinates, in input order.
 func GeoidUndulationsRad(points []GeoidPointRad) ([]float64, error) {
-	return geoidUndulationsRad(points, false)
+	return geoidUndulationsRad(points, native.GeoidUndulationsRad)
 }
 
-// GeoidUndulationsDeg returns embedded geoid undulations for degree points.
+// GeoidUndulationsDeg is GeoidUndulationsRad for degree coordinates.
 func GeoidUndulationsDeg(points []GeoidPointDeg) ([]float64, error) {
-	return geoidUndulationsDeg(points, false)
+	return geoidUndulationsDeg(points, native.GeoidUndulationsDeg)
+}
+
+// CoarseGeoidUndulation returns the geoid undulation in metres from a coarse
+// built-in 30-degree grid, whose errors reach tens of metres. Use it to test
+// code that takes a geoid, and GeoidUndulation for heights.
+func CoarseGeoidUndulation(latitudeRad, longitudeRad float64) (float64, error) {
+	value, err := native.CoarseGeoidUndulation(latitudeRad, longitudeRad)
+	return value, publicError(err)
+}
+
+// CoarseGeoidUndulationsRad is CoarseGeoidUndulation for many radian points.
+func CoarseGeoidUndulationsRad(points []GeoidPointRad) ([]float64, error) {
+	return geoidUndulationsRad(points, native.CoarseGeoidUndulationsRad)
+}
+
+// CoarseGeoidUndulationsDeg is CoarseGeoidUndulation for many degree points.
+func CoarseGeoidUndulationsDeg(points []GeoidPointDeg) ([]float64, error) {
+	return geoidUndulationsDeg(points, native.CoarseGeoidUndulationsDeg)
 }
 
 // EGM96UndulationsRad returns embedded EGM96 undulations for radian points.
 func EGM96UndulationsRad(points []GeoidPointRad) ([]float64, error) {
-	return geoidUndulationsRad(points, true)
+	return geoidUndulationsRad(points, native.EGM96UndulationsRad)
 }
 
 // EGM96UndulationsDeg returns embedded EGM96 undulations for degree points.
 func EGM96UndulationsDeg(points []GeoidPointDeg) ([]float64, error) {
-	return geoidUndulationsDeg(points, true)
+	return geoidUndulationsDeg(points, native.EGM96UndulationsDeg)
 }
 
 // DTEDInterpolation selects the terrain interpolation mode. The zero value is

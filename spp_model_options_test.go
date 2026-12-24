@@ -6,23 +6,23 @@ import "testing"
 
 func TestModelSelectorDefaultsAndVariants(t *testing.T) {
 	defaults, err := DefaultSPPModelOptions()
-	if err != nil || defaults != (SPPModelOptions{QZSSClock: QZSSClockGPS, TroposphereModel: TroposphereRTKLIB}) {
+	if err != nil || defaults != (SPPModelOptions{QZSSClock: QZSSClockGPS, TroposphereModel: TroposphereSaastamoinenNiell}) {
 		t.Fatalf("native SPP model defaults = %+v, err=%v", defaults, err)
 	}
 	if QZSSClockGPS != 0 || QZSSClockSeparate != 1 {
 		t.Fatalf("QZSS clock tags = %d,%d", QZSSClockGPS, QZSSClockSeparate)
 	}
-	if TroposphereRTKLIB != 0 || TroposphereSaastamoinenNiell != 1 {
-		t.Fatalf("troposphere tags = %d,%d", TroposphereRTKLIB, TroposphereSaastamoinenNiell)
+	if TroposphereSaastamoinenNiell != 0 || TroposphereRTKLIB != 1 {
+		t.Fatalf("troposphere tags = %d,%d", TroposphereSaastamoinenNiell, TroposphereRTKLIB)
 	}
-	options := SPPModelOptions{QZSSClock: QZSSClockSeparate, TroposphereModel: TroposphereSaastamoinenNiell}
+	options := SPPModelOptions{QZSSClock: QZSSClockSeparate, TroposphereModel: TroposphereRTKLIB}
 	if options.QZSSClock != 1 || options.TroposphereModel != 1 {
 		t.Fatalf("model selectors lost: %+v", options)
 	}
 }
 
 func TestModelSelectorsSurviveInputAdapters(t *testing.T) {
-	models := SPPModelOptions{QZSSClock: QZSSClockSeparate, TroposphereModel: TroposphereSaastamoinenNiell}
+	models := SPPModelOptions{QZSSClock: QZSSClockSeparate, TroposphereModel: TroposphereRTKLIB}
 	input, err := nativeSppV2(SPPInputsV2{Base: SPPConfig{Troposphere: true}, Models: models})
 	if err != nil {
 		t.Fatalf("convert SPP V2 options: %v", err)

@@ -68,6 +68,8 @@ func (s *SGP4Satellite) EpochJ2000S() (float64, error) {
 
 // PropagateMinutesSinceEpoch returns a detached TEME state at the supplied
 // minutes from this OMM's SGP4 element epoch.
+// EpochJ2000S counts days of 86400 s, as PropagateJulianDate does; a leap second
+// between the two epochs is not counted.
 func (s *SGP4Satellite) PropagateMinutesSinceEpoch(minutes float64) (TEMEState, error) {
 	if s == nil || s.handle == nil {
 		return TEMEState{}, ErrClosed

@@ -1,6 +1,7 @@
 package sidereon
 
 import (
+	"math"
 	"reflect"
 
 	"sidereon.dev/go/v4/internal/native"
@@ -40,25 +41,97 @@ type SP3ContinuityPolicy struct {
 	// ExplicitMaxSpeedMPS is the maximum speed when SpeedBoundKind is SP3SpeedBoundExplicit.
 	ExplicitMaxSpeedMPS float64
 	// ResidualToleranceEnabled controls whether hold-out residuals are checked.
+	// Without a stated ResidualToleranceM the tolerance follows the
+	// interpolation error of each sample, from limits of the satellite's orbit.
+	// A sample that cannot be judged so is listed as untested and refuses the
+	// verdict of a window it can influence.
 	ResidualToleranceEnabled bool
 	// HasResidualToleranceEnabled reports that ResidualToleranceEnabled is
-	// stated, also when it is false. Otherwise the engine's default applies
-	// unless it is true, with the engine's tolerance for a zero
-	// ResidualToleranceM.
+	// stated, also when it is false. Otherwise the engine's default applies: the
+	// check runs.
 	HasResidualToleranceEnabled bool
-	// ResidualToleranceM is the maximum held-out interpolation residual in metres.
+	// ResidualToleranceM is one tolerance in metres for the residual of every
+	// sample, in place of the one that follows the orbit.
 	ResidualToleranceM float64
+	// HasResidualToleranceM states ResidualToleranceM when it is zero.
+	HasResidualToleranceM bool
+	// OrbitTolerance holds the constants and orbit limits of the tolerance that
+	// follows the orbit; nil has the engine's defaults. It is refused beside
+	// ResidualToleranceM, without the check, and in an SP3 merge.
+	OrbitTolerance *SP3OrbitResidualTolerance
 	// GapThresholdFactor controls when a node gap splits interpolation coverage.
 	GapThresholdFactor float64
 }
+
+// SP3OrbitLimits bounds the orbit of a satellite or of all satellites of a
+// system.
+type SP3OrbitLimits struct {
+	// ID is a satellite such as "E14", or the letter of a system such as "E". The
+	// limits of a satellite go before those of its system.
+	ID string
+	// MinSemiMajorAxisM is the smallest semi-major axis in metres.
+	MinSemiMajorAxisM float64
+	// MaxEccentricity is the largest eccentricity, below one.
+	MaxEccentricity float64
+}
+
+// SP3OrbitResidualTolerance holds the constants of the hold-out tolerance that
+// follows the orbit of each satellite. A zero in a field without a flag counts
+// as not stated: the engine's default applies.
+type SP3OrbitResidualTolerance struct {
+	// BaseM is the tolerance in metres on top of the interpolation error.
+	BaseM float64
+	// HasBaseM states BaseM when it is zero.
+	HasBaseM bool
+	// BoundFactor multiplies the bound of the interpolation error.
+	BoundFactor float64
+	// HasBoundFactor states BoundFactor when it is zero.
+	HasBoundFactor bool
+	// MaximumM is the largest tolerance in metres a sample passes with, at least BaseM.
+	MaximumM float64
+	// Limits are used before the built-in orbit limits.
+	Limits []SP3OrbitLimits
+	// BuiltInLimits uses the built-in limits for a satellite without an entry in
+	// Limits. The samples of a satellite without any limits are not judged.
+	BuiltInLimits bool
+	// HasBuiltInLimits states BuiltInLimits when it is false. Otherwise the
+	// engine's default applies: the built-in limits are used.
+	HasBuiltInLimits bool
+}
+
+// DefaultSP3OrbitResidualTolerance returns the engine's constants: 0.2 m on top
+// of the interpolation error, at most 1 m, with the built-in orbit limits.
+func DefaultSP3OrbitResidualTolerance() (SP3OrbitResidualTolerance, error) {
+	value, err := native.Sp3OrbitResidualToleranceInit()
+	if err != nil {
+		return SP3OrbitResidualTolerance{}, publicError(err)
+	}
+	return SP3OrbitResidualTolerance{HasBaseM: true, BaseM: value.BaseM, HasBoundFactor: true, BoundFactor: value.BoundFactor, MaximumM: value.MaximumM, HasBuiltInLimits: true, BuiltInLimits: value.BuiltInLimits}, nil
+}
+
+func nativeSP3OrbitTolerance(value *SP3OrbitResidualTolerance) *native.Sp3OrbitResidualTolerance {
+	value = sp3OrbitResidualToleranceDefaults.completePointer(value)
+	if value == nil {
+		return nil
+	}
+	limits := make([]native.Sp3OrbitLimits, len(value.Limits))
+	for i, each := range value.Limits {
+		limits[i] = native.Sp3OrbitLimits{ID: each.ID, MinSemiMajorAxisM: each.MinSemiMajorAxisM, MaxEccentricity: each.MaxEccentricity}
+	}
+	return &native.Sp3OrbitResidualTolerance{BaseM: value.BaseM, BoundFactor: value.BoundFactor, MaximumM: value.MaximumM, Limits: limits, BuiltInLimits: value.BuiltInLimits}
+}
+
+// The native numbers of the hold-out residual check.
+const (
+	residualToleranceOff = iota
+	residualToleranceFixed
+	residualToleranceOrbit
+)
 
 func completeSP3ContinuityPolicy(value SP3ContinuityPolicy) SP3ContinuityPolicy {
 	defaults, ok := engineDefaults(func() (SP3ContinuityPolicy, error) { return DefaultSP3ContinuityPolicy(value.OrbitClass) })()
 	if ok {
 		stateSwitches(reflect.ValueOf(&value).Elem(), reflect.ValueOf(&defaults).Elem(), true)
-		if !value.ResidualToleranceEnabled && !value.HasResidualToleranceEnabled && value.ResidualToleranceM == 0 {
-			value.ResidualToleranceM = defaults.ResidualToleranceM
-		}
 		completeOptions(reflect.ValueOf(&value).Elem(), reflect.ValueOf(&defaults).Elem())
 	}
 	return value
@@ -66,11 +139,22 @@ func completeSP3ContinuityPolicy(value SP3ContinuityPolicy) SP3ContinuityPolicy 
 
 func nativeSP3ContinuityPolicy(value SP3ContinuityPolicy) native.Sp3ContinuityOptions {
 	value = completeSP3ContinuityPolicy(value)
-	return native.Sp3ContinuityOptions{SpeedBoundKind: sp3SpeedBoundNumbers.native(uint32(value.SpeedBoundKind)), OrbitClass: uint32(value.OrbitClass), ExplicitMaxSpeedMPS: value.ExplicitMaxSpeedMPS, ResidualToleranceEnabled: value.ResidualToleranceEnabled, ResidualToleranceM: value.ResidualToleranceM, GapThresholdFactor: value.GapThresholdFactor}
+	kind, tolerance := uint8(residualToleranceOrbit), math.NaN()
+	switch {
+	case !value.ResidualToleranceEnabled:
+		kind = residualToleranceOff
+	case value.HasResidualToleranceM:
+		kind, tolerance = residualToleranceFixed, value.ResidualToleranceM
+	}
+	return native.Sp3ContinuityOptions{SpeedBoundKind: sp3SpeedBoundNumbers.native(uint32(value.SpeedBoundKind)), OrbitClass: uint32(value.OrbitClass), ExplicitMaxSpeedMPS: value.ExplicitMaxSpeedMPS, ResidualToleranceKind: kind, ResidualToleranceM: tolerance, OrbitTolerance: nativeSP3OrbitTolerance(value.OrbitTolerance), GapThresholdFactor: value.GapThresholdFactor}
 }
 
 func publicSP3ContinuityPolicy(value native.Sp3ContinuityOptions) SP3ContinuityPolicy {
-	return SP3ContinuityPolicy{SpeedBoundKind: SP3SpeedBoundKind(sp3SpeedBoundNumbers.public(value.SpeedBoundKind)), OrbitClass: SP3OrbitClass(value.OrbitClass), ExplicitMaxSpeedMPS: value.ExplicitMaxSpeedMPS, HasResidualToleranceEnabled: true, ResidualToleranceEnabled: value.ResidualToleranceEnabled, ResidualToleranceM: value.ResidualToleranceM, GapThresholdFactor: value.GapThresholdFactor}
+	policy := SP3ContinuityPolicy{SpeedBoundKind: SP3SpeedBoundKind(sp3SpeedBoundNumbers.public(value.SpeedBoundKind)), OrbitClass: SP3OrbitClass(value.OrbitClass), ExplicitMaxSpeedMPS: value.ExplicitMaxSpeedMPS, HasResidualToleranceEnabled: true, ResidualToleranceEnabled: value.ResidualToleranceKind != residualToleranceOff, GapThresholdFactor: value.GapThresholdFactor}
+	if value.ResidualToleranceKind == residualToleranceFixed {
+		policy.HasResidualToleranceM, policy.ResidualToleranceM = true, value.ResidualToleranceM
+	}
+	return policy
 }
 
 // DefaultSP3ContinuityPolicy returns native defaults for an orbit class.
@@ -82,7 +166,9 @@ func DefaultSP3ContinuityPolicy(orbitClass SP3OrbitClass) (SP3ContinuityPolicy, 
 	return publicSP3ContinuityPolicy(value), nil
 }
 
-// ContinuityReportJSON checks the product with the complete policy and returns its full report.
+// ContinuityReportJSON checks the product with the complete policy and returns
+// its full report. The array untested names each sample whose residual could not
+// be judged, with the reason.
 func (s *SP3) ContinuityReportJSON(policy SP3ContinuityPolicy) ([]byte, error) {
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed
@@ -94,7 +180,10 @@ func (s *SP3) ContinuityReportJSON(policy SP3ContinuityPolicy) ([]byte, error) {
 	return append([]byte(nil), value...), publicError(err)
 }
 
-// ContinuityVerdictJSONWithPolicy returns the window verdict under the complete policy.
+// ContinuityVerdictJSONWithPolicy returns the window verdict under the complete
+// policy. The array influencing_untested names the samples that could not be
+// judged and can influence the window; with such a sample the window is not
+// attested.
 func (s *SP3) ContinuityVerdictJSONWithPolicy(policy SP3ContinuityPolicy, fromJ2000S, throughJ2000S float64) ([]byte, error) {
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed

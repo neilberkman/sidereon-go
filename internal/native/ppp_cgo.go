@@ -39,6 +39,8 @@ type PppAutoInitOptions struct {
 	SPPPressureHPA       float64
 	SPPTemperatureK      float64
 	SPPRelativeHumidity  float64
+	FollowPPPTroposphere bool
+	Policy               NativeSPPSolvePolicy
 }
 
 type PppCorrectionObservation struct {
@@ -253,6 +255,7 @@ type PppFloatConfig struct {
 	ElevationCutoffDeg         float64
 	ResidualScreen             bool
 	EstimateResidualIonosphere bool
+	CorrectionLookup           *PppCorrectionLookup
 }
 
 type PppFixedAmbiguityOptions struct {
@@ -271,6 +274,7 @@ type PppFixedConfig struct {
 	ElevationCutoffDeg         float64
 	Ambiguity                  PppFixedAmbiguityOptions
 	EstimateResidualIonosphere bool
+	CorrectionLookup           *PppCorrectionLookup
 }
 
 type PppSatScalarCorrection struct {
@@ -989,6 +993,17 @@ func cPppFixedConfig(value PppFixedConfig, arena *pppArena) (C.SidereonPppFixedC
 	return out, nil
 }
 
+// cPppAutoInitV2 converts all options of a solve that starts itself.
+func cPppAutoInitV2(value PppAutoInitOptions) (C.SidereonPppAutoInitOptionsV2, error) {
+	var out C.SidereonPppAutoInitOptionsV2
+	if err := statusErrorLocked(uint32(C.sidereon_ppp_auto_init_options_v2_init(&out))); err != nil {
+		return out, err
+	}
+	out.base = cPppAutoInit(value)
+	out.follow_ppp_troposphere = C.bool(value.FollowPPPTroposphere)
+	return out, nativePolicy(value.Policy, &out.spp_policy)
+}
+
 func cPppAutoInit(value PppAutoInitOptions) C.SidereonPppAutoInitOptions {
 	var out C.SidereonPppAutoInitOptions
 	out.has_initial_guess = C.bool(value.HasInitialGuess)
@@ -1145,9 +1160,13 @@ func (s *PppFixedSolution) Close() error {
 }
 
 func PppAutoInitOptionsInit() (PppAutoInitOptions, error) {
-	var value C.SidereonPppAutoInitOptions
-	err := callStatus(func() uint32 { return uint32(C.sidereon_ppp_auto_init_options_init(&value)) })
-	return PppAutoInitOptions{HasInitialGuess: bool(value.has_initial_guess), InitialGuessPosition: [3]float64{float64(value.initial_guess_position_m[0]), float64(value.initial_guess_position_m[1]), float64(value.initial_guess_position_m[2])}, InitialGuessClockM: float64(value.initial_guess_clock_m), SPPInitialGuess: [4]float64{float64(value.spp_initial_guess[0]), float64(value.spp_initial_guess[1]), float64(value.spp_initial_guess[2]), float64(value.spp_initial_guess[3])}, SPPTroposphere: bool(value.spp_troposphere), SPPPressureHPA: float64(value.spp_pressure_hpa), SPPTemperatureK: float64(value.spp_temperature_k), SPPRelativeHumidity: float64(value.spp_relative_humidity)}, err
+	var options C.SidereonPppAutoInitOptionsV2
+	if err := callStatus(func() uint32 { return uint32(C.sidereon_ppp_auto_init_options_v2_init(&options)) }); err != nil {
+		return PppAutoInitOptions{}, err
+	}
+	policy, err := policyFromC(options.spp_policy)
+	value := options.base
+	return PppAutoInitOptions{HasInitialGuess: bool(value.has_initial_guess), InitialGuessPosition: [3]float64{float64(value.initial_guess_position_m[0]), float64(value.initial_guess_position_m[1]), float64(value.initial_guess_position_m[2])}, InitialGuessClockM: float64(value.initial_guess_clock_m), SPPInitialGuess: [4]float64{float64(value.spp_initial_guess[0]), float64(value.spp_initial_guess[1]), float64(value.spp_initial_guess[2]), float64(value.spp_initial_guess[3])}, SPPTroposphere: bool(value.spp_troposphere), SPPPressureHPA: float64(value.spp_pressure_hpa), SPPTemperatureK: float64(value.spp_temperature_k), SPPRelativeHumidity: float64(value.spp_relative_humidity), FollowPPPTroposphere: bool(options.follow_ppp_troposphere), Policy: policy}, err
 }
 
 func PppAutoInitStrategyDefault() (uint32, error) {
@@ -1331,47 +1350,65 @@ func (corrections *PppCorrections) DegradedReason() (uint32, error) {
 	return uint32(reason), err
 }
 
-func solvePppFloat(sp3 *SP3, config PppFloatConfig, auto *PppAutoInitOptions, strategy *uint32, singleEpoch bool) (*PppFloatSolution, error) {
+func cPppFloatConfigV2(config PppFloatConfig, arena *pppArena, initialState bool) (C.SidereonPppFloatConfigV2, error) {
+	legacy, err := cPppFloatConfig(config, arena, initialState)
+	return C.SidereonPppFloatConfigV2{legacy: legacy, estimate_residual_ionosphere: C.bool(config.EstimateResidualIonosphere)}, err
+}
+
+func cPppFixedConfigV2(config PppFixedConfig, arena *pppArena) (C.SidereonPppFixedConfigV2, error) {
+	legacy, err := cPppFixedConfig(config, arena)
+	return C.SidereonPppFixedConfigV2{legacy: legacy, estimate_residual_ionosphere: C.bool(config.EstimateResidualIonosphere)}, err
+}
+
+// withPppLookup calls fn with the handles and the correction lookup, which is
+// nil without one, on one C thread.
+func withPppLookup(lookup *PppCorrectionLookup, fn func([]unsafe.Pointer, *C.SidereonPppCorrectionLookup) error, handles ...*positioningHandle) error {
+	if lookup != nil {
+		if lookup.handle == nil {
+			return ErrClosed
+		}
+		handles = append(handles, lookup.handle)
+	}
+	err := withPositioningHandles(handles, func(pointers []unsafe.Pointer) error {
+		return withCThreadError(func() error {
+			var tables *C.SidereonPppCorrectionLookup
+			if lookup != nil {
+				tables = (*C.SidereonPppCorrectionLookup)(pointers[len(pointers)-1])
+			}
+			return fn(pointers, tables)
+		})
+	})
+	runtime.KeepAlive(lookup)
+	return err
+}
+
+func solvePppFloat(sp3 *SP3, config PppFloatConfig, singleEpoch bool) (*PppFloatSolution, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
 	}
 	var output *C.SidereonPppFloatSolution
-	err := sp3.handle.with(func(sp3Pointer unsafe.Pointer) error {
-		var operationErr error
-		withCThread(func() {
-			arena := &pppArena{}
-			defer arena.close()
-			cConfig, conversionErr := cPppFloatConfig(config, arena, auto == nil)
-			if conversionErr != nil {
-				operationErr = conversionErr
-				return
+	err := withPppLookup(config.CorrectionLookup, func(pointers []unsafe.Pointer, tables *C.SidereonPppCorrectionLookup) error {
+		arena := &pppArena{}
+		defer arena.close()
+		cConfig, err := cPppFloatConfigV2(config, arena, true)
+		if err != nil {
+			return err
+		}
+		solve := func() C.enum_SidereonStatus {
+			return C.sidereon_solve_ppp_float_v3((*C.SidereonSp3)(pointers[0]), &cConfig, tables, &output)
+		}
+		if singleEpoch {
+			solve = func() C.enum_SidereonStatus {
+				return C.sidereon_solve_ppp_float_epoch_v2((*C.SidereonSp3)(pointers[0]), &cConfig, tables, &output)
 			}
-			status := C.enum_SidereonStatus(0)
-			if auto == nil && !config.EstimateResidualIonosphere && !singleEpoch {
-				status = C.sidereon_solve_ppp_float((*C.SidereonSp3)(sp3Pointer), &cConfig, &output)
-			} else if auto == nil {
-				v2 := C.SidereonPppFloatConfigV2{legacy: cConfig, estimate_residual_ionosphere: C.bool(config.EstimateResidualIonosphere)}
-				if singleEpoch {
-					status = C.sidereon_solve_ppp_float_epoch((*C.SidereonSp3)(sp3Pointer), &v2, &output)
-				} else {
-					status = C.sidereon_solve_ppp_float_v2((*C.SidereonSp3)(sp3Pointer), &v2, &output)
-				}
-			} else {
-				cAuto := cPppAutoInit(*auto)
-				if strategy == nil {
-					status = C.sidereon_solve_ppp_auto_init_float((*C.SidereonSp3)(sp3Pointer), &cConfig, &cAuto, &output)
-				} else {
-					status = C.sidereon_solve_ppp_auto_init_float_with_strategy((*C.SidereonSp3)(sp3Pointer), &cConfig, &cAuto, C.uint32_t(*strategy), &output)
-				}
-			}
-			operationErr = statusErrorLocked(uint32(status))
-			if operationErr != nil && output != nil {
-				C.sidereon_ppp_float_solution_free(output)
-				output = nil
-			}
-		})
-		return operationErr
-	})
+		}
+		err = statusErrorLocked(uint32(solve()))
+		if err != nil && output != nil {
+			C.sidereon_ppp_float_solution_free(output)
+			output = nil
+		}
+		return err
+	}, sp3.handle)
 	runtime.KeepAlive(sp3)
 	if err != nil {
 		return nil, err
@@ -1380,75 +1417,11 @@ func solvePppFloat(sp3 *SP3, config PppFloatConfig, auto *PppAutoInitOptions, st
 }
 
 func SolvePppFloat(sp3 *SP3, config PppFloatConfig) (*PppFloatSolution, error) {
-	return solvePppFloat(sp3, config, nil, nil, false)
+	return solvePppFloat(sp3, config, false)
 }
 
 func SolvePppFloatEpoch(sp3 *SP3, config PppFloatConfig) (*PppFloatSolution, error) {
-	return solvePppFloat(sp3, config, nil, nil, true)
-}
-
-func SolvePppAutoInitFloat(sp3 *SP3, config PppFloatConfig, options PppAutoInitOptions) (*PppFloatSolution, error) {
-	return solvePppFloat(sp3, config, &options, nil, false)
-}
-
-func SolvePppAutoInitFloatWithStrategy(sp3 *SP3, config PppFloatConfig, options PppAutoInitOptions, strategy uint32) (*PppFloatSolution, error) {
-	if strategy > PppAutoInitCanonicalValue {
-		return nil, invalidArgument("invalid PPP auto-init strategy")
-	}
-	return solvePppFloat(sp3, config, &options, &strategy, false)
-}
-
-func SolvePppAutoInitFixed(sp3 *SP3, floatConfig PppFloatConfig, fixedConfig PppFixedConfig, options PppAutoInitOptions) (*PppFixedSolution, error) {
-	return solvePppAutoInitFixed(sp3, floatConfig, fixedConfig, options, nil)
-}
-
-func SolvePppAutoInitFixedWithStrategy(sp3 *SP3, floatConfig PppFloatConfig, fixedConfig PppFixedConfig, options PppAutoInitOptions, strategy uint32) (*PppFixedSolution, error) {
-	if strategy > PppAutoInitCanonicalValue {
-		return nil, invalidArgument("invalid PPP auto-init strategy")
-	}
-	return solvePppAutoInitFixed(sp3, floatConfig, fixedConfig, options, &strategy)
-}
-
-func solvePppAutoInitFixed(sp3 *SP3, floatConfig PppFloatConfig, fixedConfig PppFixedConfig, options PppAutoInitOptions, strategy *uint32) (*PppFixedSolution, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
-	var output *C.SidereonPppFixedSolution
-	err := sp3.handle.with(func(sp3Pointer unsafe.Pointer) error {
-		var operationErr error
-		withCThread(func() {
-			arena := &pppArena{}
-			defer arena.close()
-			cFloat, floatErr := cPppFloatConfig(floatConfig, arena, false)
-			if floatErr != nil {
-				operationErr = floatErr
-				return
-			}
-			cFixed, fixedErr := cPppFixedConfig(fixedConfig, arena)
-			if fixedErr != nil {
-				operationErr = fixedErr
-				return
-			}
-			cAuto := cPppAutoInit(options)
-			status := C.enum_SidereonStatus(0)
-			if strategy == nil {
-				status = C.sidereon_solve_ppp_auto_init_fixed((*C.SidereonSp3)(sp3Pointer), &cFloat, &cFixed, &cAuto, &output)
-			} else {
-				status = C.sidereon_solve_ppp_auto_init_fixed_with_strategy((*C.SidereonSp3)(sp3Pointer), &cFloat, &cFixed, &cAuto, C.uint32_t(*strategy), &output)
-			}
-			operationErr = statusErrorLocked(uint32(status))
-			if operationErr != nil && output != nil {
-				C.sidereon_ppp_fixed_solution_free(output)
-				output = nil
-			}
-		})
-		return operationErr
-	})
-	runtime.KeepAlive(sp3)
-	if err != nil {
-		return nil, err
-	}
-	return newPppFixedSolution(output)
+	return solvePppFloat(sp3, config, true)
 }
 
 func SolvePppFixed(sp3 *SP3, floatSolution *PppFloatSolution, config PppFixedConfig) (*PppFixedSolution, error) {
@@ -1456,31 +1429,20 @@ func SolvePppFixed(sp3 *SP3, floatSolution *PppFloatSolution, config PppFixedCon
 		return nil, ErrClosed
 	}
 	var output *C.SidereonPppFixedSolution
-	err := withPositioningHandlePair(sp3.handle, floatSolution.handle, func(sp3Pointer, solutionPointer unsafe.Pointer) error {
-		var operationErr error
-		withCThread(func() {
-			arena := &pppArena{}
-			defer arena.close()
-			cConfig, conversionErr := cPppFixedConfig(config, arena)
-			if conversionErr != nil {
-				operationErr = conversionErr
-				return
-			}
-			status := C.enum_SidereonStatus(0)
-			if config.EstimateResidualIonosphere {
-				v2 := C.SidereonPppFixedConfigV2{legacy: cConfig, estimate_residual_ionosphere: true}
-				status = C.sidereon_solve_ppp_fixed_v2((*C.SidereonSp3)(sp3Pointer), (*C.SidereonPppFloatSolution)(solutionPointer), &v2, &output)
-			} else {
-				status = C.sidereon_solve_ppp_fixed((*C.SidereonSp3)(sp3Pointer), (*C.SidereonPppFloatSolution)(solutionPointer), &cConfig, &output)
-			}
-			operationErr = statusErrorLocked(uint32(status))
-			if operationErr != nil && output != nil {
-				C.sidereon_ppp_fixed_solution_free(output)
-				output = nil
-			}
-		})
-		return operationErr
-	})
+	err := withPppLookup(config.CorrectionLookup, func(pointers []unsafe.Pointer, tables *C.SidereonPppCorrectionLookup) error {
+		arena := &pppArena{}
+		defer arena.close()
+		cConfig, err := cPppFixedConfigV2(config, arena)
+		if err != nil {
+			return err
+		}
+		err = statusErrorLocked(uint32(C.sidereon_solve_ppp_fixed_v3((*C.SidereonSp3)(pointers[0]), (*C.SidereonPppFloatSolution)(pointers[1]), &cConfig, tables, &output)))
+		if err != nil && output != nil {
+			C.sidereon_ppp_fixed_solution_free(output)
+			output = nil
+		}
+		return err
+	}, sp3.handle, floatSolution.handle)
 	runtime.KeepAlive(sp3)
 	runtime.KeepAlive(floatSolution)
 	if err != nil {

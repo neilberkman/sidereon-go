@@ -238,6 +238,8 @@ type SGP4FitConfig struct {
 	ObjectName          string
 	// OMMHeader supplies the CCSDS creation date and originator, when present.
 	OMMHeader *SGP4FitOMMHeader
+	// Subproblem selects the step of the trust-region solver.
+	Subproblem TrustRegionSubproblem
 }
 
 // SGP4FitOMMHeader supplies the header for a fitted OMM. Values compare by value.
@@ -279,7 +281,7 @@ func nativeSGP4FitSample(value SGP4FitSample) native.SGP4FitSample {
 
 func nativeSGP4FitConfig(value SGP4FitConfig) native.SGP4FitConfig {
 	value = sgp4FitConfigDefaults.complete(value)
-	result := native.SGP4FitConfig{EpochKind: native.SGP4FitEpochKind(value.EpochKind), EpochSampleIndex: value.EpochSampleIndex, EpochJDWhole: value.EpochJDWhole, EpochJDFraction: value.EpochJDFraction, FitBStar: value.FitBStar, BStarSeed: value.BStarSeed, UseVelocity: value.UseVelocity, HasVelocityWeightS: value.HasVelocityWeightS, VelocityWeightS: value.VelocityWeightS, Weights: append([]float64(nil), value.Weights...), OpsMode: nativeOpsMode(value.OpsMode), HasFTol: value.HasFTol, FTol: value.FTol, HasXTol: value.HasXTol, XTol: value.XTol, HasGTol: value.HasGTol, GTol: value.GTol, HasMaxNFEV: value.HasMaxNFEV, MaxNFEV: value.MaxNFEV, XScaleKind: native.SGP4XScaleKind(value.XScaleKind), XScaleValues: append([]float64(nil), value.XScaleValues...), Loss: native.SGP4Loss(value.Loss), FScale: value.FScale, CatalogNumber: value.CatalogNumber, Classification: value.Classification, InternationalDesignator: value.InternationalDesignator, ElementSetNumber: value.ElementSetNumber, RevAtEpoch: value.RevAtEpoch, ObjectName: value.ObjectName}
+	result := native.SGP4FitConfig{Subproblem: trustRegionSubproblemNumbers.native(uint32(value.Subproblem)), EpochKind: native.SGP4FitEpochKind(value.EpochKind), EpochSampleIndex: value.EpochSampleIndex, EpochJDWhole: value.EpochJDWhole, EpochJDFraction: value.EpochJDFraction, FitBStar: value.FitBStar, BStarSeed: value.BStarSeed, UseVelocity: value.UseVelocity, HasVelocityWeightS: value.HasVelocityWeightS, VelocityWeightS: value.VelocityWeightS, Weights: append([]float64(nil), value.Weights...), OpsMode: nativeOpsMode(value.OpsMode), HasFTol: value.HasFTol, FTol: value.FTol, HasXTol: value.HasXTol, XTol: value.XTol, HasGTol: value.HasGTol, GTol: value.GTol, HasMaxNFEV: value.HasMaxNFEV, MaxNFEV: value.MaxNFEV, XScaleKind: native.SGP4XScaleKind(value.XScaleKind), XScaleValues: append([]float64(nil), value.XScaleValues...), Loss: native.SGP4Loss(value.Loss), FScale: value.FScale, CatalogNumber: value.CatalogNumber, Classification: value.Classification, InternationalDesignator: value.InternationalDesignator, ElementSetNumber: value.ElementSetNumber, RevAtEpoch: value.RevAtEpoch, ObjectName: value.ObjectName}
 	if value.OMMHeader != nil {
 		result.OMMHeader = &native.SGP4FitOMMHeader{CreationDate: value.OMMHeader.CreationDate, Originator: value.OMMHeader.Originator}
 	}

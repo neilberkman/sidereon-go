@@ -177,6 +177,8 @@ type GeodeticTrajectoryFitOptions struct {
 	MaxNFEVPresent bool
 	// MaxNFEV is the maximum number of nonlinear evaluations.
 	MaxNFEV int
+	// Subproblem selects the step of the trust-region solver.
+	Subproblem TrustRegionSubproblem
 }
 
 // GeodeticTrajectoryComponent contains one ENU component's fit coefficients.
@@ -337,7 +339,7 @@ func FitGeodeticTrajectory(v GeodeticPositionSeries, m GeodeticTrajectoryModel, 
 	nm := native.TrajectoryModel{ReferenceEpochPresent: m.ReferenceEpochPresent, ReferenceEpochYear: m.ReferenceEpochYear, IncludeAnnual: m.IncludeAnnual, IncludeSemiannual: m.IncludeSemiannual, OffsetEpochsYear: append([]float64(nil), m.OffsetEpochsYear...)}
 	var no *native.TrajectoryFitOptions
 	if o != nil {
-		x := native.TrajectoryFitOptions{Loss: uint32(o.Loss), FScaleM: o.FScaleM, MaxNFEVPresent: o.MaxNFEVPresent, MaxNFEV: o.MaxNFEV}
+		x := native.TrajectoryFitOptions{Subproblem: trustRegionSubproblemNumbers.native(uint32(o.Subproblem)), Loss: uint32(o.Loss), FScaleM: o.FScaleM, MaxNFEVPresent: o.MaxNFEVPresent, MaxNFEV: o.MaxNFEV}
 		no = &x
 	}
 	x, e := native.FitGeodeticTrajectory(nativePositionSeries(v), nm, no)

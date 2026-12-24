@@ -83,6 +83,8 @@ type SGP4FitConfig struct {
 	ElementSetNumber        int32
 	RevAtEpoch              int64
 	ObjectName              string
+	// Subproblem is the native number of the trust-region step.
+	Subproblem uint32
 }
 
 type SGP4FitOMMHeader struct{ CreationDate, Originator string }
@@ -326,7 +328,10 @@ func FitSGP4TLE(samples []SGP4FitSample, config SGP4FitConfig) (*SGP4TLEFit, err
 	}
 	var out *C.SidereonSgp4TleFit
 	var creation, originator unsafe.Pointer
+	var creationLength, originatorLength C.size_t
 	if config.OMMHeader != nil {
+		creationLength = C.size_t(len(config.OMMHeader.CreationDate))
+		originatorLength = C.size_t(len(config.OMMHeader.Originator))
 		creation, err = copyNativeInput([]byte(config.OMMHeader.CreationDate))
 		if err != nil {
 			return nil, err
@@ -339,10 +344,7 @@ func FitSGP4TLE(samples []SGP4FitSample, config SGP4FitConfig) (*SGP4TLEFit, err
 		defer freeNativeInput(originator)
 	}
 	err = callStatus(func() uint32 {
-		if config.OMMHeader != nil {
-			return uint32(C.sidereon_sgp4_fit_tle_with_omm_header(&cSamples[0], C.size_t(len(cSamples)), &cConfig, (*C.uint8_t)(creation), C.size_t(len(config.OMMHeader.CreationDate)), (*C.uint8_t)(originator), C.size_t(len(config.OMMHeader.Originator)), &out))
-		}
-		return C.sidereon_sgp4_fit_tle(&cSamples[0], C.size_t(len(cSamples)), &cConfig, &out)
+		return uint32(C.sidereon_sgp4_fit_tle_with_subproblem(&cSamples[0], C.size_t(len(cSamples)), &cConfig, (*C.uint8_t)(creation), creationLength, (*C.uint8_t)(originator), originatorLength, C.uint32_t(config.Subproblem), &out))
 	})
 	runtime.KeepAlive(cSamples)
 	if err != nil {

@@ -37,7 +37,7 @@ func RINEXSPPOptionsV3Init() (NativeRinexSPPOptionsV3, error) {
 			},
 			Models: NativeSPPModelOptions{
 				QZSSClock:        uint32(raw.base.models.qzss_clock),
-				TroposphereModel: uint32(raw.base.models.troposphere_model),
+				TroposphereModel: troposphereModelFromC(raw.base.models.troposphere_model),
 			},
 		},
 		GalileoIonosphere:          uint32(raw.base.galileo_ionosphere),
@@ -97,7 +97,7 @@ func makeRinexOptionsV3(options *NativeRinexSPPOptionsV3, alloc *cRtkAlloc) (*C.
 	dst.base.base = *base
 	dst.base.models = C.SidereonSppModelOptions{
 		qzss_clock:        C.uint32_t(options.Base.Models.QZSSClock),
-		troposphere_model: C.uint32_t(options.Base.Models.TroposphereModel),
+		troposphere_model: troposphereModelToC(options.Base.Models.TroposphereModel),
 	}
 	dst.base.galileo_ionosphere = C.uint32_t(options.GalileoIonosphere)
 	dst.replace_default_signal_policy = C.bool(options.ReplaceDefaultSignalPolicy)
