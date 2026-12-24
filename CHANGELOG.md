@@ -524,6 +524,12 @@ All notable changes to this module are documented here.
   from 1,936 to 14,312 s. This concerns medium, geosynchronous and eccentric orbits;
   all other passes keep their bits. Dips and passes of at most 0.5 s can still be
   missed, and with a positive tolerance those between two samples of its scan.
+- With a positive `TimeToleranceSeconds` the same functions give the crest as
+  `Culmination` where it lies in the first or last sampling step of a pass. They
+  gave the start or the end of the pass, or a lower maximum, mostly for a pass open
+  at the start of the window with its crest soon after. A crest within a second of
+  an end of the window can still be given about half a second off. All other
+  culminations keep their bits.
 
 ### Deprecated
 
