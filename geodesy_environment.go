@@ -1283,10 +1283,12 @@ func NRLMSISE00(input AtmosphereInput) (AtmosphereOutput, error) {
 	return AtmosphereOutput{DensityKgM3: value.DensityKgM3, TemperatureK: value.TemperatureK}, publicError(err)
 }
 
-// Met is surface meteorology for troposphere calculations.
+// Met is surface meteorology for troposphere calculations, the weather at the
+// receiver whatever its height.
 //
-// A zero in a field without a flag counts as not stated: the engine's default
-// applies.
+// Three zeros state no weather: the values of DefaultMet, of the standard
+// atmosphere at sea level, apply. The receiver solves differ: without stated
+// weather they take the standard atmosphere at the height of the receiver.
 type Met struct {
 	PressureHPa      float64
 	TemperatureK     float64
@@ -1328,7 +1330,8 @@ type ZenithDelay struct {
 	WetM float64
 }
 
-// DefaultMet returns the native standard-atmosphere meteorology.
+// DefaultMet returns the standard atmosphere at sea level: 1013.25 hPa, 288.15 K
+// and a relative humidity of 0.5.
 func DefaultMet() (Met, error) {
 	value, err := native.DefaultMet()
 	return Met{PressureHPa: value.PressureHPa, TemperatureK: value.TemperatureK, RelativeHumidity: value.RelativeHumidity}, publicError(err)

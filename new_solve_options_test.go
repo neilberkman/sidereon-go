@@ -22,38 +22,12 @@ func pppFloatPosition(t *testing.T) func(*PPPFloatSolution, error) [3]float64 {
 // TestPPPSolvesTakeResidualIonosphereAndTables checks that the solves with an
 // automatic start estimate the residual ionosphere and apply correction tables
 // as the solves with a stated start do.
-func TestPPPSolvesTakeResidualIonosphereAndTables(t *testing.T) {
+func TestPPPSolvesTakeTables(t *testing.T) {
 	sp3, config, fixed, auto := pppFixture(t)
 	start := config
 	start.InitialState = PPPFloatState{}
 	position := pppFloatPosition(t)
 	source := EphemerisSourceFromSP3(sp3)
-
-	residual, residualFixed := start, fixed
-	residual.EstimateResidualIonosphere, residualFixed.EstimateResidualIonosphere = true, true
-	for name, solve := range map[string]func() (*PPPFloatSolution, error){
-		"SP3":    func() (*PPPFloatSolution, error) { return SolvePPPAutoInitFloat(sp3, residual, auto) },
-		"source": func() (*PPPFloatSolution, error) { return SolvePPPAutoInitFloatWithSource(source, residual, auto) },
-	} {
-		solution, err := solve()
-		if err != nil {
-			// The states share a direction with the clocks and the ambiguities.
-			requireStatusCode(t, name+" with a state per arc", err, StatusSolve)
-			continue
-		}
-		closeAfterTest(t, solution)
-		if states := orbitalResult[[]PPPResidualIonosphere](t)(solution.ResidualIonosphere()); len(states) != 6 {
-			t.Errorf("%s: %d residual ionosphere states, want 6", name, len(states))
-		}
-	}
-	if solution, err := SolvePPPAutoInitFixed(sp3, start, residualFixed, auto); err == nil {
-		closeAfterTest(t, solution)
-		if states := orbitalResult[[]PPPResidualIonosphere](t)(solution.ResidualIonosphere()); len(states) != 6 {
-			t.Errorf("fixed: %d residual ionosphere states, want 6", len(states))
-		}
-	} else {
-		requireStatusCode(t, "fixed with a state per arc", err, StatusSolve)
-	}
 
 	options := PPPCorrectionsOptions{SolidEarthTide: true}
 	tables := orbitalResource[*PPPCorrectionLookup](t)(BuildPPPLookup(sp3, config.Epochs, config.InitialState.PositionM, options))
@@ -507,4 +481,154 @@ func TestMergeIdentityRecordedWithAnUnusedPrecedenceScope(t *testing.T) {
 	sp3, _ := statedOptionsSources(t)
 	_, _, err := MergeSP3([]*SP3{sp3, sp3}, &options)
 	requireInvalidArgumentNaming(t, "a merge with that scope", err, "PrecedenceScope")
+}
+
+// movingPPPArc returns observations of 90 minutes, simulated from precise orbits
+// with a receiver clock of 25 m and a residual ionosphere of each satellite, and
+// that ionosphere.
+func movingPPPArc(t *testing.T) (*SP3, PPPFloatConfig, map[string]float64) {
+	t.Helper()
+	sp3 := orbitalResource[*SP3](t)(LoadSP3(readPositioningFixture(t, "rtk/GBM0MGXRAP_20201770000_01D_05M_ORB_120epoch.sp3")))
+	receiver := [3]float64{3582105.291, 532589.7313, 5232754.8054}
+	_, config, _, _ := pppFixture(t)
+	config.InitialState, config.Epochs = PPPFloatState{}, nil
+	delays := map[string]float64{}
+	for step := 2; step <= 20; step++ {
+		at := 646315200 + 300*float64(step)
+		epoch := PPPEpoch{Civil: CivilDateTime{Year: 2020, Month: 6, Day: 25, Hour: step / 12, Minute: step % 12 * 5}, TRxJ2000S: at}
+		for number := 1; number <= 32; number++ {
+			satellite := fmt.Sprintf("G%02d", number)
+			rows, err := EphemerisSourceFromSP3(sp3).PredictObservablesBatch([]PredictRequest{{
+				SatelliteID: satellite, ReceiverECEF: ECEF{X: receiver[0], Y: receiver[1], Z: receiver[2]}, TRxJ2000S: at,
+			}}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !rows[0].OK || rows[0].Observables.ElevationDeg < 15 || !rows[0].Observables.HasSatelliteClock {
+				continue
+			}
+			delay := 0.02 * float64(number%5)
+			delays[satellite] = delay
+			rangeM := rows[0].Observables.GeometricRangeM - 299792458*rows[0].Observables.SatelliteClockS + 25
+			epoch.Observations = append(epoch.Observations, PPPObservation{
+				SatelliteID: satellite, AmbiguityID: satellite, CodeM: rangeM + delay, PhaseM: rangeM - delay + float64(number),
+				Frequency1Hz: 1575420000, Frequency2Hz: 1227600000,
+			})
+		}
+		config.Epochs = append(config.Epochs, epoch)
+	}
+	return sp3, config, delays
+}
+
+func TestResidualIonosphereStatesSumToZero(t *testing.T) {
+	sp3, config, delays := movingPPPArc(t)
+	mean := 0.0
+	for _, delay := range delays {
+		mean += delay / float64(len(delays))
+	}
+	auto := orbitalResult[PPPAutoInitOptions](t)(DefaultPPPAutoInitOptions())
+	plain := pppFloatPosition(t)(SolvePPPAutoInitFloat(sp3, config, auto))
+	config.EstimateResidualIonosphere = true
+	truth := [3]float64{3582105.291, 532589.7313, 5232754.8054}
+
+	check := func(name string, solution *PPPFloatSolution, err error) *PPPFloatSolution {
+		t.Helper()
+		solution = orbitalResource[*PPPFloatSolution](t)(solution, err)
+		position := orbitalResult[[3]float64](t)(solution.Position())
+		for axis := range position {
+			if math.Abs(position[axis]-truth[axis]) > 1e-3 || math.Abs(plain[axis]-truth[axis]) > 1e-1 {
+				t.Errorf("%s: position %v, without states %v, want %v", name, position, plain, truth)
+				break
+			}
+		}
+		for _, clock := range orbitalResult[[]float64](t)(solution.EpochClocksM()) {
+			if math.Abs(clock-25-mean) > 1e-3 {
+				t.Errorf("%s: clock %.6f m, want %.6f", name, clock, 25+mean)
+				break
+			}
+		}
+		states, sum := orbitalResult[[]PPPResidualIonosphere](t)(solution.ResidualIonosphere()), 0.0
+		if len(states) != len(delays) {
+			t.Errorf("%s: %d states, want %d", name, len(states), len(delays))
+		}
+		for _, state := range states {
+			sum += state.ValueM
+			if want := delays[state.AmbiguityID] - mean; math.Abs(state.ValueM-want) > 1e-3 {
+				t.Errorf("%s: state of %s %.6f m, want %.6f", name, state.AmbiguityID, state.ValueM, want)
+			}
+		}
+		if math.Abs(sum) > 1e-6 {
+			t.Errorf("%s: the states sum to %g m", name, sum)
+		}
+		return solution
+	}
+
+	found, err := SolvePPPAutoInitFloat(sp3, config, auto)
+	solution := check("its own start", found, err)
+	found, err = SolvePPPAutoInitFloatWithSource(EphemerisSourceFromSP3(sp3), config, auto)
+	check("its own start from a source", found, err)
+	for name, start := range map[string]struct{ position, clock float64 }{
+		"at the receiver": {}, "a clock of 1 mm": {0.001, 0.001}, "100 m away": {100, 100}, "a clock of 8 km": {0, 8000},
+	} {
+		guess := auto
+		guess.HasInitialGuess = true
+		guess.InitialGuessPosition, guess.InitialGuessClockM = truth, start.clock
+		guess.InitialGuessPosition[0] += start.position
+		found, err = SolvePPPAutoInitFloat(sp3, config, guess)
+		check(name, found, err)
+
+		stated := config
+		stated.InitialState = PPPFloatState{PositionM: guess.InitialGuessPosition, ClocksM: make([]float64, len(config.Epochs))}
+		for i := range stated.InitialState.ClocksM {
+			stated.InitialState.ClocksM[i] = start.clock
+		}
+		for satellite := range delays {
+			stated.InitialState.AmbiguitiesM = append(stated.InitialState.AmbiguitiesM, PPPFloatMapEntry{ID: satellite})
+		}
+		found, err = SolvePPPFloat(sp3, stated)
+		check("stated state, "+name, found, err)
+	}
+
+	_, _, fixed, _ := pppFixture(t)
+	fixed.Epochs, fixed.Ambiguity.WavelengthsM, fixed.Ambiguity.OffsetsM = config.Epochs, nil, nil
+	for satellite := range delays {
+		fixed.Ambiguity.WavelengthsM = append(fixed.Ambiguity.WavelengthsM, PPPFloatMapEntry{ID: satellite, Value: 0.107})
+		fixed.Ambiguity.OffsetsM = append(fixed.Ambiguity.OffsetsM, PPPFloatMapEntry{ID: satellite})
+	}
+	_, err = SolvePPPFixed(sp3, solution, fixed)
+	requireInvalidArgumentNaming(t, "a float solution with states", err, "residual_ionosphere_m")
+	_, err = SolvePPPAutoInitFixed(sp3, config, fixed, auto)
+	requireInvalidArgumentNaming(t, "a float configuration with states", err, "residual_ionosphere")
+	fixed.EstimateResidualIonosphere = true
+	_, err = SolvePPPFixed(sp3, solution, fixed)
+	requireInvalidArgumentNaming(t, "states in a fixed solve", err, "estimate_residual_ionosphere")
+	config.EstimateResidualIonosphere = false
+	_, err = SolvePPPAutoInitFixed(sp3, config, fixed, auto)
+	requireInvalidArgumentNaming(t, "states in a fixed solve that starts itself", err, "estimate_residual_ionosphere")
+}
+
+func TestPPPStartRefusesInputAsAnArgument(t *testing.T) {
+	sp3, config, fixed, auto := pppFixture(t)
+	config.InitialState = PPPFloatState{}
+	config.Weights.Code = -1
+	_, err := SolvePPPAutoInitFloat(sp3, config, auto)
+	requireStatusCode(t, "float", err, StatusInvalidArgument)
+	_, err = SolvePPPAutoInitFloatWithSource(EphemerisSourceFromSP3(sp3), config, auto)
+	requireStatusCode(t, "float from a source", err, StatusInvalidArgument)
+	_, err = SolvePPPAutoInitFixed(sp3, config, fixed, auto)
+	requireStatusCode(t, "fixed", err, StatusInvalidArgument)
+}
+
+func TestUnstatedWeatherOfTheTroposphereFunctions(t *testing.T) {
+	sea := Met{PressureHPa: 1013.25, TemperatureK: 288.15, RelativeHumidity: 0.5}
+	orbitalEqual(t, sea)(DefaultMet())
+	station := Geodetic{LatitudeRad: 0.8, HeightM: 1500}
+	stated := orbitalResult[ZenithDelay](t)(TropoZenithDelay(station, sea))
+	orbitalEqual(t, stated)(TropoZenithDelay(station, Met{}))
+	if input := orbitalResult[SPPInputsV3](t)(SPPInputsV3Init()).Base.Base; input.PressureHPA != 0 || input.TemperatureK != 0 || input.RelativeHumidity != 0 {
+		t.Errorf("solve inputs state weather: %+v", input)
+	}
+	if input := orbitalResult[PPPTroposphereOptions](t)(DefaultPPPTroposphereOptions()); input.PressureHPA != 0 || input.TemperatureK != 0 || input.RelativeHumidity != 0 {
+		t.Errorf("PPP options state weather: %+v", input)
+	}
 }
