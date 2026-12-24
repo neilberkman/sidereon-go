@@ -615,16 +615,69 @@ func TestResidualIonosphereStatesSumToZero(t *testing.T) {
 	requireInvalidArgumentNaming(t, "states in a fixed solve that starts itself", err, "estimate_residual_ionosphere")
 }
 
-func TestPPPStartRefusesInputAsAnArgument(t *testing.T) {
+func TestPPPSolvesHaveOneStatusForOneError(t *testing.T) {
 	sp3, config, fixed, auto := pppFixture(t)
-	config.InitialState = PPPFloatState{}
-	config.Weights.Code = -1
-	_, err := SolvePPPAutoInitFloat(sp3, config, auto)
-	requireStatusCode(t, "float", err, StatusInvalidArgument)
-	_, err = SolvePPPAutoInitFloatWithSource(EphemerisSourceFromSP3(sp3), config, auto)
-	requireStatusCode(t, "float from a source", err, StatusInvalidArgument)
-	_, err = SolvePPPAutoInitFixed(sp3, config, fixed, auto)
-	requireStatusCode(t, "fixed", err, StatusInvalidArgument)
+	solution := orbitalResource[*PPPFloatSolution](t)(SolvePPPFloat(sp3, config))
+	source := EphemerisSourceFromSP3(sp3)
+	type inputs struct {
+		epochs  []PPPEpoch
+		weights PPPMeasurementWeights
+		auto    PPPAutoInitOptions
+	}
+	check := func(name string, change func(*inputs), stated, started StatusCode) {
+		t.Helper()
+		epochs := append([]PPPEpoch(nil), config.Epochs...)
+		epochs[0].Observations = append([]PPPObservation(nil), epochs[0].Observations...)
+		input := inputs{epochs, config.Weights, auto}
+		change(&input)
+		float, fixed := config, fixed
+		float.Epochs, float.Weights = input.epochs, input.weights
+		fixed.Epochs, fixed.Weights = input.epochs, input.weights
+		if len(input.epochs) == 0 {
+			float.InitialState.ClocksM = nil
+		}
+		if stated != StatusOK {
+			_, err := SolvePPPFloat(sp3, float)
+			requireStatusCode(t, name+", float", err, stated)
+			_, err = SolvePPPFixed(sp3, solution, fixed)
+			requireStatusCode(t, name+", fixed", err, stated)
+			if len(input.epochs) == 1 {
+				_, err = SolvePPPFloatEpoch(sp3, float)
+				requireStatusCode(t, name+", float epoch", err, stated)
+			}
+		}
+		start := float
+		start.InitialState = PPPFloatState{}
+		_, err := SolvePPPAutoInitFloat(sp3, start, input.auto)
+		requireStatusCode(t, name+", float that starts itself", err, started)
+		_, err = SolvePPPAutoInitFloatWithSource(source, start, input.auto)
+		requireStatusCode(t, name+", float from a source", err, started)
+		_, err = SolvePPPAutoInitFixed(sp3, start, fixed, input.auto)
+		requireStatusCode(t, name+", fixed that starts itself", err, started)
+		_, err = SolvePPPAutoInitFixedWithSource(source, start, fixed, input.auto)
+		requireStatusCode(t, name+", fixed from a source", err, started)
+	}
+	const refused = StatusInvalidArgument
+	check("no epochs", func(v *inputs) { v.epochs = nil }, refused, refused)
+	check("code", func(v *inputs) { v.epochs[0].Observations[0].CodeM = math.NaN() }, refused, refused)
+	check("receive time", func(v *inputs) { v.epochs[0].TRxJ2000S = math.NaN() }, refused, refused)
+	check("weight", func(v *inputs) { v.weights.Code = -1 }, refused, refused)
+	check("start", func(v *inputs) { v.auto.SPPInitialGuess[0] = math.NaN() }, StatusOK, refused)
+	check("weather of the start", func(v *inputs) {
+		v.auto.SPPTroposphere = true
+		v.auto.SPPPressureHPA, v.auto.SPPTemperatureK, v.auto.SPPRelativeHumidity = 1013.25, -5, 0.5
+	}, StatusOK, refused)
+	check("three satellites", func(v *inputs) { v.epochs[0].Observations = v.epochs[0].Observations[:3] }, StatusOK, StatusSolve)
+}
+
+// No source that a PPP solve takes here reads UT1; the correction tables do.
+func TestPPPCorrectionTablesOutsideTheUT1Table(t *testing.T) {
+	sp3, config, _, _ := pppFixture(t)
+	epoch := config.Epochs[0]
+	epoch.Civil = CivilDateTime{Year: 2040, Month: 1, Day: 1, Hour: 12}
+	epoch.TRxJ2000S = 14610 * 86400
+	_, err := BuildPPPLookup(sp3, []PPPEpoch{epoch}, config.InitialState.PositionM, PPPCorrectionsOptions{SolidEarthTide: true})
+	requireStatusCode(t, "tables in 2040", err, StatusUT1OutsideCoverage)
 }
 
 func TestUnstatedWeatherOfTheTroposphereFunctions(t *testing.T) {
