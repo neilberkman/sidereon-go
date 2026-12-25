@@ -390,6 +390,32 @@ func TestFTPLatestProductAfterARefusal(t *testing.T) {
 	}
 }
 
+// Reply 550 says that the folder is not there only as the answer to LIST.
+func TestFTPLatestProductAfterReply550(t *testing.T) {
+	folder := wumPath[:strings.LastIndex(wumPath, "/")+1]
+	for name, stub := range map[string]*ftpStub{
+		"greeting": {greeting: "550 no"},
+		"USER":     {answers: map[string]string{"USER": "550 no"}},
+		"PASS":     {answers: map[string]string{"PASS": "550 no"}},
+		"TYPE":     {answers: map[string]string{"TYPE": "550 no"}},
+		"PASV":     {answers: map[string]string{"PASV": "550 no"}},
+		"EPSV":     {answers: map[string]string{"PASV": "502 no", "EPSV": "550 no"}},
+		"data":     {files: map[string][]byte{folder: []byte("half a listing")}, afterData: "550 broken"},
+	} {
+		newFTPStub(t, stub)
+		_, err := stub.acquirer().AcquireLatest(context.Background(), wumRequest(), DistributionSourceDirect)
+		want := AcquisitionFailure{Type: "transport_failure", Detail: "ftp_perm", URL: "ftp://" + wumHost + folder}
+		if got := describe(t, err); got != want || stub.connections() != 1 {
+			t.Errorf("%s: %d connections, %v is %+v", name, stub.connections(), err, got)
+		}
+	}
+	stub := newFTPStub(t, &ftpStub{answers: map[string]string{"LIST": "550 no"}})
+	_, err := stub.acquirer().AcquireLatest(context.Background(), wumRequest(), DistributionSourceDirect)
+	if got := describe(t, err); got.Type != "product_not_published" || got.HTTPStatus != http.StatusNotFound || stub.connections() != 2 {
+		t.Errorf("LIST: %d connections, %v is %+v", stub.connections(), err, got)
+	}
+}
+
 // An empty page of an HTTP archive is not a listing.
 func TestHTTPLatestProductRefusesAnEmptyListing(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
@@ -423,8 +449,13 @@ func TestFTPFailures(t *testing.T) {
 		attempts int
 	}{
 		"no such file":               {&ftpStub{}, notThere, 1},
-		"not there at the login":     {&ftpStub{answers: map[string]string{"PASS": "550 no"}}, notThere, 1},
-		"not there after the data":   {&ftpStub{files: file, afterData: "550 gone"}, notThere, 1},
+		"no such file, late":         {&ftpStub{answers: map[string]string{"RETR": "200 wait\r\n550 no"}}, notThere, 1},
+		"550 to USER":                {&ftpStub{files: file, answers: map[string]string{"USER": "550 no"}}, reply(550), 1},
+		"550 to PASS":                {&ftpStub{files: file, answers: map[string]string{"PASS": "550 no"}}, reply(550), 1},
+		"550 to TYPE":                {&ftpStub{files: file, answers: map[string]string{"TYPE": "550 no"}}, reply(550), 1},
+		"550 to PASV":                {&ftpStub{files: file, answers: map[string]string{"PASV": "550 no"}}, reply(550), 1},
+		"550 to EPSV":                {&ftpStub{files: file, answers: map[string]string{"PASV": "502 no", "EPSV": "550 no"}}, reply(550), 1},
+		"550 after the data":         {&ftpStub{files: file, afterData: "550 gone"}, reply(550), 1},
 		"busy at the greeting":       {&ftpStub{greeting: "421 too many"}, reply(421), 3},
 		"refused greeting":           {&ftpStub{greeting: "550 no"}, reply(550), 1},
 		"refused login":              {&ftpStub{answers: map[string]string{"PASS": "530 no"}}, reply(530), 1},

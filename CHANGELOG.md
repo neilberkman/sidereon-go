@@ -47,6 +47,10 @@ All notable changes to this module are documented here.
 - A transport error of `HTTPAcquirer` that named no address, such as one of an FTP
   download or of a response body, is a `*url.Error` with the address around the same
   error. Its text now starts with `Get` and the address.
+- FTP reply 550 means that a file or folder is not there only as the answer to `RETR`
+  or `LIST`. As the answer to `USER`, `PASS`, `TYPE`, `PASV` or `EPSV`, or after the
+  data, it is an `FTPReplyError` with code 550. It was an `HTTPStatusError` with
+  status 404, and `AcquireLatest` went on to the week before.
 - `CenterAbsenceUnclassified.Code` returns `unclassified_failure`, the name of this
   failure in the fetch reports. It returned `unclassified`.
   `CenterAbsenceReasonFromCode` reads both.
