@@ -442,6 +442,11 @@ an `FTPReplyError`. Replies below 500 lead to another attempt, those from 500 on
 do not. Set `FTPDialContext` to open the connections yourself, for
 example through a proxy.
 
+`AcquireLatest` finds the newest published product in the listing of this GPS week
+or, when that has none or is not there yet, in the listing of the week before. A
+listing that cannot be read ends the call with its error: the product of the week
+before is never returned in its place.
+
 `BeginExactCacheFlight` opens a cache entry so that only one process downloads a
 product. `PruneExactCache` removes entries by age and total size; `DryRun`
 reports the same selection without a change.
