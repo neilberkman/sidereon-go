@@ -1,7 +1,7 @@
 {
   "math_library": "linux-aarch64:glibc-libm@sha256:9f289abe6574516159267b261ee619a1952320c3b6a8fd152c3edc874c4c929a",
-  "core": "crates.io:sidereon-core@4.10.0",
-  "native": "git:sidereon-c@6325e4433444f6dfb69acf81eecaed270dfc5bac",
+  "core": "crates.io:sidereon-core@4.11.0",
+  "native": "git:sidereon-c@f321a652c9906a9b22b3d58de1b96f3795117bde",
   "egm96": ["0xc040acccccccccd3", "0x4034cbf5c28f5c29"],
   "dop": ["0x40094512188a0ee7", "0x400670b4a1e5da08", "0x3ff9ebd663039109", "0x400251acf780e6a5", "0x3ff73cdc1aa52897"],
   "ellipse": ["0x4008000000000000", "0x4008000000000000", "0x3ff921fb54442d18"],
