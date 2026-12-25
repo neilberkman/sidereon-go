@@ -38,9 +38,10 @@ All notable changes to this module are documented here.
 
 ### Changed
 
-- `HTTPAcquirer` refuses a web page in the place of a product with a
-  `WebPageError`: content type `text/html` or `application/xhtml+xml`, or content
-  that starts as HTML. For a compressed product the page failed in the
+- A web page in the place of a product is now an error for every host, not only for
+  the login host of NASA CDDIS. `HTTPAcquirer` returns a `WebPageError` for the
+  content type `text/html` or `application/xhtml+xml` and for content that starts
+  as HTML. For a compressed product the page failed in the
   decompression, as the login page of `urs.earthdata.nasa.gov` did; for an
   uncompressed one its bytes were returned as the product.
 - A transport error of `HTTPAcquirer` that named no address, such as one of an FTP
