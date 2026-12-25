@@ -525,6 +525,46 @@ func TestHTTPTimeoutNamesTheSilentAddress(t *testing.T) {
 	}
 }
 
+type readerFunc func([]byte) (int, error)
+
+func (f readerFunc) Read(buffer []byte) (int, error) { return f(buffer) }
+
+// The body ends without an error, but only after the attempt has ended. The part
+// that has arrived is no product.
+func TestHTTPAcquirerRefusesABodyCutByTheEndOfTheAttempt(t *testing.T) {
+	const address = "https://navigation-office.esa.int/products/listing"
+	fetch := func(ctx context.Context, timeout time.Duration, silent func()) ([]byte, error) {
+		client := &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+			started := false
+			body := readerFunc(func(buffer []byte) (int, error) {
+				if !started {
+					started = true
+					return copy(buffer, "half"), nil
+				}
+				silent()
+				<-request.Context().Done()
+				return 0, io.EOF
+			})
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(body), Request: request}, nil
+		})}
+		acquirer := NewHTTPAcquirer(client)
+		acquirer.Timeout, acquirer.Retries = timeout, 1
+		body, _, err := acquirer.fetch(ctx, DistributionSourceDirect, address, true)
+		return body, err
+	}
+
+	body, err := fetch(context.Background(), 20*time.Millisecond, func() {})
+	var timeout *HTTPTimeoutError
+	if body != nil || !errors.As(err, &timeout) || timeout.URL != address {
+		t.Errorf("timeout: %q, %v", body, err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if body, err := fetch(ctx, 0, cancel); body != nil || !errors.Is(err, context.Canceled) {
+		t.Errorf("cancelled: %q, %v", body, err)
+	}
+}
+
 func TestHTTPAcquirerRefusesAnUnreadableRedirect(t *testing.T) {
 	requests := 0
 	acquirer := NewHTTPAcquirer(&http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
