@@ -1,5 +1,5 @@
 {
-"source": "sidereon-c 4.9.0",
+"source": "sidereon-c 4.10.0",
 "config": {"shell_height_m": "0x41155cc000000000", "earth_radius_m": "0x41584dae00000000"},
 "error_texts": [{"text": "TEC observation must be finite"}, {"text": "TEC shell height must be positive and finite"}, {"text": "TEC Earth radius must be positive and finite"}, {"text": "carrier frequency must be positive and finite"}, {"text": "carrier frequencies must be distinct"}, {"text": "receiver latitude must be finite and within [-pi/2, pi/2]"}, {"text": "receiver longitude must be finite"}, {"text": "satellite elevation must be finite and within [0, pi/2]"}, {"text": "satellite azimuth must be finite"}, {"text": "TEC value must be finite"}, {"text": "TEC leveling arc must contain at least one sample"}, {"text": "TEC epoch stream must contain at least one epoch"}, {"text": "TEC epoch stream must contain at least one observation"}, {"text": "TEC epoch time must be finite"}, {"text": "TEC epochs must be time ordered"}, {"text": "TEC satellite arc must contain at least two samples"}],
 "observations": [
