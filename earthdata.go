@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/http/cookiejar"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -139,9 +138,7 @@ func (a *HTTPAcquirer) request(ctx context.Context, client http.Client, source D
 	}
 	login := a.Earthdata != nil && source == DistributionSourceNASACDDIS
 	if login {
-		if client.Jar, err = cookiejar.New(nil); err != nil {
-			return nil, err
-		}
+		client.Jar = a.session
 	}
 	archive := target.Host
 	var location string

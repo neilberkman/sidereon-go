@@ -151,10 +151,10 @@ func TestProductRequestAddresses(t *testing.T) {
 }
 
 func TestProductSourceDecisions(t *testing.T) {
-	for outcome := ProductSourceNotPublished; outcome <= ProductSourceLoginFailed; outcome++ {
+	for outcome := ProductSourceNotPublished; outcome <= ProductSourceCacheFailed; outcome++ {
 		action, err := outcome.Action()
 		want := ProductSourceContinue
-		if outcome == ProductSourceRejected || outcome == ProductSourceLoginFailed {
+		if outcome >= ProductSourceRejected {
 			want = ProductSourceStop
 		}
 		if err != nil || action != want {

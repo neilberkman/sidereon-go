@@ -422,7 +422,8 @@ fmt.Println(week.Week, week.TOWSeconds)
 `HTTPAcquirer` downloads a catalog product, checks it and returns its bytes. It
 makes 3 attempts and gives up on a silent server after 30 s. NASA CDDIS asks for
 an Earthdata login: set `Earthdata` to a bearer token or to the netrc file. The
-credential goes over https to the two NASA hosts only.
+credential goes over https to the two NASA hosts only. One login serves all attempts
+of a call.
 
 ```go
 acquirer := sidereon.NewHTTPAcquirer(nil)
