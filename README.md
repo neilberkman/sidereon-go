@@ -437,7 +437,8 @@ product, err := acquirer.Acquire(ctx, sidereon.AcquireRequest{
 The archive of `wum_nrt` is an FTP server. `HTTPAcquirer` fetches such an address
 over anonymous FTP in passive mode, without the `Client`, and with the same
 limits, attempts and timeout. A file that is not there is an `HTTPStatusError`
-with status 404 on either kind of archive; any other refusal of an FTP server is
+with status 404 on either kind of archive, on an FTP server only for reply 550 to
+the command that names the file or folder; any other refusal of an FTP server is
 an `FTPReplyError`. Replies below 500 lead to another attempt, those from 500 on
 do not. Set `FTPDialContext` to open the connections yourself, for
 example through a proxy.

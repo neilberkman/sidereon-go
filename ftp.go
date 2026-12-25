@@ -22,8 +22,9 @@ const (
 )
 
 // FTPReplyError reports an FTP server that refused a step of a download. Reply
-// 550 to a request is an HTTPStatusError with status 404 instead: the file is
-// not there. A reply below 500, such as 421 for too many users, leads to another
+// 550 to RETR or LIST, the commands that name the file or the folder, is an
+// HTTPStatusError with status 404 instead: it is not there. At any other step,
+// such as the login or the end of the data, 550 does not say that. A reply below 500, such as 421 for too many users, leads to another
 // attempt, as a broken connection, a malformed reply and a timeout do; 550 and
 // every other reply from 500 on do not.
 type FTPReplyError struct {
@@ -112,7 +113,7 @@ func (s *ftpSession) download(ctx context.Context, path string) ([]byte, error) 
 		return nil, err
 	}
 	if code/100 != 2 {
-		return nil, &FTPReplyError{Code: code, URL: s.address}
+		return nil, s.refusal(code)
 	}
 	if err := s.login(); err != nil {
 		return nil, err
@@ -141,6 +142,9 @@ func (s *ftpSession) download(ctx context.Context, path string) ([]byte, error) 
 	}
 	if err != nil {
 		return nil, err
+	}
+	if code == ftpFileUnavailable {
+		return nil, &HTTPStatusError{Status: http.StatusNotFound, URL: s.address}
 	}
 	if code/100 != 1 {
 		return nil, s.refusal(code)
@@ -219,9 +223,6 @@ func (s *ftpSession) expectDone(line string) error {
 }
 
 func (s *ftpSession) refusal(code int) error {
-	if code == ftpFileUnavailable {
-		return &HTTPStatusError{Status: http.StatusNotFound, URL: s.address}
-	}
 	return &FTPReplyError{Code: code, URL: s.address}
 }
 
