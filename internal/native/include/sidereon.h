@@ -104,9 +104,9 @@
 #include <stdlib.h>
 
 #define SIDEREON_VERSION_MAJOR 4
-#define SIDEREON_VERSION_MINOR 8
+#define SIDEREON_VERSION_MINOR 9
 #define SIDEREON_VERSION_PATCH 0
-#define SIDEREON_VERSION_STRING "4.8.0"
+#define SIDEREON_VERSION_STRING "4.9.0"
 
 #define ANALYSIS_CENTER_C_BYTES 32
 
@@ -10653,8 +10653,12 @@ typedef struct SidereonClockRecords SidereonClockRecords;
 typedef struct SidereonClockSeries SidereonClockSeries;
 
 /**
- * Search for the newest issue that enough ultra-rapid centers have. Create
- * with sidereon_common_issue_plan_new and release with
+ * Search for the newest issue that enough centers have. Every center whose
+ * catalog entry lists issues takes part: the ultra-rapid centers `igs_ult`,
+ * `cod_ult`, `esa_ult` and `gfz_ult`, and the near-real-time center `wum_nrt`
+ * with its hourly issues.
+ *
+ * Create with sidereon_common_issue_plan_new and release with
  * sidereon_common_issue_plan_free. sidereon_common_issue_plan_record needs
  * exclusive access to the handle.
  */
@@ -17227,7 +17231,8 @@ typedef struct SidereonAnalysisCenterCode {
 } SidereonAnalysisCenterCode;
 
 /**
- * Date and issue time of an ultra-rapid product.
+ * Date and issue time of a product of a center whose catalog entry lists
+ * issues: the ultra-rapid centers and the near-real-time center `wum_nrt`.
  */
 typedef struct SidereonUltraIssue {
     int32_t year;
@@ -37165,8 +37170,10 @@ typedef struct SidereonSp3OrbitResidualTolerance {
      */
     size_t limit_count;
     /**
-     * Whether the built-in limits are used for a satellite without an entry. The
-     * samples of a satellite without any limits are not judged.
+     * Whether the built-in limits are used for a satellite without an entry. Those
+     * of a Galileo satellite go by the orbit its samples show and, for the
+     * eccentric orbits of E14 and E18, by the date. The samples of a satellite
+     * without any limits are not judged.
      */
     bool built_in_limits;
 } SidereonSp3OrbitResidualTolerance;
@@ -46438,8 +46445,8 @@ enum SidereonStatus sidereon_data_product_cache_relpath(const struct SidereonPro
  * values fail closed with SIDEREON_STATUS_INVALID_ARGUMENT.
  *
  * `sample` may be NULL to use the catalog default, including issue-aware
- * ultra-rapid transitions. `issue` may be NULL only for product lines that do
- * not require an ultra-rapid issue.
+ * ultra-rapid transitions. `issue` may be NULL only for product lines
+ * without issue times.
  *
  * Safety: non-null text pointers must reference null-terminated UTF-8 strings;
  * `out_identity` must reference writable storage.
@@ -46553,11 +46560,11 @@ enum SidereonStatus sidereon_data_publication_listing_urls_json(const char *cent
  * Return the cataloged relationship between an SP3 filename epoch and its
  * first content epoch.
  *
- * `issue` follows the product catalog rules: it is required for ultra-rapid
- * centers, must name a published issue, and must be NULL for product lines
- * without issue times. The signed offset is added to the filename epoch to
- * obtain the required first content epoch. Both outputs describe the same
- * catalog result.
+ * `issue` follows the product catalog rules: it is required for centers
+ * with issue times (the ultra-rapid ones and `wum_nrt`), must name a published
+ * issue, and must be NULL for product lines without issue times. The signed
+ * offset is added to the filename epoch to obtain the required first content
+ * epoch. Both outputs describe the same catalog result.
  *
  * Safety: `center` must reference a null-terminated UTF-8 string; a non-NULL
  * `issue` must do the same; both output pointers must reference writable
@@ -75590,8 +75597,10 @@ enum SidereonStatus sidereon_sp3_continuity_options_for_orbit_class(uint32_t orb
  * `residuals_skipped` and `untested`: every sample the residual check could not
  * judge, with `satellite`, `epoch_j2000_s`, `reason` (`"no_prediction"`,
  * `"outside_nodes"`, `"tolerance_above_maximum"` or `"no_orbit_limits"`) and
- * `tolerance_m` (null but for `"tolerance_above_maximum"`). A product with such
- * samples is not attested. Reports rather than refuses.
+ * `tolerance_m` (null but for `"tolerance_above_maximum"`). The reason
+ * `"no_orbit_limits"` means that the satellite has no limits, or that the samples
+ * of Galileo E14 or E18 show one orbit, but none that has published limits. A
+ * product with such samples is not attested. Reports rather than refuses.
  *
  * Uses the standard variable-length byte-output contract; JSON bytes are not
  * null-terminated.
