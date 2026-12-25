@@ -3,13 +3,13 @@ package sidereon
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"math"
 	"net"
 	"net/url"
 	"os"
+	"reflect"
 	"strings"
 	"syscall"
 
@@ -150,6 +150,8 @@ type AcquisitionFailure struct {
 	Type string
 	// Detail is the name of the TransportFailureKind for "transport_failure" and the
 	// text of the error for "unclassified_failure". It is empty for any other type.
+	// The text is taken as it is: an error that the caller made can hold an address
+	// with a query, user name or password, which URL never does.
 	Detail string
 	// URL is the address that failed, without its query, user name and password, or
 	// empty if the error names none. For a refused redirect it is the address that
@@ -201,7 +203,7 @@ func DescribeAcquisitionError(err error) (AcquisitionFailure, error) {
 	if err == nil {
 		return AcquisitionFailure{}, nil
 	}
-	found, classifyErr := classifyAcquisitionError(err)
+	found, classifyErr := classifyAcquisitionError(newErrorChain(err))
 	if classifyErr != nil {
 		return AcquisitionFailure{}, classifyErr
 	}
@@ -216,9 +218,58 @@ func DescribeAcquisitionError(err error) (AcquisitionFailure, error) {
 			return AcquisitionFailure{}, codeErr
 		}
 	case AcquisitionFailureUnclassified:
-		failure.Detail = err.Error()
+		failure.Detail = fmt.Sprint(err) // a nil pointer has no text of its own
 	}
 	return failure, nil
+}
+
+// errorChain holds an error and everything it wraps, in the order of errors.As.
+// Nil pointers in it are left out, because their methods can panic.
+type errorChain []error
+
+func newErrorChain(err error) errorChain {
+	if err == nil {
+		return nil
+	}
+	if value := reflect.ValueOf(err); value.Kind() == reflect.Pointer && value.IsNil() {
+		return nil
+	}
+	chain := errorChain{err}
+	switch wrapper := err.(type) {
+	case interface{ Unwrap() error }:
+		chain = append(chain, newErrorChain(wrapper.Unwrap())...)
+	case interface{ Unwrap() []error }:
+		for _, wrapped := range wrapper.Unwrap() {
+			chain = append(chain, newErrorChain(wrapped)...)
+		}
+	}
+	return chain
+}
+
+// has works as errors.Is.
+func (chain errorChain) has(target error) bool {
+	for _, err := range chain {
+		if err == target {
+			return true
+		}
+		if is, ok := err.(interface{ Is(error) bool }); ok && is.Is(target) {
+			return true
+		}
+	}
+	return false
+}
+
+// findError works as errors.As.
+func findError[T error](chain errorChain) (found T, ok bool) {
+	for _, err := range chain {
+		if found, ok = err.(T); ok {
+			return found, true
+		}
+		if as, isAs := err.(interface{ As(any) bool }); isAs && as.As(&found) {
+			return found, true
+		}
+	}
+	return found, false
 }
 
 // classifiedFailure is an AcquisitionFailure before it gets its names.
@@ -230,21 +281,20 @@ type classifiedFailure struct {
 	status    int
 }
 
-func classifyAcquisitionError(err error) (classifiedFailure, error) {
-	var status *HTTPStatusError
-	if errors.As(err, &status) {
+func classifyAcquisitionError(chain errorChain) (classifiedFailure, error) {
+	if status, ok := findError[*HTTPStatusError](chain); ok {
 		return classifyStatus(status)
 	}
-	if found, ok := classifyDownloadError(err); ok {
+	if found, ok := classifyDownloadError(chain); ok {
 		return found, nil
 	}
-	if kind, ok := classifyCacheError(err); ok {
+	if kind, ok := classifyCacheError(chain); ok {
 		return classifiedFailure{kind: kind}, nil
 	}
-	if found, ok := classifyTransportError(err); ok {
+	if found, ok := classifyTransportError(chain); ok {
 		return found, nil
 	}
-	return classifiedFailure{kind: classifyEngineError(err)}, nil
+	return classifiedFailure{kind: classifyEngineError(chain)}, nil
 }
 
 func classifyStatus(err *HTTPStatusError) (classifiedFailure, error) {
@@ -263,17 +313,15 @@ func classifyStatus(err *HTTPStatusError) (classifiedFailure, error) {
 }
 
 // classifyDownloadError reads the other error types of HTTPAcquirer.
-func classifyDownloadError(err error) (classifiedFailure, bool) {
-	var reply *FTPReplyError
-	if errors.As(err, &reply) {
+func classifyDownloadError(chain errorChain) (classifiedFailure, bool) {
+	if reply, ok := findError[*FTPReplyError](chain); ok {
 		transport := TransportFailureConnection
 		if reply.Code >= 500 {
 			transport = TransportFailureFTPRefused
 		}
 		return classifiedFailure{kind: AcquisitionFailureTransport, transport: transport, url: reply.URL}, true
 	}
-	var redirect *RedirectPolicyError
-	if errors.As(err, &redirect) {
+	if redirect, ok := findError[*RedirectPolicyError](chain); ok {
 		switch {
 		case redirect.Err == nil:
 			// The address is that of the login, whose answer was not asked for.
@@ -283,62 +331,55 @@ func classifyDownloadError(err error) (classifiedFailure, bool) {
 		}
 		return classifiedFailure{kind: AcquisitionFailureRedirectPolicyFailure, url: redirect.From, status: redirect.Status}, true
 	}
-	var credential *EarthdataAuthError
-	if errors.As(err, &credential) {
+	if credential, ok := findError[*EarthdataAuthError](chain); ok {
 		kind := AcquisitionFailureAuthenticationFailed
 		if credential.Missing {
 			kind = AcquisitionFailureAuthenticationRequired
 		}
 		return classifiedFailure{kind: kind, url: "https://" + earthdataLoginHost + "/"}, true
 	}
-	var page *WebPageError
-	if errors.As(err, &page) {
+	if page, ok := findError[*WebPageError](chain); ok {
 		kind := AcquisitionFailureErrorDocument
 		if page.ContentType != "" {
 			kind = AcquisitionFailureInvalidContentType
 		}
 		return classifiedFailure{kind: kind, url: page.URL}, true
 	}
-	var size *SizeLimitError
-	if errors.As(err, &size) {
+	if _, ok := findError[*SizeLimitError](chain); ok {
 		return classifiedFailure{kind: AcquisitionFailureDownloadSizeExceeded}, true
 	}
-	var archive *DecompressionError
-	if errors.As(err, &archive) {
+	if _, ok := findError[*DecompressionError](chain); ok {
 		return classifiedFailure{kind: AcquisitionFailureDecompression}, true
 	}
-	var listing *ListingError
-	if errors.As(err, &listing) {
+	if listing, ok := findError[*ListingError](chain); ok {
 		return classifiedFailure{kind: AcquisitionFailureProductValidation, url: listing.URL}, true
 	}
-	var source *UnsupportedHTTPSourceError
-	if errors.As(err, &source) {
+	if _, ok := findError[*UnsupportedHTTPSourceError](chain); ok {
 		return classifiedFailure{kind: AcquisitionFailureUnsupportedDistribution}, true
 	}
-	if errors.Is(err, ErrProductNotPublished) {
+	if chain.has(ErrProductNotPublished) {
 		return classifiedFailure{kind: AcquisitionFailureProductNotPublished}, true
 	}
 	return classifiedFailure{}, false
 }
 
-func classifyCacheError(err error) (AcquisitionFailureKind, bool) {
-	var format *CacheFormatError
-	if errors.As(err, &format) {
+func classifyCacheError(chain errorChain) (AcquisitionFailureKind, bool) {
+	if _, ok := findError[*CacheFormatError](chain); ok {
 		return AcquisitionFailureCacheRead, true
 	}
-	var lock *CacheLockTimeoutError
-	var flight *CacheSingleFlightTimeoutError
-	if errors.As(err, &lock) || errors.As(err, &flight) {
+	_, lock := findError[*CacheLockTimeoutError](chain)
+	_, flight := findError[*CacheSingleFlightTimeoutError](chain)
+	if lock || flight {
 		return AcquisitionFailureCacheWrite, true
 	}
-	var engine *EngineError
-	if !errors.As(err, &engine) || engine.Family != EngineErrorFamilyExactCache {
+	engine, ok := findError[*EngineError](chain)
+	if !ok || engine.Family != EngineErrorFamilyExactCache {
 		return 0, false
 	}
 	switch engine.Kind {
 	case "identity", "invalid_commit":
 		return AcquisitionFailureCacheRead, true
-	case "lock_timeout", "single_flight_timeout":
+	case "lock_timeout", "single_flight_timeout", "single_flight_ownership_lost":
 		return AcquisitionFailureCacheWrite, true
 	case "io":
 		var fields struct {
@@ -352,31 +393,29 @@ func classifyCacheError(err error) (AcquisitionFailureKind, bool) {
 	return 0, false
 }
 
-func classifyTransportError(err error) (classifiedFailure, bool) {
+func classifyTransportError(chain errorChain) (classifiedFailure, bool) {
 	found := classifiedFailure{kind: AcquisitionFailureTransport}
-	var request *url.Error
-	named := errors.As(err, &request)
+	request, named := findError[*url.Error](chain)
 	if named {
 		found.url = request.URL
 	}
-	var silent *HTTPTimeoutError
-	if errors.As(err, &silent) {
+	if silent, ok := findError[*HTTPTimeoutError](chain); ok {
 		found.url = silent.URL
 		return found, true
 	}
-	if errors.Is(err, context.Canceled) {
+	if chain.has(context.Canceled) {
 		return classifiedFailure{}, false
 	}
-	var network net.Error
-	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, os.ErrDeadlineExceeded) || errors.As(err, &network) && network.Timeout() {
+	network, isNetwork := findError[net.Error](chain)
+	if chain.has(context.DeadlineExceeded) || chain.has(os.ErrDeadlineExceeded) || isNetwork && network.Timeout() {
 		return found, true
 	}
-	var operation *net.OpError
-	var name *net.DNSError
-	var number syscall.Errno
-	ended := errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
+	_, operation := findError[*net.OpError](chain)
+	_, name := findError[*net.DNSError](chain)
+	_, number := findError[syscall.Errno](chain)
+	ended := chain.has(io.EOF) || chain.has(io.ErrUnexpectedEOF)
 	switch {
-	case errors.As(err, &operation), errors.As(err, &name), named && (ended || errors.As(err, &number)):
+	case operation, name, named && (ended || number):
 		found.transport = TransportFailureConnection
 	case named:
 		found.transport = TransportFailureOther
@@ -388,13 +427,12 @@ func classifyTransportError(err error) (classifiedFailure, bool) {
 
 // classifyEngineError reads the refusals of the catalog, of the rule for
 // addresses and of the exact SP3 validation.
-func classifyEngineError(err error) AcquisitionFailureKind {
-	var content *SP3Error
-	if errors.As(err, &content) && content.Kind == SP3ErrorKindExactValidation {
+func classifyEngineError(chain errorChain) AcquisitionFailureKind {
+	if content, ok := findError[*SP3Error](chain); ok && content.Kind == SP3ErrorKindExactValidation {
 		return AcquisitionFailureProductValidation
 	}
-	var engine *EngineError
-	if !errors.As(err, &engine) {
+	engine, ok := findError[*EngineError](chain)
+	if !ok {
 		return AcquisitionFailureUnclassified
 	}
 	switch {
@@ -419,10 +457,12 @@ func transportErrorAt(address string, err error) error {
 	if err == nil {
 		return nil
 	}
-	var status *HTTPStatusError
-	var silent *HTTPTimeoutError
-	var request *url.Error
-	if _, typed := classifyDownloadError(err); typed || errors.As(err, &status) || errors.As(err, &silent) || errors.As(err, &request) {
+	chain := newErrorChain(err)
+	_, typed := classifyDownloadError(chain)
+	_, status := findError[*HTTPStatusError](chain)
+	_, silent := findError[*HTTPTimeoutError](chain)
+	_, request := findError[*url.Error](chain)
+	if typed || status || silent || request {
 		return err
 	}
 	return &url.Error{Op: "Get", URL: addressWithoutSecrets(address), Err: err}
