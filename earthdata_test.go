@@ -483,6 +483,48 @@ func TestHTTPAcquirerTimeout(t *testing.T) {
 	}
 }
 
+// Of two servers the second one is silent, before its answer or within its body.
+func TestHTTPTimeoutNamesTheSilentAddress(t *testing.T) {
+	const login = "https://urs.earthdata.nasa.gov/oauth/authorize"
+	for name, send := range map[string]func(http.ResponseWriter){
+		"no answer": func(http.ResponseWriter) {},
+		"stopped body": func(response http.ResponseWriter) {
+			writeTestResponse(t, response, []byte("half"))
+			response.(http.Flusher).Flush()
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			silent := newEarthdataStub(t, func(response http.ResponseWriter, request *http.Request) {
+				send(response)
+				<-request.Context().Done()
+			})
+			archive := newEarthdataStub(t, func(response http.ResponseWriter, _ *http.Request) {
+				redirectTo(response, login+"?code="+stubCode)
+			})
+			client := &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+				if request.URL.Host == "cddis.nasa.gov" {
+					return archive.client.Transport.RoundTrip(request)
+				}
+				return silent.client.Transport.RoundTrip(request)
+			})}
+			acquirer := earthdataAcquirer(&earthdataStub{client: client}, EarthdataAuth{BearerToken: stubToken})
+			acquirer.Timeout, acquirer.Retries = 500*time.Millisecond, 1
+			_, err := acquirer.Acquire(context.Background(), earthdataRequest())
+			var timeout *HTTPTimeoutError
+			if !errors.As(err, &timeout) || timeout.URL != login || timeout.Limit != acquirer.Timeout {
+				t.Fatalf("error = %v", err)
+			}
+			checkNoSecret(t, "error", err.Error())
+			if got := describe(t, err); got != (AcquisitionFailure{Type: "transport_failure", Detail: "timeout", URL: login}) {
+				t.Errorf("%+v", got)
+			}
+			if len(archive.requests()) != 1 || len(silent.requests()) != 1 {
+				t.Errorf("%d and %d requests", len(archive.requests()), len(silent.requests()))
+			}
+		})
+	}
+}
+
 func TestHTTPAcquirerRefusesAnUnreadableRedirect(t *testing.T) {
 	requests := 0
 	acquirer := NewHTTPAcquirer(&http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {

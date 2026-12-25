@@ -130,11 +130,12 @@ func (auth EarthdataAuth) netrc() (login, password string, err error) {
 }
 
 // request makes one attempt at a download. Every address comes from the
-// engine's rule for the source, and every request gets new headers.
-func (a *HTTPAcquirer) request(ctx context.Context, client http.Client, source DistributionSource, address string, progress func()) (*http.Response, error) {
-	target, err := ProductRequestTargetFor(source, address)
+// engine's rule for the source, and every request gets new headers. asked holds
+// the first address and then that of each request.
+func (a *HTTPAcquirer) request(ctx context.Context, client http.Client, source DistributionSource, asked *string, progress func()) (*http.Response, error) {
+	target, err := ProductRequestTargetFor(source, *asked)
 	if err != nil {
-		return nil, &RedirectPolicyError{URL: addressWithoutSecrets(address), Err: err}
+		return nil, &RedirectPolicyError{URL: addressWithoutSecrets(*asked), Err: err}
 	}
 	login := a.Earthdata != nil && source == DistributionSourceNASACDDIS
 	if login {
@@ -146,6 +147,7 @@ func (a *HTTPAcquirer) request(ctx context.Context, client http.Client, source D
 	var location string
 	client.Transport = locationTransport{next: client.Transport, location: &location}
 	for followed := 0; ; followed++ {
+		*asked = target.URL
 		request, err := http.NewRequestWithContext(ctx, http.MethodGet, target.URL, nil)
 		if err != nil {
 			return nil, errors.New("sidereon: the checked address cannot be requested")
@@ -232,7 +234,8 @@ func errorWithoutSecrets(err error) error {
 
 // HTTPTimeoutError reports that an archive sent nothing for the timeout of the HTTPAcquirer.
 type HTTPTimeoutError struct {
-	// URL is the requested address without its query.
+	// URL is the address that was silent, without its query. After a redirect it is
+	// the address that the redirect led to.
 	URL string
 	// Limit is the timeout.
 	Limit time.Duration
