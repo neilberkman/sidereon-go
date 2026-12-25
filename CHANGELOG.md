@@ -2,6 +2,13 @@
 
 All notable changes to this module are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- No function, type or constant changes. The scenario results and the default NTRIP
+  `User-Agent` contain the engine version and change with it for identical inputs.
+
 ## [4.10.0] - 2026-12-25
 
 This release uses sidereon-c v4.10.0 and the Sidereon engine 4.10.0 (`sidereon`
