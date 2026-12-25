@@ -236,6 +236,23 @@ func TestSP3RemainingRoutesFixture(t *testing.T) {
 	if err != nil || !bytes.Equal(stableID, stableIDAgain) {
 		t.Fatalf("stable ID changed: first=%x second=%x err=%v", stableID, stableIDAgain, err)
 	}
+	// The tolerance of the continuity check is not part of the identity, but one
+	// that MergeSP3 refuses has none.
+	verified := options
+	verified.VerifyContinuity = &SP3ContinuityPolicy{OrbitTolerance: &SP3OrbitResidualTolerance{BaseM: 0.5}}
+	verifiedIdentity, err := BuildSP3MergeInputIdentity([]SP3ArtifactIdentity{identity}, &verified)
+	if err != nil {
+		t.Fatal(err)
+	}
+	closeAfterTest(t, verifiedIdentity)
+	if id, err := verifiedIdentity.StableID(); err != nil || !bytes.Equal(stableID, id) {
+		t.Fatalf("stable ID with a continuity check = %x, %v, want %x", id, err, stableID)
+	}
+	verified.VerifyContinuity.OrbitTolerance.BaseM = -1
+	if refused, err := BuildSP3MergeInputIdentity([]SP3ArtifactIdentity{identity}, &verified); err == nil {
+		_ = refused.Close()
+		t.Fatal("an identity took a negative tolerance")
+	}
 	present, precedenceCount, err := inputIdentity.PrecedenceContributorCount()
 	if err != nil || !present || precedenceCount != 1 {
 		t.Fatalf("precedence count = present:%t count:%d err:%v", present, precedenceCount, err)

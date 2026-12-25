@@ -20,7 +20,6 @@ const (
 	automaticFaultOrder  = "automatic fault order"
 	differentialSolve    = "differential solve"
 	staticSolve          = "static solve"
-	continuityOfMerge    = "continuity of a merge"
 	identityOfMerge      = "identity of a merge"
 	entriesWithCN0       = "entries with a carrier-to-noise density"
 )
@@ -408,8 +407,6 @@ func addAnalysisModes(add func(reflect.Type, modeOptions)) {
 		}, "applies only with SP3SpeedBoundExplicit", "ExplicitMaxSpeedMPS"),
 		when(func(v SP3ContinuityPolicy) bool { return v.ResidualToleranceEnabled }, "applies only with ResidualToleranceEnabled", "ResidualToleranceM"),
 		when(func(v SP3ContinuityPolicy) bool { return v.ResidualToleranceEnabled && !v.HasResidualToleranceM }, "applies only with ResidualToleranceEnabled and without ResidualToleranceM", "OrbitTolerance"),
-		never(continuityOfMerge, "does not apply to an SP3 merge", "OrbitTolerance"),
-		never(identityOfMerge, "does not apply to an SP3 merge", "OrbitTolerance"),
 	))
 	add(reflect.TypeFor[SourceLocateOptions](), withDefaults(sourceLocateOptionsDefaults,
 		when(func(v SourceLocateOptions) bool { return v.Mode != SourceSolveTOA }, "applies only with SourceSolveTDOA", "ReferenceSensor"),

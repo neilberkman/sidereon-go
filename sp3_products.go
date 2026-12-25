@@ -425,7 +425,12 @@ const (
 type SP3MergePrecedenceScope uint32
 
 const (
-	// SP3MergePrecedenceCell selects cell-level source precedence.
+	// SP3MergePrecedenceCell selects cell-level source precedence. A source with a
+	// coarser spacing listed before a finer one supplies only the cells at its own
+	// epochs, and the product alternates between two solutions there. The
+	// continuity check then reports their difference as hold-out residuals. List
+	// the finer source first, which needs no setting, or state a larger
+	// SP3OrbitResidualTolerance.BaseM.
 	SP3MergePrecedenceCell SP3MergePrecedenceScope = SP3MergePrecedenceScope(native.Sp3MergePrecedenceCell)
 	// SP3MergePrecedenceSatelliteArc selects satellite-arc source precedence.
 	SP3MergePrecedenceSatelliteArc SP3MergePrecedenceScope = SP3MergePrecedenceScope(native.Sp3MergePrecedenceSatelliteArc)
@@ -501,7 +506,8 @@ type SP3MergeOptions struct {
 	// ProvenanceMode selects whether the report retains no, summary, or full provenance.
 	ProvenanceMode SP3ProvenanceMode
 	// VerifyContinuity optionally runs post-condition continuity verification
-	// on the combined product using the supplied policy; nil disables the check.
+	// on the combined product using the supplied policy, OrbitTolerance included;
+	// nil disables the check.
 	VerifyContinuity *SP3ContinuityPolicy
 }
 
@@ -898,7 +904,8 @@ func (r *SP3MergeReport) TargetLabel(index int) (string, error) {
 	return string(v), publicError(err)
 }
 
-// ContinuityVerdictJSON returns detached merge continuity JSON bytes.
+// ContinuityVerdictJSON returns detached merge continuity JSON bytes. The field
+// report holds the whole report of the check, as ContinuityJSON returns it.
 func (r *SP3MergeReport) ContinuityVerdictJSON(merged *SP3, fromJ2000S, throughJ2000S float64) ([]byte, error) {
 	if r == nil || r.handle == nil || merged == nil || merged.handle == nil {
 		return nil, ErrClosed
@@ -909,7 +916,7 @@ func (r *SP3MergeReport) ContinuityVerdictJSON(merged *SP3, fromJ2000S, throughJ
 
 // MergeSP3 combines loaded SP3 sources through the native consensus engine.
 func MergeSP3(sources []*SP3, options *SP3MergeOptions) (*SP3, *SP3MergeReport, error) {
-	if err := checkModes(continuityOfMerge, options); err != nil {
+	if err := checkModes(anyUse, options); err != nil {
 		return nil, nil, err
 	}
 	nativeSources := make([]*native.SP3, len(sources))

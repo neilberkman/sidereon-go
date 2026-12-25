@@ -226,7 +226,7 @@ func TestModeTableRefusesEachField(t *testing.T) {
 			}
 		}
 		// What the engine returned and an empty literal state nothing.
-		for _, use := range []string{anyUse, automaticStart, kinematicMeasurement, analyticBody, automaticFaultOrder, differentialSolve, staticSolve, continuityOfMerge, identityOfMerge} {
+		for _, use := range []string{anyUse, automaticStart, kinematicMeasurement, analyticBody, automaticFaultOrder, differentialSolve, staticSolve, identityOfMerge} {
 			defaults, _ := options.defaults(reflect.New(kind).Elem().Interface())
 			for _, value := range []any{defaults, reflect.New(kind).Elem().Interface()} {
 				if err := checkModes(use, value); err != nil {

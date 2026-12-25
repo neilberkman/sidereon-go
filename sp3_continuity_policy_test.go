@@ -6,7 +6,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
+	"reflect"
+	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -150,5 +154,101 @@ func TestSP3FullContinuityPolicyRoutes(t *testing.T) {
 	}
 	if !bytes.Equal(report, reportSnapshot) || !bytes.Equal(verdict, verdictSnapshot) {
 		t.Fatal("detached continuity JSON changed after close and a failing native call")
+	}
+}
+
+// everyThirdEpochDisplaced returns a 300 s product as a 900 s one, with every
+// position moved by 0.2 m along X.
+func everyThirdEpochDisplaced(t *testing.T, data []byte) []byte {
+	t.Helper()
+	var out bytes.Buffer
+	epoch := -1
+	for line := range strings.Lines(string(data)) {
+		if strings.HasPrefix(line, "* ") {
+			epoch++
+		}
+		if epoch%3 > 0 && !strings.HasPrefix(line, "EOF") {
+			continue
+		}
+		if epoch < 0 && strings.HasPrefix(line, "## ") {
+			line = strings.Replace(line, "  300.00000000", "  900.00000000", 1)
+		}
+		if strings.HasPrefix(line, "P") {
+			x, err := strconv.ParseFloat(strings.TrimSpace(line[4:18]), 64)
+			if err != nil {
+				t.Fatal(err)
+			}
+			line = line[:4] + fmt.Sprintf("%14.6f", x+0.0002) + line[18:]
+		}
+		out.WriteString(line)
+	}
+	return out.Bytes()
+}
+
+func TestSP3VerdictHoldsTheReportOfItsCheck(t *testing.T) {
+	fields := func(data []byte) map[string]any {
+		t.Helper()
+		var value map[string]any
+		if err := json.Unmarshal(data, &value); err != nil {
+			t.Fatalf("continuity JSON: %v", err)
+		}
+		return value
+	}
+	same := func(name string, got, want any) {
+		t.Helper()
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: %v, want %v", name, got, want)
+		}
+	}
+	fineData := readPositioningFixture(t, "rtk/GBM0MGXRAP_20201770000_01D_05M_ORB_120epoch.sp3")
+	fine := orbitalResource[*SP3](t)(LoadSP3(fineData))
+	coarse := orbitalResource[*SP3](t)(LoadSP3(everyThirdEpochDisplaced(t, fineData)))
+	policy := orbitalResult[SP3ContinuityPolicy](t)(DefaultSP3ContinuityPolicy(SP3OrbitClassMEOGNSS))
+	stated := policy
+	stated.OrbitTolerance = &SP3OrbitResidualTolerance{BaseM: 0.5}
+	flat := policy
+	flat.HasResidualToleranceM, flat.ResidualToleranceM = true, 0.2
+	found := func(policy SP3ContinuityPolicy) int {
+		t.Helper()
+		options := orbitalResult[SP3MergeOptions](t)(NewSP3MergeOptions())
+		options.Combine, options.MinAgree, options.VerifyContinuity = SP3MergeCombinePrecedence, 1, &policy
+		product, report, err := MergeSP3([]*SP3{coarse, fine}, &options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		closeAfterTest(t, product)
+		closeAfterTest(t, report)
+		epochs := orbitalResult[[]float64](t)(product.Epochs())
+		from, through := epochs[0], epochs[len(epochs)-1]
+
+		alone := fields(orbitalResult[[]byte](t)(product.ContinuityReportJSON(policy)))
+		verdict := fields(orbitalResult[[]byte](t)(product.ContinuityVerdictJSONWithPolicy(policy, from, through)))
+		same("report of a verdict", verdict["report"], alone)
+		same("defects of a verdict", verdict["all_defects"], alone["defects"])
+
+		checked := fields(orbitalResult[[]byte](t)(report.ContinuityJSON()))
+		verdict = fields(orbitalResult[[]byte](t)(report.ContinuityVerdictJSON(product, from, through)))
+		same("report of a merge verdict", verdict["report"], checked)
+		for name, value := range alone {
+			same("check inside the merge, "+name, checked[name], value)
+		}
+		return len(alone["defects"].([]any))
+	}
+	if usual := found(policy); usual == 0 {
+		t.Error("the default tolerance finds no difference between the sources")
+	}
+	if wide := found(stated); wide != 0 {
+		t.Errorf("0.5 m leaves %d findings", wide)
+	}
+	if found(flat) == 0 {
+		t.Error("0.2 m for each sample finds no difference between the sources")
+	}
+
+	verdict := fields(orbitalResult[[]byte](t)(fine.ContinuityVerdictJSON(0, 0.2, 646272000, 646273000)))
+	same("report of the plain verdict", verdict["report"], fields(orbitalResult[[]byte](t)(fine.ContinuityReportJSON(flat))))
+
+	refused := SP3MergeOptions{Combine: SP3MergeCombinePrecedence, MinAgree: 1, VerifyContinuity: &SP3ContinuityPolicy{OrbitTolerance: &SP3OrbitResidualTolerance{BaseM: -1}}}
+	if _, _, err := MergeSP3([]*SP3{coarse, fine}, &refused); err == nil {
+		t.Error("a merge took a negative tolerance")
 	}
 }
