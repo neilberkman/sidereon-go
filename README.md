@@ -423,7 +423,7 @@ fmt.Println(week.Week, week.TOWSeconds)
 makes 3 attempts and gives up on a silent server after 30 s. NASA CDDIS asks for
 an Earthdata login: set `Earthdata` to a bearer token or to the netrc file. The
 credential goes over https to the two NASA hosts only. One login serves all attempts
-of a call.
+of a call, and the call logs in again when CDDIS ends the session.
 
 ```go
 acquirer := sidereon.NewHTTPAcquirer(nil)

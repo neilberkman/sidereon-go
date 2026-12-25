@@ -112,9 +112,9 @@ type HTTPAcquirer struct {
 	// Earthdata, when non-nil, follows the login of NASA CDDIS downloads: each
 	// request goes over https to cddis.nasa.gov or urs.earthdata.nasa.gov, with
 	// the stated credential. One login serves a whole call with all its attempts:
-	// its cookies live in memory until the call ends. The Jar of
-	// Client is not used for them. With nil such a download
-	// may be redirected only within the host of the catalog address.
+	// its cookies live in memory until the call ends. The call logs in again when
+	// CDDIS ends the session. The Jar of Client is not used for them. With nil such
+	// a download may be redirected only within the host of the catalog address.
 	Earthdata *EarthdataAuth
 	// Now supplies the retry/retrieval clock; nil defaults to time.Now.
 	Now func() time.Time
