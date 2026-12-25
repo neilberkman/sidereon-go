@@ -452,11 +452,12 @@ func (a *HTTPAcquirer) fetch(ctx context.Context, source DistributionSource, add
 		if err := ctx.Err(); err != nil {
 			return nil, "", err
 		}
-		body, finalURL, err := a.fetchOnce(ctx, address, func(attempt context.Context, progress func()) ([]byte, string, error) {
+		asked := address
+		body, finalURL, err := a.fetchOnce(ctx, &asked, func(attempt context.Context, progress func()) ([]byte, string, error) {
 			if target.Scheme == "ftp" {
 				return a.fetchFTP(attempt, target, progress)
 			}
-			return a.fetchHTTP(attempt, client, source, address, listing, progress)
+			return a.fetchHTTP(attempt, client, source, &asked, listing, progress)
 		})
 		err = transportErrorAt(address, err)
 		if err == nil {
@@ -505,27 +506,28 @@ func anotherAttemptMayHelp(err error) bool {
 }
 
 // fetchOnce makes one attempt with transfer, which calls progress whenever the
-// server sends something and has to end with its context.
-func (a *HTTPAcquirer) fetchOnce(ctx context.Context, address string, transfer func(context.Context, func()) ([]byte, string, error)) (body []byte, finalURL string, err error) {
+// server sends something and has to end with its context. asked is the address of
+// the current request, which a redirect changes.
+func (a *HTTPAcquirer) fetchOnce(ctx context.Context, asked *string, transfer func(context.Context, func()) ([]byte, string, error)) (body []byte, finalURL string, err error) {
 	attempt, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	progress := func() {}
 	if a.Timeout > 0 {
-		timeout := &HTTPTimeoutError{URL: addressWithoutSecrets(address), Limit: a.Timeout}
+		timeout := &HTTPTimeoutError{Limit: a.Timeout}
 		timer := time.AfterFunc(a.Timeout, func() { cancel(timeout) })
 		defer timer.Stop()
 		progress = func() { timer.Reset(a.Timeout) }
 		defer func() {
 			if err != nil && ctx.Err() == nil && context.Cause(attempt) == error(timeout) {
-				body, finalURL, err = nil, "", timeout
+				body, finalURL, err = nil, "", &HTTPTimeoutError{URL: addressWithoutSecrets(*asked), Limit: a.Timeout}
 			}
 		}()
 	}
 	return transfer(attempt, progress)
 }
 
-func (a *HTTPAcquirer) fetchHTTP(ctx context.Context, client http.Client, source DistributionSource, address string, listing bool, progress func()) ([]byte, string, error) {
-	response, err := a.request(ctx, client, source, address, progress)
+func (a *HTTPAcquirer) fetchHTTP(ctx context.Context, client http.Client, source DistributionSource, asked *string, listing bool, progress func()) ([]byte, string, error) {
+	response, err := a.request(ctx, client, source, asked, progress)
 	if err != nil {
 		if closeErr := closeResponseBody(response); closeErr != nil {
 			err = errors.Join(err, closeErr)
@@ -533,7 +535,7 @@ func (a *HTTPAcquirer) fetchHTTP(ctx context.Context, client http.Client, source
 		return nil, "", errorWithoutSecrets(err)
 	}
 	progress()
-	finalURL := addressWithoutSecrets(address)
+	finalURL := addressWithoutSecrets(*asked)
 	if response.Request != nil {
 		finalURL = urlWithoutSecrets(response.Request.URL)
 	}
