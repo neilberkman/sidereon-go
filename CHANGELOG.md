@@ -66,6 +66,17 @@ This release uses sidereon-c v4.10.0 and the Sidereon engine 4.10.0 (`sidereon`
   It still goes on when the listing of this week is not there (status 404 or 410,
   or an empty FTP directory) or names no such product.
 
+### Fixed
+
+- **A body that was cut by `HTTPAcquirer.Timeout`, or by the end of the caller's
+  context, could count as complete.** Over TLS a server can notice the end and
+  close its answer in due form before the connection is gone. The part that had
+  arrived was then used as the whole file or listing. A compressed product failed
+  with a decompression error instead of `HTTPTimeoutError`; a listing or a product
+  without compression could come back short. An attempt that has ended is now never
+  a success. 4.8.0 and 4.9.0 have this defect; earlier versions, without
+  `Timeout`, have it for the caller's context.
+
 ### Documentation
 
 - `SP3MergePrecedenceCell` and `SP3OrbitResidualTolerance.BaseM` describe

@@ -523,7 +523,14 @@ func (a *HTTPAcquirer) fetchOnce(ctx context.Context, asked *string, transfer fu
 			}
 		}()
 	}
-	return transfer(attempt, progress)
+	body, finalURL, err = transfer(attempt, progress)
+	if ended := context.Cause(attempt); err == nil && ended != nil {
+		// A server that notices the end of the attempt can close its answer in due
+		// form before the connection is gone, and the part of the body that has
+		// arrived looks complete.
+		body, finalURL, err = nil, "", ended
+	}
+	return body, finalURL, err
 }
 
 func (a *HTTPAcquirer) fetchHTTP(ctx context.Context, client http.Client, source DistributionSource, asked *string, listing bool, progress func()) ([]byte, string, error) {
