@@ -83,8 +83,16 @@ const (
 	// timeout, a failed connection, or HTTP status 408, 429 or 5xx.
 	ProductSourceUnavailable ProductSourceOutcome = 4
 	// ProductSourceRejected says that no other source may cover up the attempt:
-	// wrong checksum or content, failed login, refused redirect or failed cache write.
+	// wrong checksum or content, refused redirect, a cache that cannot be read or
+	// written, an HTTP status that no other outcome names, or any other failure that
+	// is not one of the archive's availability.
 	ProductSourceRejected ProductSourceOutcome = 5
+	// ProductSourceLoginFailed says that the login at NASA CDDIS failed: HTTP
+	// status 401 or 403, missing or unreadable credentials, or a web page from the
+	// login host in the place of the product. It stops the list as
+	// ProductSourceRejected does, but not a walk over candidates; see
+	// NextCandidateWalkStep.
+	ProductSourceLoginFailed ProductSourceOutcome = 6
 )
 
 // ProductSourceAction says how a download with a list of sources goes on.
@@ -98,7 +106,9 @@ const (
 )
 
 // Action decides whether a download asks its next source after this outcome.
-// Only ProductSourceRejected stops the list.
+// Only ProductSourceRejected and ProductSourceLoginFailed stop the list. This is
+// the rule for one exact product; NextCandidateWalkStep has the one for a walk
+// over several candidates.
 func (outcome ProductSourceOutcome) Action() (ProductSourceAction, error) {
 	action, err := native.CatalogSourceAction(uint32(outcome))
 	if err != nil {
@@ -141,6 +151,98 @@ func SummarizeProductSources(outcomes []ProductSourceOutcome) (ProductSourceSumm
 	return ProductSourceSummary{Kind: ProductSourceSummaryKind(summary.Kind), Attempt: summary.Attempt}, nil
 }
 
+// CandidateAttempt is one attempt of a walk over candidates.
+type CandidateAttempt struct {
+	// Candidate is the zero-based position of the candidate, newest first.
+	Candidate int
+	// Source is the zero-based position of the source in the list of the caller.
+	Source int
+	// Delivered says that the source gave the product. Outcome is not read then.
+	Delivered bool
+	// Outcome says how the attempt ended without the product.
+	Outcome ProductSourceOutcome
+}
+
+// CandidateWalkStepKind says what a walk over candidates does next.
+type CandidateWalkStepKind uint32
+
+const (
+	// CandidateWalkAsk asks a source for a candidate.
+	CandidateWalkAsk CandidateWalkStepKind = 0
+	// CandidateWalkStopped ends the walk with the attempt that is the result: the
+	// one that ends every walk, else the first failure, else the first attempt for a
+	// candidate that no source carries.
+	CandidateWalkStopped CandidateWalkStepKind = 1
+	// CandidateWalkExhausted says that there is no further candidate. In a walk
+	// without a delivery no product was found.
+	CandidateWalkExhausted CandidateWalkStepKind = 2
+)
+
+// CandidateWalkStep is the next step of a walk over candidates.
+type CandidateWalkStep struct {
+	// Kind says which step this is.
+	Kind CandidateWalkStepKind
+	// Candidate and Source are the zero-based positions to ask, for CandidateWalkAsk.
+	Candidate int
+	Source    int
+	// HasAttempt says that Attempt names an attempt. It is always set for
+	// CandidateWalkStopped. For CandidateWalkExhausted it is not set if no source
+	// failed: without a delivery the product is then absent.
+	HasAttempt bool
+	// Attempt is the zero-based position of the attempt that is the result.
+	Attempt int
+}
+
+// NextCandidateWalkStep returns the next step of a walk over candidates, such as
+// the issues of an ultra-rapid center from the newest to the oldest. candidates
+// and sources are the numbers of both.
+//
+// The caller repeats two actions: get the step, and for CandidateWalkAsk ask that
+// source and add the outcome to attempts. A walk ends with the first product: the
+// caller has it, stops by itself and does not call this function again. Without a
+// product it ends with another step. An attempt that the walk did not ask for is
+// refused.
+//
+// The rule:
+//
+//   - The sources are asked for a candidate in their order. If an archive answers
+//     that it does not have the candidate and no source gives it, the walk goes on
+//     to the next candidate, also if another source failed. An older product is
+//     then returned, and the failure stands in the attempts.
+//   - A source that failed with its login or was unavailable (timeout, no
+//     connection, HTTP status 408, 429 or 5xx) is not asked again in the walk of
+//     this center. The walk of another center asks it again. For the later
+//     candidates the source counts as failed.
+//   - If no archive answers that it does not have the candidate, the walk ends.
+//     This includes the failure of an only source and a candidate that no source
+//     carries. Without network access the walk goes on if the cache lacks the
+//     candidate and no source failed.
+//   - Every other failure except HTTP status 410 ends the walk at once and is its
+//     result: wrong checksum or content, a refused redirect, a final refusal of an
+//     FTP server, any other HTTP status, or a cache that cannot be read or written.
+//   - Otherwise, if no candidate gives a product, the result is the first failure.
+//     The product is absent only if no source failed.
+//
+// A download of one exact product does not walk, see ProductSourceOutcome.Action.
+//
+// Only the search for a common issue calls it again after a product. There a
+// CommonIssuePlan names one issue after the other, and candidates grows with each.
+// The attempts of the earlier issues of the center stay in the list, and an issue
+// that a source gave ends with a Delivered attempt. With such an attempt
+// CandidateWalkExhausted says nothing about a missing product, only that the plan
+// has to name the next issue.
+func NextCandidateWalkStep(candidates, sources int, attempts []CandidateAttempt) (CandidateWalkStep, error) {
+	values := make([]native.CandidateAttempt, len(attempts))
+	for i, attempt := range attempts {
+		values[i] = native.CandidateAttempt{Candidate: attempt.Candidate, Source: attempt.Source, Delivered: attempt.Delivered, Outcome: uint32(attempt.Outcome)}
+	}
+	step, err := native.NextCandidateWalkStep(candidates, sources, values)
+	if err != nil {
+		return CandidateWalkStep{}, publicError(err)
+	}
+	return CandidateWalkStep{Kind: CandidateWalkStepKind(step.Kind), Candidate: step.Candidate, Source: step.Source, HasAttempt: step.HasAttempt, Attempt: step.Attempt}, nil
+}
+
 // CenterFailurePolicy says what a download from several analysis centers does
 // when one of them fails.
 type CenterFailurePolicy uint32
@@ -172,16 +274,66 @@ const (
 	CenterAbsenceProductNotPublished CenterAbsenceReason = 3
 	// CenterAbsenceChecksumMismatch says that the bytes do not have the expected checksum.
 	CenterAbsenceChecksumMismatch CenterAbsenceReason = 4
-	// CenterAbsenceHTTPStatus says that the archive answered with an HTTP error status.
+	// CenterAbsenceHTTPStatus says that the archive answered with an HTTP error
+	// status that no other reason names.
 	CenterAbsenceHTTPStatus CenterAbsenceReason = 5
 	// CenterAbsenceUnclassified is any other failure.
 	CenterAbsenceUnclassified CenterAbsenceReason = 6
+	// CenterAbsenceAuthenticationRequired says that the archive asked for a login and no credentials were stated.
+	CenterAbsenceAuthenticationRequired CenterAbsenceReason = 7
+	// CenterAbsenceAuthenticationFailed says that the login was refused or its credentials could not be read.
+	CenterAbsenceAuthenticationFailed CenterAbsenceReason = 8
+	// CenterAbsenceAuthorizationDenied says that the archive answered with HTTP status 403.
+	CenterAbsenceAuthorizationDenied CenterAbsenceReason = 9
+	// CenterAbsenceRetiredEndpoint says that the archive has withdrawn the product or its location.
+	CenterAbsenceRetiredEndpoint CenterAbsenceReason = 10
+	// CenterAbsenceRedirectPolicyFailure says that a redirect of the archive was refused.
+	CenterAbsenceRedirectPolicyFailure CenterAbsenceReason = 11
+	// CenterAbsenceMalformedURL says that the address of the product cannot be requested.
+	CenterAbsenceMalformedURL CenterAbsenceReason = 12
+	// CenterAbsenceTransport says that there was no usable answer: a timeout, a
+	// failed connection or a refusal of an FTP server.
+	CenterAbsenceTransport CenterAbsenceReason = 13
+	// CenterAbsenceHTTPClient says that the HTTP client of the caller failed or gave no valid answer.
+	CenterAbsenceHTTPClient CenterAbsenceReason = 14
+	// CenterAbsenceInvalidContentType says that the content type is that of a web page and not of a product.
+	CenterAbsenceInvalidContentType CenterAbsenceReason = 15
+	// CenterAbsenceErrorDocument says that the body is an error page and not a product.
+	CenterAbsenceErrorDocument CenterAbsenceReason = 16
+	// CenterAbsenceContentLengthMismatch says that the body does not have the length that the header states.
+	CenterAbsenceContentLengthMismatch CenterAbsenceReason = 17
+	// CenterAbsenceDownloadSizeExceeded says that the archive or the product is larger than the limit of the caller.
+	CenterAbsenceDownloadSizeExceeded CenterAbsenceReason = 18
+	// CenterAbsenceDecompression says that the archive cannot be decompressed.
+	CenterAbsenceDecompression CenterAbsenceReason = 19
+	// CenterAbsenceProductValidation says that the content is not the requested product.
+	CenterAbsenceProductValidation CenterAbsenceReason = 20
+	// CenterAbsenceUnsupportedDistribution says that the catalog has no location for the product at the listed sources.
+	CenterAbsenceUnsupportedDistribution CenterAbsenceReason = 21
 )
 
-// Code returns the engine's stable text code of the reason.
+// Code returns the engine's stable text code of the reason. A reason that is also
+// an AcquisitionFailureKind has the code of that kind.
 func (reason CenterAbsenceReason) Code() (string, error) {
 	code, err := native.CenterAbsenceReasonCode(uint32(reason))
 	return code, publicError(err)
+}
+
+// CenterAbsenceReasonFromCode reads a reason from its code. It also reads
+// "unclassified", the code of CenterAbsenceUnclassified up to version 4.9.0. The
+// second result is false for a text that is no code.
+func CenterAbsenceReasonFromCode(code string) (CenterAbsenceReason, bool, error) {
+	reason, present, err := native.CenterAbsenceReasonFromCode(code)
+	return CenterAbsenceReason(reason), present, publicError(err)
+}
+
+// CenterAbsenceReasonFromFailure returns the reason for a center whose product
+// could not be fetched. The second result is false for a failure of the caller's
+// own host (AcquisitionFailureKind.IsOwnHost), which is never recorded as the
+// absence of a center.
+func CenterAbsenceReasonFromFailure(kind AcquisitionFailureKind) (CenterAbsenceReason, bool, error) {
+	reason, present, err := native.CenterAbsenceReasonFromFailure(uint32(kind))
+	return CenterAbsenceReason(reason), present, publicError(err)
 }
 
 // IsFailure reports whether the reason is a failure and not an absent product.
@@ -200,7 +352,10 @@ const (
 	CommonIssueAtLeast CommonIssueRequirement = 1
 )
 
-// CenterIssueOutcome is the result of asking one center for one issue.
+// CenterIssueOutcome is the result of asking one center for one issue. With
+// NextCandidateWalkStep over the sources of the center, CandidateWalkExhausted is
+// CenterIssueAbsent, also if a source failed, and CandidateWalkStopped is
+// CenterIssueFailed.
 type CenterIssueOutcome uint32
 
 const (

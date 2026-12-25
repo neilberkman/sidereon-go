@@ -49,11 +49,19 @@ func (auth EarthdataAuth) GoString() string { return auth.String() }
 type EarthdataAuthError struct {
 	// Reason says what is wrong.
 	Reason string
+	// Missing says that the netrc file has no entry for urs.earthdata.nasa.gov.
+	// Otherwise the stated credential cannot be read or used.
+	Missing bool
 }
 
 // Error describes the unusable credential.
 func (e *EarthdataAuthError) Error() string {
 	return "sidereon: Earthdata credential: " + e.Reason
+}
+
+// stated reports whether there is a credential to send.
+func (auth *EarthdataAuth) stated() bool {
+	return auth != nil && (auth.BearerToken != "" || auth.UseNetrc)
 }
 
 func (auth EarthdataAuth) validate() error {
@@ -99,11 +107,12 @@ func (auth EarthdataAuth) netrc() (login, password string, err error) {
 	if readErr != nil {
 		return "", "", &EarthdataAuthError{Reason: "the netrc file cannot be read"}
 	}
-	fields := strings.Fields(string(data))
+	fields, found := strings.Fields(string(data)), false
 	for i := 0; i+1 < len(fields); i++ {
 		if fields[i] != "machine" || fields[i+1] != earthdataLoginHost {
 			continue
 		}
+		found = true
 		for i += 2; i+1 < len(fields) && fields[i] != "machine" && fields[i] != "default"; i += 2 {
 			switch fields[i] {
 			case "login":
@@ -115,7 +124,7 @@ func (auth EarthdataAuth) netrc() (login, password string, err error) {
 		break
 	}
 	if login == "" || password == "" {
-		return "", "", &EarthdataAuthError{Reason: "the netrc file has no login and password for " + earthdataLoginHost}
+		return "", "", &EarthdataAuthError{Reason: "the netrc file has no login and password for " + earthdataLoginHost, Missing: !found}
 	}
 	return login, password, nil
 }
@@ -161,11 +170,11 @@ func (a *HTTPAcquirer) request(ctx context.Context, client http.Client, source D
 		}
 		next, err := ResolveProductRedirect(source, target.URL, location, followed)
 		if err != nil {
-			return nil, &RedirectPolicyError{URL: addressWithoutSecrets(location), Err: err}
+			return nil, &RedirectPolicyError{URL: addressWithoutSecrets(location), Err: err, From: addressWithoutSecrets(target.URL), Status: response.StatusCode}
 		}
 		if source == DistributionSourceNASACDDIS && !login && next.Host != archive {
 			// The login page is not the product.
-			return nil, &RedirectPolicyError{URL: addressWithoutSecrets(location)}
+			return nil, &RedirectPolicyError{URL: addressWithoutSecrets(location), From: addressWithoutSecrets(target.URL), Status: response.StatusCode}
 		}
 		target = next
 	}

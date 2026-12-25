@@ -618,7 +618,7 @@ func TestFTPDirectConnection(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			body, _, err := acquirer.fetch(context.Background(), DistributionSourceDirect, "ftp://"+stub.listener.Addr().String()+"/a")
+			body, _, err := acquirer.fetch(context.Background(), DistributionSourceDirect, "ftp://"+stub.listener.Addr().String()+"/a", false)
 			if err != nil || string(body) != "orbit" {
 				t.Fatalf("%q, %v", body, err)
 			}
@@ -636,11 +636,11 @@ func TestFTPAddresses(t *testing.T) {
 		"ftp://" + wumHost + "/a%0d%0aDELE%20b", "ftp://" + wumHost + "/a%0Ab", "ftp://" + wumHost + "/a%00", "ftp://" + wumHost,
 		"ftp://somebody:secret@" + wumHost + "/a", "ftp:///a", "file:///a", "ftps://" + wumHost + "/a",
 	} {
-		if _, _, err := acquirer.fetch(context.Background(), DistributionSourceDirect, address); err == nil {
+		if _, _, err := acquirer.fetch(context.Background(), DistributionSourceDirect, address, false); err == nil {
 			t.Errorf("%q was fetched", address)
 		}
 	}
-	if _, _, err := acquirer.fetch(context.Background(), DistributionSourceNASACDDIS, "ftp://"+wumHost+"/a"); err == nil {
+	if _, _, err := acquirer.fetch(context.Background(), DistributionSourceNASACDDIS, "ftp://"+wumHost+"/a", false); err == nil {
 		t.Error("CDDIS was asked over FTP")
 	}
 

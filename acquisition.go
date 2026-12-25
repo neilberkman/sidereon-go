@@ -135,6 +135,9 @@ type HTTPStatusError struct {
 	Status int
 	// URL is the URL whose HTTP status caused the error, without its query.
 	URL string
+	// CredentialsStated says that HTTPAcquirer.Earthdata stated credentials for
+	// the source. Status 401 then means that the login failed.
+	CredentialsStated bool
 }
 
 // Error returns the HTTP status code and rejected URL.
@@ -155,6 +158,47 @@ func (e *SizeLimitError) Error() string {
 	return fmt.Sprintf("sidereon: %s exceeds %d bytes", e.Kind, e.Limit)
 }
 
+// WebPageError reports a web page in the place of a product, such as an error page
+// or the login page of urs.earthdata.nasa.gov.
+type WebPageError struct {
+	// URL is the address of the page without its query.
+	URL string
+	// ContentType is the media type that the server stated, or empty if it stated
+	// another one and only the content is that of a web page.
+	ContentType string
+}
+
+// Error returns the address and what shows that it is a web page.
+func (e *WebPageError) Error() string {
+	if e.ContentType != "" {
+		return fmt.Sprintf("sidereon: %s is a web page and not a product: content type %s", e.URL, e.ContentType)
+	}
+	return fmt.Sprintf("sidereon: %s is a web page and not a product", e.URL)
+}
+
+// DecompressionError reports an archive that cannot be decompressed.
+type DecompressionError struct{ Err error }
+
+// Error returns the reason.
+func (e *DecompressionError) Error() string { return e.Err.Error() }
+
+// Unwrap returns the reason.
+func (e *DecompressionError) Unwrap() error { return e.Err }
+
+// ListingError reports a publication listing with content that AcquireLatest
+// cannot use.
+type ListingError struct {
+	// URL is the address of the listing.
+	URL string
+	Err error
+}
+
+// Error returns the reason.
+func (e *ListingError) Error() string { return e.Err.Error() }
+
+// Unwrap returns the reason.
+func (e *ListingError) Unwrap() error { return e.Err }
+
 // RedirectPolicyError reports an address that the engine's rule for the source
 // refuses, or a CDDIS download that leads to the login without
 // HTTPAcquirer.Earthdata.
@@ -164,6 +208,10 @@ type RedirectPolicyError struct {
 	// Err is the ProductRequestError with the reason, or nil for a login that
 	// was not asked for.
 	Err error
+	// From is the address that redirected to URL, without its query, and Status the
+	// HTTP status of that redirect. Both are zero for a refused first address.
+	From   string
+	Status int
 }
 
 // Error returns the refused address and the reason.
@@ -306,7 +354,7 @@ func (a *HTTPAcquirer) AcquireLatest(ctx context.Context, request CatalogRequest
 	}
 	var lastErr error
 	for _, listingURL := range urls {
-		body, _, fetchErr := acquirer.fetch(ctx, DistributionSourceDirect, listingURL)
+		body, _, fetchErr := acquirer.fetch(ctx, DistributionSourceDirect, listingURL, true)
 		var status *HTTPStatusError
 		if errors.As(fetchErr, &status) && (status.Status == http.StatusNotFound || status.Status == http.StatusGone) {
 			lastErr = fetchErr
@@ -322,7 +370,7 @@ func (a *HTTPAcquirer) AcquireLatest(ctx context.Context, request CatalogRequest
 		}
 		published, parseErr := NewestPublishedProduct(request.Center, request.Family, body)
 		if parseErr != nil {
-			return AcquiredProduct{}, parseErr
+			return AcquiredProduct{}, &ListingError{URL: listingURL, Err: parseErr}
 		}
 		if published == nil {
 			continue
@@ -335,7 +383,7 @@ func (a *HTTPAcquirer) AcquireLatest(ctx context.Context, request CatalogRequest
 			return AcquiredProduct{}, identityErr
 		}
 		if identity.OfficialFilename != published.Filename {
-			return AcquiredProduct{}, fmt.Errorf("sidereon: listing filename %q is not the C-catalog filename %q", published.Filename, identity.OfficialFilename)
+			return AcquiredProduct{}, &ListingError{URL: listingURL, Err: fmt.Errorf("sidereon: listing filename %q is not the C-catalog filename %q", published.Filename, identity.OfficialFilename)}
 		}
 		location, locationErr := DistributionLocationFor(candidate, source)
 		if locationErr != nil {
@@ -353,7 +401,7 @@ func (a *HTTPAcquirer) acquireAt(ctx context.Context, source DistributionSource,
 	if location.OriginalURL == "" {
 		return AcquiredProduct{}, &UnsupportedHTTPSourceError{Source: source}
 	}
-	body, finalURL, err := a.fetch(ctx, source, location.OriginalURL)
+	body, finalURL, err := a.fetch(ctx, source, location.OriginalURL, false)
 	if err != nil {
 		return AcquiredProduct{}, err
 	}
@@ -381,8 +429,8 @@ func (a *HTTPAcquirer) acquireAt(ctx context.Context, source DistributionSource,
 }
 
 // fetch returns the body and the last address without its query. source selects
-// the hosts that the download may reach.
-func (a *HTTPAcquirer) fetch(ctx context.Context, source DistributionSource, address string) ([]byte, string, error) {
+// the hosts that the download may reach. Only a listing may be a web page.
+func (a *HTTPAcquirer) fetch(ctx context.Context, source DistributionSource, address string, listing bool) ([]byte, string, error) {
 	target, err := catalogURL(address)
 	if err != nil {
 		return nil, "", err
@@ -408,8 +456,9 @@ func (a *HTTPAcquirer) fetch(ctx context.Context, source DistributionSource, add
 			if target.Scheme == "ftp" {
 				return a.fetchFTP(attempt, target, progress)
 			}
-			return a.fetchHTTP(attempt, client, source, address, progress)
+			return a.fetchHTTP(attempt, client, source, address, listing, progress)
 		})
+		err = transportErrorAt(address, err)
 		if err == nil {
 			return body, finalURL, nil
 		}
@@ -451,7 +500,8 @@ func anotherAttemptMayHelp(err error) bool {
 	var redirect *RedirectPolicyError
 	var credential *EarthdataAuthError
 	var size *SizeLimitError
-	return !errors.As(err, &redirect) && !errors.As(err, &credential) && !errors.As(err, &size)
+	var page *WebPageError
+	return !errors.As(err, &redirect) && !errors.As(err, &credential) && !errors.As(err, &size) && !errors.As(err, &page)
 }
 
 // fetchOnce makes one attempt with transfer, which calls progress whenever the
@@ -474,7 +524,7 @@ func (a *HTTPAcquirer) fetchOnce(ctx context.Context, address string, transfer f
 	return transfer(attempt, progress)
 }
 
-func (a *HTTPAcquirer) fetchHTTP(ctx context.Context, client http.Client, source DistributionSource, address string, progress func()) ([]byte, string, error) {
+func (a *HTTPAcquirer) fetchHTTP(ctx context.Context, client http.Client, source DistributionSource, address string, listing bool, progress func()) ([]byte, string, error) {
 	response, err := a.request(ctx, client, source, address, progress)
 	if err != nil {
 		if closeErr := closeResponseBody(response); closeErr != nil {
@@ -488,7 +538,7 @@ func (a *HTTPAcquirer) fetchHTTP(ctx context.Context, client http.Client, source
 		finalURL = urlWithoutSecrets(response.Request.URL)
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		statusErr := &HTTPStatusError{Status: response.StatusCode, URL: finalURL}
+		statusErr := &HTTPStatusError{Status: response.StatusCode, URL: finalURL, CredentialsStated: source == DistributionSourceNASACDDIS && a.Earthdata.stated()}
 		if closeErr := closeResponseBody(response); closeErr != nil {
 			return nil, "", errors.Join(statusErr, closeErr)
 		}
@@ -505,7 +555,27 @@ func (a *HTTPAcquirer) fetchHTTP(ctx context.Context, client http.Client, source
 	if err != nil {
 		return nil, "", errorWithoutSecrets(err)
 	}
+	if !listing {
+		if err := refuseWebPage(finalURL, response.Header.Get("Content-Type"), body); err != nil {
+			return nil, "", err
+		}
+	}
 	return body, finalURL, nil
+}
+
+func refuseWebPage(address, contentType string, body []byte) error {
+	mediaType, _, _ := strings.Cut(contentType, ";")
+	mediaType = strings.ToLower(strings.TrimSpace(mediaType))
+	if mediaType == "text/html" || mediaType == "application/xhtml+xml" {
+		return &WebPageError{URL: address, ContentType: mediaType}
+	}
+	start := bytes.ToLower(bytes.TrimLeft(body[:min(len(body), 512)], " \t\r\n\v\f"))
+	for _, tag := range []string{"<!doctype html", "<html", "<head", "<body"} {
+		if bytes.HasPrefix(start, []byte(tag)) {
+			return &WebPageError{URL: address}
+		}
+	}
+	return nil
 }
 
 // progressReader restarts the timeout with every part of a body that arrives.
@@ -627,7 +697,16 @@ func readBounded(reader io.Reader, limit int64, kind string) ([]byte, error) {
 	return data, nil
 }
 
-func decompressArchive(archive []byte, compression ArchiveCompression, limit int64) (result []byte, err error) {
+func decompressArchive(archive []byte, compression ArchiveCompression, limit int64) ([]byte, error) {
+	content, err := decompress(archive, compression, limit)
+	var size *SizeLimitError
+	if err != nil && !errors.As(err, &size) {
+		return nil, &DecompressionError{Err: err}
+	}
+	return content, err
+}
+
+func decompress(archive []byte, compression ArchiveCompression, limit int64) (result []byte, err error) {
 	if limit < 0 {
 		return nil, errors.New("sidereon: product byte bound must not be negative")
 	}
