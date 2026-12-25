@@ -1,10 +1,10 @@
 # sidereon-go static archive manifest
 # manifest_version=1
-# release_target=4.10.0
-# source_ref=v4.10.0
-# source_commit=6325e4433444f6dfb69acf81eecaed270dfc5bac
-# header_version=4.10.0
-# source_header_sha256=e89521a297ecd5c997843ca174486790892241068b6864239f317d08d1d1ef57
+# release_target=4.11.0
+# source_ref=v4.11.0
+# source_commit=f321a652c9906a9b22b3d58de1b96f3795117bde
+# header_version=4.11.0
+# source_header_sha256=3ddab1385cecd6191ff8819e5a2ca70e91683048d12be3d75970061fb81709cf
 # glibc_floor=2.17
 # standard_library=source:std,panic_unwind
 # embed_bitcode=no
@@ -15,10 +15,10 @@
 # cargo_zigbuild=cargo-zigbuild 0.23.3
 # zig=0.15.2
 # columns=sha256 bytes archive rust_target libc source_ref source_commit
-b03bb532024af1c0912d0202941325fe39844978c69ce49b9d80df23412fd8e3	46937376	libsidereon_darwin_arm64.a	aarch64-apple-darwin	none	v4.10.0	6325e4433444f6dfb69acf81eecaed270dfc5bac
-c55905367eccbeea4a0f45f1aa193f679c5dccc7fe42e9fa4eea340b1e6c1d62	51886240	libsidereon_darwin_amd64.a	x86_64-apple-darwin	none	v4.10.0	6325e4433444f6dfb69acf81eecaed270dfc5bac
-9558b56638515edbbf40236b14a91b309094c2f07fb02ac8805ec95674c0f9d2	75355972	libsidereon_linux_amd64_glibc.a	x86_64-unknown-linux-gnu	glibc	v4.10.0	6325e4433444f6dfb69acf81eecaed270dfc5bac
-9bc68af97cbb3f582eb802260d73a1a415f73a164fcf484a4ef73ace6c7f30bf	67834128	libsidereon_linux_arm64_glibc.a	aarch64-unknown-linux-gnu	glibc	v4.10.0	6325e4433444f6dfb69acf81eecaed270dfc5bac
-0ea9e1d9e699f5f9b9f9a76ba9ff2b121abf14d24c6947b8460c6abb7fc7ade5	75340268	libsidereon_linux_amd64_musl.a	x86_64-unknown-linux-musl	musl	v4.10.0	6325e4433444f6dfb69acf81eecaed270dfc5bac
-1cb8375e04a792a03a9eadba651c697dfc73f9c5188fdbc894908bae23b4c494	67818470	libsidereon_linux_arm64_musl.a	aarch64-unknown-linux-musl	musl	v4.10.0	6325e4433444f6dfb69acf81eecaed270dfc5bac
-74584c4773df1e4666c76ac4b845b25c9c9249c0ceb22bcafcfdfcaf2cb62e42	51332752	libsidereon_windows_amd64_gnu.a	x86_64-pc-windows-gnu	gnu	v4.10.0	6325e4433444f6dfb69acf81eecaed270dfc5bac
+6bfbf4aa7a0cef5f45071843fd4895372970ffe2664652d1579ace16eba36d64	46936840	libsidereon_darwin_arm64.a	aarch64-apple-darwin	none	v4.11.0	f321a652c9906a9b22b3d58de1b96f3795117bde
+274e313b3feb65ac43f4842f232fa8dcb8a8621d2be6e370e68475832d659e7a	51862144	libsidereon_darwin_amd64.a	x86_64-apple-darwin	none	v4.11.0	f321a652c9906a9b22b3d58de1b96f3795117bde
+072b8e27a3a881a6cf084f3bce846ff9039325f89851f5d4512a427d1de8f148	75355948	libsidereon_linux_amd64_glibc.a	x86_64-unknown-linux-gnu	glibc	v4.11.0	f321a652c9906a9b22b3d58de1b96f3795117bde
+a08acb58a8b6a7a57b16c246fe81174ee1c74799fa9b5b3bd781b451bd321f7f	67804658	libsidereon_linux_arm64_glibc.a	aarch64-unknown-linux-gnu	glibc	v4.11.0	f321a652c9906a9b22b3d58de1b96f3795117bde
+c790712dc686428f5dacf02a74f16d6187f67c6e8fed9ed60dec0f27af1d8db9	75340036	libsidereon_linux_amd64_musl.a	x86_64-unknown-linux-musl	musl	v4.11.0	f321a652c9906a9b22b3d58de1b96f3795117bde
+470ccef866cc42118e389b026602f057d3bf74edeb7c8dfba3d3419d352a4c24	67818370	libsidereon_linux_arm64_musl.a	aarch64-unknown-linux-musl	musl	v4.11.0	f321a652c9906a9b22b3d58de1b96f3795117bde
+1e7ffee01e8fe40170e20dd87190d22b1169cfeaa25c88cde79cf5e83052bfe4	51332742	libsidereon_windows_amd64_gnu.a	x86_64-pc-windows-gnu	gnu	v4.11.0	f321a652c9906a9b22b3d58de1b96f3795117bde
