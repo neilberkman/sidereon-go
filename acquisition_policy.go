@@ -83,9 +83,10 @@ const (
 	// timeout, a failed connection, or HTTP status 408, 429 or 5xx.
 	ProductSourceUnavailable ProductSourceOutcome = 4
 	// ProductSourceRejected says that no other source may cover up the attempt:
-	// wrong checksum or content, refused redirect, a cache that cannot be read or
-	// written, an HTTP status that no other outcome names, or any other failure that
-	// is not one of the archive's availability.
+	// wrong checksum or content, refused redirect, an HTTP status that no other
+	// outcome names, or any other failure that is not one of the archive's
+	// availability. It stops the list, but not every walk over candidates; see
+	// NextCandidateWalkStep.
 	ProductSourceRejected ProductSourceOutcome = 5
 	// ProductSourceLoginFailed says that the login at NASA CDDIS failed: HTTP
 	// status 401 or 403, missing or unreadable credentials, or a web page from the
@@ -93,6 +94,10 @@ const (
 	// ProductSourceRejected does, but not a walk over candidates; see
 	// NextCandidateWalkStep.
 	ProductSourceLoginFailed ProductSourceOutcome = 6
+	// ProductSourceCacheFailed says that the caller's own cache cannot be read,
+	// locked or written. It says nothing about the source, stops the list and ends
+	// every walk.
+	ProductSourceCacheFailed ProductSourceOutcome = 7
 )
 
 // ProductSourceAction says how a download with a list of sources goes on.
@@ -106,9 +111,10 @@ const (
 )
 
 // Action decides whether a download asks its next source after this outcome.
-// Only ProductSourceRejected and ProductSourceLoginFailed stop the list. This is
-// the rule for one exact product; NextCandidateWalkStep has the one for a walk
-// over several candidates.
+// Only ProductSourceRejected, ProductSourceLoginFailed and
+// ProductSourceCacheFailed stop the list. This is the rule for one exact product;
+// NextCandidateWalkStep has the one for a walk over several candidates, in which
+// the first two do not always end the walk.
 func (outcome ProductSourceOutcome) Action() (ProductSourceAction, error) {
 	action, err := native.CatalogSourceAction(uint32(outcome))
 	if err != nil {
@@ -169,9 +175,9 @@ type CandidateWalkStepKind uint32
 const (
 	// CandidateWalkAsk asks a source for a candidate.
 	CandidateWalkAsk CandidateWalkStepKind = 0
-	// CandidateWalkStopped ends the walk with the attempt that is the result: the
-	// one that ends every walk, else the first failure, else the first attempt for a
-	// candidate that no source carries.
+	// CandidateWalkStopped ends the walk with the attempt that is the result: a
+	// rejected one or a failure of the cache that ends it at once, else the first
+	// failure, else the first attempt for a candidate that no source carries.
 	CandidateWalkStopped CandidateWalkStepKind = 1
 	// CandidateWalkExhausted says that there is no further candidate. In a walk
 	// without a delivery no product was found.
@@ -217,9 +223,15 @@ type CandidateWalkStep struct {
 //     This includes the failure of an only source and a candidate that no source
 //     carries. Without network access the walk goes on if the cache lacks the
 //     candidate and no source failed.
-//   - Every other failure except HTTP status 410 ends the walk at once and is its
-//     result: wrong checksum or content, a refused redirect, a final refusal of an
-//     FTP server, any other HTTP status, or a cache that cannot be read or written.
+//   - A rejected attempt is a wrong checksum or content, a refused redirect, a
+//     final refusal of an FTP server, or any other HTTP status except 410. No
+//     further source is asked for that candidate. If an earlier source answered
+//     that it does not have the candidate, the walk goes on to the next one and
+//     asks this source again there. Without network access it also does if the
+//     cache lacks the candidate for an earlier source and none before failed.
+//     Otherwise the walk ends at once, with this failure as its result.
+//   - A cache that cannot be read or written always ends the walk at once and is
+//     its result.
 //   - Otherwise, if no candidate gives a product, the result is the first failure.
 //     The product is absent only if no source failed.
 //

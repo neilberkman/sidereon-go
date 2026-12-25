@@ -211,7 +211,8 @@ func TestAcquisitionFailureOutcome(t *testing.T) {
 		{AcquisitionFailure{Type: "transport_failure"}, DistributionSourceDirect, ProductSourceUnavailable},
 		{AcquisitionFailure{Type: "transport_failure", Detail: "ftp_perm"}, DistributionSourceDirect, ProductSourceRejected},
 		{AcquisitionFailure{Type: "transport_failure", Detail: "http_999"}, DistributionSourceDirect, ProductSourceRejected},
-		{AcquisitionFailure{Type: "cache_write_failure"}, DistributionSourceDirect, ProductSourceRejected},
+		{AcquisitionFailure{Type: "cache_read_failure"}, DistributionSourceNASACDDIS, ProductSourceCacheFailed},
+		{AcquisitionFailure{Type: "cache_write_failure"}, DistributionSourceDirect, ProductSourceCacheFailed},
 	} {
 		if got, err := test.failure.Outcome(test.source); err != nil || got != test.want {
 			t.Errorf("%+v at source %d counts as %d, %v, want %d", test.failure, test.source, got, err, test.want)
@@ -408,8 +409,34 @@ func TestNextCandidateWalkStep(t *testing.T) {
 			[]CandidateAttempt{failed(0, 0, unavailable), failed(0, 1, ProductSourceLoginFailed)},
 			CandidateWalkStep{Kind: CandidateWalkStopped, HasAttempt: true},
 		},
+		// A rejected attempt goes on to the older candidate only after a source that
+		// does not have the newer one, and both sources are asked there.
 		"rejected": {
 			[]CandidateAttempt{failed(0, 0, absent), failed(0, 1, ProductSourceRejected)},
+			CandidateWalkStep{Candidate: 1},
+		},
+		"rejected, second source again": {
+			[]CandidateAttempt{failed(0, 0, absent), failed(0, 1, ProductSourceRejected), failed(1, 0, absent)},
+			CandidateWalkStep{Candidate: 1, Source: 1},
+		},
+		"rejected twice": {
+			[]CandidateAttempt{failed(0, 0, absent), failed(0, 1, ProductSourceRejected), failed(1, 0, absent), failed(1, 1, ProductSourceRejected)},
+			CandidateWalkStep{Kind: CandidateWalkExhausted, HasAttempt: true, Attempt: 1},
+		},
+		"rejected offline": {
+			[]CandidateAttempt{failed(0, 0, ProductSourceOfflineMiss), failed(0, 1, ProductSourceRejected)},
+			CandidateWalkStep{Candidate: 1},
+		},
+		"rejected first": {
+			[]CandidateAttempt{failed(0, 0, ProductSourceRejected)},
+			CandidateWalkStep{Kind: CandidateWalkStopped, HasAttempt: true},
+		},
+		"rejected after a failure": {
+			[]CandidateAttempt{failed(0, 0, unavailable), failed(0, 1, ProductSourceRejected)},
+			CandidateWalkStep{Kind: CandidateWalkStopped, HasAttempt: true, Attempt: 1},
+		},
+		"own cache": {
+			[]CandidateAttempt{failed(0, 0, absent), failed(0, 1, ProductSourceCacheFailed)},
 			CandidateWalkStep{Kind: CandidateWalkStopped, HasAttempt: true, Attempt: 1},
 		},
 		"absent": {
@@ -429,7 +456,7 @@ func TestNextCandidateWalkStep(t *testing.T) {
 		attempts            []CandidateAttempt
 	}{
 		"other source":      {2, 2, []CandidateAttempt{failed(0, 1, absent)}},
-		"unknown outcome":   {2, 2, []CandidateAttempt{failed(0, 0, 7)}},
+		"unknown outcome":   {2, 2, []CandidateAttempt{failed(0, 0, 8)}},
 		"no source":         {2, 0, nil},
 		"negative number":   {-1, 2, nil},
 		"negative position": {2, 2, []CandidateAttempt{failed(-1, 0, absent)}},

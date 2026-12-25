@@ -12,6 +12,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"net/http/cookiejar"
 	"net/url"
 	"os"
 	"strings"
@@ -110,7 +111,8 @@ type HTTPAcquirer struct {
 	HasTimeout bool
 	// Earthdata, when non-nil, follows the login of NASA CDDIS downloads: each
 	// request goes over https to cddis.nasa.gov or urs.earthdata.nasa.gov, with
-	// the stated credential and cookies that live for one attempt. The Jar of
+	// the stated credential. One login serves a whole call with all its attempts:
+	// its cookies live in memory until the call ends. The Jar of
 	// Client is not used for them. With nil such a download
 	// may be redirected only within the host of the catalog address.
 	Earthdata *EarthdataAuth
@@ -120,6 +122,10 @@ type HTTPAcquirer struct {
 	// a proxy; nil dials directly. It gets the host of the catalog address for
 	// the control and the data connection and has to return when ctx ends.
 	FTPDialContext func(ctx context.Context, network, address string) (net.Conn, error)
+
+	// session holds the cookies of the Earthdata login of one call. normalized
+	// makes a new one for each call.
+	session http.CookieJar
 }
 
 // NewHTTPAcquirer creates an acquirer with bounded archive/product reads, 3
@@ -284,6 +290,11 @@ func (a *HTTPAcquirer) normalized() (*HTTPAcquirer, error) {
 			return nil, err
 		}
 		copy.Earthdata = &auth
+		session, err := cookiejar.New(nil)
+		if err != nil {
+			return nil, err
+		}
+		copy.session = session
 	}
 	if copy.Now == nil {
 		copy.Now = time.Now

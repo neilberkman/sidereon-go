@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -222,6 +223,72 @@ func TestEarthdataLogin(t *testing.T) {
 			stub.checkNoOtherConnection(t)
 		})
 	}
+}
+
+// One login serves the attempts of a call, and no other call.
+func TestEarthdataLoginOncePerCall(t *testing.T) {
+	answer := earthdataLogin(t)
+	var logins, busy, expired int
+	stub := newEarthdataStub(t, func(response http.ResponseWriter, request *http.Request) {
+		session, _ := request.Cookie("archive")
+		switch {
+		case request.Host == "urs.earthdata.nasa.gov":
+			logins++
+		case session != nil && request.URL.Path != "/proxyauth" && busy > 0:
+			busy--
+			if expired > 0 {
+				expired--
+				http.SetCookie(response, &http.Cookie{Name: "archive", Path: "/", MaxAge: -1})
+			}
+			response.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		answer(response, request)
+	})
+	auth := EarthdataAuth{UseNetrc: true, NetrcPath: stubNetrc(t)}
+	acquirer := earthdataAcquirer(stub, auth)
+	jar := &countingJar{}
+	acquirer.Client.Jar = jar
+	for _, tc := range []struct {
+		name                string
+		busy, expired, want int
+	}{
+		{"first attempt", 0, 0, 1},
+		{"third attempt", 2, 0, 1},
+		{"session that ends", 2, 1, 2},
+		{"next call", 0, 0, 1},
+	} {
+		logins, busy, expired = 0, tc.busy, tc.expired
+		product, err := acquirer.Acquire(context.Background(), earthdataRequest())
+		if err != nil || string(product.Bytes) != "the product" {
+			t.Fatalf("%s: %q, %v", tc.name, product.Bytes, err)
+		}
+		if logins != tc.want {
+			t.Errorf("%s: %d logins, want %d", tc.name, logins, tc.want)
+		}
+	}
+	busy = 3
+	_, err := acquirer.Acquire(context.Background(), earthdataRequest())
+	var status *HTTPStatusError
+	if !errors.As(err, &status) || status.Status != http.StatusServiceUnavailable {
+		t.Fatalf("three failed attempts = %v", err)
+	}
+	checkNoSecret(t, "error", fmt.Sprintf("%v %+v %#v", err, err, err))
+	checkNoSecret(t, "acquirer", fmt.Sprintf("%+v", *acquirer))
+	if acquirer.session != nil || jar.used {
+		t.Errorf("the acquirer keeps the session: %t, the Jar of Client is used: %t", acquirer.session != nil, jar.used)
+	}
+	stub.checkNoOtherConnection(t)
+}
+
+// countingJar notes that a client used it.
+type countingJar struct{ used bool }
+
+func (j *countingJar) SetCookies(*url.URL, []*http.Cookie) { j.used = true }
+
+func (j *countingJar) Cookies(*url.URL) []*http.Cookie {
+	j.used = true
+	return nil
 }
 
 func TestEarthdataRefusedRedirects(t *testing.T) {
