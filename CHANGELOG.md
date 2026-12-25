@@ -16,9 +16,39 @@ All notable changes to this module are documented here.
 - `SP3ContinuityPolicy.OrbitTolerance` also applies to
   `SP3MergeOptions.VerifyContinuity`. `MergeSP3` and
   `BuildSP3MergeInputIdentity` refused it there.
+- Add `DescribeAcquisitionError`, which names the failure that an error of
+  `HTTPAcquirer`, of the exact product cache or of the catalog stands for, also when
+  the error is wrapped or joined. `AcquisitionFailure` holds the type, the detail,
+  the address and the HTTP status in the names of the fetch reports, and `Outcome`
+  says how the attempt counts for the next source.
+- Add `AcquisitionFailureKind` and `TransportFailureKind` with their names,
+  `AcquisitionFailureKindFromCode` and `AcquisitionFailureKindFromStatus`.
+- Add `NextCandidateWalkStep`, the rule for a walk over several candidates of a
+  product at a list of sources. If one source does not have a candidate and another
+  one fails with its login, a timeout, its connection or an HTTP status 408, 429 or
+  5xx, the walk goes on to the next candidate and does not ask the failed source
+  again. `ProductSourceOutcome.Action`, the rule for one exact product, is
+  unchanged.
+- Add `ProductSourceLoginFailed`, 15 values of `CenterAbsenceReason`, one for every
+  failure of a source, `CenterAbsenceReasonFromCode` and
+  `CenterAbsenceReasonFromFailure`. The present values are unchanged.
+- Add the error types `WebPageError`, `DecompressionError` and `ListingError`, and
+  the fields `HTTPStatusError.CredentialsStated`, `RedirectPolicyError.From`,
+  `RedirectPolicyError.Status` and `EarthdataAuthError.Missing`.
 
 ### Changed
 
+- `HTTPAcquirer` refuses a web page in the place of a product with a
+  `WebPageError`: content type `text/html` or `application/xhtml+xml`, or content
+  that starts as HTML. For a compressed product the page failed in the
+  decompression, as the login page of `urs.earthdata.nasa.gov` did; for an
+  uncompressed one its bytes were returned as the product.
+- A transport error of `HTTPAcquirer` that named no address, such as one of an FTP
+  download or of a response body, is a `*url.Error` with the address around the same
+  error. Its text now starts with `Get` and the address.
+- `CenterAbsenceUnclassified.Code` returns `unclassified_failure`, the name of this
+  failure in the fetch reports. It returned `unclassified`.
+  `CenterAbsenceReasonFromCode` reads both.
 - `HTTPAcquirer.AcquireLatest` returns the error of a listing that it cannot read:
   HTTP status 401, 403, 5xx and any other but 404 and 410, a refused redirect, a
   failed connection, a timeout or a refusal by an FTP server. It went on to the

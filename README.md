@@ -447,6 +447,25 @@ or, when that has none or is not there yet, in the listing of the week before. A
 listing that cannot be read ends the call with its error: the product of the week
 before is never returned in its place.
 
+`DescribeAcquisitionError` names what an error of a download or of the cache
+stands for: a type such as `authentication_failed`, `http_status` or
+`transport_failure`, with the detail, the address and the HTTP status. The names
+are the same in every interface of the engine.
+
+```go
+failure, describeErr := sidereon.DescribeAcquisitionError(err)
+if describeErr == nil && failure.Type == "transport_failure" {
+	log.Printf("%s at %s", failure.Detail, failure.URL) // timeout, connection, ...
+}
+```
+
+To try several candidates of a product at several sources, such as the issues of
+an ultra-rapid center from the newest to the oldest, ask `NextCandidateWalkStep`
+which source to ask for which candidate, and record how each attempt ended with
+`AcquisitionFailure.Outcome`. The walk ends with the first product: stop by
+yourself then. It goes on past a source that failed if another one said that the
+candidate is not there.
+
 `BeginExactCacheFlight` opens a cache entry so that only one process downloads a
 product. `PruneExactCache` removes entries by age and total size; `DryRun`
 reports the same selection without a change.

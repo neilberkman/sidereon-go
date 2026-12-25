@@ -14,6 +14,19 @@ type ProductSourceSummary struct {
 	Attempt int
 }
 
+type CandidateAttempt struct {
+	Candidate, Source int
+	Delivered         bool
+	Outcome           uint32
+}
+
+type CandidateWalkStep struct {
+	Kind              uint32
+	Candidate, Source int
+	HasAttempt        bool
+	Attempt           int
+}
+
 type UltraIssue struct {
 	Year       int32
 	Month, Day uint8

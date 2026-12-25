@@ -27,6 +27,34 @@ func CenterAbsenceReasonCode(uint32) (string, error) { return "", unavailable() 
 
 func CenterAbsenceReasonIsFailure(uint32) (bool, error) { return false, unavailable() }
 
+func AcquisitionFailureKindCode(uint32) (string, error) { return "", unavailable() }
+
+func AcquisitionFailureKindFromCode(string) (uint32, bool, error) { return 0, false, unavailable() }
+
+func AcquisitionFailureKindFromStatus(uint16, bool) (uint32, bool, error) {
+	return 0, false, unavailable()
+}
+
+func AcquisitionFailureKindIsOwnHost(uint32) (bool, error) { return false, unavailable() }
+
+func AcquisitionFailureOutcome(uint32, DistributionSource, uint16, uint32, string) (uint32, error) {
+	return 0, unavailable()
+}
+
+func TransportFailureKindCode(uint32, int64) (string, error) { return "", unavailable() }
+
+func TransportFailureKindFromCode(string) (uint32, int64, bool, error) {
+	return 0, 0, false, unavailable()
+}
+
+func NextCandidateWalkStep(int, int, []CandidateAttempt) (CandidateWalkStep, error) {
+	return CandidateWalkStep{}, unavailable()
+}
+
+func CenterAbsenceReasonFromCode(string) (uint32, bool, error) { return 0, false, unavailable() }
+
+func CenterAbsenceReasonFromFailure(uint32) (uint32, bool, error) { return 0, false, unavailable() }
+
 func NewCommonIssuePlan([]string, CommonIssueTarget, uint32, int) (*CommonIssuePlan, error) {
 	return nil, unavailable()
 }

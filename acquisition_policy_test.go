@@ -151,10 +151,10 @@ func TestProductRequestAddresses(t *testing.T) {
 }
 
 func TestProductSourceDecisions(t *testing.T) {
-	for outcome := ProductSourceNotPublished; outcome <= ProductSourceRejected; outcome++ {
+	for outcome := ProductSourceNotPublished; outcome <= ProductSourceLoginFailed; outcome++ {
 		action, err := outcome.Action()
 		want := ProductSourceContinue
-		if outcome == ProductSourceRejected {
+		if outcome == ProductSourceRejected || outcome == ProductSourceLoginFailed {
 			want = ProductSourceStop
 		}
 		if err != nil || action != want {
@@ -183,12 +183,19 @@ func TestProductSourceDecisions(t *testing.T) {
 		t.Errorf("default policy = %d, %v", policy, err)
 	}
 	codes := map[string]bool{}
-	for reason := CenterAbsenceNoCandidate; reason <= CenterAbsenceUnclassified; reason++ {
+	for reason := CenterAbsenceNoCandidate; reason <= CenterAbsenceUnsupportedDistribution; reason++ {
 		code, err := reason.Code()
 		if err != nil || code == "" || codes[code] {
 			t.Errorf("reason %d has the code %q, %v", reason, code, err)
 		}
 		codes[code] = true
+		if read, present, err := CenterAbsenceReasonFromCode(code); err != nil || !present || read != reason {
+			t.Errorf("%s is read as %d, %t, %v", code, read, present, err)
+		}
+	}
+	// The code of version 4.9.0 and before.
+	if read, present, err := CenterAbsenceReasonFromCode("unclassified"); err != nil || !present || read != CenterAbsenceUnclassified {
+		t.Errorf("unclassified is read as %d, %t, %v", read, present, err)
 	}
 	for reason, want := range map[CenterAbsenceReason]bool{CenterAbsenceProductNotPublished: false, CenterAbsenceChecksumMismatch: true, CenterAbsenceHTTPStatus: true} {
 		if failure, err := reason.IsFailure(); err != nil || failure != want {

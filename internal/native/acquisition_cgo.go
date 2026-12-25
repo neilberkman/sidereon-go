@@ -108,15 +108,10 @@ func CenterFailurePolicyDefault() (uint32, error) {
 	return uint32(policy), err
 }
 
-func CenterAbsenceReasonCode(reason uint32) (code string, err error) {
-	withCThread(func() {
-		var value []byte
-		value, err = copyNativeBytesLocked("center absence reason", func(out *C.uint8_t, n C.size_t, w, r *C.size_t) C.enum_SidereonStatus {
-			return C.sidereon_center_absence_reason_code(C.uint32_t(reason), out, n, w, r)
-		})
-		code = string(value)
+func CenterAbsenceReasonCode(reason uint32) (string, error) {
+	return nativeCode("center absence reason", func(out *C.uint8_t, n C.size_t, w, r *C.size_t) C.enum_SidereonStatus {
+		return C.sidereon_center_absence_reason_code(C.uint32_t(reason), out, n, w, r)
 	})
-	return code, err
 }
 
 func CenterAbsenceReasonIsFailure(reason uint32) (bool, error) {
@@ -125,6 +120,127 @@ func CenterAbsenceReasonIsFailure(reason uint32) (bool, error) {
 		return uint32(C.sidereon_center_absence_reason_is_failure(C.uint32_t(reason), &out))
 	})
 	return bool(out), err
+}
+
+// nativeCode copies a text code of the library.
+func nativeCode(label string, call nativeBytesCall) (code string, err error) {
+	withCThread(func() {
+		var value []byte
+		value, err = copyNativeBytesLocked(label, call)
+		code = string(value)
+	})
+	return code, err
+}
+
+func AcquisitionFailureKindCode(kind uint32) (string, error) {
+	return nativeCode("acquisition failure name", func(out *C.uint8_t, n C.size_t, w, r *C.size_t) C.enum_SidereonStatus {
+		return C.sidereon_acquisition_failure_kind_code(C.uint32_t(kind), out, n, w, r)
+	})
+}
+
+func AcquisitionFailureKindFromCode(code string) (uint32, bool, error) {
+	var kind C.enum_SidereonAcquisitionFailureKind
+	var present C.bool
+	pointer, length := requestBytes(code)
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_acquisition_failure_kind_from_code(pointer, length, &kind, &present))
+	})
+	runtime.KeepAlive(code)
+	return uint32(kind), bool(present), err
+}
+
+func AcquisitionFailureKindFromStatus(status uint16, credentialsStated bool) (uint32, bool, error) {
+	var kind C.enum_SidereonAcquisitionFailureKind
+	var present C.bool
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_acquisition_failure_kind_from_status(C.uint16_t(status), C.bool(credentialsStated), &kind, &present))
+	})
+	return uint32(kind), bool(present), err
+}
+
+func AcquisitionFailureKindIsOwnHost(kind uint32) (bool, error) {
+	var out C.bool
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_acquisition_failure_kind_is_own_host(C.uint32_t(kind), &out))
+	})
+	return bool(out), err
+}
+
+func AcquisitionFailureOutcome(kind uint32, source DistributionSource, status uint16, transport uint32, url string) (uint32, error) {
+	var outcome C.enum_SidereonProductSourceOutcome
+	pointer, length := requestBytes(url)
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_acquisition_failure_outcome(C.uint32_t(kind), C.uint32_t(source), C.uint16_t(status), C.uint32_t(transport), pointer, length, &outcome))
+	})
+	runtime.KeepAlive(url)
+	return uint32(outcome), err
+}
+
+func TransportFailureKindCode(kind uint32, number int64) (string, error) {
+	return nativeCode("transport failure name", func(out *C.uint8_t, n C.size_t, w, r *C.size_t) C.enum_SidereonStatus {
+		return C.sidereon_transport_failure_kind_code(C.uint32_t(kind), C.int64_t(number), out, n, w, r)
+	})
+}
+
+func TransportFailureKindFromCode(code string) (uint32, int64, bool, error) {
+	var kind C.enum_SidereonTransportFailureKind
+	var number C.int64_t
+	var present C.bool
+	pointer, length := requestBytes(code)
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_transport_failure_kind_from_code(pointer, length, &kind, &number, &present))
+	})
+	runtime.KeepAlive(code)
+	return uint32(kind), int64(number), bool(present), err
+}
+
+func NextCandidateWalkStep(candidates, sources int, attempts []CandidateAttempt) (CandidateWalkStep, error) {
+	if candidates < 0 || sources < 0 {
+		return CandidateWalkStep{}, invalidArgument("the numbers of candidates and sources must not be negative")
+	}
+	rows := make([]C.SidereonCandidateAttempt, len(attempts))
+	for i, attempt := range attempts {
+		if attempt.Candidate < 0 || attempt.Source < 0 {
+			return CandidateWalkStep{}, invalidArgument("the positions of an attempt must not be negative")
+		}
+		rows[i].candidate, rows[i].source = C.size_t(attempt.Candidate), C.size_t(attempt.Source)
+		rows[i].delivered, rows[i].outcome = C.bool(attempt.Delivered), C.uint32_t(attempt.Outcome)
+	}
+	var pointer *C.SidereonCandidateAttempt
+	if len(rows) > 0 {
+		pointer = &rows[0]
+	}
+	var out C.SidereonCandidateWalkStep
+	if err := callStatus(func() uint32 {
+		return uint32(C.sidereon_candidate_walk_step(C.size_t(candidates), C.size_t(sources), pointer, C.size_t(len(rows)), &out))
+	}); err != nil {
+		return CandidateWalkStep{}, err
+	}
+	candidate, candidateErr := sizeTToInt(out.candidate, "candidate")
+	source, sourceErr := sizeTToInt(out.source, "candidate source")
+	attempt, attemptErr := sizeTToInt(out.attempt, "candidate attempt")
+	return CandidateWalkStep{Kind: uint32(out.kind), Candidate: candidate, Source: source, HasAttempt: bool(out.has_attempt), Attempt: attempt},
+		errors.Join(candidateErr, sourceErr, attemptErr)
+}
+
+func CenterAbsenceReasonFromCode(code string) (uint32, bool, error) {
+	var reason C.enum_SidereonCenterAbsenceReason
+	var present C.bool
+	pointer, length := requestBytes(code)
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_center_absence_reason_from_code(pointer, length, &reason, &present))
+	})
+	runtime.KeepAlive(code)
+	return uint32(reason), bool(present), err
+}
+
+func CenterAbsenceReasonFromFailure(kind uint32) (uint32, bool, error) {
+	var reason C.enum_SidereonCenterAbsenceReason
+	var present C.bool
+	err := callStatus(func() uint32 {
+		return uint32(C.sidereon_center_absence_reason_from_failure(C.uint32_t(kind), &reason, &present))
+	})
+	return uint32(reason), bool(present), err
 }
 
 // CommonIssuePlan guards the plan, which allows one call at a time.
