@@ -168,6 +168,22 @@ func TestDescribeAcquisitionError(t *testing.T) {
 			t.Errorf("%v is %+v", err, got)
 		}
 	}
+	// A nil pointer in an error is passed over.
+	for _, empty := range []error{
+		(*HTTPStatusError)(nil), (*FTPReplyError)(nil), (*RedirectPolicyError)(nil), (*EarthdataAuthError)(nil), (*WebPageError)(nil),
+		(*SizeLimitError)(nil), (*DecompressionError)(nil), (*ListingError)(nil), (*UnsupportedHTTPSourceError)(nil), (*HTTPTimeoutError)(nil),
+		(*CacheFormatError)(nil), (*CacheLockTimeoutError)(nil), (*CacheSingleFlightTimeoutError)(nil), (*StatusError)(nil), (*EngineError)(nil),
+		(*SP3Error)(nil), (*url.Error)(nil), (*net.OpError)(nil), (*net.DNSError)(nil),
+	} {
+		for form, err := range map[string]error{"alone": empty, "wrapped": fmt.Errorf("again: %w", empty), "joined": errors.Join(empty)} {
+			if got := describe(t, err); got.Type != "unclassified_failure" || got.Detail == "" || got.URL != "" || got.HTTPStatus != 0 {
+				t.Errorf("nil %T, %s: %+v", empty, form, got)
+			}
+		}
+		if got := describe(t, errors.Join(empty, status(404, false))); got.Type != "product_not_published" {
+			t.Errorf("404 after a nil %T: %+v", empty, got)
+		}
+	}
 	// The answer of the archive says more than the deadline after it.
 	if got := describe(t, errors.Join(context.DeadlineExceeded, status(503, false))); got.Type != "http_status" || got.HTTPStatus != 503 {
 		t.Errorf("status before the deadline: %+v", got)
@@ -265,6 +281,10 @@ func TestDescribeFailedDownloads(t *testing.T) {
 			response.Header().Set("Content-Length", "100")
 			writeTestResponse(t, response, []byte("half"))
 		}), token, AcquisitionFailure{Type: "transport_failure", Detail: "connection", URL: archive}, ProductSourceUnavailable},
+		"broken body after a redirect": {atLogin(func(response http.ResponseWriter) {
+			response.Header().Set("Content-Length", "100")
+			writeTestResponse(t, response, []byte("half"))
+		}), token, AcquisitionFailure{Type: "transport_failure", Detail: "connection", URL: login}, ProductSourceUnavailable},
 	} {
 		t.Run(name, func(t *testing.T) {
 			stub := newEarthdataStub(t, test.answer)
@@ -320,6 +340,37 @@ func TestDescribeCacheErrors(t *testing.T) {
 	}
 	if got := describe(t, err); got != (AcquisitionFailure{Type: "cache_write_failure"}) {
 		t.Errorf("%v is %+v", err, got)
+	}
+
+	// The owner of a flight whose marker is gone.
+	owned := exactCacheTestPath(t, identity)
+	opened, err := OpenExactCacheSingleFlight(owned, identity, DistributionSourceDirect, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opened.Owner == nil {
+		t.Fatal("the empty cache has no owner")
+		return
+	}
+	defer func() { _ = opened.Owner.Close() }()
+	control := filepath.Join(filepath.Dir(owned), ExactCacheControlDirectory)
+	if err := os.Rename(control, control+"-moved"); err != nil {
+		t.Fatal(err)
+	}
+	_, err = opened.Owner.Publish([]byte("product"), []byte("archive"), []byte("{}"))
+	if err == nil || !strings.Contains(err.Error(), "own") {
+		t.Fatalf("a lost flight published: %v", err)
+	}
+	lost := describe(t, err)
+	if lost != (AcquisitionFailure{Type: "cache_write_failure"}) {
+		t.Errorf("%v is %+v", err, lost)
+	}
+	kind, _, err := AcquisitionFailureKindFromCode(lost.Type)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if own, err := kind.IsOwnHost(); err != nil || !own {
+		t.Errorf("a lost flight is a failure of the own host: %t, %v", own, err)
 	}
 
 	// A file in the place of a folder.

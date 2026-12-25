@@ -553,7 +553,7 @@ func (a *HTTPAcquirer) fetchHTTP(ctx context.Context, client http.Client, source
 		err = errors.Join(err, closeErr)
 	}
 	if err != nil {
-		return nil, "", errorWithoutSecrets(err)
+		return nil, "", transportErrorAt(finalURL, errorWithoutSecrets(err))
 	}
 	if !listing {
 		if err := refuseWebPage(finalURL, response.Header.Get("Content-Type"), body); err != nil {
