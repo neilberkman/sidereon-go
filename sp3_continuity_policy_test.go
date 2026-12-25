@@ -247,8 +247,10 @@ func TestSP3VerdictHoldsTheReportOfItsCheck(t *testing.T) {
 	verdict := fields(orbitalResult[[]byte](t)(fine.ContinuityVerdictJSON(0, 0.2, 646272000, 646273000)))
 	same("report of the plain verdict", verdict["report"], fields(orbitalResult[[]byte](t)(fine.ContinuityReportJSON(flat))))
 
-	refused := SP3MergeOptions{Combine: SP3MergeCombinePrecedence, MinAgree: 1, VerifyContinuity: &SP3ContinuityPolicy{OrbitTolerance: &SP3OrbitResidualTolerance{BaseM: -1}}}
-	if _, _, err := MergeSP3([]*SP3{coarse, fine}, &refused); err == nil {
-		t.Error("a merge took a negative tolerance")
+	refused := orbitalResult[SP3MergeOptions](t)(NewSP3MergeOptions())
+	refused.Combine, refused.MinAgree = SP3MergeCombinePrecedence, 1
+	refused.VerifyContinuity = &SP3ContinuityPolicy{OrbitTolerance: &SP3OrbitResidualTolerance{BaseM: -1}}
+	if _, _, err := MergeSP3([]*SP3{coarse, fine}, &refused); err == nil || !strings.Contains(err.Error(), "base_m") {
+		t.Errorf("a merge with a negative tolerance: %v, want an error that names base_m", err)
 	}
 }

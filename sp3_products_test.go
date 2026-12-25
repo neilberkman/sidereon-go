@@ -252,6 +252,8 @@ func TestSP3RemainingRoutesFixture(t *testing.T) {
 	if refused, err := BuildSP3MergeInputIdentity([]SP3ArtifactIdentity{identity}, &verified); err == nil {
 		_ = refused.Close()
 		t.Fatal("an identity took a negative tolerance")
+	} else if !strings.Contains(err.Error(), "base_m") {
+		t.Fatalf("an identity with a negative tolerance: %v, want an error that names base_m", err)
 	}
 	present, precedenceCount, err := inputIdentity.PrecedenceContributorCount()
 	if err != nil || !present || precedenceCount != 1 {
