@@ -17,6 +17,15 @@ All notable changes to this module are documented here.
   `SP3MergeOptions.VerifyContinuity`. `MergeSP3` and
   `BuildSP3MergeInputIdentity` refused it there.
 
+### Changed
+
+- `HTTPAcquirer.AcquireLatest` returns the error of a listing that it cannot read:
+  HTTP status 401, 403, 5xx and any other but 404 and 410, a refused redirect, a
+  failed connection, a timeout or a refusal by an FTP server. It went on to the
+  listing of the week before and returned that week's product without an error.
+  It still goes on when the listing of this week is not there (status 404 or 410,
+  or an empty FTP directory) or names no such product.
+
 ### Documentation
 
 - `SP3MergePrecedenceCell` and `SP3OrbitResidualTolerance.BaseM` describe

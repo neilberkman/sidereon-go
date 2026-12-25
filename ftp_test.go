@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -299,6 +300,93 @@ func TestFTPLatestProductAtTheChangeOfTheWeek(t *testing.T) {
 				t.Errorf("listings %q", lists)
 			}
 		})
+	}
+}
+
+// Only a listing that is not there leads to the week before. After any other
+// failure a product of that week could be older than the newest one.
+func TestLatestProductAfterAFailedListing(t *testing.T) {
+	const page = `<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<html><head><title>Index of /listing</title></head><body><h1>Index of /listing</h1>
+<pre><hr><a href="GFZ0OPSULT_20262150000_02D_05M_ORB.SP3.gz">GFZ0OPSULT_20262150000_02D_05M_ORB.SP3.gz</a> 2026-08-04 04:26 1.3M<hr></pre></body></html>`
+	status := func(code int) func(error) bool {
+		return func(err error) bool {
+			var refusal *HTTPStatusError
+			return errors.As(err, &refusal) && refusal.Status == code
+		}
+	}
+	answer := func(code int) func(http.ResponseWriter) {
+		return func(response http.ResponseWriter) { response.WriteHeader(code) }
+	}
+	for name, test := range map[string]struct {
+		first func(http.ResponseWriter)
+		check func(error) bool
+	}{
+		"404": {answer(http.StatusNotFound), nil},
+		"410": {answer(http.StatusGone), nil},
+		"400": {answer(http.StatusBadRequest), status(http.StatusBadRequest)},
+		"401": {answer(http.StatusUnauthorized), status(http.StatusUnauthorized)},
+		"403": {answer(http.StatusForbidden), status(http.StatusForbidden)},
+		"429": {answer(http.StatusTooManyRequests), status(http.StatusTooManyRequests)},
+		"503": {answer(http.StatusServiceUnavailable), status(http.StatusServiceUnavailable)},
+		"redirect": {func(response http.ResponseWriter) {
+			response.Header().Set("Location", "https://example.test/")
+			response.WriteHeader(http.StatusFound)
+		}, func(err error) bool {
+			var refusal *RedirectPolicyError
+			return errors.As(err, &refusal)
+		}},
+		"no connection": {func(http.ResponseWriter) { panic(http.ErrAbortHandler) }, func(err error) bool { return errors.Is(err, io.EOF) }},
+		"timeout": {nil, func(err error) bool {
+			var timeout *HTTPTimeoutError
+			return errors.As(err, &timeout)
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var listings atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+				switch {
+				case strings.Contains(request.URL.Path, "GFZ0OPSULT"):
+					writeTestResponse(t, response, gzipBytes(t, []byte("orbit")))
+				case listings.Add(1) > 1:
+					writeTestResponse(t, response, []byte(page))
+				case test.first == nil:
+					<-request.Context().Done()
+				default:
+					test.first(response)
+				}
+			}))
+			defer server.Close()
+			acquirer := NewHTTPAcquirer(routedClient(server, new([]string)))
+			acquirer.Retries = 1
+			if test.first == nil {
+				acquirer.Timeout = 200 * time.Millisecond
+			}
+			got, err := acquirer.AcquireLatest(context.Background(), gfzUltraRequest(), DistributionSourceDirect)
+			want := int32(1)
+			if test.check == nil {
+				want = 2
+				if err != nil || string(got.Bytes) != "orbit" {
+					t.Errorf("latest product %+v, %v", got.Provenance, err)
+				}
+			} else if err == nil || !test.check(err) || got.Bytes != nil {
+				t.Errorf("latest product %+v, error %v", got.Provenance, err)
+			}
+			if listings.Load() != want {
+				t.Errorf("%d listings, want %d", listings.Load(), want)
+			}
+		})
+	}
+}
+
+// An FTP server that refuses the login has not said that the directory is empty.
+func TestFTPLatestProductAfterARefusal(t *testing.T) {
+	folder := wumPath[:strings.LastIndex(wumPath, "/")+1]
+	stub := newFTPStub(t, &ftpStub{files: map[string][]byte{folder: nil}, answers: map[string]string{"PASS": "530 no"}})
+	_, err := stub.acquirer().AcquireLatest(context.Background(), wumRequest(), DistributionSourceDirect)
+	var refusal *FTPReplyError
+	if !errors.As(err, &refusal) || refusal.Code != 530 || stub.connections() != 1 {
+		t.Fatalf("%d connections, error %v", stub.connections(), err)
 	}
 }
 

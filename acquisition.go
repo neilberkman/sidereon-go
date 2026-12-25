@@ -270,6 +270,13 @@ func (a *HTTPAcquirer) Acquire(ctx context.Context, request AcquireRequest) (Acq
 // AcquireLatest obtains at most the bounded listing URL set returned by C,
 // parses each body through C, and then downloads only the selected C-catalog
 // identity. It never polls or guesses a neighboring date.
+//
+// The listings are those of the GPS week of the request and of the week before.
+// The second one is asked only when the first one names no such product or is not
+// there: HTTP status 404 or 410, or an empty FTP directory. Any other failure of
+// a listing, such as status 401, 403 or 5xx, a refused redirect, a failed
+// connection or a timeout, ends the call with its error, because a newer product
+// may stand in the listing that could not be read.
 func (a *HTTPAcquirer) AcquireLatest(ctx context.Context, request CatalogRequest, source DistributionSource) (AcquiredProduct, error) {
 	if ctx == nil {
 		return AcquiredProduct{}, errors.New("sidereon: nil context")
@@ -300,9 +307,13 @@ func (a *HTTPAcquirer) AcquireLatest(ctx context.Context, request CatalogRequest
 	var lastErr error
 	for _, listingURL := range urls {
 		body, _, fetchErr := acquirer.fetch(ctx, DistributionSourceDirect, listingURL)
-		if fetchErr != nil {
+		var status *HTTPStatusError
+		if errors.As(fetchErr, &status) && (status.Status == http.StatusNotFound || status.Status == http.StatusGone) {
 			lastErr = fetchErr
 			continue
+		}
+		if fetchErr != nil {
+			return AcquiredProduct{}, fetchErr
 		}
 		if strings.HasPrefix(listingURL, "ftp://") && len(bytes.TrimSpace(body)) == 0 {
 			// FTP servers list a directory that does not exist, such as that of a
