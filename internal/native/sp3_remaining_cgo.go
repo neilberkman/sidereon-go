@@ -328,6 +328,15 @@ func cSp3MergeOptions(a *sp3Arena, value NativeSp3MergeOptions) (*C.SidereonSp3M
 	return out, nil
 }
 
+// sp3MergeOrbitTolerance is the tolerance of the continuity check of a merge,
+// which its options do not hold in C.
+func sp3MergeOrbitTolerance(options *NativeSp3MergeOptions, alloc *cRtkAlloc) (*C.SidereonSp3OrbitResidualTolerance, error) {
+	if options == nil || options.VerifyContinuity == nil {
+		return nil, nil
+	}
+	return sp3OrbitTolerance(options.VerifyContinuity.OrbitTolerance, alloc)
+}
+
 func Sp3MergeOptionsInit() (NativeSp3MergeOptions, error) {
 	var value C.SidereonSp3MergeOptions
 	err := callStatusWithSp3Diagnostics(func() uint32 { return uint32(C.sidereon_sp3_merge_options_init(&value)) })
@@ -535,6 +544,12 @@ func MergeSP3(sources []*SP3, options *NativeSp3MergeOptions) (*SP3, *Sp3MergeRe
 			return nil, nil, err
 		}
 	}
+	alloc := new(cRtkAlloc)
+	defer alloc.close()
+	tolerance, err := sp3MergeOrbitTolerance(options, alloc)
+	if err != nil {
+		return nil, nil, err
+	}
 	err = withPositioningHandles(handles, func(pointers []unsafe.Pointer) error {
 		count, countErr := checkedNativeSize(len(pointers))
 		if countErr != nil {
@@ -556,7 +571,7 @@ func MergeSP3(sources []*SP3, options *NativeSp3MergeOptions) (*SP3, *Sp3MergeRe
 			sourcesPointer = (**C.SidereonSp3)(sourceMemory)
 		}
 		withCThread(func() {
-			err = statusSp3ErrorLocked(uint32(C.sidereon_sp3_merge(sourcesPointer, count, optionPointer, &out, &report)))
+			err = statusSp3ErrorLocked(uint32(C.sidereon_sp3_merge_v2(sourcesPointer, count, optionPointer, tolerance, &out, &report)))
 			if err != nil {
 				if out != nil {
 					C.sidereon_sp3_free(out)
@@ -655,6 +670,12 @@ func MergeInputIdentity(contributors []NativeSp3ArtifactIdentity, options *Nativ
 			return nil, err
 		}
 	}
+	alloc := new(cRtkAlloc)
+	defer alloc.close()
+	tolerance, err := sp3MergeOrbitTolerance(options, alloc)
+	if err != nil {
+		return nil, err
+	}
 	var contributorPointer *C.SidereonSp3ArtifactIdentity
 	if len(contributors) != 0 {
 		memory, allocationErr := arena.malloc(len(contributors), unsafe.Sizeof(C.SidereonSp3ArtifactIdentity{}))
@@ -676,7 +697,7 @@ func MergeInputIdentity(contributors []NativeSp3ArtifactIdentity, options *Nativ
 	}
 	var out *C.SidereonSp3MergeInputIdentity
 	withCThread(func() {
-		err = statusSp3ErrorLocked(uint32(C.sidereon_sp3_merge_input_identity(contributorPointer, count, optionPointer, &out)))
+		err = statusSp3ErrorLocked(uint32(C.sidereon_sp3_merge_input_identity_v2(contributorPointer, count, optionPointer, tolerance, &out)))
 		if err != nil && out != nil {
 			C.sidereon_sp3_merge_input_identity_free(out)
 			out = nil

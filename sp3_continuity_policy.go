@@ -57,7 +57,7 @@ type SP3ContinuityPolicy struct {
 	HasResidualToleranceM bool
 	// OrbitTolerance holds the constants and orbit limits of the tolerance that
 	// follows the orbit; nil has the engine's defaults. It is refused beside
-	// ResidualToleranceM, without the check, and in an SP3 merge.
+	// ResidualToleranceM and without the check.
 	OrbitTolerance *SP3OrbitResidualTolerance
 	// GapThresholdFactor controls when a node gap splits interpolation coverage.
 	GapThresholdFactor float64
@@ -80,6 +80,18 @@ type SP3OrbitLimits struct {
 // as not stated: the engine's default applies.
 type SP3OrbitResidualTolerance struct {
 	// BaseM is the tolerance in metres on top of the interpolation error.
+	//
+	// In a product that alternates between a source with a coarser and one with a
+	// finer spacing it also has to cover the difference between the two. As a rule
+	// of thumb for a 900 s and a 300 s source take 1.3 times the largest difference
+	// (SP3MergeReport.AgreementSummary). That is no guarantee: the first
+	// and last eight samples of a run can show up to 1.9 times the difference, and
+	// one that changes quickly can leave more. The price: the smallest lasting step
+	// the check finds in the middle of a run rises, from about 0.38 m with 0.2 to
+	// about 0.78 m with 0.41, for sources that differ by up to 0.32 m. Such a
+	// product can stay unattested, because the check does not judge the stretches
+	// that only the coarser source covers; windows that do not rest on them can
+	// still be accepted.
 	BaseM float64
 	// HasBaseM states BaseM when it is zero.
 	HasBaseM bool
@@ -186,8 +198,10 @@ func (s *SP3) ContinuityReportJSON(policy SP3ContinuityPolicy) ([]byte, error) {
 
 // ContinuityVerdictJSONWithPolicy returns the window verdict under the complete
 // policy. The array influencing_untested names the samples that could not be
-// judged and can influence the window; with such a sample the window is not
-// attested.
+// judged and can influence the window; with such a sample the window is refused.
+// The field report holds the whole report of the same check, as
+// ContinuityReportJSON returns it for the policy, so that a caller who wants both
+// does not run the check twice.
 func (s *SP3) ContinuityVerdictJSONWithPolicy(policy SP3ContinuityPolicy, fromJ2000S, throughJ2000S float64) ([]byte, error) {
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed

@@ -2,6 +2,28 @@
 
 All notable changes to this module are documented here.
 
+## [Unreleased]
+
+### Added
+
+- Add `report` to the JSON of every SP3 continuity verdict
+  (`SP3.ContinuityVerdictJSON`, `ContinuityVerdictJSONWithOptions`,
+  `ContinuityVerdictJSONWithPolicy` and `SP3MergeReport.ContinuityVerdictJSON`):
+  the whole report of the same check, as `ContinuityReportJSON` and
+  `SP3MergeReport.ContinuityJSON` return it. A caller who also wants the counts,
+  `attested` and every sample that was not judged does not run the check again.
+  `all_defects` and `all_splices` stay.
+- `SP3ContinuityPolicy.OrbitTolerance` also applies to
+  `SP3MergeOptions.VerifyContinuity`. `MergeSP3` and
+  `BuildSP3MergeInputIdentity` refused it there.
+
+### Documentation
+
+- `SP3MergePrecedenceCell` and `SP3OrbitResidualTolerance.BaseM` describe
+  products that alternate between a source with a coarser and one with a finer
+  spacing: which order needs no setting, and which `BaseM` serves for the other,
+  with its price.
+
 ## [4.9.0] - 2026-12-24
 
 This release uses sidereon-c v4.9.0 and the Sidereon engine 4.9.0 (`sidereon`
