@@ -2200,5 +2200,5 @@
       0.0
     ]
   ],
-  "core": "crates.io:sidereon-core@4.11.0"
+  "core": "crates.io:sidereon-core@4.12.0"
 }
