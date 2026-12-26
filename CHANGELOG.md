@@ -2,6 +2,26 @@
 
 All notable changes to this module are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- No function, type or constant changes. The scenario results and the default NTRIP
+  `User-Agent` contain the engine version and change with it for identical inputs.
+
+### Fixed
+
+- `SGP4TLEFit.OMM`, `Result` and `ResultPayload`: the epoch of a message made from
+  fitted elements states a whole second if the split Julian date of the elements is
+  the one nearest to that second. With a split from midnight it was up to 8 ps
+  beside the second for one whole second in eight, and for half of those in the
+  second before. The epoch is now the shortest decimal that stands for the split
+  Julian date, or the nearest femtosecond where that takes more than 15 digits. SGP4
+  with a message read back from its text can change. Where the epoch has whole
+  microseconds, the message gets the epoch split that python-sgp4 makes of it, less
+  than a microsecond from the fitted one, and B\* as stated. With more digits it is
+  read as a TLE, with B\* rounded to five digits.
+
 ## [4.12.0] - 2026-12-25
 
 This release uses sidereon-c v4.12.0 and the Sidereon engine 4.12.0 (`sidereon`
