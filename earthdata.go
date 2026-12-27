@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 )
 
@@ -106,21 +105,9 @@ func (auth EarthdataAuth) netrc() (login, password string, err error) {
 	if readErr != nil {
 		return "", "", &EarthdataAuthError{Reason: "the netrc file cannot be read"}
 	}
-	fields, found := strings.Fields(string(data)), false
-	for i := 0; i+1 < len(fields); i++ {
-		if fields[i] != "machine" || fields[i+1] != earthdataLoginHost {
-			continue
-		}
-		found = true
-		for i += 2; i+1 < len(fields) && fields[i] != "machine" && fields[i] != "default"; i += 2 {
-			switch fields[i] {
-			case "login":
-				login = fields[i+1]
-			case "password":
-				password = fields[i+1]
-			}
-		}
-		break
+	login, password, found, valid := netrcEntry(string(data), earthdataLoginHost)
+	if !valid {
+		return "", "", &EarthdataAuthError{Reason: "the netrc file is malformed"}
 	}
 	if login == "" || password == "" {
 		return "", "", &EarthdataAuthError{Reason: "the netrc file has no login and password for " + earthdataLoginHost, Missing: !found}

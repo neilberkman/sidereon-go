@@ -376,7 +376,7 @@ choice of its own, a field `HasX` beside `X` states it:
 options := sidereon.BodyObserveOptions{HasLightTime: true}
 
 // Three attempts by default; one attempt without a time limit when stated.
-acquirer := sidereon.HTTPAcquirer{Retries: 1, HasTimeout: true}
+acquirer := sidereon.HTTPAcquirer{Retries: 1, HasTimeout: true, HasTotalTimeout: true}
 ```
 
 A value that is not zero counts as stated without its flag. This holds for every
@@ -420,7 +420,8 @@ fmt.Println(week.Week, week.TOWSeconds)
 ## Downloading products
 
 `HTTPAcquirer` downloads a catalog product, checks it and returns its bytes. It
-makes 3 attempts and gives up on a silent server after 30 s. NASA CDDIS asks for
+makes 3 attempts, gives up on a silent server after 30 s, and on the whole
+download of one address after 15 minutes. NASA CDDIS asks for
 an Earthdata login: set `Earthdata` to a bearer token or to the netrc file. The
 credential goes over https to the two NASA hosts only. One login serves all attempts
 of a call, and the call logs in again when CDDIS ends the session.
