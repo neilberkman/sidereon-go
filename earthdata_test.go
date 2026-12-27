@@ -479,15 +479,18 @@ func TestHTTPAcquirerAttempts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if value.Retries != 3 || value.Backoff != 500*time.Millisecond || value.Timeout != 30*time.Second {
+		if value.Retries != 3 || value.Backoff != 500*time.Millisecond || value.Timeout != 30*time.Second || value.TotalTimeout != 15*time.Minute {
 			t.Errorf("%s: %d attempts, delay %s, timeout %s", name, value.Retries, value.Backoff, value.Timeout)
 		}
 	}
-	if value, err := (&HTTPAcquirer{HasBackoff: true, HasTimeout: true}).normalized(); err != nil || value.Backoff != 0 || value.Timeout != 0 {
+	if value, err := (&HTTPAcquirer{HasBackoff: true, HasTimeout: true, HasTotalTimeout: true}).normalized(); err != nil || value.Backoff != 0 || value.Timeout != 0 || value.TotalTimeout != 0 {
 		t.Errorf("stated zeros: %+v, %v", value, err)
 	}
 	if _, err := (&HTTPAcquirer{Timeout: -1}).normalized(); err == nil {
 		t.Error("a negative timeout was accepted")
+	}
+	if _, err := (&HTTPAcquirer{TotalTimeout: -1}).normalized(); err == nil {
+		t.Error("a negative total timeout was accepted")
 	}
 }
 

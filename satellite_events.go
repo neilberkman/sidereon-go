@@ -73,6 +73,13 @@ const (
 	UntestedReasonIsolatedDataSet UntestedReason = UntestedReason(native.UntestedReasonIsolatedDataSetValue)
 	// UntestedReasonRunEnd indicates a span lay at an end of a position run without centered hold-out stencils.
 	UntestedReasonRunEnd UntestedReason = UntestedReason(native.UntestedReasonRunEndValue)
+	// UntestedReasonToleranceAboveMaximum indicates that the interpolation error of the
+	// orbit is too large at this spacing for the hold-out check: the tolerance is above
+	// SP3OrbitResidualTolerance.MaximumM. A residual above the tolerance is still an event.
+	UntestedReasonToleranceAboveMaximum UntestedReason = UntestedReason(native.UntestedReasonToleranceAboveMaximumValue)
+	// UntestedReasonNoOrbitLimits indicates that the hold-out check has no orbit limits
+	// for the satellite.
+	UntestedReasonNoOrbitLimits UntestedReason = UntestedReason(native.UntestedReasonNoOrbitLimitsValue)
 )
 
 // FitTarget selects which event kinds split event-free arcs.
@@ -164,14 +171,32 @@ type GapFitOptions struct {
 type SP3OrbitEventOptions struct {
 	// Satellites selects which satellites are examined.
 	Satellites SatelliteSelection
-	// HasProductDisagreementBoundM enables inter-product disagreement comparison when true.
+	// EnableProductDisagreement enables the comparison of the products with each other.
+	EnableProductDisagreement bool
+	// HasEnableProductDisagreement reports that EnableProductDisagreement is stated,
+	// also when it is false. Otherwise the engine's default applies: the test runs.
+	HasEnableProductDisagreement bool
+	// HasProductDisagreementBoundM states ProductDisagreementBoundM when it is zero.
 	HasProductDisagreementBoundM bool
 	// ProductDisagreementBoundM is the bound on two-product separation at a shared epoch, in metres.
 	ProductDisagreementBoundM float64
-	// HasHoldOutToleranceM enables hold-out interpolation residual checking when true.
-	HasHoldOutToleranceM bool
-	// HoldOutToleranceM is the hold-out interpolation residual tolerance, in metres.
+	// EnableHoldOut enables the check of the hold-out interpolation residual. Without a
+	// stated HoldOutToleranceM the tolerance follows the orbit of the satellite.
+	EnableHoldOut bool
+	// HasEnableHoldOut reports that EnableHoldOut is stated, also when it is false.
+	// Otherwise the engine's default applies: the check runs.
+	HasEnableHoldOut bool
+	// HoldOutToleranceM is one tolerance in metres for every sample, in place of the one
+	// that follows the orbit. It does not know the interpolation error, which grows with
+	// the spacing and the eccentricity. At 900 s that is up to 20 m for Galileo E14 and
+	// E18: a tolerance below it reports events they did not have.
 	HoldOutToleranceM float64
+	// HasHoldOutToleranceM states HoldOutToleranceM when it is zero.
+	HasHoldOutToleranceM bool
+	// OrbitTolerance holds the constants and orbit limits of the tolerance that follows
+	// the orbit; nil has the engine's defaults. It is refused beside HoldOutToleranceM
+	// and without the check.
+	OrbitTolerance *SP3OrbitResidualTolerance
 	// EnableGapFit enables the arc-fit test across SP3 position gaps.
 	EnableGapFit bool
 	// HasEnableGapFit reports that EnableGapFit is stated, also when it is false.
@@ -552,11 +577,13 @@ func DefaultSP3OrbitEventOptions() (SP3OrbitEventOptions, error) {
 	}
 	return SP3OrbitEventOptions{
 		Satellites:                   publicSatelliteSelection(v.Satellites),
+		HasEnableProductDisagreement: true, EnableProductDisagreement: v.HasProductDisagreementBoundM,
 		HasProductDisagreementBoundM: v.HasProductDisagreementBoundM,
 		ProductDisagreementBoundM:    v.ProductDisagreementBoundM,
-		HasHoldOutToleranceM:         v.HasHoldOutToleranceM,
-		HoldOutToleranceM:            v.HoldOutToleranceM,
-		HasEnableGapFit:              true, EnableGapFit: v.EnableGapFit,
+		HasEnableHoldOut:             true, EnableHoldOut: v.HoldOutKind != residualToleranceOff,
+		HasHoldOutToleranceM: v.HoldOutKind == residualToleranceFixed,
+		HoldOutToleranceM:    v.HoldOutToleranceM,
+		HasEnableGapFit:      true, EnableGapFit: v.EnableGapFit,
 		GapFit: publicGapFitOptions(v.GapFit),
 	}, nil
 }
@@ -614,12 +641,20 @@ func SP3OrbitEvents(products []*SP3, options *SP3OrbitEventOptions) (*SatelliteE
 	}
 	var nativeOpts *native.SP3OrbitEventOptions
 	if options != nil {
+		holdOut := uint8(residualToleranceOrbit)
+		switch {
+		case !options.EnableHoldOut:
+			holdOut = residualToleranceOff
+		case options.HasHoldOutToleranceM:
+			holdOut = residualToleranceFixed
+		}
 		o := native.SP3OrbitEventOptions{
 			Satellites:                   nativeSatelliteSelection(options.Satellites),
-			HasProductDisagreementBoundM: options.HasProductDisagreementBoundM,
+			HasProductDisagreementBoundM: options.EnableProductDisagreement,
 			ProductDisagreementBoundM:    options.ProductDisagreementBoundM,
-			HasHoldOutToleranceM:         options.HasHoldOutToleranceM,
+			HoldOutKind:                  holdOut,
 			HoldOutToleranceM:            options.HoldOutToleranceM,
+			OrbitTolerance:               nativeSP3OrbitTolerance(options.OrbitTolerance),
 			EnableGapFit:                 options.EnableGapFit,
 		}
 		if options.EnableGapFit {

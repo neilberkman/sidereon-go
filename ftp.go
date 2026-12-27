@@ -179,7 +179,7 @@ func (s *ftpSession) login() error {
 }
 
 // passive asks for the port of the data connection. The host in the reply is
-// ignored.
+// ignored. PASV is for IPv4 alone; a server that refuses it is asked with EPSV.
 func (s *ftpSession) passive() (int, error) {
 	remote, isTCP := s.control.RemoteAddr().(*net.TCPAddr)
 	if !isTCP || remote.IP.To4() != nil {
@@ -187,11 +187,8 @@ func (s *ftpSession) passive() (int, error) {
 		if err != nil {
 			return 0, err
 		}
-		switch code {
-		case 227:
+		if code == 227 {
 			return ftpPassivePort(text)
-		case ftpFileUnavailable:
-			return 0, s.refusal(code)
 		}
 	}
 	code, text, err := s.command("EPSV")

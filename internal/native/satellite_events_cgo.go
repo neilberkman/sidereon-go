@@ -373,7 +373,7 @@ func DefaultSP3OrbitEventOptions() (SP3OrbitEventOptions, error) {
 		Satellites:                   satelliteSelectionFromC(raw.satellites),
 		HasProductDisagreementBoundM: bool(raw.has_product_disagreement_bound_m),
 		ProductDisagreementBoundM:    float64(raw.product_disagreement_bound_m),
-		HasHoldOutToleranceM:         bool(raw.has_hold_out_tolerance_m),
+		HoldOutKind:                  uint8(raw.has_hold_out_tolerance_m),
 		HoldOutToleranceM:            float64(raw.hold_out_tolerance_m),
 		EnableGapFit:                 bool(raw.enable_gap_fit),
 		GapFit:                       gapFit,
@@ -425,7 +425,13 @@ func SP3OrbitEvents(products []*SP3, options *SP3OrbitEventOptions) (*SatelliteE
 	}
 	alloc := new(cRtkAlloc)
 	defer alloc.close()
-	withThresholds := sp3OrbitEventsUseGeometryThresholds(options)
+	var orbitTolerance *C.SidereonSp3OrbitResidualTolerance
+	if options != nil {
+		if orbitTolerance, err = sp3OrbitTolerance(options.OrbitTolerance, alloc); err != nil {
+			return nil, err
+		}
+	}
+	withThresholds := orbitTolerance != nil || sp3OrbitEventsUseGeometryThresholds(options)
 	invoke := func(pointers []unsafe.Pointer, rawEnv *C.SidereonStatePropagationEnvironment) (*SatelliteEventReport, error) {
 		var pins runtime.Pinner
 		defer pins.Unpin()
@@ -448,7 +454,7 @@ func SP3OrbitEvents(products []*SP3, options *SP3OrbitEventOptions) (*SatelliteE
 				cOptsV2.satellites = sel
 				cOptsV2.has_product_disagreement_bound_m = C.bool(options.HasProductDisagreementBoundM)
 				cOptsV2.product_disagreement_bound_m = C.double(options.ProductDisagreementBoundM)
-				cOptsV2.has_hold_out_tolerance_m = C.bool(options.HasHoldOutToleranceM)
+				cOptsV2.has_hold_out_tolerance_m = C.uint8_t(options.HoldOutKind)
 				cOptsV2.hold_out_tolerance_m = C.double(options.HoldOutToleranceM)
 				cOptsV2.enable_gap_fit = C.bool(options.EnableGapFit)
 				gapFit, gapErr := gapFitOptionsV2ToC(options.GapFit, gapEnv)
@@ -462,7 +468,7 @@ func SP3OrbitEvents(products []*SP3, options *SP3OrbitEventOptions) (*SatelliteE
 				cOpts.satellites = sel
 				cOpts.has_product_disagreement_bound_m = C.bool(options.HasProductDisagreementBoundM)
 				cOpts.product_disagreement_bound_m = C.double(options.ProductDisagreementBoundM)
-				cOpts.has_hold_out_tolerance_m = C.bool(options.HasHoldOutToleranceM)
+				cOpts.has_hold_out_tolerance_m = C.uint8_t(options.HoldOutKind)
 				cOpts.hold_out_tolerance_m = C.double(options.HoldOutToleranceM)
 				cOpts.enable_gap_fit = C.bool(options.EnableGapFit)
 				if options.EnableGapFit {
@@ -486,6 +492,9 @@ func SP3OrbitEvents(products []*SP3, options *SP3OrbitEventOptions) (*SatelliteE
 		}
 		var out *C.SidereonSatelliteEventReport
 		callErr := callStatus(func() uint32 {
+			if orbitTolerance != nil {
+				return uint32(C.sidereon_sp3_orbit_events_v3(ptrBase, C.size_t(len(rawPtrs)), cOptsV2Ptr, orbitTolerance, &out))
+			}
 			if cOptsV2Ptr != nil {
 				return uint32(C.sidereon_sp3_orbit_events_v2(ptrBase, C.size_t(len(rawPtrs)), cOptsV2Ptr, &out))
 			}

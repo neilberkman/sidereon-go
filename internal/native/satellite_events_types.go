@@ -34,6 +34,8 @@ const (
 	UntestedReasonBroadcastExtrapolationValue uint32 = 4
 	UntestedReasonIsolatedDataSetValue        uint32 = 5
 	UntestedReasonRunEndValue                 uint32 = 6
+	UntestedReasonToleranceAboveMaximumValue  uint32 = 7
+	UntestedReasonNoOrbitLimitsValue          uint32 = 8
 )
 
 const (
@@ -78,8 +80,9 @@ type SP3OrbitEventOptions struct {
 	Satellites                   SatelliteSelection
 	HasProductDisagreementBoundM bool
 	ProductDisagreementBoundM    float64
-	HasHoldOutToleranceM         bool
+	HoldOutKind                  uint8
 	HoldOutToleranceM            float64
+	OrbitTolerance               *Sp3OrbitResidualTolerance
 	EnableGapFit                 bool
 	GapFit                       GapFitOptions
 }

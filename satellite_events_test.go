@@ -499,6 +499,64 @@ func TestSatelliteTimelineCleanHistoryNegativeIndexOpenAndClosed(t *testing.T) {
 	}
 }
 
+func TestSP3OrbitEventsHoldOutTolerance(t *testing.T) {
+	sp3s, _, _ := loadG03ManeuverFixtures(t)
+	// The numbers of events and of spans that the hold-out check could not judge.
+	run := func(options SP3OrbitEventOptions) (holdOut, noLimits int, err error) {
+		options.HasEnableGapFit, options.HasEnableProductDisagreement = true, true
+		report, err := SP3OrbitEvents(sp3s, &options)
+		if err != nil {
+			return 0, 0, err
+		}
+		defer func() { _ = report.Close() }()
+		events, err := report.Events()
+		if err != nil {
+			return 0, 0, err
+		}
+		timeline, ok, err := report.Timeline("G03")
+		if err != nil || !ok {
+			t.Fatalf("Timeline(G03) = %v, %v", ok, err)
+		}
+		defer func() { _ = timeline.Close() }()
+		untested, err := timeline.Untested()
+		if err != nil {
+			return 0, 0, err
+		}
+		for _, span := range untested {
+			if span.Reason == UntestedReasonNoOrbitLimits {
+				noLimits++
+			}
+		}
+		return len(events), noLimits, nil
+	}
+	for _, tc := range []struct {
+		name             string
+		options          SP3OrbitEventOptions
+		events, noLimits bool
+	}{
+		// The maneuver lies in a gap, so this check alone needs a tolerance of zero.
+		{"default", SP3OrbitEventOptions{}, false, false},
+		{"flat", SP3OrbitEventOptions{HoldOutToleranceM: 1}, false, false},
+		{"flat zero", SP3OrbitEventOptions{HasHoldOutToleranceM: true}, true, false},
+		{"orbit zero", SP3OrbitEventOptions{OrbitTolerance: &SP3OrbitResidualTolerance{HasBaseM: true, HasBoundFactor: true}}, true, false},
+		{"off", SP3OrbitEventOptions{HasEnableHoldOut: true}, false, false},
+		{"no limits", SP3OrbitEventOptions{OrbitTolerance: &SP3OrbitResidualTolerance{HasBuiltInLimits: true}}, false, true},
+	} {
+		events, noLimits, err := run(tc.options)
+		if err != nil || events > 0 != tc.events || noLimits > 0 != tc.noLimits {
+			t.Errorf("%s: %d events, %d spans without limits, %v", tc.name, events, noLimits, err)
+		}
+	}
+	tolerance := &SP3OrbitResidualTolerance{}
+	for name, options := range map[string]SP3OrbitEventOptions{
+		"beside a flat one": {OrbitTolerance: tolerance, HoldOutToleranceM: 1},
+		"without the check": {OrbitTolerance: tolerance, HasEnableHoldOut: true},
+	} {
+		_, _, err := run(options)
+		requireStatusCode(t, name, err, StatusInvalidArgument)
+	}
+}
+
 func TestSP3OrbitEventsIgnoresInactiveGapFitWhenDisabled(t *testing.T) {
 	sp3s, _, _ := loadG03ManeuverFixtures(t)
 	baseOpts, err := DefaultSP3OrbitEventOptions()
