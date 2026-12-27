@@ -216,6 +216,7 @@ func TestFTPDownload(t *testing.T) {
 	for name, answers := range map[string]map[string]string{
 		"passive":                          nil,
 		"extended passive after a refusal": {"PASV": "502 not here"},
+		"extended passive after a 550":     {"PASV": "550 not here"},
 		"no password":                      {"USER": "230 in"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -398,8 +399,7 @@ func TestFTPLatestProductAfterReply550(t *testing.T) {
 		"USER":     {answers: map[string]string{"USER": "550 no"}},
 		"PASS":     {answers: map[string]string{"PASS": "550 no"}},
 		"TYPE":     {answers: map[string]string{"TYPE": "550 no"}},
-		"PASV":     {answers: map[string]string{"PASV": "550 no"}},
-		"EPSV":     {answers: map[string]string{"PASV": "502 no", "EPSV": "550 no"}},
+		"EPSV":     {answers: map[string]string{"PASV": "550 no", "EPSV": "550 no"}},
 		"data":     {files: map[string][]byte{folder: []byte("half a listing")}, afterData: "550 broken"},
 	} {
 		newFTPStub(t, stub)
@@ -453,7 +453,6 @@ func TestFTPFailures(t *testing.T) {
 		"550 to USER":                {&ftpStub{files: file, answers: map[string]string{"USER": "550 no"}}, reply(550), 1},
 		"550 to PASS":                {&ftpStub{files: file, answers: map[string]string{"PASS": "550 no"}}, reply(550), 1},
 		"550 to TYPE":                {&ftpStub{files: file, answers: map[string]string{"TYPE": "550 no"}}, reply(550), 1},
-		"550 to PASV":                {&ftpStub{files: file, answers: map[string]string{"PASV": "550 no"}}, reply(550), 1},
 		"550 to EPSV":                {&ftpStub{files: file, answers: map[string]string{"PASV": "502 no", "EPSV": "550 no"}}, reply(550), 1},
 		"550 after the data":         {&ftpStub{files: file, afterData: "550 gone"}, reply(550), 1},
 		"busy at the greeting":       {&ftpStub{greeting: "421 too many"}, reply(421), 3},
@@ -549,6 +548,49 @@ func TestFTPTimeout(t *testing.T) {
 				t.Fatalf("%d attempts, error %v", stub.connections(), err)
 			}
 		})
+	}
+}
+
+// A server from which a part arrives now and then never falls silent.
+func TestTotalTimeout(t *testing.T) {
+	drip := func(conn net.Conn, _ []byte) {
+		for {
+			if _, err := conn.Write([]byte("x")); err != nil {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	for name, test := range map[string]struct {
+		stub     *ftpStub
+		attempts int
+	}{
+		"transfer": {&ftpStub{files: map[string][]byte{wumPath: []byte("orbit")}, sendData: drip}, 1},
+		"attempts": {&ftpStub{greeting: "421 too many"}, 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			acquirer := newFTPStub(t, test.stub).acquirer()
+			acquirer.TotalTimeout = 400 * time.Millisecond
+			acquirer.Backoff, acquirer.HasBackoff = 0, true
+			if test.attempts > 1 {
+				acquirer.Backoff = 300 * time.Millisecond // the third attempt is due after 0.9 s
+			}
+			_, err := acquirer.Acquire(context.Background(), AcquireRequest{CatalogRequest: wumRequest(), Source: DistributionSourceDirect})
+			var timeout *HTTPTimeoutError
+			if !errors.As(err, &timeout) || !timeout.Total || timeout.Limit != acquirer.TotalTimeout || timeout.URL != "ftp://"+wumHost+wumPath || test.stub.connections() != test.attempts {
+				t.Fatalf("%d attempts, error %v", test.stub.connections(), err)
+			}
+			if got := describe(t, err); got.Type != "transport_failure" || got.Detail != "timeout" {
+				t.Errorf("described as %+v", got)
+			}
+		})
+	}
+	// The end of the caller's context stays the caller's.
+	acquirer := newFTPStub(t, &ftpStub{files: map[string][]byte{wumPath: []byte("orbit")}, sendData: drip}).acquirer()
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	if _, err := acquirer.Acquire(ctx, AcquireRequest{CatalogRequest: wumRequest(), Source: DistributionSourceDirect}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("error %v", err)
 	}
 }
 

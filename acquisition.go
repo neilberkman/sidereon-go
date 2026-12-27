@@ -29,6 +29,7 @@ const (
 	defaultHTTPAttempts    = native.ProductRequestAttemptsDefault
 	defaultHTTPBackoff     = native.ProductRetryWaitMSDefault * time.Millisecond
 	defaultHTTPTimeout     = native.ProductStallTimeoutMSDefault * time.Millisecond
+	defaultTotalTimeout    = native.ProductTotalTimeoutMSDefault * time.Millisecond
 )
 
 // AcquireRequest combines an exact catalog query with a distribution source
@@ -109,6 +110,12 @@ type HTTPAcquirer struct {
 	Timeout time.Duration
 	// HasTimeout states Timeout when it is zero, for no limit.
 	HasTimeout bool
+	// TotalTimeout is the longest time for the download of one address, with all
+	// its attempts, redirects and waits, even if data still arrives; zero selects
+	// 15 minutes unless HasTotalTimeout is set.
+	TotalTimeout time.Duration
+	// HasTotalTimeout states TotalTimeout when it is zero, for no limit.
+	HasTotalTimeout bool
 	// Earthdata, when non-nil, follows the login of NASA CDDIS downloads: each
 	// request goes over https to cddis.nasa.gov or urs.earthdata.nasa.gov, with
 	// the stated credential. One login serves a whole call with all its attempts:
@@ -129,10 +136,10 @@ type HTTPAcquirer struct {
 }
 
 // NewHTTPAcquirer creates an acquirer with bounded archive/product reads, 3
-// attempts, a delay of 0.5 s before the second one and a timeout of 30 s. A nil
-// client uses http.DefaultClient's transport settings.
+// attempts, a delay of 0.5 s before the second one, a timeout of 30 s and 15
+// minutes in total for each address. A nil client uses http.DefaultClient's transport settings.
 func NewHTTPAcquirer(client *http.Client) *HTTPAcquirer {
-	return &HTTPAcquirer{Client: client, MaxArchiveBytes: defaultMaxArchiveBytes, MaxProductBytes: defaultMaxProductBytes, Retries: defaultHTTPAttempts, Backoff: defaultHTTPBackoff, Timeout: defaultHTTPTimeout, Now: time.Now}
+	return &HTTPAcquirer{Client: client, MaxArchiveBytes: defaultMaxArchiveBytes, MaxProductBytes: defaultMaxProductBytes, Retries: defaultHTTPAttempts, Backoff: defaultHTTPBackoff, Timeout: defaultHTTPTimeout, TotalTimeout: defaultTotalTimeout, Now: time.Now}
 }
 
 // HTTPStatusError reports a non-success HTTP status. An FTP archive without the
@@ -283,6 +290,12 @@ func (a *HTTPAcquirer) normalized() (*HTTPAcquirer, error) {
 	}
 	if copy.Timeout == 0 && !copy.HasTimeout {
 		copy.Timeout = defaultHTTPTimeout
+	}
+	if copy.TotalTimeout < 0 {
+		return nil, errors.New("sidereon: total timeout must not be negative")
+	}
+	if copy.TotalTimeout == 0 && !copy.HasTotalTimeout {
+		copy.TotalTimeout = defaultTotalTimeout
 	}
 	if copy.Earthdata != nil {
 		auth := *copy.Earthdata
@@ -440,8 +453,25 @@ func (a *HTTPAcquirer) acquireAt(ctx context.Context, source DistributionSource,
 }
 
 // fetch returns the body and the last address without its query. source selects
-// the hosts that the download may reach. Only a listing may be a web page.
+// the hosts that the download may reach. Only a listing may be a web page. The
+// download with all its attempts ends after the total timeout.
 func (a *HTTPAcquirer) fetch(ctx context.Context, source DistributionSource, address string, listing bool) ([]byte, string, error) {
+	if a.TotalTimeout <= 0 {
+		return a.fetchAttempts(ctx, source, address, listing)
+	}
+	timeout := &HTTPTimeoutError{URL: addressWithoutSecrets(address), Limit: a.TotalTimeout, Total: true}
+	whole, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	timer := time.AfterFunc(a.TotalTimeout, func() { cancel(timeout) })
+	defer timer.Stop()
+	body, finalURL, err := a.fetchAttempts(whole, source, address, listing)
+	if err != nil && ctx.Err() == nil && context.Cause(whole) == error(timeout) {
+		return nil, "", timeout
+	}
+	return body, finalURL, err
+}
+
+func (a *HTTPAcquirer) fetchAttempts(ctx context.Context, source DistributionSource, address string, listing bool) ([]byte, string, error) {
 	target, err := catalogURL(address)
 	if err != nil {
 		return nil, "", err

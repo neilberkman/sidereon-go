@@ -229,17 +229,24 @@ func errorWithoutSecrets(err error) error {
 	return &url.Error{Op: transport.Op, URL: addressWithoutSecrets(transport.URL), Err: transport.Err}
 }
 
-// HTTPTimeoutError reports that an archive sent nothing for the timeout of the HTTPAcquirer.
+// HTTPTimeoutError reports that an archive sent nothing for the timeout of the
+// HTTPAcquirer, or that a download did not end within its total timeout.
 type HTTPTimeoutError struct {
 	// URL is the address that was silent, without its query. After a redirect it is
-	// the address that the redirect led to.
+	// the address that the redirect led to. For the total timeout it is the address
+	// of the download.
 	URL string
 	// Limit is the timeout.
 	Limit time.Duration
+	// Total says that Limit is the total timeout.
+	Total bool
 }
 
 // Error returns the address and the timeout.
 func (e *HTTPTimeoutError) Error() string {
+	if e.Total {
+		return fmt.Sprintf("sidereon: the download of %s did not end within %s", e.URL, e.Limit)
+	}
 	return fmt.Sprintf("sidereon: no data from %s for %s", e.URL, e.Limit)
 }
 

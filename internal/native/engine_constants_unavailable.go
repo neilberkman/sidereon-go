@@ -8,6 +8,7 @@ const (
 	ProductRequestAttemptsMax     = 32
 	ProductRetryWaitMSDefault     = 500
 	ProductStallTimeoutMSDefault  = 30000
+	ProductTotalTimeoutMSDefault  = 900000
 	ExactCacheLockTimeoutMS       = 1800000
 	RtkMinAmbiguityEpochsDefault  = 2
 )

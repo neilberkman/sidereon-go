@@ -2,6 +2,43 @@
 
 All notable changes to this module are documented here.
 
+## [Unreleased]
+
+### Added
+
+- `HTTPAcquirer.TotalTimeout` limits the time for the download of one address, over
+  HTTP and FTP, with all its attempts, redirects and waits. `Timeout` alone does not
+  end a download from which a part arrives now and then. The default is 15 minutes;
+  `HasTotalTimeout` with zero states no limit. A download that takes longer ends
+  with an `HTTPTimeoutError` with `Total` set, without another attempt.
+- `SP3OrbitEventOptions.OrbitTolerance`: the constants and orbit limits of the
+  hold-out tolerance that follows the orbit, as in `SP3ContinuityPolicy`.
+- `SP3OrbitEventOptions.EnableHoldOut` and `EnableProductDisagreement`, with
+  `HasEnableHoldOut` and `HasEnableProductDisagreement`, switch these two tests off.
+  There was no way to do so.
+- `UntestedReasonToleranceAboveMaximum` and `UntestedReasonNoOrbitLimits`: spans in
+  which `SP3OrbitEvents` could not judge the hold-out residual.
+
+### Changed
+
+- `SP3OrbitEvents` judges the hold-out residual by the tolerance that follows the
+  orbit of the satellite, as the continuity checks do, no longer by a flat 1 m. A stated
+  `HoldOutToleranceM` is used as a flat tolerance instead. For the nearly circular GNSS
+  orbits the tolerance is lower than 1 m, so smaller discontinuities are found, and an
+  event can begin and end a few samples farther out.
+- `SP3.CheckContinuity`, the continuity report and the continuity verdict run the
+  check once for each result, and not again for the same product with the same
+  options. They ran it twice, once for the length of the report and once for its text.
+
+### Fixed
+
+- `SP3OrbitEvents`: in products with a spacing of 900 s, the Galileo satellites E14 and
+  E18 had maneuvers that never took place. Their orbits have an eccentricity of 0.16,
+  and the interpolation alone leaves up to 20 m there. These spans are now listed as
+  untested.
+- FTP downloads ask with `EPSV` after every refusal of `PASV`. After reply 550 they
+  gave up.
+
 ## [4.13.1] - 2026-12-27
 
 This release uses sidereon-c v4.13.1 and the Sidereon engine 4.13.1 (`sidereon`

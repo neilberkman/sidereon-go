@@ -28,6 +28,8 @@ func requireSatelliteEventReport(t *testing.T, label string, report *SatelliteEv
 		"BroadcastExtrapolation": UntestedReasonBroadcastExtrapolation,
 		"IsolatedDataSet":        UntestedReasonIsolatedDataSet,
 		"RunEnd":                 UntestedReasonRunEnd,
+		"ToleranceAboveMaximum":  UntestedReasonToleranceAboveMaximum,
+		"NoOrbitLimits":          UntestedReasonNoOrbitLimits,
 	}
 	wantSats := jsonAt(t, want, "satellites").([]any)
 	gotSats, err := report.Satellites()
