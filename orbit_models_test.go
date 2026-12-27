@@ -273,7 +273,7 @@ func TestRINEXClockBiasBesideALeapSecondIsTheSameForEverySplit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer clock.Close()
+	defer func() { _ = clock.Close() }()
 	for _, split := range [][2]float64{{2457753.5, 0.75}, {2457754.25, 0}, {2457754.5, -0.25}} {
 		bias, available, err := clock.BiasAtEpoch("G01", utc(split[0], split[1]))
 		if err != nil || !available || bias != 21600 {
