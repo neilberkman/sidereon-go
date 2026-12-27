@@ -28,8 +28,8 @@ All notable changes to this module are documented here.
   event can begin and end a few samples farther out. A satellite without built-in orbit
   limits, such as one of SBAS or NavIC, is listed as untested, until limits are stated in
   `OrbitTolerance` or a flat tolerance in `HoldOutToleranceM`. At a spacing of 1800 s the
-  interpolation error is too large for the check, and those spans are listed as untested
-  as well.
+  interpolation error is too large for the check for most satellites, and those spans are
+  listed as untested as well.
 - `SP3.CheckContinuity`, the continuity report and the continuity verdict run the
   check once for each result, and not again for the same product with the same
   options. They ran it twice, once for the length of the report and once for its text.
@@ -42,11 +42,13 @@ All notable changes to this module are documented here.
   untested.
 - FTP downloads ask with `EPSV` after every refusal of `PASV`. After reply 550 they
   gave up.
-- The netrc file of the Earthdata login (`EarthdataAuth.UseNetrc`): an entry in which a
-  value is missing before the next entry could send the login of another host. Such a file
-  is refused, as is one with an unknown word. A line that begins with `#` is a comment, a
-  word can stand in double quotes or have characters after a backslash, and of two entries
-  for the login host the last one counts.
+- The netrc file of the Earthdata login (`EarthdataAuth.UseNetrc`): in a malformed file
+  the login of another host could be sent, for example after a password without a value.
+  Such a file is refused: an unknown word in the place of a keyword, a missing value, a
+  login or password stated twice in one entry, and a quote or a backslash at the end of a
+  line. A line that begins with `#` is a comment, a word can stand in double quotes or
+  have characters after a backslash, and of two entries for the login host the last one
+  counts.
 
 ## [4.13.1] - 2026-12-27
 
