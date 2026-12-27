@@ -2,6 +2,34 @@
 
 All notable changes to this module are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- `FitSGP4TLE` accepts a fraction of any sign and size in `JDFraction` of a sample
+  and in the epoch of the config. It refused a fraction outside `[0, 1)`.
+
+### Fixed
+
+- `FitSGP4TLE`: the epoch in the fitted TLE could be up to 12 hours off without an
+  error. It was wrong when the whole part of the split Julian date of the fit epoch
+  was neither a midnight (`.5`) nor a noon (`.0`): 6 hours early with `2461208.25`,
+  6 hours late with `2461208.75`, close to 12 hours just beside a midnight. The fit
+  epoch is the time of a sample or the epoch stated in the config. The OMM and the
+  other elements were right, so SGP4 with that TLE gave positions for the wrong
+  time. An affected fit shows it: `TLERMSPositionKm` of the statistics was thousands
+  of kilometers for a low orbit. The epoch is now right for every split.
+- `RINEXClock.BiasAtEpoch` and `NewRINEXClockFromPoints`: in UTC, a midnight after a
+  leap second with a negative fraction, such as `(2457754.5, -0.25)`, was taken 1 s
+  late, and rows in the right order could be refused. At the steps before 1972 the
+  error was the size of the step. The time is now the same for every split.
+- `RINEXClock.Write`: with epochs at the nearest microsecond allowed, a UTC time in
+  the last second before a step shorter than that second, in the years before 1972,
+  is written as `23:59:59.x`. It was written as the midnight after it.
+- `TCATEMEToGCRSPositionCovariance` and the conjunction functions take a time less
+  than a rounding error before a midnight, such as `(2461209.0,
+  0.49999999999999994)`, as that midnight. They refused it as out of range.
+
 ## [4.13.0] - 2026-12-26
 
 This release uses sidereon-c v4.13.0 and the Sidereon engine 4.13.0 (`sidereon`

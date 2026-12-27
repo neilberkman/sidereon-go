@@ -238,6 +238,50 @@ func TestTLEFitBitExact(t *testing.T) {
 	}
 }
 
+func TestTLEFitEpochIsTheSameForEverySplit(t *testing.T) {
+	fx := jsonAt(t, loadEngineFixture(t, "orbit_models.json"), "tle_fit")
+	config := orbitalResult[SGP4FitConfig](t)(SGP4FitConfigDefaults())
+	want := jsonAt(t, fx, "line1").(string)[18:32]
+	for _, shift := range []float64{0, 0.25, 0.5, -0.25, 0.75, 1} {
+		var samples []SGP4FitSample
+		for _, row := range jsonAt(t, fx, "samples").([]any) {
+			samples = append(samples, SGP4FitSample{
+				JDWhole: jsonFloat(t, jsonAt(t, fx, "jd")) + shift, JDFraction: jsonFloat(t, jsonAt(t, row, "jdf")) - shift,
+				PositionTEMEKm: jsonVec3(t, jsonAt(t, row, "r")), HasVelocityTEMEKmPS: true, VelocityTEMEKmPS: jsonVec3(t, jsonAt(t, row, "v")),
+			})
+		}
+		fit := orbitalResource[*SGP4TLEFit](t)(FitSGP4TLE(samples, config))
+		lines, err := fit.Lines()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := lines.Line1[18:32]; got != want {
+			t.Errorf("shift %v: epoch %q, want %q", shift, got, want)
+		}
+	}
+}
+
+func TestRINEXClockBiasBesideALeapSecondIsTheSameForEverySplit(t *testing.T) {
+	utc := func(whole, fraction float64) ClockEpoch {
+		return ClockEpoch{Scale: UTC, Representation: RINEXClockInstantJulianDate, JulianWhole: whole, JulianFraction: fraction}
+	}
+	// Noon before and after the second inserted at the end of 2016.
+	clock, err := NewRINEXClockFromPoints(UTC, []RINEXClockSatellitePoint{
+		{Satellite: "G01", Point: RINEXClockPoint{Epoch: utc(2457753.5, 0.5)}},
+		{Satellite: "G01", Point: RINEXClockPoint{Epoch: utc(2457754.5, 0.5), BiasS: 86401}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer clock.Close()
+	for _, split := range [][2]float64{{2457753.5, 0.75}, {2457754.25, 0}, {2457754.5, -0.25}} {
+		bias, available, err := clock.BiasAtEpoch("G01", utc(split[0], split[1]))
+		if err != nil || !available || bias != 21600 {
+			t.Errorf("%v: bias %v, available %v, %v", split, bias, available, err)
+		}
+	}
+}
+
 func TestTwoBodyCallsRefuseInputsOutsideTheirRange(t *testing.T) {
 	const mu = EarthMuKm3PerS2
 	r, v := [3]float64{7000, 100, 200}, [3]float64{0.1, 7.4, 1}
