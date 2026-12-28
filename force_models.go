@@ -623,7 +623,8 @@ func (model *SolarRadiationPressureForce) WithShadowFunction(shadowFunction Shad
 	return publicSolarRadiationPressureForce(value), nil
 }
 
-// NewSolidEarthPoleTideGravity constructs a SolidEarthPoleTideGravity from the supplied inputs.
+// NewSolidEarthPoleTideGravity gives the force of the solid Earth pole tide with the
+// constants of the EGM96 field.
 func NewSolidEarthPoleTideGravity() (*SolidEarthPoleTideGravity, error) {
 	value, err := native.SolidEarthPoleTideGravityNew()
 	if err != nil {

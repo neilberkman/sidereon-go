@@ -126,8 +126,8 @@ crinex.encode	92eaf0cfbbcc	full	EncodeCRINEX
 crinex.stream	8d8ce1c0df39	full	ParseCRINEXStream NewCRINEXStream CRINEXStream.HeaderLines CRINEXStream.Epoch CRINEXStream.Epochs CRINEXStream.Append CRINEXStream.Encode	
 de.read	a4cb287ebb3c	full	DEEphemerisFromBytes LoadDEEphemeris DEEphemeris.Constants DEEphemeris.CoverageTDBSeconds	
 de.sun_moon	ac4cd82c1a13	full	DEEphemeris.SunMoonAtTDBSeconds DEEphemeris.SunMoonPositionsAtTDBSeconds	
-density.local_solar_time	95f05b2fab05	absent		Not available yet: the local solar time as a value; NRLMSISE00 derives it when none is stated.
-density.nrlmsise00	2966f25ef182	partial	NRLMSISE00	Not available yet: the exospheric temperature, the densities of the species and the switches of the model.
+density.local_solar_time	95f05b2fab05	full	AtmosphereLocalSolarTime	
+density.nrlmsise00	2966f25ef182	full	NRLMSISE00 NRLMSISE00Detailed DefaultAtmosphereOptions	
 dgnss.apply	43e6b4b41ad5	full	ApplyDGNSSCorrections	
 dgnss.corrections	1900783e1598	full	DGNSSPseudorangeCorrections	
 dgnss.solve	d267793dd9ed	full	SolveDGNSSPosition SolveDGNSSPositionV2 SolveDGNSSPositionV3	
@@ -165,11 +165,11 @@ error_metrics.from_covariance	e4d63d2079f7	full	ErrorMetricsFromECEF ErrorMetric
 error_metrics.from_kinematic_solution	a749b485f2aa	full	ErrorMetricsFromKinematicSolution	
 error_metrics.percentile_radius	c763c65dea35	full	HorizontalProtectionRadius VerticalProtectionRadius SphericalProtectionRadius	
 estimation.strategies	436ed535296c	full	ReferenceEstimationStrategy CanonicalEstimationStrategy EstimationStrategy.Recipe EstimationStrategy.AmbiguityPolicy SequentialAmbiguityPolicy SolveSPPWithStrategy SolveRTKFloatWithStrategy SolveRTKFixedWithStrategy SolvePPPFloatWithStrategy SolvePPPFixedWithStrategy SolvePPPAutoInitFloatWithStrategy SolvePPPAutoInitFixedWithStrategy	
-events.bisect	3cd6ffcd8c6c	absent		Not available yet: a bisection of a bracketed zero crossing.
+events.bisect	3cd6ffcd8c6c	full	BisectEvent BisectEventIterations EventSignChangeBracketed	
 events.constellation_seasons	da5db30cb1bd	full	ConstellationSeasonsParallel ConstellationSeasonsSerial	
 events.eclipse_seasons	7bcdec985853	full	FindEclipseSeasons	
 events.eclipse_status	63f6ef740d1d	full	EclipseStatusFor EclipseStatusWithModel EclipseStatusWithMoon EclipseStatusWithModelAndMoon	
-events.finder	c91b14689f4e	absent		Not available yet: a search for the events of a function of the caller.
+events.finder	c91b14689f4e	full	FindEventCrossings FindEventExtrema FindEventStateChanges	
 events.lighting_ratio	1556812ef7b1	full	OrekitEarthLightingRatioM OrekitMoonLightingRatioM OrekitEarthMoonLightingRatioM OrekitEarthMoonShadowFractionM	
 events.shadow	7548181b3320	full	EclipseShadowFraction EclipseShadowFractionWithModel ShadowFractionWithGradient ShadowFractionWithModelMoonAndGradient ShadowFractionWithMoon MoonShadowFraction	
 events.yaw_turn_seasons	dddd3d944378	full	FindGNSSTurnSeasons EclipseSeasonGNSSTurnLimits EclipseSeasonYawRateBetaLimitRad	
@@ -189,11 +189,11 @@ forces.ecom1	8a2595ea8a67	full	ECOM1CoefficientsFromArray ECOM1SolarRadiationPre
 forces.ecom2	4012b3fc0eab	full	ECOM2D2B1CoefficientsFromArray ECOM2SolarRadiationPressure.AccelerationWithSunMoon ECOM2SolarRadiationPressure.AccelerationPartialsWithSunMoon ECOM2SolarRadiationPressure.ParameterPartialsWithSunMoon	
 forces.ecom_geometry	7d67a9c8f91e	full	ComputeECOMGeometry ECOMGeometryWithShadow	
 forces.empirical_rtn	0ddcf201317e	full	NewEmpiricalRTNAcceleration EmpiricalRTNAccelerationConstantTerms EmpiricalRTNAccelerationAllTerms	
-forces.partials	429baba58c59	partial	ForceModel.AccelerationPartials ForceModel.ParameterPartials	Not available yet: the difference quotients of an acceleration that is not one of a force model.
+forces.partials	429baba58c59	full	ForceModel.AccelerationPartials ForceModel.ParameterPartials AccelerationDifferenceQuotientPartials ForceModel.DifferenceQuotientPartials	
 forces.read_icgem	7ab8a930b7f6	full	ParseICGEMGravityField ParseICGEMGravityFieldTruncated ICGEMGravityField.Gravity ICGEMGravityField.Header	
 forces.solar_radiation_pressure	3cac1269d966	full	NewSolarRadiationPressureForce SolarRadiationPressureForce.AccelerationWithSunMoon SolarRadiationPressureForce.AccelerationWithOrekitEclipseM	
-forces.solid_earth_tides	03e02e5ec48b	partial	NewSolidEarthTideGravity	Not available yet: the corrections of the coefficients themselves.
-forces.spherical_harmonics	628ffea0a1e0	partial	SphericalHarmonicGravityEGM96 SphericalHarmonicGravity.BodyFixedAccelerationKmS2 SphericalHarmonicGravity.BodyFixedPotentialKm2S2 SphericalHarmonicGravity.CoefficientAt	Not available yet: a field from coefficients of the caller; a field is EGM96 or read from an ICGEM file.
+forces.solid_earth_tides	03e02e5ec48b	full	NewSolidEarthTideGravity NewSolidEarthTideGravityWithOptions DefaultSolidEarthTideOptions SphericalHarmonicGravity.SolidEarthTideOptions SolidEarthTideCoefficientCorrections SolidEarthTideCoefficientCorrectionsForBodies	
+forces.spherical_harmonics	628ffea0a1e0	full	SphericalHarmonicGravityEGM96 SphericalHarmonicGravity.BodyFixedAccelerationKmS2 SphericalHarmonicGravity.BodyFixedPotentialKm2S2 SphericalHarmonicGravity.CoefficientAt SphericalHarmonicGravityFromCoefficients SphericalHarmonicGravity.Info	
 frame_catalog.catalog	d1fb32531acc	full	FrameCatalog FrameCatalogEntry FrameCatalogParametersAt	
 frame_catalog.plate_model	d9fe8b5f11a0	full	PlateMotionPoles	
 frame_catalog.plate_velocity	39c96a57e214	full	PlateVelocity PlateVelocityENU PlateDisplacement	
@@ -229,7 +229,7 @@ fusion.snapshot	ad26235a1ad8	full	FusionFilter.Encode FusionFilter.Restore Fusio
 fusion.tight_update	8fe370b5fe7f	full	FusionFilter.UpdateTight FusionFilter.LastCorrection	
 fusion.time_sync	f79a549a2020	full	FusionFilter.ConfigureTimeSync FusionFilter.UpdateLooseTimeSync FusionFilter.UpdateTight FusionFilter.TimeSyncStatus	
 geodesic.direct	5eb487bab1b5	full	GeodesicDirect GeodesicDirectDetailed GeodesicEllipsoid.Direct	
-geodesic.ellipsoid	f1e29a79f0a5	partial	NewGeodesicEllipsoid	Not available yet: the polar radius and the surface area of the ellipsoid.
+geodesic.ellipsoid	f1e29a79f0a5	full	NewGeodesicEllipsoid NewGRS80GeodesicEllipsoid GeodesicEllipsoidPropertiesOf	
 geodesic.inverse	1b9410e52796	full	GeodesicInverse GeodesicInverseDetailed GeodesicEllipsoid.Inverse	
 geodesic.polygon	0e78d576bff8	full	NewGeodesicPolygon GeodesicEllipsoid.NewPolygon GeodesicPolygon.AddPoint GeodesicPolygon.AddEdge GeodesicPolygon.Compute GeodesicPolygon.TestPoint GeodesicPolygon.TestEdge	
 geodesic.polygon_area	bd4548422703	full	GeodesicPolygonWithHolesAreaPerimeter GeodesicEllipsoid.PolygonWithHolesAreaPerimeter	
@@ -237,14 +237,14 @@ geodesic.polyline_length	bad73174055f	full	NewGeodesicPolygon GeodesicPolygon.Ad
 geodetic.from_itrf	33fe9b855ce2	full	ECEFToGeodetic ECEF.ToGeodetic	
 geodetic.geocentric_axes	225670a30e86	full	FrameGeocentricUp FrameGeocentricEast FrameGeocentricNEUBasis	
 geodetic.to_itrf	f393a3262b5f	full	GeodeticToECEF Geodetic.ToECEF	
-geofence.contains	bec7ab4235bd	partial	NewGeofence Geofence.Contains	Not available yet: the planar distance to the boundary, whether it applies to a fence, and the number of edges.
+geofence.contains	bec7ab4235bd	full	NewGeofence Geofence.Contains Geofence.EdgeCount Geofence.Vertices Geofence.PlanarFastPathApplies Geofence.DistancePlanarFast	
 geofence.contains_probability	9085dd6dac7e	full	Geofence.ContainmentProbability Geofence.ContainmentProbabilityWithOptions	
-geofence.crossings	04ee762954d2	absent		Not available yet: the crossings in a sequence of exact positions; those of uncertain positions are given by Geofence.CrossingProbability.
+geofence.crossings	04ee762954d2	full	Geofence.Crossings	
 geofence.crossings_probability	66582fed6ef1	full	Geofence.CrossingProbability Geofence.CrossingProbabilityWithOptions	
 geofence.distance	31e608c8b9ef	full	Geofence.DistanceToBoundary	
-geoid.coarse	ad37f67820b8	partial	CoarseGeoidUndulation CoarseGeoidUndulationsDeg CoarseGeoidUndulationsRad	Not available yet: heights from the coarse grid.
+geoid.coarse	ad37f67820b8	full	CoarseGeoidUndulation CoarseGeoidUndulationsDeg CoarseGeoidUndulationsRad CoarseOrthometricHeight CoarseEllipsoidalHeight	
 geoid.egm96_15_minute	9714cbe85835	full	EGM96FifteenMinuteGeoidFromBytes EGM96FifteenMinuteGeoidFromPath	
-geoid.grid	62f73d45a0e5	partial	NewGeoidGrid GeoidGridFromSamples	Not available yet: the bounds, the spacing and the nodes of a grid.
+geoid.grid	62f73d45a0e5	full	NewGeoidGrid GeoidGridFromSamples GeoidGrid.Info GeoidGrid.Sample	
 geoid.grid_height	46e296530eb9	full	GeoidGrid.EllipsoidalHeightRad GeoidGrid.OrthometricHeightRad	
 geoid.grid_undulation	fc4fca8f4e5d	full	GeoidGrid.Query GeoidGrid.UndulationDeg GeoidGrid.UndulationRad GeoidGrid.UndulationPROJRad GeoidGrid.PrescribedInterpolation	
 geoid.height	18f1b45f525c	full	EGM96EllipsoidalHeight EGM96OrthometricHeight EllipsoidalHeight OrthometricHeight	
@@ -258,9 +258,9 @@ geometry.passes	1b295f911a6c	full	GeometryPasses SP3.GeometryPasses
 geometry.visibility_series	dae44e43b5f7	full	GeometryVisibilitySeries SP3.GeometryVisibilitySeries	
 geometry.visible	6c65ffcdc8cd	full	GeometryVisibleSatellites SP3.GeometryVisible	
 geometry_quality.classify	c4593ce53da1	full	ClassifyGeometryQuality	
-gnss_almanac.health	c20e42186d59	absent		Not available yet: the decoded health; the record has the number of the file.
+gnss_almanac.health	c20e42186d59	full	GNSSAlmanacRecord.DecodedHealth	
 gnss_almanac.position	78c133f8dfc3	full	GNSSAlmanac.SatelliteStateAt	
-gnss_almanac.read	41256764e434	partial	ParseGNSSAlmanac NewGNSSAlmanac GNSSAlmanac.Records	Not available yet: the time of applicability as an instant and the decoded health.
+gnss_almanac.read	41256764e434	full	ParseGNSSAlmanac NewGNSSAlmanac GNSSAlmanac.Records GNSSAlmanacRecord.TOAInstant GNSSAlmanacRecord.DecodedHealth	
 gnss_almanac.write	a558dd5e7fc3	full	GNSSAlmanac.Write	
 has.epoch	1428c86d500e	full	HASMT1ReferenceJ2000S HASValidityIntervalS	
 has.mt1_message	18617edfc9f4	full	DecodeHASMT1Message DecodeHASMT1MessageWithContext NewHASMT1Message HASMT1Message.Encode HASMT1Message.EncodeWithContext	
@@ -278,8 +278,8 @@ ionex.from_samples	3d09e89db26d	full	NewIONEXFromTECSamples NewIONEXFromTECSampl
 ionex.read	85e4bd4df7a1	full	ParseIONEX ParseIONEXWithWarnings IONEX.HeaderMetadata IONEX.TECMAPsTECU IONEX.RMSMAPsTECU IONEX.SkippedRecords	
 ionex.slant_delay	bb563189a226	full	IONEX.SlantDelay IONEX.SlantDelayAtInstant IONEX.SlantDelayWithSlantPolicyAtHeight IONEX.SlantDelays IONEX.SlantDelayResults	
 ionex.write	c9e3a059f0b2	full	IONEX.ToIONEXText	
-ionosphere.broadcast_delay	9bc4cbaf3d3f	partial	KlobucharNative GalileoNequickGNative	Not available yet: one call that takes the choice of the model; each model has a call of its own.
-ionosphere.galileo_nequick_delay	709fedb9c17d	partial	GalileoNequickGNative	Not available yet: a call that takes an instant with its time scale, and the effective ionisation level as a value.
+ionosphere.broadcast_delay	9bc4cbaf3d3f	full	BroadcastIonosphereDelayM	
+ionosphere.galileo_nequick_delay	709fedb9c17d	full	BroadcastIonosphereDelayM GalileoNequickGNative GalileoEffectiveIonisationLevel	
 ionosphere.klobuchar_delay	ab47498a6d5b	full	KlobucharNative	
 ionosphere.nequick_g	d38adaa25de3	full	NequickGDelayM NequickGDelayMWithArithmetic NequickGStecTecu NequickGStecTecuWithArithmetic	
 lambert.solve	b5d6b539ee24	full	LambertBattin	
@@ -302,20 +302,20 @@ look_angles.position_angle	80d42cfc3519	full	PositionAngle
 look_angles.separation	7c2f05096843	full	AngularSeparation AngularSeparationCoords	
 look_angles.sun_moon	48b653f5190f	full	SunAngle MoonAngle SunElevation	
 nmea.accumulate	e07961e17bfc	full	NewNMEAAccumulator NMEAAccumulator.Push NMEAAccumulator.Finish NMEAAccumulator.EpochRecords	
-nmea.accumulate_limits	e4f06d27e1c9	absent		Not available yet: a stated start date and a stated limit of sentences per epoch.
+nmea.accumulate_limits	e4f06d27e1c9	full	NewNMEAAccumulatorWithOptions DefaultNMEAAccumulatorOptions	
 nmea.epochs	f8542ae28b46	full	ParseNMEA NMEALog.Epochs NMEALog.EpochRecords	
 nmea.read	f73238780d93	full	ParseNMEA NMEALog.SentenceRecords NMEALog.Diagnostics	
 nmea.read_messages	4a46f7874dc3	full	ParseNMEAMessage ParseNMEAMessageJSON	
-nmea.write_gga	7f5c0fa9e7d9	partial	WriteNMEAGGA	Not available yet: a stated geoid separation, and the age and station of differential corrections.
-nmea.write_gns	18a7bdbd2f75	partial	RewriteNMEAMessage	Not available yet: a GNS sentence from values; only a sentence that was read can be written again.
+nmea.write_gga	7f5c0fa9e7d9	full	WriteNMEAGGA WriteNMEAGGAFields	
+nmea.write_gns	18a7bdbd2f75	full	WriteNMEAGNS RewriteNMEAMessage	
 nmea.write_gst	64f6b8c25158	full	WriteNMEAGST	
-nmea.write_heading	72f291274da7	partial	RewriteNMEAMessage	Not available yet: an HDT or THS sentence from values; only a sentence that was read can be written again.
-nmea.write_proprietary	11489a765f37	partial	RewriteNMEAMessage	Not available yet: a proprietary sentence from values; only a sentence that was read can be written again.
-nmea.write_rot	08a9781030e8	partial	RewriteNMEAMessage	Not available yet: a ROT sentence from values; only a sentence that was read can be written again.
+nmea.write_heading	72f291274da7	full	WriteNMEAHDT WriteNMEATHS RewriteNMEAMessage	
+nmea.write_proprietary	11489a765f37	full	WriteNMEAProprietary RewriteNMEAMessage	
+nmea.write_rot	08a9781030e8	full	WriteNMEAROT RewriteNMEAMessage	
 nmea.write_vtg	86becc96d694	full	WriteNMEAVTG	
 ntrip.client	d13eba3558be	full	NTRIPClient.Connect NTRIPClient.Run NewNTRIPMachine NTRIPMachine.ConnectionRequest NTRIPMachine.Push NTRIPMachine.TryGGAMessage NTRIPRequestBytes	
-ntrip.gga	968cbb6fc6dc	partial	NTRIPMachine.TryGGAMessage NTRIPConnection.SendGGAMessage	Not available yet: the position message without a connection.
-ntrip.sourcetable	9dda7a327efb	partial	ParseNTRIPSourcetable NTRIPSourcetable.Streams NTRIPSourcetable.Summary NTRIPSourcetable.Text	Not available yet: the caster, network and unknown records as values.
+ntrip.gga	968cbb6fc6dc	full	FormatNTRIPGGA NTRIPMachine.TryGGAMessage NTRIPConnection.SendGGAMessage	
+ntrip.sourcetable	9dda7a327efb	full	ParseNTRIPSourcetable NTRIPSourcetable.Streams NTRIPSourcetable.Summary NTRIPSourcetable.Text NTRIPSourcetable.Casters NTRIPSourcetable.Networks NTRIPSourcetable.Records	
 observables.emission_media	42101ec10897	full	EmissionMediaBatch	
 observables.media_corrections	d4f89790fe6a	full	ObservableMediaCorrections	
 observables.predict	3ec1237b3919	full	SP3.PredictObservables BroadcastEphemeris.PredictObservables SP3.PredictObservablesBatchWithMedia EphemerisSourceRef.PredictObservablesBatchWithMedia	
@@ -391,7 +391,7 @@ propagation.dense_output	890652b25c49	full	PropagateStateWithDenseOutput DenseOu
 propagation.eckstein_hechler	f6b6873d7d0e	full	NewEcksteinHechlerPropagator EcksteinHechlerPropagatorFromMeanElements EcksteinHechlerPropagator.Propagate EcksteinHechlerPropagator.Ephemeris EcksteinHechlerPropagator.MeanElements	
 propagation.ephemeris	da5ce4782db9	full	PropagateState PropagateStateWithForceModel	
 propagation.equations_of_motion	520a44c2d3ca	full	ForceModel.Derivative ForceModel.Acceleration	
-propagation.force_model	49fba9f02ea5	full	PropagateStateWithForceModel NewCompositeForceModel NewTwoBodyGravity NewZonalGravity NewThirdBodyGravity NewSchwarzschildRelativity NewSolidEarthPoleTideGravity	
+propagation.force_model	49fba9f02ea5	full	PropagateStateWithForceModel NewCompositeForceModel NewTwoBodyGravity NewZonalGravity NewThirdBodyGravity NewSchwarzschildRelativity NewSolidEarthPoleTideGravity NewSolidEarthPoleTideGravityWithConstants SolidEarthPoleTideCoefficientCorrection	
 propagation.integrators	c563d8e7e418	full	PropagateStateWithMethod DefaultIntegratorOptions	
 propagation.state	b041e33244a8	full	PropagateState PropagateStateWithForceModel PropagateStateWithTideSystem	
 propagation.transition_matrix	ca05a6aa2790	full	StateTransitionMatrixToWithContext PropagateVariational	
@@ -497,12 +497,12 @@ sbas.protection_levels	5ff6cab357a8	full	SBASProtectionLevels NewSBASKMultiplier
 sbas.read_ems	e83f5527f1a0	full	ReadSBASEMSLog ParseSBASEMSLines SBASLogBlocks.Items SBASLogBlocks.SkippedLines SBASLogBlocks.RefusedLines SBASLogBlocks.Departures	
 sbas.read_rtklib_log	eeed3e620596	full	ReadSBASRTKLIBLog ParseSBASRTKLIBLines SBASLogBlocks.Items SBASLogBlocks.SkippedLines SBASLogBlocks.RefusedLines SBASLogBlocks.Departures	
 sbas.store	02daba86e40e	full	NewSBASCorrectionStore SBASCorrectionStore.Ingest SBASCorrectionStore.FastCorrection SBASCorrectionStore.LongTermCorrection SBASCorrectionStore.IonosphereGrid NewSBASCorrectionStoreWithOptions	
-scenario.declared_products	d642033137af	partial	ScenarioSimulateJSONWithSP3 ScenarioSimulateJSONWithBroadcast ScenarioSimulateJSONWithIonex ScenarioSimulateJSONWithSP3AndIonex ScenarioSimulateJSONWithBroadcastAndIonex	Not available yet: other ephemeris sources than an SP3 product and broadcast ephemeris.
-scenario.describe	fc61cc6a5bf1	partial	ScenarioSimulateJSON	Not available yet: checking a scenario without simulating it, and its epochs and satellites.
-scenario.fingerprint	0ea01faaedf8	partial	ScenarioSimulationSummary	Not available yet: the digest of an SP3, broadcast or IONEX product that a scenario has to declare.
-scenario.positioning_input	7d2ea078d731	absent		Not available yet: the pseudoranges of an epoch as input of a position solve; ScenarioObservations gives them as rows.
+scenario.declared_products	d642033137af	full	ScenarioSimulateJSONWithSource ScenarioSimulateJSONWithSP3 ScenarioSimulateJSONWithBroadcast ScenarioSimulateJSONWithIonex ScenarioSimulateJSONWithSP3AndIonex ScenarioSimulateJSONWithBroadcastAndIonex	
+scenario.describe	fc61cc6a5bf1	full	ScenarioValidateJSON ScenarioEpochsFromJSON ScenarioSatellitesFromJSON	
+scenario.fingerprint	0ea01faaedf8	full	ScenarioSourceFingerprint IONEX.ContentFingerprint ScenarioSimulationSummary	
+scenario.positioning_input	7d2ea078d731	full	ScenarioSimulation.SPPObservations	
 scenario.simulate	40996fc864f1	full	ScenarioSimulateJSON ScenarioObservations ScenarioSimulation.ReceiverTruth ScenarioSimulation.Terms	
-scenario.to_rinex	c764f583e58a	absent		Not available yet: simulated observations as a RINEX file.
+scenario.to_rinex	c764f583e58a	full	ScenarioSimulation.RINEXObservation	
 sgp4.fit	faa7962ab719	full	FitSGP4TLE SGP4FitConfigDefaults	
 sgp4.propagate	99a1ba6f7c09	full	SGP4Satellite.PropagateJulianDate TLE.PropagateWithDecayLatch TLE.SGP4Satellite	
 sgp4.propagate_minutes	7db6d4b146e7	full	SGP4Satellite.PropagateMinutesSinceEpoch TLE.SGP4Satellite TLE.PropagateWithDecayLatch	
@@ -510,7 +510,7 @@ sgp4.propagate_utc	4964f9c5f1c3	full	TLE.Propagate PropagateTLEBatch SatelliteCo
 sgp4.read_file	d2e5cf64c396	full	ParseTLEFile ParseTLEFileWithPolicy ParseTLEFileWithOpsModeAndPolicy TLEFile.Rejected	
 sgp4.satellite	13c509eab55d	full	ParseTLE ParseTLEWithOpsModeAndPolicy NewSGP4SatelliteFromOMM NewSGP4DecayLatch NewSGP4SatelliteFromElements SGP4Satellite.Elements SGP4Satellite.TLE TLE.SGP4Satellite	
 sidereal.filter	37a2016a82b1	full	FilterSidereal	
-sidereal.periodicity	41176b4a0012	partial	SiderealPeriodicityStrength	Not available yet: a stated sample interval.
+sidereal.periodicity	41176b4a0012	full	SiderealPeriodicityStrength SiderealPeriodicityStrengthWithSampleInterval	
 sidereal.repeat_period	22dea674bf56	full	SiderealRepeatPeriod SiderealOrbitRepeatLag	
 signal.acquire	871e09224305	full	AcquireSignal	
 signal.bandwidth	2ccc7d4d00bc	full	PowerInBand FractionPowerInBand RMSBandwidthHz	
@@ -518,7 +518,7 @@ signal.ca_code	087b4eb64ff5	full	CACode CAChip SignalReplica
 signal.coherent_loss	d230f2d26baf	full	CoherentLoss CoherentLossDB PostCorrelationSNRDB	
 signal.correlate	ca117288483d	full	CorrelateSignal CorrelateAgainst CorrelationAt CrossCorrelation	
 signal.interference	c07a753d8bee	full	EffectiveCN0Degradation SpectralSeparationCoefficient SpectralSeparationHz SpectralSeparationDBHz WhiteNoiseSpectralSeparationHz	
-signal.modulation	cd55d691c474	partial	ModulationPSDHz Autocorrelation ModulationLabel ModulationCodeRateHz	Not available yet: a stated weighted sum of BOC components.
+signal.modulation	cd55d691c474	full	ModulationPSDHz Autocorrelation ModulationLabel ModulationCodeRateHz WeightedPSDHz WeightedCodeRateHz WeightedAutocorrelation	
 signal.multipath_envelope	85ff99c1dd37	full	MultipathErrorEnvelope	
 signal.tracking_jitter	9313c8dac770	full	DLLThermalNoiseJitter DLLLowerBound	
 sp3.accuracy	0f0c190f90cc	full	SP3.RecordAccuracy SP3.RecordAccuracyCodes SP3.PreciseAccuracySamples	
@@ -554,11 +554,11 @@ spk.inertial_frames	33f2390b2713	full	SPKInertialFrameName SPKInertialFrameRotat
 spk.read	667fefcf0d7d	full	LoadSPK SPK.FileRecord SPK.Segments NewSPKKernels SPKKernels.Push SPKKernels.PushBytes SPKKernels.Load SPKKernels.Len	
 spk.segments	01508d668b59	full	SPKSegmentState	
 spk.state	8001a9cba985	full	SPK.State SPK.StateInFrame SPKKernels.State SPKKernels.StateInFrame	
-spp.ephemeris_source	711036e57261	full	EphemerisSourceFromFunctions EphemerisSourceFromSP3 EphemerisSourceFromBroadcast EphemerisSourceFromSBAS EphemerisSourceFromSSR EphemerisSourceFromPreciseInterpolant IonosphereSetsAt KlobucharArea.Contains	
+spp.ephemeris_source	874f30af5cf3	full	EphemerisSourceFromFunctions EphemerisSourceFromSP3 EphemerisSourceFromBroadcast EphemerisSourceFromSBAS EphemerisSourceFromSSR EphemerisSourceFromPreciseInterpolant IonosphereSetsAt KlobucharArea.Contains	
 spp.from_rtcm	a383e1fff821	full	SPPInputsFromRTCMMSM SPPInputsFromRTCMMSMV2	
 spp.models	975c692bbf01	full	SolveSPP SolveBroadcast SPPInputsV3Init KlobucharGPS20040101 GalileoUsesGPSKlobuchar	
 spp.robust	1f5f03f1baf1	full	SolveSPP SolveBroadcast SolveRobustFDE	
-spp.solve_assembled	1ce1194b71a3	full	SPPInputsFromRINEXObs SPPInputsFromRINEXObsWithSource RINEXSPPInputs.EpochInputsV3 RINEXSPPInputs.Solve	
+spp.solve_assembled	59bc5d302eb7	full	SPPInputsFromRINEXObs SPPInputsFromRINEXObsWithSource RINEXSPPInputs.EpochInputsV3 RINEXSPPInputs.Solve	
 spp.solve_batch	8370f22b36b8	full	SolveSPPBatchSerial SolveSPPBatchParallel SolveSPPBatchSerialV3 SolveSPPBatchParallelV3	
 spp.solve_exact_epoch	db28a58add08	full	SolveSPPV2AtExactEpoch SolveBroadcastV2AtExactEpoch SBASCorrectionStore.SolveBroadcastAtExactEpoch SSRCorrectionStore.SolveBroadcastAtExactEpoch	
 spp.solve_rinex	006832727746	full	SolveSPPFromRINEXObs	
@@ -566,7 +566,7 @@ spp.solve_rows	2a77d1c33985	full	SolveSPP SolveSPPV3 SolveBroadcast SPPSolutionH
 spp.solve_rtklib	b7ba1cbe60b5	full	SolveRTKLIB	
 spp.solve_with_fallback	902fa7d32baf	full	SolveWithFallback SolveWithFallbackV2 SourcedSolution.Solution	
 spp.solve_with_placement	ec0a3cea92b0	full	SolveSPPWithPlacementPseudoranges	
-spp.solve_with_solver	7fb87369a5ea	full	SolveSPPWithSolver	
+spp.solve_with_solver	7fb87369a5ea	partial	SolveSPPWithSolver	The engine takes a solver of the caller; the package offers the solvers of the engine by name, as the residuals and partials would cross the boundary in every step of the iteration.
 spp.solve_with_velocity	c3d522cb4a35	full	SolveSPPWithDopplerVelocity SolveBroadcastWithDopplerVelocity SolveSPPWithDopplerVelocityV3 SolveBroadcastWithDopplerVelocityV3	
 ssr.bias_lookup	6faf031981f3	full	SSRCorrectionStore.CodeBias SSRCorrectionStore.PhaseBias SSRCorrectionStore.QueryCodeBias SSRCorrectionStore.QueryPhaseBias	
 ssr.corrected_source	50c74555abd8	full	EphemerisSourceFromSSR SSRCorrectionStore.CorrectedState SSRCorrectionStore.CorrectedStateAtEpochQueriesChecked SSRCorrectionStore.VelocitySelectedAtEpochQuery SingleFrequencyGroupDelayS	

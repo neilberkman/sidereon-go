@@ -74,15 +74,16 @@ func readNMEA(in, _ *members) map[string]any {
 }
 
 func writeGGA(in, _ *members) map[string]any {
-	sentence, err := sidereon.WriteNMEAGGA(sidereon.NMEAGGAOptions{
-		Talker: in.text("talker"), UTCSecondsOfDay: in.float("second_of_day"),
-		Position:   receiver(in, in.float("altitude_m")+in.float("geoid_separation_m")),
-		HasQuality: true, Quality: 1,
-		HasSatellitesUsed: true, SatellitesUsed: uint8(in.integer("satellites_used")),
-		HasHDOP: true, HDOP: in.float("hdop"),
-		HasCoordinateDecimals: true, CoordinateDecimals: 4,
+	second, satellites, quality, decimals := in.float("second_of_day"), uint8(in.integer("satellites_used")), uint32(1), uint8(4)
+	hdop, altitude, separation := in.float("hdop"), in.float("altitude_m"), in.float("geoid_separation_m")
+	sentence, err := sidereon.WriteNMEAGGAFields(sidereon.NMEAGGAFields{
+		Talker: in.text("talker"), Quality: &quality,
+		Fix: sidereon.NMEAFixFields{
+			UTCSecondsOfDay: &second, Position: &sidereon.NMEAPosition{LatitudeDeg: in.float("latitude_deg"), LongitudeDeg: in.float("longitude_deg")},
+			CoordinateDecimals: &decimals, SatellitesUsed: &satellites, HDOP: &hdop, AltitudeMSLM: &altitude, GeoidSeparationM: &separation,
+		},
 	})
-	return map[string]any{"sentence": strings.TrimSpace(string(must(sentence, naming(err, refusal{"", "latitude_deg", "lat_rad"}, refusal{"", "longitude_deg", "lon_rad"}))))}
+	return map[string]any{"sentence": strings.TrimSpace(must(sentence, naming(err, refusal{"", "latitude_deg", "latitude_deg"}, refusal{"", "longitude_deg", "longitude_deg"})))}
 }
 
 func decodeStation(in, _ *members) map[string]any {

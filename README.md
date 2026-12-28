@@ -268,7 +268,7 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	fmt.Println(states[0].Position)
+	fmt.Println(states[0].PositionKm)
 }
 ```
 
@@ -281,6 +281,7 @@ initial guess in metres.
 package main
 
 import (
+	"fmt"
 	"os"
 
 	"sidereon.dev/go/v4"
@@ -317,7 +318,7 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	println(solution.PositionM)
+	fmt.Println(solution.PositionM)
 }
 ```
 
@@ -567,11 +568,11 @@ largest errors found, not bounds.
 Pass the choice to `NequickGStecTecuWithArithmetic`,
 `NequickGDelayMWithArithmetic`, or the `WithNequickGArithmetic` form of a
 solve, such as `SolveSPPV3WithNequickGArithmetic` or
-`SolveSPPFromRINEXObsV2WithNequickGArithmetic`. It changes nothing where a
-solve does not evaluate NeQuick-G: without its coefficients, without the
-ionosphere correction, or with an SBAS grid. Assembled inputs do not carry it.
-State it again in `(*RINEXSPPInputs).SolveWithNequickGArithmetic`; otherwise
-the solve is exact.
+`SolveSPPFromRINEXObsV2WithNequickGArithmetic`. `NequickGArithmeticFast` is
+refused where a solve does not evaluate NeQuick-G: without its coefficients,
+without the ionosphere correction, or with an SBAS grid. Assembled inputs do
+not carry the choice. State it again in
+`(*RINEXSPPInputs).SolveWithNequickGArithmetic`; otherwise the solve is exact.
 
 `GLONASSBroadcastRecord` converts an RTCM 1020 message to a GLONASS state
 vector using its GPST reception time. Use `ToBroadcastRecord` for detached
@@ -915,6 +916,11 @@ refuse a source with a function.
 - **Time tables, Earth orientation and bodies**: `NewTimeTables` and `(*EOPFile).TimeTables`
   give time scales with your own leap seconds and UT1, `FindSunElevationCrossings` finds
   sunrise, sunset and twilight, and `NewSPKKernels` joins several SPK kernels.
+- **Events, forces, models and messages of your own**: `FindEventCrossings` searches the
+  events of a function, `AccelerationDifferenceQuotientPartials` gives the partials of an
+  own force, `BroadcastIonosphereDelayM` takes an instant in any time scale,
+  `WriteNMEAGGAFields` and the other writers make NMEA sentences, and
+  `ScenarioSimulateJSONWithSource` simulates over any ephemeris source.
 - **GPS broadcast ephemeris fitting and quantization**: `FitBroadcastEphemeris`,
   `BroadcastRecordFitAccuracy`, `QuantizeBroadcastRecord`,
   `DefaultBroadcastFitOptions`, `BroadcastFitOptionsForMessage`, and message

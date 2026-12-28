@@ -1,3 +1,1 @@
 case	what	reason
-ionosphere.nequick_utc	delay_m	Not available yet: a call that takes an instant with its time scale. The result differs in the last digits.
-nmea.write_gga_west	sentence	WriteNMEAGGA takes the ellipsoidal height, writes it as the altitude and states a geoid separation of zero.
