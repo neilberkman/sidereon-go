@@ -347,3 +347,54 @@ func TestDGNSSRefusesDuplicateBaseObservations(t *testing.T) {
 	}
 	_ = corr.Close()
 }
+
+// TestDGNSSReadsBothSpellingsOfASatellite checks that observations written as "G8"
+// give the position of those written as "G08", with the same rows in the config too.
+func TestDGNSSReadsBothSpellingsOfASatellite(t *testing.T) {
+	sp3 := orbitalResource[*SP3](t)(LoadSP3(readPositioningFixture(t, "trimmed.sp3")))
+	config := usedSPPConfig()
+	position := orbitalResult[SPPSolution](t)(SolveSPP(sp3, config)).PositionM
+	padded := dgnssObservations(config.Observations)
+	short := append([]DGNSSObservation(nil), padded...)
+	changed := 0
+	for i := range short {
+		if name := short[i].SatelliteID; name[1] == '0' {
+			short[i].SatelliteID = name[:1] + name[2:]
+			changed++
+		}
+	}
+	if changed == 0 {
+		t.Fatal("no satellite number below 10")
+	}
+	without := config
+	without.Observations = nil
+	want := orbitalResult[SPPSolution](t)(orbitalResource[*DGNSSSolution](t)(SolveDGNSSPosition(sp3, position, padded, padded, without)).Solution())
+	for name, test := range map[string]struct {
+		base, rover []DGNSSObservation
+		config      SPPConfig
+	}{
+		"rover":                         {padded, short, without},
+		"rover, observations in config": {padded, short, config},
+		"base":                          {short, padded, config},
+		"both":                          {short, short, config},
+	} {
+		for version, solve := range map[string]func() (*DGNSSSolution, error){
+			"": func() (*DGNSSSolution, error) {
+				return SolveDGNSSPosition(sp3, position, test.base, test.rover, test.config)
+			},
+			"V2": func() (*DGNSSSolution, error) {
+				return SolveDGNSSPositionV2(sp3, position, test.base, test.rover, SPPInputsV2{Base: test.config})
+			},
+			"V3": func() (*DGNSSSolution, error) {
+				return SolveDGNSSPositionV3(sp3, position, test.base, test.rover, SPPInputsV3{Base: SPPInputsV2{Base: test.config}})
+			},
+		} {
+			solution := orbitalResource[*DGNSSSolution](t)(solve())
+			got := orbitalResult[SPPSolution](t)(solution.Solution())
+			dropped := orbitalResult[[]string](t)(solution.DroppedSatellites())
+			if got.PositionM != want.PositionM || len(dropped) != 0 {
+				t.Errorf("%s %s: position %v without %v, want %v", name, version, got.PositionM, dropped, want.PositionM)
+			}
+		}
+	}
+}
