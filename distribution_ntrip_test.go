@@ -630,7 +630,7 @@ func TestNTRIPRunPropagatesMachineFailuresAndAcceptsCleanEOF(t *testing.T) {
 				0,
 				32,
 			)
-			err := (&NTRIPClient{}).runConnection(context.Background(), func(NTRIPEvent) error { return nil }, connection)
+			_, err := (&NTRIPClient{}).runConnection(context.Background(), func(NTRIPEvent) error { return nil }, connection)
 			if test.pushErr == nil && test.finishErr == nil {
 				if err != nil {
 					t.Fatalf("clean EOF Run error = %v", err)

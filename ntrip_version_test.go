@@ -89,7 +89,7 @@ func TestNTRIPClientVersion(t *testing.T) {
 				dialer, dialed, requests := casterAnswers(t, tc.answers...)
 				var payload strings.Builder
 				rejected := false
-				client := NTRIPClient{Config: config(tc.version), Dialer: dialer, ReadSize: readSize, Timeout: 10 * time.Second}
+				client := NTRIPClient{Config: config(tc.version), Dialer: dialer, ReadSize: readSize, Timeout: 10 * time.Second, Reconnect: NTRIPReconnectPolicy{Disabled: true}}
 				err := client.Run(context.Background(), func(event NTRIPEvent) error {
 					payload.Write(event.Payload)
 					rejected = rejected || event.Kind == NTRIPEventRejected
@@ -146,7 +146,7 @@ func TestNTRIPClientSecondConnectionFails(t *testing.T) {
 	}
 
 	dialer, _, _ := casterAnswers(t, "")
-	client.Dialer = dialer
+	client.Dialer, client.Reconnect.Disabled = dialer, true
 	if err := client.Run(context.Background(), func(NTRIPEvent) error { return nil }); err == nil || !strings.Contains(err.Error(), "no further connection") {
 		t.Fatalf("failed second connection = %v", err)
 	}
