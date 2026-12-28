@@ -1,4 +1,5 @@
 sidereon_covariance_propagation_options_init	Every default is the zero value of the Go type or its nil process noise.
+sidereon_doppler_velocity_options_v1_default	The zero value of DopplerEarthRotation is the same default; a test compares them.
 sidereon_force_model_components_init	DefaultPropagationConfig returns the same force components from sidereon_state_propagation_config_init.
 sidereon_fusion_mechanization_config_init	Every default is the zero value of the Go type FusionMechanizationConfig.
 sidereon_inertial_imu_model_init	Every default is the zero value of the Go type InertialIMUModel.
@@ -9,6 +10,8 @@ sidereon_ppp_float_config_init	The Go calls complete the configuration from the 
 sidereon_ppp_float_config_v2_init	The Go calls complete the configuration from the functions for its weights, troposphere, options and ambiguities.
 sidereon_ppp_kinematic_motion_model_init	Every default is the zero value of the Go type PPPKinematicMotionModel.
 sidereon_reduced_orbit_trust_region_options_init	Every default is the zero value of the Go type ReducedOrbitTrustRegionOptions.
+sidereon_rinex_band_frequency_hz	Not available yet: the carrier frequency of a RINEX band.
+sidereon_rinex_band_wavelength_m	Not available yet: the wavelength of a RINEX band.
 sidereon_rtk_arc_config_init	DefaultRTKWideLaneFixedArcConfig returns the same values from sidereon_rtk_wide_lane_fixed_arc_config_init.
 sidereon_rtk_arc_preprocessing_init	Every default is the zero value of the Go type RTKArcPreprocessing.
 sidereon_rtk_dual_cycle_slip_config_init	DefaultRTKWideLaneFixedArcConfig returns the same values from sidereon_rtk_wide_lane_fixed_arc_config_init.
@@ -19,7 +22,12 @@ sidereon_rtk_static_arc_config_init	DefaultRTKWideLaneFixedArcConfig returns the
 sidereon_rtk_wide_lane_arc_config_init	DefaultRTKWideLaneFixedArcConfig returns the same values from sidereon_rtk_wide_lane_fixed_arc_config_init.
 sidereon_rtk_wide_lane_options_init	DefaultRTKWideLaneFixedArcConfig returns the same values from sidereon_rtk_wide_lane_fixed_arc_config_init.
 sidereon_rtklib_spp_inputs_init	RTKLIBSPPInputs has observations and an initial guess, no defaults.
+sidereon_sbas_iono_variance_model_default	The zero value of SBASIonoVarianceModel is the same default; a test compares them.
 sidereon_sp3_frame_reconciliation_options_init	Every default is the zero value of the Go type for frame reconciliation.
 sidereon_spp_inputs_init	SPPInputsV2Init returns the same values from sidereon_spp_inputs_v2_init.
+sidereon_spp_solve_policy_init	The zero value of SPPSolvePolicy selects the defaults of the engine.
 sidereon_tca_force_options_init	DefaultPropagationConfig returns the same force components from sidereon_state_propagation_config_init.
+sidereon_tca_pc_options_init	TCAPCOptions uses the default covariance when neither covariance is given; a test compares the default.
 sidereon_tca_propagated_covariance_pc_options_init	DefaultTCAPropagatedCovariancePCOptionsV2 returns the options from sidereon_tca_propagated_covariance_pc_options_v2_init.
+sidereon_tle_ops_mode_default	The zero value of OpsMode is the same default; a test compares them.
+sidereon_validate_receiver_solution	Not available yet: the validation of an existing receiver solution.
