@@ -402,6 +402,7 @@ func TestOptionDefaults(t *testing.T) {
 	testDefault(t, "DefaultStaticPositionOptions", DefaultStaticPositionOptions)
 	testDefault(t, "DefaultStaticReferenceStationRinexConfig", DefaultStaticReferenceStationRinexConfig)
 	testDefault(t, "DefaultStationTideOptions", DefaultStationTideOptions)
+	testDefault(t, "DefaultSunElevationOptions", DefaultSunElevationOptions)
 	testDefault(t, "DefaultTCACatalogScreeningOptions", DefaultTCACatalogScreeningOptions)
 	testDefault(t, "DefaultTCAFinderOptions", DefaultTCAFinderOptions)
 	testDefault(t, "DefaultTCAPCOptionsV2", DefaultTCAPCOptionsV2)

@@ -352,25 +352,25 @@ func publicBodyAzEl(value native.BodyAzEl) BodyAzEl {
 	return BodyAzEl{AzimuthDeg: value.AzimuthDeg, ElevationDeg: value.ElevationDeg, RangeKm: value.RangeKm}
 }
 
-// SunMoonECI returns geocentric Sun and Moon ECI position vectors in kilometres for the supplied TDB epoch.
+// SunMoonECI returns the geocentric Sun and Moon ECI positions in metres at TT Julian centuries since J2000.
 func SunMoonECI(ttJulianCenturies float64) ([3]float64, [3]float64, error) {
 	sun, moon, err := native.SunMoonECI(ttJulianCenturies)
 	return sun, moon, publicError(err)
 }
 
-// SunMoonECEF returns geocentric Sun and Moon ECEF position vectors in kilometres for the supplied epoch.
+// SunMoonECEF returns geocentric Sun and Moon ECEF positions in metres for the supplied epoch.
 func SunMoonECEF(epoch time.Time) ([3]float64, [3]float64, error) {
 	sun, moon, err := native.SunMoonECEF(epoch)
 	return sun, moon, publicError(err)
 }
 
-// SunMoonECIBatch returns geocentric Sun and Moon ECI position-vector batches in kilometres.
+// SunMoonECIBatch returns geocentric Sun and Moon ECI positions in metres for a batch of epochs.
 func SunMoonECIBatch(epochs []time.Time) ([][3]float64, [][3]float64, error) {
 	sun, moon, err := native.SunMoonECIBatch(append([]time.Time(nil), epochs...))
 	return sun, moon, publicError(err)
 }
 
-// SunMoonECEFBatch returns geocentric Sun and Moon ECEF position-vector batches in kilometres.
+// SunMoonECEFBatch returns geocentric Sun and Moon ECEF positions in metres for a batch of epochs.
 func SunMoonECEFBatch(epochs []time.Time) ([][3]float64, [][3]float64, error) {
 	sun, moon, err := native.SunMoonECEFBatch(append([]time.Time(nil), epochs...))
 	return sun, moon, publicError(err)

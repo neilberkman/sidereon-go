@@ -314,7 +314,7 @@ type IAUOrientationAngles struct {
 	PrimeMeridian0To2PiRad float64
 }
 
-// DAFFileRecord is the metadata of the first record of a DAF/PCK file.
+// DAFFileRecord is the metadata of the first record of a DAF file, a binary PCK or an SPK.
 type DAFFileRecord struct {
 	// IDWord is the DAF identification word, for example "DAF/PCK".
 	IDWord string
@@ -919,7 +919,11 @@ func (k *BinaryPCK) FileRecord() (DAFFileRecord, error) {
 	if err != nil {
 		return DAFFileRecord{}, publicError(err)
 	}
-	return DAFFileRecord{IDWord: v.IDWord, FileType: v.FileType, DoubleComponents: v.DoubleComponents, IntegerComponents: v.IntegerComponents, InternalName: v.InternalName, ForwardRecord: v.ForwardRecord, BackwardRecord: v.BackwardRecord, FreeAddress: v.FreeAddress, ByteOrder: DAFByteOrder(v.ByteOrder), BinaryFormat: v.BinaryFormat}, nil
+	return publicDAFFileRecord(v), nil
+}
+
+func publicDAFFileRecord(v native.DAFFileRecord) DAFFileRecord {
+	return DAFFileRecord{IDWord: v.IDWord, FileType: v.FileType, DoubleComponents: v.DoubleComponents, IntegerComponents: v.IntegerComponents, InternalName: v.InternalName, ForwardRecord: v.ForwardRecord, BackwardRecord: v.BackwardRecord, FreeAddress: v.FreeAddress, ByteOrder: DAFByteOrder(v.ByteOrder), BinaryFormat: v.BinaryFormat}
 }
 
 // Segments returns the kernel's segment descriptors in DAF summary order.
