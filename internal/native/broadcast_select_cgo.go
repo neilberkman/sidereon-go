@@ -89,8 +89,7 @@ func (r *BroadcastComparison) Close() error {
 	if r == nil || r.resource == nil {
 		return nil
 	}
-	r.resource.close()
-	return nil
+	return r.resource.close()
 }
 
 func withBroadcastSP3Pair(broadcast *BroadcastEphemeris, precise *SP3, fn func(unsafe.Pointer, unsafe.Pointer) error) error {
@@ -192,7 +191,7 @@ func CompareBroadcast(broadcast *BroadcastEphemeris, precise *SP3, satellites []
 	return result, nil
 }
 
-func CompareBroadcastWindow(broadcast *BroadcastEphemeris, precise *SP3, satellites []string, window NativeCompareWindow) (*BroadcastComparison, error) {
+func CompareBroadcastWindow(broadcast *BroadcastEphemeris, precise *SP3, satellites []string, window NativeCompareWindow, maxEpochs uint64) (*BroadcastComparison, error) {
 	if broadcast == nil || broadcast.resource == nil || precise == nil || precise.handle == nil {
 		return nil, ErrClosed
 	}
@@ -201,9 +200,9 @@ func CompareBroadcastWindow(broadcast *BroadcastEphemeris, precise *SP3, satelli
 		return withCStringArray(satellites, func(satellitePointer **C.char, satelliteCount C.size_t) error {
 			cWindow := cCompareWindow(window)
 			var pointer *C.SidereonBroadcastComparison
-			status := C.sidereon_broadcast_comparison_compare_window(
+			status := C.sidereon_broadcast_comparison_compare_window_with_limit(
 				(*C.SidereonBroadcastEphemeris)(broadcastPointer), (*C.SidereonSp3)(precisePointer),
-				satellitePointer, satelliteCount, &cWindow, &pointer,
+				satellitePointer, satelliteCount, &cWindow, C.uint64_t(maxEpochs), &pointer,
 			)
 			if err := statusErrorLocked(uint32(status)); err != nil {
 				if pointer != nil {

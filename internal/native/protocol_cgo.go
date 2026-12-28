@@ -387,19 +387,6 @@ type NativeSkippedNavBlock struct {
 	Message     string
 }
 
-type NativeIonoCorrections struct {
-	GPSPresent     bool
-	GPSAlpha       [4]float64
-	GPSBeta        [4]float64
-	BeiDouPresent  bool
-	BeiDouAlpha    [4]float64
-	BeiDouBeta     [4]float64
-	GalileoPresent bool
-	GalileoAI0     float64
-	GalileoAI1     float64
-	GalileoAI2     float64
-}
-
 func copyFloat4(value *[4]C.double) (out [4]float64) {
 	for index := range out {
 		out[index] = float64(value[index])
@@ -412,11 +399,7 @@ func parseIono(data []byte) (NativeIonoCorrections, error) {
 	err := withInput(data, func(pointer *C.uint8_t, length C.size_t) uint32 {
 		return C.sidereon_parse_rinex_iono_corrections(pointer, length, &value)
 	})
-	return NativeIonoCorrections{
-		GPSPresent: bool(value.gps.present), GPSAlpha: copyFloat4(&value.gps.alpha), GPSBeta: copyFloat4(&value.gps.beta),
-		BeiDouPresent: bool(value.beidou.present), BeiDouAlpha: copyFloat4(&value.beidou.alpha), BeiDouBeta: copyFloat4(&value.beidou.beta),
-		GalileoPresent: bool(value.galileo.present), GalileoAI0: float64(value.galileo.ai0), GalileoAI1: float64(value.galileo.ai1), GalileoAI2: float64(value.galileo.ai2),
-	}, err
+	return ionoCorrectionsFromC(value), err
 }
 
 func parseLeapSeconds(data []byte) (float64, bool, error) {
@@ -2599,12 +2582,15 @@ func (message *SsrMessage) URA() ([]NativeSsrUraRecord, error) {
 	return out, err
 }
 
-func cleanupResource(value *resource) { value.close() }
+// cleanupResource runs on a goroutine of its own, which holds nothing.
+func cleanupResource(value *resource) { _ = value.close() }
 func closeProtocolResource(owner any, value *resource, cleanup *runtime.Cleanup) error {
 	if owner == nil || value == nil {
 		return nil
 	}
+	if err := value.close(); err != nil {
+		return err
+	}
 	cleanup.Stop()
-	value.close()
 	return nil
 }

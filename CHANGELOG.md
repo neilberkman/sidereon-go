@@ -115,6 +115,28 @@ All notable changes to this module are documented here.
   center, and the breaks of continuity, that reach a time span through the interpolation.
   `CheckSampleContinuityJSON` checks samples that are in no SP3 product.
 - `PreciseInterpolantArtifact.ProductEpochs`, `ProductRecords` and `IsMemoryMapped`.
+- `RINEXNavFile`: a RINEX navigation file with everything in it, to read, change and write.
+  `ParseRINEXNavFile` and `NewRINEXNavFile` make one. `Entries` gives the records of all
+  systems and the time, ionosphere and Earth orientation frames in the order of the file;
+  `Header`, `Program`, `Comments`, `IonosphereRows` and `TimeSystemCorrections` give the
+  header, each with a function to set it. `Append`, `AppendCopy` and `RemoveEntry` change
+  the entries, `Encode` writes the file, and `Departures` lists what was read through. A
+  value that the version of the file has no place for is refused and named.
+- `BroadcastEphemeris.ReadReport`: the blocks of a navigation file that are missing from
+  the product, and the departures from the format.
+- `BroadcastEphemeris.SelectRecordAt` and `SelectByIODEAt`: the record that a satellite uses
+  at an instant, or the one with an issue. `StateByIODEAt` gives the state from that one,
+  and `SingleFrequencyGroupDelayS` the group delay of a single-frequency pseudorange.
+- `BroadcastEphemeris.Retain` keeps only the records that a function accepts.
+- `BroadcastEphemeris.SBASRecords` with `SBASRecord.StateAt`; `GLONASSRecord.Values` and
+  `ClockBiasAtS`; `BroadcastGroupDelays.ForMessage`, the delay that belongs to a message.
+- `BroadcastSatelliteStateCNAV`: the orbit and the clock from GPS or QZSS CNAV elements.
+- `IsBeiDouGEO`: whether a BeiDou satellite is geostationary.
+- `BroadcastEphemeris.IonosphereCorrectionsAt`: the ionosphere coefficients in effect at an
+  instant. `IONOCorrections` also has the sets of QZSS and NavIC and the disturbance flags
+  of Galileo.
+- `CompareWindow.Epochs` lists the epochs of a comparison, and `CompareWindow.MaxEpochs`
+  sets how many a window may have. `DefaultCompareWindowMaxEpochs` is the limit without it.
 
 ### Changed
 
@@ -125,6 +147,20 @@ All notable changes to this module are documented here.
 - An error of a position solve over broadcast ephemerides, a fault exclusion or a batch has
   the family `EngineErrorFamilyFacade` and the kind `spp`, as with every other source; the
   former error is in its `TypedFields["cause"]`. Read the kind there.
+- `CompareBroadcastWindow` without a satellite returns `StatusInvalidArgument`. It returned
+  a comparison without rows. Name the satellites to compare.
+- A composite literal of `IONOCorrections` without field names no longer compiles, as the
+  type has new fields. Write the field names.
+- `EncodeRINEXNav` and `EncodeRINEXNavV4Modern` refuse a record that states a value the
+  format has no place for, or would state differently, and name the field. They left the
+  value out or changed it: a Galileo group delay on a GPS record, a `Toc` with a fraction of
+  a second, a fit interval of 21600 s for QZSS. Clear the field to write the record without
+  it.
+- `ModernBroadcastRecord.ToRINEX` refuses a `Toc` or `Toe` that is not the instant the frame
+  states by its clock epoch and time of week. It wrote the frame, which read back with other
+  instants.
+- RINEX 4 `> ION`, `> STO` and `> EOP` markers that state the system and no satellite number
+  are read. `ParseRINEXIONOCorrections` refused a file with such an `> ION` marker.
 - The functions that return defaults or assemble inputs have the ionosphere and the
   troposphere on, as the engine corrects by default: `SPPInputsV2Init`,
   `SPPInputsV3Init`, `SBASCorrectionStore.DefaultSPPConfig` and those for batches, static

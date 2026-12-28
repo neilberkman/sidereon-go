@@ -38,6 +38,51 @@ type CompareWindow struct {
 	StepS float64
 	// VelocityHalfS is the velocity comparison half-window in seconds.
 	VelocityHalfS float64
+	// MaxEpochs is the most epochs that the window may have. Zero takes
+	// DefaultCompareWindowMaxEpochs.
+	MaxEpochs uint64
+}
+
+func (w CompareWindow) native() (native.NativeCompareWindow, uint64, error) {
+	limit := w.MaxEpochs
+	if limit == 0 {
+		var err error
+		if limit, err = native.CompareWindowDefaultMaxEpochs(); err != nil {
+			return native.NativeCompareWindow{}, 0, err
+		}
+	}
+	return native.NativeCompareWindow{
+		BroadcastWindowStartJ2000S: w.BroadcastWindowStartJ2000S, BroadcastWindowEndJ2000S: w.BroadcastWindowEndJ2000S,
+		PreciseStartJDWhole: w.PreciseStartJDWhole, PreciseStartJDFraction: w.PreciseStartJDFraction, StepS: w.StepS, VelocityHalfS: w.VelocityHalfS,
+	}, limit, nil
+}
+
+// DefaultCompareWindowMaxEpochs returns the most epochs of a CompareWindow that
+// states no other limit.
+func DefaultCompareWindowMaxEpochs() (uint64, error) {
+	count, err := native.CompareWindowDefaultMaxEpochs()
+	return count, publicError(err)
+}
+
+// Epochs returns the epochs of the window: from its start in steps to its end, with
+// the end itself as the last one. CompareBroadcastWindow compares these epochs, except
+// across a leap second of a product in UTC or GLONASS time: here a day has 86400 s. A
+// window that ends before it starts, that has more epochs than MaxEpochs, or whose step
+// or half step is not positive is refused.
+func (w CompareWindow) Epochs() ([]CompareEpoch, error) {
+	window, limit, err := w.native()
+	if err != nil {
+		return nil, publicError(err)
+	}
+	rows, err := native.CompareWindowEpochs(window, limit)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	epochs := make([]CompareEpoch, len(rows))
+	for i, row := range rows {
+		epochs[i] = CompareEpoch(row)
+	}
+	return epochs, nil
 }
 
 // CompareStats contains C-computed broadcast-vs-precise error statistics.
@@ -86,9 +131,14 @@ func CompareBroadcast(broadcast *BroadcastEphemeris, precise *SP3, satellites []
 	return &BroadcastComparison{handle: handle}, nil
 }
 
-// CompareBroadcastWindow compares a regular native comparison window.
+// CompareBroadcastWindow compares broadcast ephemerides with a precise product at the
+// epochs of a window. At least one satellite is required.
 func CompareBroadcastWindow(broadcast *BroadcastEphemeris, precise *SP3, satellites []string, window CompareWindow) (*BroadcastComparison, error) {
-	handle, err := native.CompareBroadcastWindow(nativeHandle(broadcast), nativeSP3Handle(precise), append([]string(nil), satellites...), native.NativeCompareWindow{BroadcastWindowStartJ2000S: window.BroadcastWindowStartJ2000S, BroadcastWindowEndJ2000S: window.BroadcastWindowEndJ2000S, PreciseStartJDWhole: window.PreciseStartJDWhole, PreciseStartJDFraction: window.PreciseStartJDFraction, StepS: window.StepS, VelocityHalfS: window.VelocityHalfS})
+	value, limit, err := window.native()
+	if err != nil {
+		return nil, publicError(err)
+	}
+	handle, err := native.CompareBroadcastWindow(nativeHandle(broadcast), nativeSP3Handle(precise), append([]string(nil), satellites...), value, limit)
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -298,8 +348,8 @@ func publicOrbitState(value native.NativeOrbitState) OrbitState {
 
 // BroadcastSatelliteState evaluates the native combined broadcast state route.
 func BroadcastSatelliteState(elements KeplerianElements, clock ClockPolynomial, constants ConstellationConstants, tSOWS, tGDS float64, isGeo bool) (SatelliteState, error) {
-	value, err := native.BroadcastSatelliteState(nativeBroadcastElements(elements), native.NativeClockPolynomial{AF0: clock.AF0, AF1: clock.AF1, AF2: clock.AF2, TocSOW: clock.TocSOW}, native.NativeConstellationConstants{GMM3PerS2: constants.GMM3PerS2, OmegaERadPerS: constants.OmegaERadPerS, DTRF: constants.DTRF}, tSOWS, tGDS, isGeo)
-	return SatelliteState{Orbit: publicOrbitState(value.Orbit), Clock: ClockOffset{ClockPolynomialS: value.Clock.ClockPolynomialS, RelativisticS: value.Clock.RelativisticS, GroupDelayS: value.Clock.GroupDelayS, TotalS: value.Clock.TotalS}}, publicError(err)
+	value, err := native.BroadcastSatelliteState(nativeBroadcastElements(elements), native.NativeClockPolynomial(clock), native.NativeConstellationConstants(constants), tSOWS, tGDS, isGeo)
+	return publicSatelliteState(value), publicError(err)
 }
 
 // SelectSP3 selects a product usable at one requested J2000 epoch.

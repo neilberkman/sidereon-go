@@ -406,27 +406,46 @@ func (parse *RINEXNavParse) Skipped() ([]SkippedNavBlock, error) {
 // IONOCorrections contains the ionosphere coefficients of a navigation file: the
 // sets of the header, each replaced by the latest RINEX 4 ionosphere frame of its
 // system and model. A Klobuchar set of eight zeros counts as not transmitted: an
-// earlier frame or the header gives the set, and without one GPSPresent or
-// BeiDouPresent is false. Zeros for Galileo are kept.
+// earlier frame or the header gives the set, and without one its Present field is
+// false. Zeros for Galileo are kept.
 type IONOCorrections struct {
-	// GPSPresent, BeiDouPresent, and GalileoPresent control corresponding correction fields.
-	GPSPresent     bool
-	GPSAlpha       [4]float64
-	GPSBeta        [4]float64
-	BeiDouPresent  bool
-	BeiDouAlpha    [4]float64
-	BeiDouBeta     [4]float64
+	// GPSPresent says that GPSAlpha and GPSBeta, a Klobuchar set, are stated.
+	GPSPresent bool
+	GPSAlpha   [4]float64
+	GPSBeta    [4]float64
+	// BeiDouPresent says that BeiDouAlpha and BeiDouBeta, a Klobuchar set, are stated.
+	BeiDouPresent bool
+	BeiDouAlpha   [4]float64
+	BeiDouBeta    [4]float64
+	// GalileoPresent says that the coefficients of NeQuick-G are stated.
 	GalileoPresent bool
 	GalileoAI0     float64
 	GalileoAI1     float64
 	GalileoAI2     float64
+
+	// HasGalileoDisturbanceFlags says that GalileoDisturbanceFlags, the fourth value of
+	// the GAL record, is stated.
+	HasGalileoDisturbanceFlags bool
+	GalileoDisturbanceFlags    float64
+	// QZSSPresent says that QZSSAlpha and QZSSBeta, a Klobuchar set, are stated.
+	QZSSPresent bool
+	QZSSAlpha   [4]float64
+	QZSSBeta    [4]float64
+	// NavICPresent says that NavICAlpha and NavICBeta, a Klobuchar set, are stated.
+	NavICPresent bool
+	NavICAlpha   [4]float64
+	NavICBeta    [4]float64
+	// BeiDouBDGIMPresent says that BeiDouBDGIM is stated: alpha1 to alpha9 of the BeiDou
+	// global ionosphere model, from a CNVX frame of RINEX 4.
+	BeiDouBDGIMPresent bool
+	BeiDouBDGIM        [9]float64
 }
 
 // ParseRINEXIONOCorrections reads the ionosphere coefficients of a RINEX navigation
 // file. A file without any is valid.
 func ParseRINEXIONOCorrections(data []byte) (IONOCorrections, error) {
 	value, err := native.ParseRinexIonoCorrections(data)
-	return IONOCorrections{GPSPresent: value.GPSPresent, GPSAlpha: value.GPSAlpha, GPSBeta: value.GPSBeta, BeiDouPresent: value.BeiDouPresent, BeiDouAlpha: value.BeiDouAlpha, BeiDouBeta: value.BeiDouBeta, GalileoPresent: value.GalileoPresent, GalileoAI0: value.GalileoAI0, GalileoAI1: value.GalileoAI1, GalileoAI2: value.GalileoAI2}, publicError(err)
+	return IONOCorrections(value), publicError(err)
 }
 
 // ParseRINEXLeapSeconds returns the optional GPS-minus-UTC header value.

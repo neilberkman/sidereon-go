@@ -58,24 +58,24 @@ body_frames.planetocentric	c3c541dccd4b	full	BodyFixedToPlanetocentric Planetoce
 body_frames.planetographic	a199f5e2147f	full	BodyFixedToPlanetographic PlanetographicToBodyFixed	
 body_frames.sub_observer_point	c420ca6e6e1c	full	SubObserverPointOnBody	
 broadcast.evaluate_clock	2567f93c26e1	full	BroadcastSatelliteClockOffset	
-broadcast.evaluate_orbit	4f3ed309fccc	partial	BroadcastSatelliteState BroadcastSatellitePositionECEF BroadcastEccentricAnomaly	Not available yet: the orbit from stated GPS or QZSS CNAV parameters.
-broadcast.glonass	61ff5d24dca7	partial	BroadcastEphemeris.GLONASSRecords BroadcastEphemeris.GLONASSFrequencyChannels	Not available yet: the decoded health and the group delay of a record.
-broadcast.group_delays	57aefbf5a69d	partial	BroadcastEphemeris.RecordGroupDelay BroadcastBeiDouGroupDelays BroadcastGroupDelays.TryBeiDouCodeDelayM ModernBroadcastRecord.BeiDouCodeDelayS	Not available yet: the delay that belongs to the message of a record without naming the term.
-broadcast.ionosphere	2e1fab3d90f7	partial	BroadcastEphemeris.IonosphereCorrections	Not available yet: the coefficients that are valid at an instant.
-broadcast.is_beidou_geo	75eaeb4e00f8	absent		Not available yet: a call that says whether a BeiDou satellite is geostationary.
+broadcast.evaluate_orbit	4f3ed309fccc	full	BroadcastSatelliteState BroadcastSatelliteStateCNAV BroadcastSatellitePositionECEF BroadcastEccentricAnomaly	
+broadcast.glonass	61ff5d24dca7	full	BroadcastEphemeris.GLONASSRecords BroadcastEphemeris.GLONASSFrequencyChannels GLONASSRecord.Values GLONASSRecord.ClockBiasAtS	
+broadcast.group_delays	57aefbf5a69d	full	BroadcastEphemeris.RecordGroupDelay BroadcastBeiDouGroupDelays BroadcastGroupDelays.TryBeiDouCodeDelayM ModernBroadcastRecord.BeiDouCodeDelayS BroadcastGroupDelays.ForMessage	
+broadcast.ionosphere	2e1fab3d90f7	full	BroadcastEphemeris.IonosphereCorrections BroadcastEphemeris.IonosphereCorrectionsAt	
+broadcast.is_beidou_geo	75eaeb4e00f8	full	IsBeiDouGEO	
 broadcast.modern_records	48e0c9bb832a	full	BroadcastEphemeris.ModernRecords BroadcastEphemeris.ExtendModernRecords BroadcastEphemerisFromModernRecords ModernBroadcastRecord.Evaluate	
-broadcast.position	fedf065d5d43	partial	BroadcastEphemeris.SourceStateAtEpochQueries BroadcastEphemeris.ObservableState BroadcastEphemeris.TransmitEpochClockAtEpochQueries BroadcastEphemeris.VelocitySelectedAtEpochQuery	Not available yet: the position from a record chosen by its issue.
+broadcast.position	fedf065d5d43	full	BroadcastEphemeris.SourceStateAtEpochQueries BroadcastEphemeris.ObservableState BroadcastEphemeris.TransmitEpochClockAtEpochQueries BroadcastEphemeris.VelocitySelectedAtEpochQuery BroadcastEphemeris.StateByIODEAt	
 broadcast.read	a4eac85fdd1d	full	ParseBroadcastEphemeris LoadBroadcastEphemeris	
 broadcast.record	1261778370ef	full	BroadcastEphemeris.Records BroadcastEphemeris.RecordsInfo	
-broadcast.report	b953866550fd	absent		Not available yet: the skipped blocks and the departures of a navigation file that was read into a store.
-broadcast.retain	607300b14911	absent		Not available yet: a store that keeps only chosen records.
-broadcast.sbas	9471ec1938a8	partial	BroadcastEphemeris.TransmissionTimes	Not available yet: the SBAS ephemeris records themselves; only their transmission times are given.
-broadcast.select_record	1ceea614c0a6	partial	BroadcastEphemeris.SelectByIssue BroadcastEphemeris.SelectModernByIssueAt BroadcastEphemeris.SelectModernRecordAt	Not available yet: the record that is used at an instant without a stated issue, except for BeiDou CNAV and NavIC L1 records.
+broadcast.report	b953866550fd	full	BroadcastEphemeris.ReadReport	
+broadcast.retain	607300b14911	full	BroadcastEphemeris.Retain	
+broadcast.sbas	9471ec1938a8	full	BroadcastEphemeris.SBASRecords SBASRecord.StateAt BroadcastEphemeris.TransmissionTimes	
+broadcast.select_record	1ceea614c0a6	full	BroadcastEphemeris.SelectRecordAt BroadcastEphemeris.SelectByIODEAt BroadcastEphemeris.SelectByIssue BroadcastEphemeris.SelectModernByIssueAt BroadcastEphemeris.SelectModernRecordAt	
 broadcast.selection_policy	75bbab16e28a	full	BroadcastEphemeris.SetNavMessagePreference BroadcastEphemeris.NavMessagePreference BroadcastEphemeris.SetOptions	
-broadcast.single_frequency_group_delay	34aedc59747c	partial	BroadcastEphemeris.RecordGroupDelay BroadcastEphemeris.EphemerisVarianceAtEpochQueries	Not available yet: the group delay that a single-frequency pseudorange takes from the store.
+broadcast.single_frequency_group_delay	34aedc59747c	full	BroadcastEphemeris.SingleFrequencyGroupDelayS BroadcastEphemeris.RecordGroupDelay BroadcastEphemeris.EphemerisVarianceAtEpochQueries	
 broadcast.ura	3d6c857d3bb1	full	CNAVURANEDM CNAVURANominalM	
 broadcast_comparison.compare	0cc61b5ece25	full	CompareBroadcast	
-broadcast_comparison.compare_window	0fcf801933b8	partial	CompareBroadcastWindow	Not available yet: the epochs of a comparison window as a list.
+broadcast_comparison.compare_window	0fcf801933b8	full	CompareBroadcastWindow CompareWindow.Epochs DefaultCompareWindowMaxEpochs	
 broadcast_fit.accuracy	19240c51dc17	full	BroadcastRecordFitAccuracy	
 broadcast_fit.fit	a1ba43cbf5d0	full	FitBroadcastEphemeris	
 broadcast_fit.quantize	f75d63564a86	full	QuantizeBroadcastRecord	
@@ -426,10 +426,10 @@ rinex_clock.value	eb4830036ce5	full	RINEXClock.BiasAtEpoch RINEXClock.BiasAtCivi
 rinex_clock.write	3fe5ed005e7a	full	RINEXClock.ToText RINEXClock.Write	
 rinex_nav.ionosphere	9d8ec0a0a6f6	full	ParseRINEXIONOCorrections	
 rinex_nav.leap_seconds	2c07106e0157	full	ParseRINEXLeapSeconds BroadcastEphemeris.LeapSeconds	
-rinex_nav.read_file	4f924b83d55f	partial	ParseRINEXNavRecords ParseRINEXNavLenient ParseRINEXNavModernRecords	Not available yet: the header, the SBAS, ionosphere, time and Earth orientation frames and the undecoded blocks of a file.
-rinex_nav.read_records	c4a5e9efd64d	partial	ParseRINEXNavRecords ParseRINEXNavLenient ParseRINEXNavModernRecords ParseRINEXGLONASSRecords	Not available yet: the SBAS records.
-rinex_nav.time_and_earth_orientation	2ca1dfff43ce	partial	RINEXNavFrameTransmissionTimes	Not available yet: the values of the frames; only their transmission times are given.
-rinex_nav.write_file	c15c68c465d0	partial	EncodeRINEXNav EncodeRINEXNavV4Modern BroadcastEphemeris.RINEXText	Not available yet: a file with a stated header and with GLONASS, SBAS and system data frames together.
+rinex_nav.read_file	e8d687cbeda6	full	ParseRINEXNavFile RINEXNavFile.Header RINEXNavFile.Entries RINEXNavFile.Entry RINEXNavFile.Departures RINEXNavFile.IonosphereRows RINEXNavFile.TimeSystemCorrections RINEXNavFile.IonosphereArea	
+rinex_nav.read_records	c4a5e9efd64d	full	ParseRINEXNavRecords ParseRINEXNavLenient ParseRINEXNavModernRecords ParseRINEXGLONASSRecords BroadcastEphemeris.SBASRecords BroadcastEphemeris.ReadReport	
+rinex_nav.time_and_earth_orientation	e797483cf7ff	full	RINEXNavFile.Entries RINEXNavFrameTransmissionTimes	
+rinex_nav.write_file	cef91f339104	full	NewRINEXNavFile RINEXNavFile.Append RINEXNavFile.AppendCopy RINEXNavFile.SetHeader RINEXNavFile.Encode EncodeRINEXNav EncodeRINEXNavV4Modern BroadcastEphemeris.RINEXText	
 rinex_obs.carrier_phases	8833c299d5b0	full	RINEXObservation.CarrierPhase	
 rinex_obs.pseudoranges	db5a2c6b9691	partial	RINEXObservation.Pseudoranges	Not available yet: a stated choice of signals.
 rinex_obs.read	f8baf1bc7e2e	partial	ParseRINEXObservation RINEXObservation.Header RINEXObservation.HeaderDetails RINEXObservation.Epochs RINEXObservation.SkippedRecords	Not available yet: the receiver clock offset, the picoseconds, the event records and the cycle slip records of an epoch.

@@ -234,7 +234,7 @@ func (b *BroadcastEphemeris) IonosphereCorrections() (IONOCorrections, error) {
 		return IONOCorrections{}, ErrClosed
 	}
 	v, e := b.handle.IonoCorrections()
-	return IONOCorrections{GPSPresent: v.GPSPresent, GPSAlpha: v.GPSAlpha, GPSBeta: v.GPSBeta, BeiDouPresent: v.BeiDouPresent, BeiDouAlpha: v.BeiDouAlpha, BeiDouBeta: v.BeiDouBeta, GalileoPresent: v.GalileoPresent, GalileoAI0: v.GalileoAI0, GalileoAI1: v.GalileoAI1, GalileoAI2: v.GalileoAI2}, publicError(e)
+	return IONOCorrections(v), publicError(e)
 }
 
 // LeapSeconds returns the UTC leap-second value and its presence flag.
