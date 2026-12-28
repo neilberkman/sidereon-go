@@ -431,24 +431,23 @@ func nativeConstellationSeasonHandles(laws []*GNSSAttitudeLaw, trajectories []*O
 	if laws != nil && len(laws) != len(trajectories) {
 		return nil, nil, invalidArgument("constellation seasons laws and trajectories lengths differ")
 	}
+	if err := refuseClosed("trajectories", trajectories); err != nil {
+		return nil, nil, err
+	}
+	if err := refuseClosedField("laws", "", laws, func(law **GNSSAttitudeLaw) *GNSSAttitudeLaw { return *law }); err != nil {
+		return nil, nil, err
+	}
 	nTrajs := make([]*native.OrbitAttitudeTrajectory, len(trajectories))
 	for i, traj := range trajectories {
-		if traj == nil {
-			return nil, nil, ErrClosed
-		}
 		nTrajs[i] = traj.nativeHandle()
 	}
 	var nLaws []*native.GNSSAttitudeLaw
 	if laws != nil {
 		nLaws = make([]*native.GNSSAttitudeLaw, len(laws))
 		for i, law := range laws {
-			if law == nil {
-				continue
+			if law != nil {
+				nLaws[i] = law.handle
 			}
-			if law.handle == nil {
-				return nil, nil, ErrClosed
-			}
-			nLaws[i] = law.handle
 		}
 	}
 	return nLaws, nTrajs, nil

@@ -234,6 +234,9 @@ func publicRTKDualReceiver(values []native.RtkPreparedDualObservation) []RTKDual
 // gaps. The epochs are put in the order of their EpochSortKey to find them. A
 // zero threshold in options has the engine's default.
 func PrepareDualRTKCycleSlips(epochs []RTKDualObservationEpoch, policy RTKCycleSlipPolicy, options CycleSlipOptions) (RTKPreparedDualEpochs, error) {
+	if err := refuseClosedField("epochs", ".GapEpoch", epochs, func(epoch *RTKDualObservationEpoch) *ExactEpoch { return epoch.GapEpoch }); err != nil {
+		return RTKPreparedDualEpochs{}, err
+	}
 	rows := make([]native.RtkDualObservationEpoch, len(epochs))
 	for i, epoch := range epochs {
 		epoch = stated(epoch)

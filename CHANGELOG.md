@@ -326,6 +326,10 @@ All notable changes to this module are documented here.
   holds a list, `SSRRegionalProviders`. Such code does not compile. Two `EphemerisSource`
   values that both hold an `EphemerisSourceRef` compile with `==` and panic. Compare the
   fields you need, such as `Kind` and the pointer to the product, or use a key of your own.
+- A function that takes a list with handles checks them all before it uses the first, and
+  the error of a closed one names it, such as `precise[1]: sidereon: handle is closed` or
+  `options.AdditionalForces[0]: sidereon: handle is closed`.
+  Such an error was `ErrClosed` itself; compare it with `errors.Is(err, ErrClosed)`.
 - A composite literal without field names no longer compiles for the types with new fields:
   `AlmanacJDWindow`, `CompareWindow`, `EphemerisSourceRef`, `ExactPassOptions`,
   `IONOCorrections`, `MoonElevationOptions`, `NTRIPClient`, `PPPObservation`,

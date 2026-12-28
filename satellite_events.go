@@ -645,11 +645,11 @@ func SP3OrbitEvents(products []*SP3, options *SP3OrbitEventOptions) (*SatelliteE
 			return nil, err
 		}
 	}
+	if err := refuseClosed("products", products); err != nil {
+		return nil, err
+	}
 	nativeProducts := make([]*native.SP3, len(products))
 	for i, sp3 := range products {
-		if sp3 == nil || sp3.handle == nil {
-			return nil, ErrClosed
-		}
 		nativeProducts[i] = sp3.handle
 	}
 	var nativeOpts *native.SP3OrbitEventOptions
@@ -694,11 +694,11 @@ func SP3ClockEvents(products []*SP3, options *ClockJumpOptions) (*SatelliteEvent
 			return nil, err
 		}
 	}
+	if err := refuseClosed("products", products); err != nil {
+		return nil, err
+	}
 	nativeProducts := make([]*native.SP3, len(products))
 	for i, sp3 := range products {
-		if sp3 == nil || sp3.handle == nil {
-			return nil, ErrClosed
-		}
 		nativeProducts[i] = sp3.handle
 	}
 	var nativeOpts *native.ClockJumpOptions

@@ -97,6 +97,9 @@ func CycleSlipOptionsDefault() (CycleSlipOptions, error) {
 
 // DetectCycleSlips identifies cycle-slip events in observation epochs.
 func DetectCycleSlips(epochs []ArcEpoch, options *CycleSlipOptions) ([]SlipResult, error) {
+	if err := refuseClosedField("epochs", ".GapEpoch", epochs, func(epoch *ArcEpoch) *ExactEpoch { return epoch.GapEpoch }); err != nil {
+		return nil, err
+	}
 	values, err := native.DetectCycleSlips(nativeArcEpochs(epochs), nativeCycleSlipOptions(options))
 	if err != nil {
 		return nil, publicError(err)
@@ -110,6 +113,9 @@ func DetectCycleSlips(epochs []ArcEpoch, options *CycleSlipOptions) ([]SlipResul
 
 // SmoothCode computes Hatch-smoothed code observations.
 func SmoothCode(epochs []ArcEpoch, options *CycleSlipOptions, hatchWindowCap int) ([]SmoothCodeResult, error) {
+	if err := refuseClosedField("epochs", ".GapEpoch", epochs, func(epoch *ArcEpoch) *ExactEpoch { return epoch.GapEpoch }); err != nil {
+		return nil, err
+	}
 	values, err := native.SmoothCode(nativeArcEpochs(epochs), nativeCycleSlipOptions(options), hatchWindowCap)
 	if err != nil {
 		return nil, publicError(err)
@@ -123,6 +129,9 @@ func SmoothCode(epochs []ArcEpoch, options *CycleSlipOptions, hatchWindowCap int
 
 // SmoothIonoFreeCode computes Hatch-smoothed ionosphere-free code observations.
 func SmoothIonoFreeCode(epochs []ArcEpoch, options *CycleSlipOptions, hatchWindowCap int) ([]IonoFreeSmoothResult, error) {
+	if err := refuseClosedField("epochs", ".GapEpoch", epochs, func(epoch *ArcEpoch) *ExactEpoch { return epoch.GapEpoch }); err != nil {
+		return nil, err
+	}
 	values, err := native.SmoothIonoFreeCode(nativeArcEpochs(epochs), nativeCycleSlipOptions(options), hatchWindowCap)
 	if err != nil {
 		return nil, publicError(err)

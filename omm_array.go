@@ -59,6 +59,9 @@ func ParseOMMCSVArray(data []byte) (*OMMArray, error) {
 
 // NewOMMArray clones each supplied value into a caller-assembled writer collection.
 func NewOMMArray(values ...*OMM) (*OMMArray, error) {
+	if err := refuseClosed("values", values); err != nil {
+		return nil, err
+	}
 	value, err := native.NewOMMArray()
 	if err != nil {
 		return nil, publicOMMError(err)
@@ -67,10 +70,7 @@ func NewOMMArray(values ...*OMM) (*OMMArray, error) {
 	if err != nil {
 		return nil, publicOMMError(err)
 	}
-	for i, omm := range values {
-		if omm == nil || omm.handle == nil {
-			return nil, errors.Join(fmt.Errorf("sidereon: OMM array element %d is closed", i), publicError(array.Close()))
-		}
+	for _, omm := range values {
 		if err := value.Append(omm.handle); err != nil {
 			return nil, errors.Join(publicOMMError(err), publicError(array.Close()))
 		}

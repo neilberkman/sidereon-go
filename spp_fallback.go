@@ -34,11 +34,11 @@ func DefaultFallbackOptions() (FallbackOptions, error) {
 }
 
 func nativeFallbackProducts(precise []*SP3) ([]*native.SP3, error) {
+	if err := refuseClosed("precise", precise); err != nil {
+		return nil, err
+	}
 	products := make([]*native.SP3, len(precise))
 	for i, x := range precise {
-		if x == nil || x.handle == nil {
-			return nil, ErrClosed
-		}
 		products[i] = x.handle
 	}
 	return products, nil

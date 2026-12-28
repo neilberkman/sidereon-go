@@ -3,6 +3,7 @@
 package sidereon
 
 import (
+	"errors"
 	"testing"
 )
 
@@ -83,7 +84,7 @@ func TestSatellitesHaveTheApproachesOfTheirLines(t *testing.T) {
 			return second(ScreenTCASatelliteCatalog([]TCACatalogSatellite{{Name: "ISS"}}, start, end, 30, nil))
 		},
 	} {
-		if err := call(); err != ErrClosed {
+		if err := call(); !errors.Is(err, ErrClosed) {
 			t.Errorf("no satellite in %s: %v", name, err)
 		}
 	}

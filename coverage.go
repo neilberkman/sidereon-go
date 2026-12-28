@@ -39,6 +39,9 @@ func CoverageLookAngles(tles []*TLE, stations []PassStation, epoch time.Time) (*
 	if err != nil {
 		return nil, err
 	}
+	if err := refuseClosed("tles", tles); err != nil {
+		return nil, err
+	}
 	value, err := native.CoverageLookAngles(nativeTLEs(tles), nativeStations, epochUS)
 	if err != nil {
 		return nil, publicError(err)

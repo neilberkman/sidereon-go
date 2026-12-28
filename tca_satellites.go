@@ -106,6 +106,9 @@ func TCACollisionProbabilityWithPropagatedCovariance(primary, secondary *SGP4Sat
 // within a distance, as ScreenTCACandidatesFromTLECatalog. With parallel it uses
 // several threads; the result is the same.
 func ScreenSatelliteTCACandidates(primary *SGP4Satellite, secondaries []*SGP4Satellite, start, end JulianDate, missDistanceThresholdKm float64, options *TCAFinderOptions, parallel bool) ([]TCAScreeningHit, error) {
+	if err := refuseClosed("secondaries", secondaries); err != nil {
+		return nil, err
+	}
 	values, err := native.ScreenSatelliteTCACandidates(nativeSatellites(primary)[0], nativeSatellites(secondaries...), tcaWindow(start, end), missDistanceThresholdKm, nativeOptions(options), parallel)
 	return orbitMap(values, func(value native.TCAScreeningHit) TCAScreeningHit {
 		return TCAScreeningHit{SecondaryIndex: value.SecondaryIndex, Candidate: publicTCACandidate(value.Candidate)}
@@ -118,6 +121,9 @@ func ScreenSatelliteTCACandidates(primary *SGP4Satellite, secondaries []*SGP4Sat
 // the result is the same.
 func ScreenSatelliteTCAConjunctions(primary *SGP4Satellite, secondaries []*SGP4Satellite, start, end JulianDate, missDistanceThresholdKm float64, options *TCAFinderOptions, pcOptions TCAPCOptionsV2, parallel bool) ([]TCAScreeningConjunctionHit, error) {
 	if err := checkModes(anyUse, pcOptions); err != nil {
+		return nil, err
+	}
+	if err := refuseClosed("secondaries", secondaries); err != nil {
 		return nil, err
 	}
 	values, err := native.ScreenSatelliteTCAConjunctions(nativeSatellites(primary)[0], nativeSatellites(secondaries...), tcaWindow(start, end), missDistanceThresholdKm, nativeOptions(options), nativeTCAPCOptionsV2(pcOptions), parallel)
@@ -142,6 +148,9 @@ func ScreenSatelliteTCAConjunctionsWithPropagatedCovariance(primary TCASatellite
 	if err != nil {
 		return nil, err
 	}
+	if err := refuseClosedField("secondaries", ".Satellite", secondaries, func(each *TCASatelliteWithCovariance) *SGP4Satellite { return needed(each.Satellite) }); err != nil {
+		return nil, err
+	}
 	satellites, covariances := make([]*SGP4Satellite, 0, len(secondaries)+1), make([][6][6]float64, 0, len(secondaries)+1)
 	for _, each := range append([]TCASatelliteWithCovariance{primary}, secondaries...) {
 		satellites, covariances = append(satellites, each.Satellite), append(covariances, each.Covariance0)
@@ -162,6 +171,9 @@ type TCACatalogSatellite struct {
 // ScreenTCACatalog. A satellite that SGP4 cannot propagate in the window is
 // listed in the errors of the report. Nil options take the defaults.
 func ScreenTCASatelliteCatalog(catalog []TCACatalogSatellite, start, end JulianDate, missDistanceThresholdKm float64, options *TCACatalogScreeningOptions) (*TCACatalogScreeningReport, error) {
+	if err := refuseClosedField("catalog", ".Satellite", catalog, func(each *TCACatalogSatellite) *SGP4Satellite { return needed(each.Satellite) }); err != nil {
+		return nil, err
+	}
 	entries := make([]native.TCACatalogSatellite, len(catalog))
 	for i, entry := range catalog {
 		entries[i] = native.TCACatalogSatellite{Name: entry.Name, Satellite: nativeSatellites(entry.Satellite)[0]}

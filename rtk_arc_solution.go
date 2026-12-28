@@ -310,6 +310,9 @@ func checkArcPositions(kind string, base, rover []RTKArcPositionEntry) error {
 }
 
 func checkArcEpochs(epochs []RTKArcEpoch) error {
+	if err := refuseClosedField("epochs", ".PredictionEpoch", epochs, func(epoch *RTKArcEpoch) *ExactEpoch { return epoch.PredictionEpoch }); err != nil {
+		return err
+	}
 	for _, epoch := range epochs {
 		if err := checkArcPositions("RTKArcEpoch", epoch.BaseSatellitePositions, epoch.RoverSatellitePositions); err != nil {
 			return err
@@ -319,6 +322,12 @@ func checkArcEpochs(epochs []RTKArcEpoch) error {
 }
 
 func checkDualArcEpochs(epochs []RTKDualFrequencyArcEpoch) error {
+	if err := refuseClosedField("epochs", ".GapEpoch", epochs, func(epoch *RTKDualFrequencyArcEpoch) *ExactEpoch { return epoch.GapEpoch }); err != nil {
+		return err
+	}
+	if err := refuseClosedField("epochs", ".PredictionEpoch", epochs, func(epoch *RTKDualFrequencyArcEpoch) *ExactEpoch { return epoch.PredictionEpoch }); err != nil {
+		return err
+	}
 	for _, epoch := range epochs {
 		if err := checkArcPositions("RTKDualFrequencyArcEpoch", epoch.BaseSatellitePositions, epoch.RoverSatellitePositions); err != nil {
 			return err

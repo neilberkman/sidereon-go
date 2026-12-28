@@ -949,11 +949,11 @@ func MergeSP3(sources []*SP3, options *SP3MergeOptions) (*SP3, *SP3MergeReport, 
 	if err := checkMergeSystems(options); err != nil {
 		return nil, nil, err
 	}
+	if err := refuseClosed("sources", sources); err != nil {
+		return nil, nil, err
+	}
 	nativeSources := make([]*native.SP3, len(sources))
 	for i, source := range sources {
-		if source == nil || source.handle == nil {
-			return nil, nil, ErrClosed
-		}
 		nativeSources[i] = source.handle
 	}
 	merged, report, err := native.MergeSP3(nativeSources, nativeSP3MergeOptions(options))

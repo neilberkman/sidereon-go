@@ -82,6 +82,9 @@ type SPKKernels struct {
 // NewSPKKernels makes a set with copies of kernels in their order. The kernels stay with
 // the caller.
 func NewSPKKernels(kernels ...*SPK) (*SPKKernels, error) {
+	if err := refuseClosed("kernels", kernels); err != nil {
+		return nil, err
+	}
 	handle, err := native.NewSPKKernels()
 	if err != nil {
 		return nil, publicError(err)

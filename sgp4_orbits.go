@@ -155,6 +155,9 @@ func (t *TLE) GroundTrackWithValidity(epochs []time.Time, options *LookAngleOpti
 // instants outside the UT1 table. Nil options refuse them. There is one reason
 // per satellite. An error of one satellite ends the call.
 func GroundTracksWithValidity(tles []*TLE, epochs []time.Time, options *LookAngleOptions, parallel bool) (*TLEBatchGroundTracks, []UT1DegradeReason, error) {
+	if err := refuseClosed("tles", tles); err != nil {
+		return nil, nil, err
+	}
 	value, reasons, err := native.GroundTracksWithValidity(nativeTLEs(tles), epochs, nativeLookAngleOptions(options), parallel)
 	if err != nil {
 		return nil, nil, publicError(err)
@@ -191,6 +194,9 @@ type VisibilityOutcome struct {
 func VisibilityOutcomes(tles []*TLE, ids []string, station PassStation, epoch time.Time, minElevationDeg float64, options *LookAngleOptions) ([]VisibilityOutcome, UT1DegradeReason, error) {
 	instant, err := metadataUnixMicroseconds(epoch)
 	if err != nil {
+		return nil, UT1NotDegraded, err
+	}
+	if err := refuseClosed("tles", tles); err != nil {
 		return nil, UT1NotDegraded, err
 	}
 	values, reason, err := native.VisibilityOutcomes(nativeTLEs(tles), ids, nativePassStation(station), instant, minElevationDeg, nativeLookAngleOptions(options))
@@ -279,6 +285,9 @@ func (p *ConstellationPasses) UT1Degraded(satelliteIndex int) (UT1DegradeReason,
 func CoverageLookAnglesWithValidity(tles []*TLE, stations []PassStation, epoch time.Time, options *LookAngleOptions) (*CoverageGrid, UT1DegradeReason, error) {
 	instant, err := metadataUnixMicroseconds(epoch)
 	if err != nil {
+		return nil, UT1NotDegraded, err
+	}
+	if err := refuseClosed("tles", tles); err != nil {
 		return nil, UT1NotDegraded, err
 	}
 	value, reason, err := native.CoverageLookAnglesWithValidity(nativeTLEs(tles), orbitMap(stations, nativePassStation), instant, nativeLookAngleOptions(options))

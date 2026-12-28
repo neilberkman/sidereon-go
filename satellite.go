@@ -45,11 +45,11 @@ type ConstellationPasses struct {
 
 // NewSatelliteConstellation builds a constellation from parsed TLE handles.
 func NewSatelliteConstellation(tles []*TLE) (*SatelliteConstellation, error) {
+	if err := refuseClosed("tles", tles); err != nil {
+		return nil, err
+	}
 	raw := make([]*native.TLE, len(tles))
 	for i, t := range tles {
-		if t == nil || t.handle == nil {
-			return nil, ErrClosed
-		}
 		raw[i] = t.handle
 	}
 	v, e := native.BuildSatelliteConstellation(raw)
