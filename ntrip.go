@@ -125,7 +125,8 @@ type NTRIPConfig struct {
 	// HasCredentials states a login with an empty Username and Password. For a
 	// request without a login leave all three at their zero values.
 	HasCredentials bool
-	// UserAgent is the optional product token sent in the NTRIP request.
+	// UserAgent is the optional product token sent in the NTRIP request. The
+	// default, which applies when it is empty, contains the engine version.
 	UserAgent string
 	// GGAIntervalS is the interval of the NMEA GGA sentences in seconds.
 	GGAIntervalS float64

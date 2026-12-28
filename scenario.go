@@ -50,7 +50,9 @@ type ScenarioSummary struct {
 	ObservationCount int
 	// EpochOffsetCount is the number of epoch-offset rows.
 	EpochOffsetCount int
-	// DeterminismFingerprint is the native deterministic-output fingerprint.
+	// DeterminismFingerprint is the native deterministic-output fingerprint. The
+	// simulated results state the engine version, so identical inputs have another
+	// fingerprint with another version.
 	DeterminismFingerprint uint64
 	// JSONLength is the serialized scenario JSON length in bytes.
 	JSONLength int
