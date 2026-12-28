@@ -237,7 +237,7 @@ func (b *BroadcastEphemeris) IonoCorrections() (NativeIonoCorrections, error) {
 			return C.sidereon_broadcast_ephemeris_iono_corrections((*C.SidereonBroadcastEphemeris)(p), &v)
 		})
 	})
-	return NativeIonoCorrections{GPSPresent: bool(v.gps.present), GPSAlpha: copyFloat4(&v.gps.alpha), GPSBeta: copyFloat4(&v.gps.beta), BeiDouPresent: bool(v.beidou.present), BeiDouAlpha: copyFloat4(&v.beidou.alpha), BeiDouBeta: copyFloat4(&v.beidou.beta), GalileoPresent: bool(v.galileo.present), GalileoAI0: float64(v.galileo.ai0), GalileoAI1: float64(v.galileo.ai1), GalileoAI2: float64(v.galileo.ai2)}, err
+	return ionoCorrectionsFromC(v), err
 }
 func (b *BroadcastEphemeris) LeapSeconds() (float64, bool, error) {
 	var v C.double

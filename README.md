@@ -892,6 +892,11 @@ refuse a source with a function.
   for at an instant, and `ParseArchiveListing` with `ResolveFirstPublished` finds them in
   an archive listing. `SpaceWeatherLocationFor`, `StationObservationsFor` and
   `TerrainTileAt` name the other files. None of them connects to a server.
+- **RINEX navigation files**: `ParseRINEXNavFile` keeps a whole file, with the records of
+  every system, the time, ionosphere and Earth orientation frames, and the header.
+  `RINEXNavFile` can be changed and written with `Encode`. `ParseBroadcastEphemeris`
+  makes the product for positions, whose `ReadReport` lists what the file has and the
+  product has not.
 - **GPS broadcast ephemeris fitting and quantization**: `FitBroadcastEphemeris`,
   `BroadcastRecordFitAccuracy`, `QuantizeBroadcastRecord`,
   `DefaultBroadcastFitOptions`, `BroadcastFitOptionsForMessage`, and message

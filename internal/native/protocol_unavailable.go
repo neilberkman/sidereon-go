@@ -200,15 +200,6 @@ type NativeBroadcastRecordInfo struct {
 	CNAV              NativeBroadcastCNAV
 }
 type NativeSkippedNavBlock struct{ SatelliteID, Message string }
-type NativeIonoCorrections struct {
-	GPSPresent                         bool
-	GPSAlpha, GPSBeta                  [4]float64
-	BeiDouPresent                      bool
-	BeiDouAlpha, BeiDouBeta            [4]float64
-	GalileoPresent                     bool
-	GalileoAI0, GalileoAI1, GalileoAI2 float64
-}
-
 type RinexNavRecords struct{}
 
 func ParseRinexNavRecords([]byte) (*RinexNavRecords, error)        { return nil, protocolUnavailable() }

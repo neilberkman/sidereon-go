@@ -59,6 +59,7 @@ var noSwitch = map[string]string{
 	"MediaPredictOptions.TroposphereEnabled":           "is a mode of modeTable",
 	"PPPTroposphereOptions.Enabled":                    "is a mode of modeTable",
 	"RadiationShadowOptions.MoonEclipseEnabled":        "is a model",
+	"RINEXNavIonosphereRow.HasValue":                   "its conversion states a value that is not zero",
 	"SP3ContinuityPolicy.ResidualToleranceEnabled":     "is a mode of modeTable",
 	"SGP4FitConfig.UseVelocity":                        "is a mode of modeTable",
 	"SPPMetadata.HasFinalRobustScale":                  "is a result",

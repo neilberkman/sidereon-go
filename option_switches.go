@@ -44,6 +44,15 @@ var switchedFields = map[reflect.Type]map[string][]string{
 	reflect.TypeFor[InertialSimulationOptions](): {
 		"HasRateRandomWalk": {"AccelRateRandomWalkMPerS2SqrtS", "GyroRateRandomWalkRadPerSSqrtS"},
 	},
+	reflect.TypeFor[GLONASSRecord](): {"HasMessageFrameTime": {"MessageFrameTimeS"}},
+	reflect.TypeFor[IONOCorrections](): {
+		"GPSPresent":         {"GPSAlpha", "GPSBeta"},
+		"BeiDouPresent":      {"BeiDouAlpha", "BeiDouBeta"},
+		"GalileoPresent":     {"GalileoAI0", "GalileoAI1", "GalileoAI2"},
+		"QZSSPresent":        {"QZSSAlpha", "QZSSBeta"},
+		"NavICPresent":       {"NavICAlpha", "NavICBeta"},
+		"BeiDouBDGIMPresent": {"BeiDouBDGIM"},
+	},
 	reflect.TypeFor[NTRIPConfig](): {
 		"HasCredentials": {"Username", "Password"},
 		"HasGGAInterval": {"GGAIntervalS"},

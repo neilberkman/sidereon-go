@@ -79,7 +79,7 @@ type NativeSppDopplerResult struct {
 func CompareBroadcast(*BroadcastEphemeris, *SP3, []string, []NativeCompareEpoch, float64) (*BroadcastComparison, error) {
 	return nil, unavailable()
 }
-func CompareBroadcastWindow(*BroadcastEphemeris, *SP3, []string, NativeCompareWindow) (*BroadcastComparison, error) {
+func CompareBroadcastWindow(*BroadcastEphemeris, *SP3, []string, NativeCompareWindow, uint64) (*BroadcastComparison, error) {
 	return nil, unavailable()
 }
 func EccentricAnomaly(float64, float64) (float64, int, error) {

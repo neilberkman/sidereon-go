@@ -123,12 +123,9 @@ func modernRecordToC(v NativeModernBroadcastRecord) (C.SidereonModernBroadcastRe
 		return C.SidereonModernBroadcastRecord{}, err
 	}
 	return C.SidereonModernBroadcastRecord{
-		satellite_id: token,
-		message:      C.uint32_t(v.Message),
-		clock_epoch: C.SidereonNavEpoch{
-			year: C.int32_t(v.ClockEpoch.Year), month: C.uint8_t(v.ClockEpoch.Month), day: C.uint8_t(v.ClockEpoch.Day),
-			hour: C.uint8_t(v.ClockEpoch.Hour), minute: C.uint8_t(v.ClockEpoch.Minute), second: C.double(v.ClockEpoch.Second),
-		},
+		satellite_id:                     token,
+		message:                          C.uint32_t(v.Message),
+		clock_epoch:                      navEpochToC(v.ClockEpoch),
 		toc:                              weekTowToC(v.Toc),
 		toe:                              weekTowToC(v.Toe),
 		elements:                         cElements(v.Elements),
@@ -149,12 +146,9 @@ func modernRecordToC(v NativeModernBroadcastRecord) (C.SidereonModernBroadcastRe
 
 func modernRecordFromC(v C.SidereonModernBroadcastRecord) NativeModernBroadcastRecord {
 	return NativeModernBroadcastRecord{
-		SatelliteID: tokenFromC(v.satellite_id),
-		Message:     uint32(v.message),
-		ClockEpoch: NativeNavEpoch{
-			Year: int32(v.clock_epoch.year), Month: uint8(v.clock_epoch.month), Day: uint8(v.clock_epoch.day),
-			Hour: uint8(v.clock_epoch.hour), Minute: uint8(v.clock_epoch.minute), Second: float64(v.clock_epoch.second),
-		},
+		SatelliteID:                  tokenFromC(v.satellite_id),
+		Message:                      uint32(v.message),
+		ClockEpoch:                   navEpochFromC(v.clock_epoch),
 		Toc:                          weekTowFromC(v.toc),
 		Toe:                          weekTowFromC(v.toe),
 		Elements:                     elementsFromC(v.elements),
