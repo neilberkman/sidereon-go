@@ -210,8 +210,13 @@ type CodeDCBOptions struct {
 	Year int32
 	// Month selects the one-based validity month.
 	Month uint8
-	// TimeScale identifies the lookup epoch scale.
+	// TimeScale is the time scale of the validity epochs. Files of CODE are in
+	// GPST, which applies when no scale is stated. A scale that is not UTC
+	// applies without HasTimeScale.
 	TimeScale TimeScale
+	// HasTimeScale reports that TimeScale is stated, also when it is UTC, whose
+	// value is zero.
+	HasTimeScale bool
 	// HasReceiverSystem reports whether ReceiverSystem filters the product.
 	HasReceiverSystem bool
 	// ReceiverSystem is the optional GNSS system filter.
@@ -680,7 +685,7 @@ func nativeCodeDCBOptions(value *CodeDCBOptions) (*native.CodeDCBOptions, error)
 	if value == nil {
 		return nil, nil
 	}
-	return &native.CodeDCBOptions{Obs1: value.Obs1, Obs2: value.Obs2, Year: value.Year, Month: value.Month, TimeScale: uint32(value.TimeScale), HasReceiverSystem: value.HasReceiverSystem, ReceiverSystem: uint32(value.ReceiverSystem)}, nil
+	return &native.CodeDCBOptions{Obs1: value.Obs1, Obs2: value.Obs2, Year: value.Year, Month: value.Month, TimeScale: uint32(value.TimeScale), HasTimeScale: value.HasTimeScale || value.TimeScale != UTC, HasReceiverSystem: value.HasReceiverSystem, ReceiverSystem: uint32(value.ReceiverSystem)}, nil
 }
 
 // BiasParsed contains a parsed bias product and its native diagnostics.
@@ -870,30 +875,73 @@ func publicBiasLookup(value native.NativeBiasLookup) BiasLookup {
 	}
 }
 
+func nativeBiasEpoch(epoch BiasEpoch) native.BiasEpoch {
+	return native.BiasEpoch{Year: epoch.Year, DayOfYear: epoch.DayOfYear, SecondOfDay: epoch.SecondOfDay}
+}
+
 // CodeOSBLookup returns the complete outcome and record provenance for a code OSB query.
+// The epoch is read on the time scale of the product.
 func (s *BiasSet) CodeOSBLookup(satellite, observation string, epoch BiasEpoch) (BiasLookup, error) {
 	if s == nil || s.native == nil {
 		return BiasLookup{}, ErrClosed
 	}
-	value, err := s.native.CodeOSBLookup(satellite, observation, native.BiasEpoch{Year: epoch.Year, DayOfYear: epoch.DayOfYear, SecondOfDay: epoch.SecondOfDay})
+	value, err := s.native.CodeOSBLookup(satellite, observation, nativeBiasEpoch(epoch), nil)
+	return publicBiasLookup(value), publicError(err)
+}
+
+// CodeOSBLookupInTimeScale is CodeOSBLookup with the time scale of epoch.
+// Nothing is converted: a scale other than that of the product gives
+// BiasLookupUnsupportedScale with both scales.
+func (s *BiasSet) CodeOSBLookupInTimeScale(satellite, observation string, epoch BiasEpoch, scale TimeScale) (BiasLookup, error) {
+	if s == nil || s.native == nil {
+		return BiasLookup{}, ErrClosed
+	}
+	stated := uint32(scale)
+	value, err := s.native.CodeOSBLookup(satellite, observation, nativeBiasEpoch(epoch), &stated)
 	return publicBiasLookup(value), publicError(err)
 }
 
 // PhaseOSBLookup returns the complete outcome and record provenance. Supply an explicit carrier frequency only when one is known.
+// The epoch is read on the time scale of the product.
 func (s *BiasSet) PhaseOSBLookup(satellite, observation string, epoch BiasEpoch, hasCarrier bool, carrierHz float64) (BiasLookup, error) {
 	if s == nil || s.native == nil {
 		return BiasLookup{}, ErrClosed
 	}
-	value, err := s.native.PhaseOSBLookup(satellite, observation, native.BiasEpoch{Year: epoch.Year, DayOfYear: epoch.DayOfYear, SecondOfDay: epoch.SecondOfDay}, hasCarrier, carrierHz)
+	value, err := s.native.PhaseOSBLookup(satellite, observation, nativeBiasEpoch(epoch), nil, hasCarrier, carrierHz)
+	return publicBiasLookup(value), publicError(err)
+}
+
+// PhaseOSBLookupInTimeScale is PhaseOSBLookup with the time scale of epoch.
+// Nothing is converted: a scale other than that of the product gives
+// BiasLookupUnsupportedScale with both scales.
+func (s *BiasSet) PhaseOSBLookupInTimeScale(satellite, observation string, epoch BiasEpoch, scale TimeScale, hasCarrier bool, carrierHz float64) (BiasLookup, error) {
+	if s == nil || s.native == nil {
+		return BiasLookup{}, ErrClosed
+	}
+	stated := uint32(scale)
+	value, err := s.native.PhaseOSBLookup(satellite, observation, nativeBiasEpoch(epoch), &stated, hasCarrier, carrierHz)
 	return publicBiasLookup(value), publicError(err)
 }
 
 // CodeDSBLookup returns the complete outcome and record provenance for a code DSB query.
+// The epoch is read on the time scale of the product.
 func (s *BiasSet) CodeDSBLookup(satellite, observation1, observation2 string, epoch BiasEpoch) (BiasLookup, error) {
 	if s == nil || s.native == nil {
 		return BiasLookup{}, ErrClosed
 	}
-	value, err := s.native.CodeDSBLookup(satellite, observation1, observation2, native.BiasEpoch{Year: epoch.Year, DayOfYear: epoch.DayOfYear, SecondOfDay: epoch.SecondOfDay})
+	value, err := s.native.CodeDSBLookup(satellite, observation1, observation2, nativeBiasEpoch(epoch), nil)
+	return publicBiasLookup(value), publicError(err)
+}
+
+// CodeDSBLookupInTimeScale is CodeDSBLookup with the time scale of epoch.
+// Nothing is converted: a scale other than that of the product gives
+// BiasLookupUnsupportedScale with both scales.
+func (s *BiasSet) CodeDSBLookupInTimeScale(satellite, observation1, observation2 string, epoch BiasEpoch, scale TimeScale) (BiasLookup, error) {
+	if s == nil || s.native == nil {
+		return BiasLookup{}, ErrClosed
+	}
+	stated := uint32(scale)
+	value, err := s.native.CodeDSBLookup(satellite, observation1, observation2, nativeBiasEpoch(epoch), &stated)
 	return publicBiasLookup(value), publicError(err)
 }
 

@@ -4,6 +4,15 @@ All notable changes to this module are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- `CodeDCBOptions.HasTimeScale` states a `TimeScale` that is UTC, whose value is zero.
+- `BiasSet.CodeOSBLookupInTimeScale`, `PhaseOSBLookupInTimeScale` and
+  `CodeDSBLookupInTimeScale` look up a bias at an epoch in a stated time scale. In
+  another scale than that of the product the result has the status
+  `BiasLookupUnsupportedScale`. `CodeOSBLookup`, `PhaseOSBLookup` and `CodeDSBLookup`
+  read the epoch in the scale of the product, as before.
+
 ### Changed
 
 - An empty list that is not nil is refused with `StatusInvalidArgument` where nil leaves
@@ -39,6 +48,10 @@ All notable changes to this module are documented here.
     `PreciseEphemerisSamples`.
   - `PredictionQualityOptions.SISREWeights` in `AssessPredictionContinuity`, and
     `OrbitScoreOptions.VelocityHalfStepS` in `ScoreOrbitWithHermiteReference`.
+- `ParseCodeDCB`, `LoadCodeDCB` and their variants read a CODE DCB file in GPST when the
+  options state no time scale, as they did without options. Options without `TimeScale`
+  gave a product in UTC, so a lookup in GPST had the status `BiasLookupUnsupportedScale`.
+  For a file in UTC set `HasTimeScale` with `TimeScale: UTC`.
 
 ## [4.14.0] - 2026-12-27
 

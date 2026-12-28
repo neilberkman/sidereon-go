@@ -40,6 +40,7 @@ type CodeDCBOptions struct {
 	Year              int32
 	Month             uint8
 	TimeScale         uint32
+	HasTimeScale      bool
 	HasReceiverSystem bool
 	ReceiverSystem    uint32
 }
@@ -79,19 +80,19 @@ func (*BiasSet) Record(int) (BiasRecord, error)         { return BiasRecord{}, u
 func (*BiasSet) CodeOSBSeconds(string, string, BiasEpoch) (float64, bool, error) {
 	return 0, false, unavailable()
 }
-func (*BiasSet) CodeOSBLookup(string, string, BiasEpoch) (NativeBiasLookup, error) {
+func (*BiasSet) CodeOSBLookup(string, string, BiasEpoch, *uint32) (NativeBiasLookup, error) {
 	return NativeBiasLookup{}, unavailable()
 }
 func (*BiasSet) PhaseOSBCycles(string, string, BiasEpoch) (float64, bool, error) {
 	return 0, false, unavailable()
 }
-func (*BiasSet) PhaseOSBLookup(string, string, BiasEpoch, bool, float64) (NativeBiasLookup, error) {
+func (*BiasSet) PhaseOSBLookup(string, string, BiasEpoch, *uint32, bool, float64) (NativeBiasLookup, error) {
 	return NativeBiasLookup{}, unavailable()
 }
 func (*BiasSet) CodeDSBSeconds(string, string, string, BiasEpoch) (float64, bool, error) {
 	return 0, false, unavailable()
 }
-func (*BiasSet) CodeDSBLookup(string, string, string, BiasEpoch) (NativeBiasLookup, error) {
+func (*BiasSet) CodeDSBLookup(string, string, string, BiasEpoch, *uint32) (NativeBiasLookup, error) {
 	return NativeBiasLookup{}, unavailable()
 }
 func (*BiasSet) Mode() (uint32, uint32, error)         { return 0, 0, unavailable() }
