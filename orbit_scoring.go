@@ -329,6 +329,9 @@ func nativeOrbitScoreOptions(options OrbitScoreOptions) native.OrbitScoreOptions
 // UTC scoring uses elapsed SI seconds for prediction horizons when the source supplies a UTC origin.
 // The Earth-fixed triad uses the configured velocity difference half step.
 func ScoreOrbit(source OrbitSource, reference *SP3, satellites []string, options OrbitScoreOptions) (*OrbitScoreReport, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	value, err := native.ScoreOrbit(nativeOrbitSourceHandle(source), nativeSP3Handle(reference), satellites, nativeOrbitScoreOptions(options))
 	if err != nil {
 		return nil, publicError(err)
@@ -337,8 +340,11 @@ func ScoreOrbit(source OrbitSource, reference *SP3, satellites []string, options
 }
 
 // ScoreOrbitWithHermiteReference scores with an Earth-fixed Hermite reference velocity through up to 11 records.
-// Set options.Triad to TriadVelocityEarthFixed.
+// Set options.Triad to TriadVelocityEarthFixed. A stated VelocityHalfStepS is refused.
 func ScoreOrbitWithHermiteReference(source OrbitSource, reference *SP3, satellites []string, options OrbitScoreOptions) (*OrbitScoreReport, error) {
+	if err := checkModes(hermiteReference, options); err != nil {
+		return nil, err
+	}
 	value, err := native.ScoreOrbitWithHermiteReference(nativeOrbitSourceHandle(source), nativeSP3Handle(reference), satellites, nativeOrbitScoreOptions(options))
 	if err != nil {
 		return nil, publicError(err)
@@ -350,6 +356,9 @@ func ScoreOrbitWithHermiteReference(source OrbitSource, reference *SP3, satellit
 // 11 records using the supplied IERS 2010 orientation.
 // An Earth-fixed triad uses the configured velocity difference half step.
 func ScoreOrbitWithEarthOrientation(source OrbitSource, reference *SP3, satellites []string, options OrbitScoreOptions, provider *IERS2010EarthOrientationProvider) (*OrbitScoreReport, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	value, err := native.ScoreOrbitWithEarthOrientation(nativeOrbitSourceHandle(source), nativeSP3Handle(reference), satellites, nativeOrbitScoreOptions(options), nativeIERS2010EarthOrientationProviderHandle(provider))
 	if err != nil {
 		return nil, publicError(err)

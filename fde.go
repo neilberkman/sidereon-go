@@ -212,11 +212,12 @@ func (f *FDEResult) Solution() (SPPSolution, error) {
 
 // RAIM recomputes a test for the surviving solution using the supplied options.
 // Use AcceptedRAIM to retrieve the decision that the FDE search actually used.
+// Like SPPSolutionHandle.RAIM it refuses the settings of the exclusion.
 func (f *FDEResult) RAIM(options FDEOptions) (RAIMResult, error) {
 	if f == nil || f.handle == nil {
 		return RAIMResult{}, ErrClosed
 	}
-	if err := checkModes(anyUse, options); err != nil {
+	if err := checkModes(integrityTest, options); err != nil {
 		return RAIMResult{}, err
 	}
 	options = fdeOptionsDefaults.state(options)

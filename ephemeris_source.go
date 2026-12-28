@@ -728,11 +728,13 @@ func SolveRobustFDEWithSourceWithNequickGArithmetic(source EphemerisSourceRef, i
 }
 
 // RAIM evaluates RAIM over this SPP solution handle using the supplied options.
+// It excludes nothing: MaxExclusions, MaxExclusionRMSM and UseValidationOptions
+// are refused when they state something other than the defaults.
 func (s *SPPSolutionHandle) RAIM(options FDEOptions) (RAIMResult, error) {
 	if s == nil || s.handle == nil {
 		return RAIMResult{}, ErrClosed
 	}
-	if err := checkModes(anyUse, options); err != nil {
+	if err := checkModes(integrityTest, options); err != nil {
 		return RAIMResult{}, err
 	}
 	options = fdeOptionsDefaults.state(options)
@@ -748,9 +750,9 @@ func (s *SPPSolutionHandle) RAIM(options FDEOptions) (RAIMResult, error) {
 }
 
 // RAIMForSolution evaluates RAIM over an existing SPP solution handle using the
-// supplied options.
+// supplied options, as SPPSolutionHandle.RAIM does.
 func RAIMForSolution(solution *SPPSolutionHandle, options FDEOptions) (RAIMResult, error) {
-	if err := checkModes(anyUse, options); err != nil {
+	if err := checkModes(integrityTest, options); err != nil {
 		return RAIMResult{}, err
 	}
 	return solution.RAIM(options)

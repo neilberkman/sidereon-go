@@ -257,9 +257,11 @@ func EclipseSeasonGNSSTurnLimits(law *GNSSAttitudeLaw) (GNSSTurnLimits, error) {
 }
 
 // EclipseSeasonGeometry evaluates orbit and shadow geometry at one attitude
-// sample. Passing nil for options uses DefaultSeasonOptions.
+// sample. Passing nil for options uses DefaultSeasonOptions. Only EarthModel and
+// GMM3S2 apply; the limit and the steps are refused when stated. No shadow passes
+// are searched, whatever ShadowPasses says.
 func EclipseSeasonGeometry(sample AttitudeSample, options *SeasonOptions) (SeasonGeometry, error) {
-	if err := checkModes(anyUse, options); err != nil {
+	if err := checkModes(seasonGeometry, options); err != nil {
 		return SeasonGeometry{}, err
 	}
 	var nOpts *native.SeasonOptions
@@ -350,12 +352,14 @@ func (s *EclipseSeasons) LongestPass(index int) (ShadowPass, bool, error) {
 
 // FindGNSSTurnSeasons finds noon, midnight, and low-beta yaw-turn seasons of a
 // GNSS satellite under law over [startS, endS] in TDB seconds past J2000.
-// Passing nil for options uses DefaultSeasonOptions.
+// Passing nil for options uses DefaultSeasonOptions. The limit and the Earth
+// model do not apply and are refused when stated. No shadow passes are searched,
+// whatever ShadowPasses says.
 func FindGNSSTurnSeasons(law *GNSSAttitudeLaw, trajectory *OrbitAttitudeTrajectory, startS, endS float64, options *SeasonOptions) (*GNSSTurnSeasons, error) {
 	if law == nil || trajectory == nil {
 		return nil, ErrClosed
 	}
-	if err := checkModes(anyUse, options); err != nil {
+	if err := checkModes(turnSeasons, options); err != nil {
 		return nil, err
 	}
 	var nOpts *native.SeasonOptions

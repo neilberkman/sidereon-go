@@ -17,7 +17,9 @@ type StaticPositionEpoch struct {
 	// starts from StaticPositionOptions.InitialPositionM. An epoch that enables
 	// robust reweighting is refused; StaticPositionOptions states it.
 	Inputs SPPInputsV2
-	// Weights contains positive observation multipliers aligned with Inputs.Base.Observations.
+	// Weights contains positive observation multipliers aligned with
+	// Inputs.Base.Observations. Nil means no multipliers; an empty list that is not
+	// nil is refused.
 	Weights []float64
 }
 
@@ -263,6 +265,9 @@ func nativeStaticEpochs(values []StaticPositionEpoch, options *StaticPositionOpt
 	}
 	result := make([]native.StaticPositionEpochInput, len(values))
 	for i, value := range values {
+		if err := refuseEmpty("StaticPositionEpoch.Weights", value.Weights); err != nil {
+			return nil, err
+		}
 		inputs, err := nativeSppV2For(staticSolve, value.Inputs)
 		if err != nil {
 			return nil, err

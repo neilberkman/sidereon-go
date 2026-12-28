@@ -22,6 +22,15 @@ const (
 	staticSolve          = "static solve"
 	identityOfMerge      = "identity of a merge"
 	entriesWithCN0       = "entries with a carrier-to-noise density"
+	integrityTest        = "integrity test"
+	seasonGeometry       = "season geometry"
+	turnSeasons          = "turn seasons"
+	clockSeries          = "clock series of one satellite"
+	seedAfterEvent       = "seed after an event"
+	navigationRepair     = "navigation repair"
+	rangePrediction      = "range prediction"
+	continuityOfOrbits   = "continuity of two predictions"
+	hermiteReference     = "Hermite reference"
 )
 
 // modeRule holds fields that are read only in some modes of their type.
@@ -125,6 +134,7 @@ func addPositioningModes(add func(reflect.Type, modeOptions)) {
 	const bySatellite = "applies only with FDEWeightsBySatellite"
 	add(reflect.TypeFor[FDEOptions](), withSwitches(fdeOptionsDefaults,
 		when(func(v FDEOptions) bool { return v.WeightsMode != FDEWeightsSolution && v.WeightsMode != FDEWeightsUnit }, bySatellite, "Weights"),
+		never(integrityTest, "does not apply to RAIM, which excludes nothing", "MaxExclusions", "MaxExclusionRMSM", "UseValidationOptions"),
 	))
 	add(reflect.TypeFor[RAIMOptions](), withoutDefaults[RAIMOptions](
 		when(func(v RAIMOptions) bool {
@@ -467,9 +477,29 @@ func addAnalysisModes(add func(reflect.Type, modeOptions)) {
 		when(func(v TauGrid) bool { return v.Kind != AllanTauGridOctave && v.Kind != AllanTauGridAll }, "applies only with AllanTauGridExplicit", "AveragingFactors"),
 	))
 	add(reflect.TypeFor[SeasonOptions](), withDefaults(seasonOptionsDefaults,
+		never(seasonGeometry, "does not apply to the geometry of one sample", "LimitKind", "LimitBetaRad", "ScanStepS", "TimeToleranceS"),
+		never(turnSeasons, "does not apply to yaw-turn seasons", "LimitKind", "LimitBetaRad", "EarthModel"),
 		when(func(v SeasonOptions) bool {
 			return v.LimitKind != EclipseSeasonLimitPenumbra && v.LimitKind != EclipseSeasonLimitUmbra
 		}, "applies only with EclipseSeasonLimitBeta", "LimitBetaRad"),
+	))
+	add(reflect.TypeFor[ClockJumpOptions](), withDefaults(clockJumpOptionsDefaults,
+		never(clockSeries, "does not apply to the clock series of one satellite", "Satellites"),
+	))
+	add(reflect.TypeFor[BroadcastEventOptions](), withDefaults(broadcastEventOptionsDefaults,
+		never(seedAfterEvent, "does not apply here; the satellite of the event is used", "Satellites"),
+	))
+	add(reflect.TypeFor[RINEXRepairOptions](), withSwitches(rinexRepairOptionsDefaults,
+		never(navigationRepair, "does not apply to a navigation file", "Program", "RunBy", "Date", "SetInterval", "SetTimeOfLastObs", "SetObservationCounts", "DropEmptyRecords"),
+	))
+	add(reflect.TypeFor[ObservablesOptions](), withDefaults(observablesOptionsDefaults,
+		never(rangePrediction, "does not apply to ranges, which have no Doppler shift", "CarrierHz"),
+	))
+	add(reflect.TypeFor[PredictionQualityOptions](), withDefaults(predictionQualityOptionsDefaults,
+		never(continuityOfOrbits, "does not apply to the continuity of two predictions", "SISREWeights"),
+	))
+	add(reflect.TypeFor[OrbitScoreOptions](), withDefaults(orbitScoreOptionsDefaults,
+		never(hermiteReference, "does not apply to the Hermite reference velocity", "VelocityHalfStepS"),
 	))
 	add(reflect.TypeFor[GeoidQuery](), withoutDefaults[GeoidQuery](
 		when(func(v GeoidQuery) bool { return v.Kind != GeoidQueryUndulation }, "does not apply with GeoidQueryUndulation", "HeightM"),

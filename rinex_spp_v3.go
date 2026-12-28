@@ -29,11 +29,12 @@ type RINEXSPPOptionsV3 struct {
 	ReplaceDefaultSignalPolicy bool
 	// SignalPolicy lists per-constellation observation-code priority lists.
 	SignalPolicy []SignalPolicyEntry
-	// SatellitesEnabled restricts assembly to Satellites, also when that is
-	// empty. Otherwise a non-empty Satellites does so, and with an empty one all
-	// satellites participate.
+	// SatellitesEnabled restricts assembly to Satellites, which must then name at
+	// least one satellite. A Satellites that is not empty applies without it.
 	SatellitesEnabled bool
-	// Satellites lists allowed satellite tokens (such as "G01", "E05").
+	// Satellites lists allowed satellite tokens (such as "G01", "E05"). With nil and
+	// SatellitesEnabled false all satellites participate. An empty list that is not
+	// nil is refused.
 	Satellites []string
 }
 
@@ -84,6 +85,14 @@ func nativeRinexSppOptionsV3(options *RINEXSPPOptionsV3) (*native.NativeRinexSPP
 		return nil, err
 	}
 	options = rinexSPPOptionsV3Defaults.statePointer(options)
+	if options.SatellitesEnabled {
+		if err := refuseEmptySelection("RINEXSPPOptionsV3.Satellites", "leave SatellitesEnabled false", options.Satellites); err != nil {
+			return nil, err
+		}
+	}
+	if err := refuseEmpty("RINEXSPPOptionsV3.Satellites", options.Satellites); err != nil {
+		return nil, err
+	}
 	base, err := nativeRinexSppOptions(options.Base.RINEXSPPOptions)
 	if err != nil {
 		return nil, publicError(err)

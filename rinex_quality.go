@@ -172,6 +172,9 @@ type RINEXRepair struct {
 
 // RepairRINEXObservation repairs RINEX observation bytes through the C ABI.
 func RepairRINEXObservation(data []byte, options *RINEXRepairOptions) (*RINEXRepair, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	var o *native.NativeRINEXRepairOptions
 	if options != nil {
 		options = rinexRepairOptionsDefaults.statePointer(options)
@@ -184,8 +187,13 @@ func RepairRINEXObservation(data []byte, options *RINEXRepairOptions) (*RINEXRep
 	return &RINEXRepair{handle: h}, nil
 }
 
-// RepairRINEXNav repairs RINEX navigation bytes through the C ABI.
+// RepairRINEXNav repairs RINEX navigation bytes through the C ABI. Of the options
+// it reads SortRecords and DropUnsupported; the others are refused when they
+// state something other than the defaults.
 func RepairRINEXNav(data []byte, options *RINEXRepairOptions) (*RINEXRepair, error) {
+	if err := checkModes(navigationRepair, options); err != nil {
+		return nil, err
+	}
 	var o *native.NativeRINEXRepairOptions
 	if options != nil {
 		options = rinexRepairOptionsDefaults.statePointer(options)

@@ -265,6 +265,9 @@ func (b *BroadcastEphemeris) PredictObservablesBatchWithMedia(requests []Predict
 // against any ephemeris source described by EphemerisSourceRef. Pass nil
 // options for engine defaults.
 func (r EphemerisSourceRef) PredictObservablesBatch(requests []PredictRequest, options *ObservablesOptions) ([]PredictedObservableRow, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
 	options = observablesOptionsDefaults.completePointer(options)
 	src, err := nativeEphemerisSourceRef(r)
 	if err != nil {

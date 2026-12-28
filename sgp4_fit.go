@@ -210,9 +210,11 @@ type SGP4FitConfig struct {
 	UseVelocity bool
 	// HasUseVelocity reports that UseVelocity is stated, also when it is false.
 	// Otherwise the engine's default applies unless it is true.
-	HasUseVelocity          bool
-	HasVelocityWeightS      bool
-	VelocityWeightS         float64
+	HasUseVelocity     bool
+	HasVelocityWeightS bool
+	VelocityWeightS    float64
+	// Weights has one weight for each sample. Nil gives every sample the same
+	// weight; an empty list that is not nil is refused.
 	Weights                 []float64
 	OpsMode                 OpsMode
 	HasFTol                 bool
@@ -301,6 +303,9 @@ func SGP4FitConfigDefaults() (SGP4FitConfig, error) {
 // FitSGP4TLE fits a TLE to detached TEME observations.
 func FitSGP4TLE(samples []SGP4FitSample, config SGP4FitConfig) (*SGP4TLEFit, error) {
 	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
+	}
+	if err := refuseEmpty("SGP4FitConfig.Weights", config.Weights); err != nil {
 		return nil, err
 	}
 	values := make([]native.SGP4FitSample, len(samples))

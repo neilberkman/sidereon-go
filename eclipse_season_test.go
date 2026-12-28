@@ -133,7 +133,9 @@ func TestEclipseSeasonsTurnsGeometryAndConstellation(t *testing.T) {
 	// 5. GNSS yaw-turn seasons
 	optsNoPass := opts
 	optsNoPass.ShadowPasses = false
-	turns, err := FindGNSSTurnSeasons(law1, traj1, start, end, &optsNoPass)
+	optsTurns := optsNoPass
+	optsTurns.HasEarthModel, optsTurns.EarthModel = false, EarthShadowWGS84Oblate
+	turns, err := FindGNSSTurnSeasons(law1, traj1, start, end, &optsTurns)
 	if err != nil {
 		t.Fatalf("FindGNSSTurnSeasons: %v", err)
 	}

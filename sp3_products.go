@@ -497,7 +497,8 @@ type SP3MergeOptions struct {
 	TargetEpochIntervalEnabled bool
 	// TargetEpochIntervalS is the desired SP3 epoch spacing in seconds when enabled.
 	TargetEpochIntervalS float64
-	// Systems optionally filters the merge to the listed GNSS constellations; empty disables filtering.
+	// Systems lists the GNSS constellations to keep. Nil keeps every one; an
+	// empty list that is not nil is refused.
 	Systems []GNSSSystem
 	// AssertedFrameLabelSets contains caller-asserted equivalence groups of two or more coordinate-frame labels.
 	AssertedFrameLabelSets [][]string
@@ -527,6 +528,14 @@ func publicSP3MergeOptions(v native.NativeSp3MergeOptions) SP3MergeOptions {
 		verify = &p
 	}
 	return SP3MergeOptions{PositionToleranceM: v.PositionToleranceM, ClockToleranceS: v.ClockToleranceS, MinAgree: v.MinAgree, ClockMinCommon: v.ClockMinCommon, Combine: SP3MergeCombine(v.Combine), PrecedenceScope: SP3MergePrecedenceScope(v.PrecedenceScope), OutlierRejectEnabled: v.OutlierRejectEnabled, OutlierRejectPositionTolerance: v.OutlierRejectPositionTolerance, OutlierRejectClockTolerance: v.OutlierRejectClockTolerance, TargetEpochIntervalEnabled: v.TargetEpochIntervalEnabled, TargetEpochIntervalS: v.TargetEpochIntervalS, HelmertFrameReconciliation: v.HelmertFrameReconciliation, ProvenanceMode: SP3ProvenanceMode(v.ProvenanceMode), VerifyContinuity: verify}
+}
+
+// checkMergeSystems refuses an empty filter, which would keep every system.
+func checkMergeSystems(options *SP3MergeOptions) error {
+	if options == nil {
+		return nil
+	}
+	return refuseEmpty("SP3MergeOptions.Systems", options.Systems)
 }
 
 func nativeSP3MergeOptions(v *SP3MergeOptions) *native.NativeSp3MergeOptions {
@@ -591,6 +600,9 @@ type SP3MergeInputIdentity struct {
 // refuses, so that an identity recorded with that pair can be formed again.
 func BuildSP3MergeInputIdentity(contributors []SP3ArtifactIdentity, options *SP3MergeOptions) (*SP3MergeInputIdentity, error) {
 	if err := checkModes(identityOfMerge, options); err != nil {
+		return nil, err
+	}
+	if err := checkMergeSystems(options); err != nil {
 		return nil, err
 	}
 	values := make([]native.NativeSp3ArtifactIdentity, len(contributors))
@@ -919,6 +931,9 @@ func MergeSP3(sources []*SP3, options *SP3MergeOptions) (*SP3, *SP3MergeReport, 
 	if err := checkModes(anyUse, options); err != nil {
 		return nil, nil, err
 	}
+	if err := checkMergeSystems(options); err != nil {
+		return nil, nil, err
+	}
 	nativeSources := make([]*native.SP3, len(sources))
 	for i, source := range sources {
 		if source == nil || source.handle == nil {
@@ -964,7 +979,11 @@ type GeometryVisible struct {
 	AzimuthDeg float64
 }
 
+// geometrySystems returns the filter of the visibility calls.
 func geometrySystems(values []GNSSSystem) ([]uint32, error) {
+	if err := refuseEmpty("systems", values); err != nil {
+		return nil, err
+	}
 	result := make([]uint32, len(values))
 	for i, value := range values {
 		if err := validateGNSSSystem(value); err != nil {
@@ -976,6 +995,8 @@ func geometrySystems(values []GNSSSystem) ([]uint32, error) {
 }
 
 // GeometryPasses computes sampled visibility passes for an ECEF receiver in metres.
+// systems lists the constellations to keep. Nil keeps every one; an empty list
+// that is not nil is refused.
 func (s *SP3) GeometryPasses(receiver ECEF, windowStart, windowEnd float64, stepSeconds uint64, elevationMaskDeg float64, systems []GNSSSystem) ([]VisibilityPass, error) {
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed
@@ -995,7 +1016,8 @@ func (s *SP3) GeometryPasses(receiver ECEF, windowStart, windowEnd float64, step
 	return result, nil
 }
 
-// GeometryVisibilitySeries counts visible satellites over sampled epochs.
+// GeometryVisibilitySeries counts visible satellites over sampled epochs. systems
+// is read as in GeometryPasses.
 func (s *SP3) GeometryVisibilitySeries(receiver ECEF, windowStart, windowEnd float64, stepSeconds uint64, elevationMaskDeg float64, systems []GNSSSystem) ([]VisibilitySeriesPoint, error) {
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed
@@ -1015,7 +1037,8 @@ func (s *SP3) GeometryVisibilitySeries(receiver ECEF, windowStart, windowEnd flo
 	return result, nil
 }
 
-// GeometryVisible lists satellites above an elevation mask at one epoch.
+// GeometryVisible lists satellites above an elevation mask at one epoch. systems
+// is read as in GeometryPasses.
 func (s *SP3) GeometryVisible(receiver ECEF, epochJ2000S, elevationMaskDeg float64, systems []GNSSSystem) ([]GeometryVisible, error) {
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed
@@ -1071,6 +1094,9 @@ func (s *SP3) ObservableStatesShared(satellites []string, epochJ2000S float64) (
 
 // PredictObservables computes one SP3 geometric/signal prediction.
 func (s *SP3) PredictObservables(satelliteID string, receiver ECEF, epochJ2000S float64, options *ObservablesOptions) (PredictedObservables, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return PredictedObservables{}, err
+	}
 	options = observablesOptionsDefaults.completePointer(options)
 	if s == nil || s.handle == nil {
 		return PredictedObservables{}, ErrClosed
@@ -1085,6 +1111,9 @@ func (s *SP3) PredictObservables(satelliteID string, receiver ECEF, epochJ2000S 
 
 // PredictObservablesBatch computes detached SP3 predictions for many requests.
 func (s *SP3) PredictObservablesBatch(requests []PredictRequest, options *ObservablesOptions) ([]PredictedObservables, []bool, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, nil, err
+	}
 	options = observablesOptionsDefaults.completePointer(options)
 	if s == nil || s.handle == nil {
 		return nil, nil, ErrClosed
@@ -1108,8 +1137,12 @@ func (s *SP3) PredictObservablesBatch(requests []PredictRequest, options *Observ
 	return result, append([]bool(nil), accepted...), nil
 }
 
-// PredictRanges computes geometry-only range predictions through SP3.
+// PredictRanges computes geometry-only range predictions through SP3. A stated
+// CarrierHz is refused, because a range has no Doppler shift.
 func (s *SP3) PredictRanges(requests []PredictRequest, options *ObservablesOptions) ([]RangePrediction, error) {
+	if err := checkModes(rangePrediction, options); err != nil {
+		return nil, err
+	}
 	options = observablesOptionsDefaults.completePointer(options)
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed

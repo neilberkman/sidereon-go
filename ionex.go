@@ -99,16 +99,19 @@ type TECGridSamples struct {
 	Exponent                                      int32
 	TECMAPsTECU                                   []float64
 	// TECMAPsPresent optionally distinguishes missing VTEC cells from zero values.
+	// Nil marks every cell present; an empty list that is not nil is refused.
 	TECMAPsPresent []bool
 	RMSPresent     bool
 	RMSMAPsTECU    []float64
-	// RMSMAPsPresent optionally distinguishes missing RMS cells from zero values.
+	// RMSMAPsPresent optionally distinguishes missing RMS cells from zero values,
+	// like TECMAPsPresent.
 	RMSMAPsPresent []bool
 	// HeightPresent enables the optional per-map shell-height stack.
 	HeightPresent bool
 	// HeightMapsKm contains flattened shell heights when HeightPresent is true.
 	HeightMapsKm []float64
-	// HeightMapsPresent optionally records presence for each shell-height cell.
+	// HeightMapsPresent optionally records presence for each shell-height cell,
+	// like TECMAPsPresent.
 	HeightMapsPresent []bool
 	// Header contains optional metadata to write with the grid.
 	Header *IONEXHeaderMetadata
@@ -484,8 +487,23 @@ func ParseIONEXWithWarnings(data []byte) (*IONEX, []IONEXWarning, error) {
 	return &IONEX{handle: v}, out, nil
 }
 
+// checkPresence refuses an empty presence list, which would mark every cell
+// present.
+func (v TECGridSamples) checkPresence() error {
+	if err := refuseEmpty("TECGridSamples.TECMAPsPresent", v.TECMAPsPresent); err != nil {
+		return err
+	}
+	if err := refuseEmpty("TECGridSamples.RMSMAPsPresent", v.RMSMAPsPresent); err != nil {
+		return err
+	}
+	return refuseEmpty("TECGridSamples.HeightMapsPresent", v.HeightMapsPresent)
+}
+
 // NewIONEXFromTECGridSamples builds an IONEX product from a complete grid.
 func NewIONEXFromTECGridSamples(v TECGridSamples) (*IONEX, error) {
+	if err := v.checkPresence(); err != nil {
+		return nil, err
+	}
 	v = stated(v)
 	x := native.TecGridSamples{TimeScale: uint32(v.TimeScale), MapEpochsJ2000S: append([]float64(nil), v.MapEpochsJ2000S...), LatNodesDeg: append([]float64(nil), v.LatNodesDeg...), LonNodesDeg: append([]float64(nil), v.LonNodesDeg...), DLatDeg: v.DLatDeg, DLonDeg: v.DLonDeg, ShellHeightKm: v.ShellHeightKm, BaseRadiusKm: v.BaseRadiusKm, Exponent: v.Exponent, TECMAPsTECU: append([]float64(nil), v.TECMAPsTECU...), TECMAPsPresent: append([]bool(nil), v.TECMAPsPresent...), RMSPresent: v.RMSPresent, RMSMAPsTECU: append([]float64(nil), v.RMSMAPsTECU...), RMSMAPsPresent: append([]bool(nil), v.RMSMAPsPresent...), HeightPresent: v.HeightPresent, HeightMapsKm: append([]float64(nil), v.HeightMapsKm...), HeightMapsPresent: append([]bool(nil), v.HeightMapsPresent...), Header: headerMetadataToNative(v.Header)}
 	out, e := native.BuildIONEXFromTECGridSamples(x)
@@ -497,6 +515,9 @@ func NewIONEXFromTECGridSamples(v TECGridSamples) (*IONEX, error) {
 
 // NewIONEXFromTECGridSamplesWithOutcome returns typed sample refusals separately from call errors.
 func NewIONEXFromTECGridSamplesWithOutcome(v TECGridSamples) (*IONEX, IONEXBuildOutcome, error) {
+	if err := v.checkPresence(); err != nil {
+		return nil, IONEXBuildOutcome{}, err
+	}
 	v = stated(v)
 	x := native.TecGridSamples{TimeScale: uint32(v.TimeScale), MapEpochsJ2000S: append([]float64(nil), v.MapEpochsJ2000S...), LatNodesDeg: append([]float64(nil), v.LatNodesDeg...), LonNodesDeg: append([]float64(nil), v.LonNodesDeg...), DLatDeg: v.DLatDeg, DLonDeg: v.DLonDeg, ShellHeightKm: v.ShellHeightKm, BaseRadiusKm: v.BaseRadiusKm, Exponent: v.Exponent, TECMAPsTECU: append([]float64(nil), v.TECMAPsTECU...), TECMAPsPresent: append([]bool(nil), v.TECMAPsPresent...), RMSPresent: v.RMSPresent, RMSMAPsTECU: append([]float64(nil), v.RMSMAPsTECU...), RMSMAPsPresent: append([]bool(nil), v.RMSMAPsPresent...), HeightPresent: v.HeightPresent, HeightMapsKm: append([]float64(nil), v.HeightMapsKm...), HeightMapsPresent: append([]bool(nil), v.HeightMapsPresent...), Header: headerMetadataToNative(v.Header)}
 	product, outcome, err := native.BuildIONEXFromTECGridSamplesWithOutcome(x)

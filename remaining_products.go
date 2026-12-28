@@ -125,8 +125,12 @@ type RangePrediction struct {
 }
 
 // PredictRanges evaluates range-only requests through the native precise
-// sample route. The request and option values are copied before entering C.
+// sample route. The request and option values are copied before entering C. A
+// stated CarrierHz is refused, because a range has no Doppler shift.
 func (s *PreciseEphemerisSamples) PredictRanges(requests []PredictRequest, options *ObservablesOptions) ([]RangePrediction, error) {
+	if err := checkModes(rangePrediction, options); err != nil {
+		return nil, err
+	}
 	options = observablesOptionsDefaults.completePointer(options)
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed

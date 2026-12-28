@@ -411,6 +411,9 @@ func (b *BroadcastEphemeris) ObservableStatesShared(satellites []string, epochJ2
 // PredictObservables computes one satellite's geometric observables from an
 // ECEF receiver position in metres at a J2000 receive epoch.
 func (b *BroadcastEphemeris) PredictObservables(satelliteID string, receiver ECEF, epochJ2000S float64, options *ObservablesOptions) (PredictedObservables, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return PredictedObservables{}, err
+	}
 	options = observablesOptionsDefaults.completePointer(options)
 	if b == nil || b.handle == nil {
 		return PredictedObservables{}, ErrClosed
@@ -426,6 +429,9 @@ func (b *BroadcastEphemeris) PredictObservables(satelliteID string, receiver ECE
 // PredictObservablesBatch computes detached results for multiple prediction
 // requests. The boolean slice reports per-request presence.
 func (b *BroadcastEphemeris) PredictObservablesBatch(requests []PredictRequest, options *ObservablesOptions) ([]PredictedObservables, []bool, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, nil, err
+	}
 	options = observablesOptionsDefaults.completePointer(options)
 	if b == nil || b.handle == nil {
 		return nil, nil, ErrClosed

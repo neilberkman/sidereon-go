@@ -248,7 +248,8 @@ func SolveDGNSSPositionV3(sp3 *SP3, basePosition [3]float64, base, rover []DGNSS
 type StaticPositionEpochV3 struct {
 	// Inputs holds this epoch's observations, time, and corrections.
 	Inputs SPPInputsV3
-	// Weights optionally scales each observation; empty means no scaling.
+	// Weights scales each observation. Nil means no scaling; an empty list that is
+	// not nil is refused.
 	Weights []float64
 }
 
@@ -283,6 +284,9 @@ func nativeStaticEpochsV3(values []StaticPositionEpochV3, options *StaticPositio
 	}
 	result := make([]native.StaticPositionEpochV3Input, len(values))
 	for i, value := range values {
+		if err := refuseEmpty("StaticPositionEpochV3.Weights", value.Weights); err != nil {
+			return nil, err
+		}
 		inputs, err := nativeSppV3For(staticSolve, value.Inputs)
 		if err != nil {
 			return nil, publicError(err)
