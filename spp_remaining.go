@@ -35,7 +35,11 @@ type SPPInputsV2 struct {
 	// Models selects QZSS clock and troposphere variants. Base.Models means the
 	// same; two different values return StatusInvalidArgument.
 	Models SPPModelOptions
-	// BeidouKlobucharEnabled states BeiDou coefficients that are zero; others apply without it.
+	// BeidouKlobucharEnabled states BeiDou coefficients that are zero; others apply
+	// without it. When none are stated, a solve over broadcast ephemeris takes the
+	// BeiDou set of the navigation file that is valid at reception. Without such a
+	// set, with sets of eight zeros only, and with other ephemeris sources, the GPS
+	// coefficients apply to BeiDou.
 	BeidouKlobucharEnabled bool
 	// BeidouKlobucharAlpha and BeidouKlobucharBeta are optional coefficients.
 	BeidouKlobucharAlpha, BeidouKlobucharBeta [4]float64

@@ -12,6 +12,10 @@ All notable changes to this module are documented here.
   another scale than that of the product the result has the status
   `BiasLookupUnsupportedScale`. `CodeOSBLookup`, `PhaseOSBLookup` and `CodeDSBLookup`
   read the epoch in the scale of the product, as before.
+- `TLEBatchExactPasses.ErrorPayload` and `ErrorDetail` give the reason why a satellite of
+  a batch has no passes.
+- `ConstellationPassErrorFields.SGP4Code`: the error code of SGP4, such as 6 for a
+  satellite that has decayed, and nil where SGP4 gave none.
 - `interface/coverage.tsv` lists the features of the engine with the functions that give
   them here, and what is not available yet.
 
@@ -54,6 +58,49 @@ All notable changes to this module are documented here.
   options state no time scale, as they did without options. Options without `TimeScale`
   gave a product in UTC, so a lookup in GPST had the status `BiasLookupUnsupportedScale`.
   For a file in UTC set `HasTimeScale` with `TimeScale: UTC`.
+- `MergeSP3` returns `StatusInvalidArgument` for `OutlierRejectEnabled` with
+  `SP3MergeCombineMean` or `SP3MergeCombineMedian`, which ignored it. Leave it out there:
+  these two leave out outliers by `PositionToleranceM` and `ClockToleranceS`.
+- A time window that ends before it starts is an error in every function that searches or
+  samples one. The searches for exact passes, `SP3.GeometryPasses`,
+  `SP3.GeometryVisibilitySeries` and other functions returned an empty result. Equal ends
+  are one instant in all of them: `TLE.FindPasses` and `SatelliteConstellation.Passes`
+  refused them and now return no passes, and `FindEclipseSeasons` refused them and now
+  gives the season under way at that instant. `AlmanacEclipses` could return an eclipse
+  whose maximum is at that instant and now returns none, as `AlmanacLunarSolarEclipsesJD`
+  does.
+- `ConstellationSeasonsSerial` and `ConstellationSeasonsParallel` return
+  `StatusInvalidArgument` and no result for an `endS` before `startS`. They returned a
+  result with that error for each satellite, so check the error of the call. This and
+  `BatchTLEFindExactPasses` refuse such a window without satellites too.
+- `TLE.FindPasses`, `TLE.FindExactPasses` and `TLE.FindExactPassesWithValidity` return
+  `StatusInvalidArgument` for a satellite that has no SGP4 state anywhere in the window,
+  such as one that decayed before it. They returned an empty list, as for a satellite that
+  stays below the horizon. In a constellation `ErrorDetail` gives this reason.
+- `BatchTLEFindExactPasses` returns the passes of the other satellites when SGP4 refuses the
+  elements of one, or gives no state for it in the window, and also when the lines of one
+  are no valid TLE, such as a wrong checksum, an empty line, or one that is longer than 128
+  bytes or not UTF-8. Lines like these ended the whole call with `StatusInvalidArgument`, so
+  check the satellites one by one where you relied on that. Only a line with a NUL byte
+  still ends the call. For a satellite without a result `PassCount`, `Values`,
+  `ToUTCPasses` and `UT1Degraded` return `StatusInvalidArgument`; they gave an empty list.
+  Read the reason with `ErrorDetail`.
+- With the ionosphere on and no BeiDou coefficients stated, a solve over broadcast
+  ephemeris uses the BeiDou Klobuchar coefficients of the navigation file that are valid at
+  reception, so positions with BeiDou satellites change. It applied the GPS coefficients to
+  BeiDou. Coefficients stated in `BeidouKlobucharAlpha` and `BeidouKlobucharBeta` are still
+  used, and without a set in the file the GPS coefficients still apply. To keep the old
+  result, state the GPS coefficients there.
+- A Klobuchar set of eight zeros in a navigation file, in the header or a RINEX 4
+  ionosphere frame, counts as not transmitted, for GPS, BeiDou, QZSS and NavIC. An earlier
+  frame with coefficients gives the set, then the header. Without one,
+  `ParseRINEXIONOCorrections` and `BroadcastEphemeris.IonosphereCorrections` give
+  `GPSPresent` or `BeiDouPresent` false; they gave the zeros with true. Inputs assembled
+  from RINEX or RTCM with such a BeiDou set have `BeidouKlobucharEnabled` false, and BeiDou
+  takes the GPS coefficients. It took RTKLIB's coefficients of 2004, which a solve uses for
+  a set of zeros. To get the old result, set `BeidouKlobucharEnabled` and leave
+  `BeidouKlobucharAlpha` and `BeidouKlobucharBeta` zero. Zeros for Galileo are given as
+  before.
 
 ## [4.14.0] - 2026-12-27
 

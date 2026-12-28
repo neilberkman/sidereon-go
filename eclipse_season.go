@@ -278,7 +278,8 @@ func EclipseSeasonGeometry(sample AttitudeSample, options *SeasonOptions) (Seaso
 
 // FindEclipseSeasons finds eclipse seasons and optional per-revolution shadow
 // passes of trajectory over [startS, endS] in TDB seconds past J2000. Passing
-// nil for options uses DefaultSeasonOptions.
+// nil for options uses DefaultSeasonOptions. An endS before startS returns
+// StatusInvalidArgument; equal ends give the season under way at that instant.
 func FindEclipseSeasons(trajectory *OrbitAttitudeTrajectory, startS, endS float64, options *SeasonOptions) (*EclipseSeasons, error) {
 	if trajectory == nil {
 		return nil, ErrClosed
@@ -456,7 +457,8 @@ func nativeConstellationSeasonHandles(laws []*GNSSAttitudeLaw, trajectories []*O
 // ConstellationSeasonsSerial computes eclipse and optional yaw-turn seasons
 // serially across a constellation over [startS, endS] in TDB seconds past J2000.
 // laws may be nil (no attitude laws) or match len(trajectories) with optional
-// nil entries. Passing nil for options uses DefaultSeasonOptions.
+// nil entries. Passing nil for options uses DefaultSeasonOptions. An endS before
+// startS returns StatusInvalidArgument, also without satellites.
 func ConstellationSeasonsSerial(laws []*GNSSAttitudeLaw, trajectories []*OrbitAttitudeTrajectory, startS, endS float64, options *SeasonOptions) (*ConstellationSeasons, error) {
 	if err := checkModes(anyUse, options); err != nil {
 		return nil, err
@@ -480,7 +482,8 @@ func ConstellationSeasonsSerial(laws []*GNSSAttitudeLaw, trajectories []*OrbitAt
 // ConstellationSeasonsParallel computes eclipse and optional yaw-turn seasons
 // in parallel across a constellation over [startS, endS] in TDB seconds past
 // J2000. laws may be nil (no attitude laws) or match len(trajectories) with
-// optional nil entries. Passing nil for options uses DefaultSeasonOptions.
+// optional nil entries. Passing nil for options uses DefaultSeasonOptions. The
+// interval is checked as in ConstellationSeasonsSerial.
 func ConstellationSeasonsParallel(laws []*GNSSAttitudeLaw, trajectories []*OrbitAttitudeTrajectory, startS, endS float64, options *SeasonOptions) (*ConstellationSeasons, error) {
 	if err := checkModes(anyUse, options); err != nil {
 		return nil, err

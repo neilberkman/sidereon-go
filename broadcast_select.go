@@ -400,7 +400,10 @@ type SPPDopplerVelocitySolution struct {
 	ResidualsMPerS []float64
 }
 
-// SolveBroadcast solves one SPP epoch using broadcast navigation messages.
+// SolveBroadcast solves one SPP epoch using broadcast navigation messages. With
+// the ionosphere on, BeiDou satellites take the BeiDou Klobuchar coefficients of
+// the navigation file that are valid at reception, or those of config when the
+// file has none.
 func SolveBroadcast(broadcast *BroadcastEphemeris, config SPPConfig) (SPPSolution, error) {
 	if broadcast == nil || broadcast.handle == nil {
 		return SPPSolution{}, ErrClosed

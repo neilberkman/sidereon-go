@@ -3,6 +3,7 @@
 package sidereon
 
 import (
+	"fmt"
 	"reflect"
 	"testing"
 )
@@ -88,5 +89,31 @@ func TestCodeDCBTimeScale(t *testing.T) {
 		if found.Status != want {
 			t.Errorf("%s: a lookup in GPST has the status %v, want %v", name, found.Status, want)
 		}
+	}
+}
+
+// TestKlobucharSetOfZerosIsNotTransmitted checks that eight zeros in a navigation
+// header count as no set, and that a set with one other value is kept.
+func TestKlobucharSetOfZerosIsNotTransmitted(t *testing.T) {
+	line := func(text, label string) string { return fmt.Sprintf("%-60s%s\n", text, label) }
+	set := func(name string, values [4]float64) string {
+		text := name + " "
+		for _, value := range values {
+			text += fmt.Sprintf("%12.4E", value)
+		}
+		return line(text, "IONOSPHERIC CORR")
+	}
+	parse := func(gps, beidou [4]float64) IONOCorrections {
+		header := line("     3.04           N: GNSS NAV DATA    M: MIXED", "RINEX VERSION / TYPE") +
+			set("GPSA", gps) + set("GPSB", [4]float64{}) + set("BDSA", beidou) + set("BDSB", [4]float64{}) +
+			line("", "END OF HEADER")
+		return orbitalResult[IONOCorrections](t)(ParseRINEXIONOCorrections([]byte(header)))
+	}
+	stated := [4]float64{1e-8, 0, 0, 0}
+	if got := parse(stated, [4]float64{}); !got.GPSPresent || got.GPSAlpha != stated || got.BeiDouPresent {
+		t.Errorf("BeiDou zeros: %+v", got)
+	}
+	if got := parse([4]float64{}, stated); got.GPSPresent || !got.BeiDouPresent || got.BeiDouAlpha != stated {
+		t.Errorf("GPS zeros: %+v", got)
 	}
 }

@@ -577,6 +577,15 @@ func (b *TLEBatchExactPasses) UT1Degraded(satelliteIndex int) (uint32, error) {
 	return uint32(degraded), err
 }
 
+func (b *TLEBatchExactPasses) ErrorPayload(satelliteIndex int) ([]byte, error) {
+	if b == nil || b.handle == nil {
+		return nil, ErrClosed
+	}
+	return satelliteIndexedErrorPayload(b.handle, satelliteIndex, "batch exact pass error payload", func(pointer unsafe.Pointer, index C.size_t, out *C.uint8_t, length C.size_t, written, required *C.size_t) C.enum_SidereonStatus {
+		return C.sidereon_tle_batch_exact_passes_error_payload((*C.SidereonTleBatchExactPasses)(pointer), index, out, length, written, required)
+	})
+}
+
 func (s *SatelliteConstellation) ExactPasses(station GroundStation, startUnixUS, endUnixUS int64, options *ExactPassOptions) (*ConstellationExactPasses, error) {
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed

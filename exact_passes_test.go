@@ -905,3 +905,222 @@ func TestDefaultPassSearchFindsPassesThatEndBeforeTheWindow(t *testing.T) {
 		check("scan", orbitalResult[[]SatellitePass](t)(tle.FindPassesValues(station, start, end, &options)))
 	}
 }
+
+// tleLine1WithDrag gives the first line of a low orbit with a stated drag term. A
+// large one ends the orbit in days.
+func tleLine1WithDrag(bstar string) string {
+	body := "1 25544U 98067A   18184.80969102  .00001614  00000-0 " + bstar + " 0  999"
+	sum := 0
+	for _, c := range body {
+		switch {
+		case c >= '0' && c <= '9':
+			sum += int(c - '0')
+		case c == '-':
+			sum++
+		}
+	}
+	return fmt.Sprintf("%s%d", body, sum%10)
+}
+
+// TestPassSearchesReportSatelliteWithoutState checks that a satellite that came down
+// before the window is an error, and that it does not stop the others of a fleet.
+func TestPassSearchesReportSatelliteWithoutState(t *testing.T) {
+	const line2 = "2 25544  51.6414 295.8524 0003435 262.6267 204.2868 15.54005638121106"
+	station := PassStation{LatitudeDeg: 37.7749, LongitudeDeg: -122.4194, AltitudeM: 15}
+	start := time.Date(2018, 9, 1, 0, 0, 0, 0, time.UTC)
+	end := start.AddDate(0, 0, 1)
+	pairs := []TLEPair{
+		{Line1: tleLine1WithDrag(" 31745-4"), Line2: line2},
+		{Line1: tleLine1WithDrag(" 99999-1"), Line2: line2},
+	}
+	tles := make([]*TLE, len(pairs))
+	for i, pair := range pairs {
+		tles[i] = orbitalResource[*TLE](t)(ParseTLEWithOpsMode(pair.Line1, pair.Line2, OpsModeImproved))
+	}
+	refused := func(name string, err error) {
+		t.Helper()
+		if status := requireStatusCode(t, name, err, StatusInvalidArgument); !strings.Contains(status.Detail, "elements") {
+			t.Errorf("%s: %q", name, status.Detail)
+		}
+	}
+	_, err := tles[1].FindPassesValues(station, start, end, nil)
+	refused("passes", err)
+	_, err = tles[1].FindExactPassesValues(station, start, end, nil)
+	refused("exact passes", err)
+	_, err = tles[1].FindExactPassesWithValidity(station, start, end, nil)
+	refused("exact passes with validity", err)
+
+	single := orbitalResult[[]ExactSatellitePass](t)(tles[0].FindExactPassesValues(station, start, end, nil))
+	if len(single) == 0 {
+		t.Fatal("the satellite in orbit has no pass")
+	}
+	checkDetail := func(name string, detail ConstellationPassErrorDetail, err error) {
+		t.Helper()
+		if err != nil || detail.Kind != "invalid_input" || detail.Fields.Field != "elements" ||
+			detail.Fields.SGP4Code == nil || *detail.Fields.SGP4Code == 0 || len(detail.Raw) == 0 {
+			t.Errorf("%s: %+v (%v)", name, detail, err)
+		}
+	}
+	var closed *TLEBatchExactPasses
+	for _, parallel := range []bool{false, true} {
+		batch := orbitalResource[*TLEBatchExactPasses](t)(BatchTLEFindExactPasses(pairs, station, start, end, OpsModeImproved, parallel, nil))
+		if got := orbitalResult[[]ExactSatellitePass](t)(batch.Values(0)); len(got) != len(single) || got[0] != single[0] {
+			t.Errorf("batch: %d passes of the satellite in orbit, want %d", len(got), len(single))
+		}
+		_, err := batch.PassCount(1)
+		requireStatusCode(t, "count of the refused satellite", err, StatusInvalidArgument)
+		_, err = batch.Values(1)
+		requireStatusCode(t, "passes of the refused satellite", err, StatusInvalidArgument)
+		_, err = batch.ToUTCPasses(1)
+		requireStatusCode(t, "UTC passes of the refused satellite", err, StatusInvalidArgument)
+		_, err = batch.UT1Degraded(1)
+		requireStatusCode(t, "UT1 of the refused satellite", err, StatusInvalidArgument)
+		detail, err := batch.ErrorDetail(1)
+		checkDetail("batch", detail, err)
+		for _, index := range []int{-1, 0, 2} {
+			if payload, err := batch.ErrorPayload(index); err == nil {
+				t.Errorf("error of satellite %d: %s", index, payload)
+			}
+		}
+		if err := batch.Close(); err != nil {
+			t.Fatal(err)
+		}
+		closed = batch
+	}
+	if _, err := closed.ErrorDetail(1); !errors.Is(err, ErrClosed) {
+		t.Errorf("error of a closed batch: %v", err)
+	}
+
+	// Lines that are no valid TLE fail alone as well.
+	wrongSum := pairs[0]
+	wrongSum.Line1 = wrongSum.Line1[:68] + string('0'+(wrongSum.Line1[68]-'0'+1)%10)
+	mixed := []TLEPair{
+		wrongSum, pairs[0], {Line1: "no TLE", Line2: line2}, {Line2: line2}, {Line1: pairs[0].Line1},
+		{Line1: strings.Repeat("1", 129), Line2: line2}, {Line1: pairs[0].Line1, Line2: "2 25544\xff"}, {},
+	}
+	for _, parallel := range []bool{false, true} {
+		batch := orbitalResource[*TLEBatchExactPasses](t)(BatchTLEFindExactPasses(mixed, station, start, end, OpsModeImproved, parallel, nil))
+		if got := orbitalResult[[]ExactSatellitePass](t)(batch.Values(1)); len(got) != len(single) || got[0] != single[0] {
+			t.Errorf("beside lines without a TLE: %d passes, want %d", len(got), len(single))
+		}
+		for _, index := range []int{0, 2, 3, 4, 5, 6, 7} {
+			_, err := batch.Values(index)
+			requireStatusCode(t, "passes of lines without a TLE", err, StatusInvalidArgument)
+			detail, err := batch.ErrorDetail(index)
+			if err != nil || detail.Fields.Field == "" || detail.Fields.Reason == "" || detail.Fields.SGP4Code != nil {
+				t.Errorf("lines without a TLE, satellite %d: %+v (%v)", index, detail, err)
+			}
+		}
+	}
+	if _, err := BatchTLEFindExactPasses([]TLEPair{pairs[0], {Line1: "1\x00", Line2: line2}}, station, start, end, OpsModeImproved, false, nil); err == nil {
+		t.Error("a line with a NUL byte was accepted")
+	}
+
+	fleet := orbitalResource[*SatelliteConstellation](t)(NewSatelliteConstellation(tles))
+	passes := orbitalResource[*ConstellationPasses](t)(fleet.Passes(station, start, end, nil))
+	detail, err := passes.ErrorDetail(1)
+	checkDetail("constellation", detail, err)
+	exact := orbitalResource[*ConstellationExactPasses](t)(fleet.ExactPasses(station, start, end, nil))
+	detail, err = exact.ErrorDetail(1)
+	checkDetail("exact constellation", detail, err)
+}
+
+func seasonCount(seasons *ConstellationSeasons, err error) (int, error) {
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = seasons.Close() }()
+	return seasons.Count()
+}
+
+// TestSearchWindowEnds checks that a window that ends before it starts is refused and
+// that equal ends are one instant.
+func TestSearchWindowEnds(t *testing.T) {
+	line1, line2, tle := loadISSTLEForExactPasses(t)
+	station := PassStation{LatitudeDeg: 37.7749, LongitudeDeg: -122.4194, AltitudeM: 50}
+	fleet := orbitalResource[*SatelliteConstellation](t)(NewSatelliteConstellation([]*TLE{tle}))
+	start := time.UnixMicro(1_530_662_400_000_000).UTC()
+
+	sp3 := orbitalResource[*SP3](t)(LoadSP3(readPositioningFixture(t, "sp3/IGS0OPSFIN_20261200945_02H30M_15M_ORB.SP3")))
+	epochs := orbitalResult[[]float64](t)(sp3.Epochs())
+	receiver := ECEF{X: 4500000, Y: 500000, Z: 4500000}
+
+	orbit := orbitalResource[*EcksteinHechlerPropagator](t)(EcksteinHechlerPropagatorFromMeanElementsWithTerms(0,
+		CircularElements{AKm: 26560, IRad: 0.96, RaanRad: 0.5, MeanLatitudeArgumentRad: 1.2}, ZonalHarmonicsEarth(), EcksteinHechlerTermsOrekit))
+	trajectory := orbitalResource[*OrbitAttitudeTrajectory](t)(OrbitAttitudeTrajectoryFromEcksteinHechler(orbit))
+
+	for name, search := range map[string]struct {
+		run  func(seconds float64) (int, error)
+		want int
+	}{
+		"FindPasses": {func(s float64) (int, error) {
+			v, err := tle.FindPassesValues(station, start, start.Add(time.Duration(s*1e9)), nil)
+			return len(v), err
+		}, 0},
+		"FindExactPasses": {func(s float64) (int, error) {
+			v, err := tle.FindExactPassesValues(station, start, start.Add(time.Duration(s*1e9)), nil)
+			return len(v), err
+		}, 0},
+		"BatchTLEFindExactPasses": {func(s float64) (int, error) {
+			v, err := BatchTLEFindExactPasses([]TLEPair{{Line1: line1, Line2: line2}}, station, start, start.Add(time.Duration(s*1e9)), OpsModeImproved, false, nil)
+			if err != nil {
+				return 0, err
+			}
+			defer func() { _ = v.Close() }()
+			return v.PassCount(0)
+		}, 0},
+		"BatchTLEFindExactPasses without satellites": {func(s float64) (int, error) {
+			v, err := BatchTLEFindExactPasses(nil, station, start, start.Add(time.Duration(s*1e9)), OpsModeImproved, true, nil)
+			if err != nil {
+				return 0, err
+			}
+			defer func() { _ = v.Close() }()
+			return v.SatelliteCount()
+		}, 0},
+		"ConstellationSeasonsSerial": {func(s float64) (int, error) {
+			return seasonCount(ConstellationSeasonsSerial(nil, []*OrbitAttitudeTrajectory{trajectory}, 0, s, nil))
+		}, 1},
+		"ConstellationSeasonsParallel": {func(s float64) (int, error) {
+			return seasonCount(ConstellationSeasonsParallel(nil, []*OrbitAttitudeTrajectory{trajectory}, 0, s, nil))
+		}, 1},
+		"ConstellationSeasonsSerial without satellites": {func(s float64) (int, error) {
+			return seasonCount(ConstellationSeasonsSerial(nil, nil, 0, s, nil))
+		}, 0},
+		"ConstellationSeasonsParallel without satellites": {func(s float64) (int, error) {
+			return seasonCount(ConstellationSeasonsParallel(nil, nil, 0, s, nil))
+		}, 0},
+		"SatelliteConstellation.Passes": {func(s float64) (int, error) {
+			v, err := fleet.Passes(station, start, start.Add(time.Duration(s*1e9)), nil)
+			if err != nil {
+				return 0, err
+			}
+			defer func() { _ = v.Close() }()
+			values, err := v.Values()
+			return len(values), err
+		}, 0},
+		"SP3.GeometryVisibilitySeries": {func(s float64) (int, error) {
+			v, err := sp3.GeometryVisibilitySeries(receiver, epochs[1], epochs[1]+s, 900, 5, nil)
+			return len(v), err
+		}, 1},
+		"SP3.GeometryPasses": {func(s float64) (int, error) {
+			v, err := sp3.GeometryPasses(receiver, epochs[1], epochs[1]+s, 900, 5, nil)
+			if err == nil && len(v) == 0 {
+				t.Error("no satellite is in view at one instant")
+			}
+			return 0, err
+		}, 0},
+		"FindEclipseSeasons": {func(s float64) (int, error) {
+			v, err := FindEclipseSeasons(trajectory, 0, s, nil)
+			if err != nil {
+				return 0, err
+			}
+			return 0, v.Close()
+		}, 0},
+	} {
+		if got, err := search.run(0); err != nil || got != search.want {
+			t.Errorf("%s with equal ends: %d results, want %d (%v)", name, got, search.want, err)
+		}
+		_, err := search.run(-1)
+		requireStatusCode(t, name+" with a reversed window", err, StatusInvalidArgument)
+	}
+}

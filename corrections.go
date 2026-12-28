@@ -227,7 +227,8 @@ func (b *BroadcastEphemeris) RINEXText() ([]byte, error) {
 	return v, publicError(e)
 }
 
-// IonosphereCorrections returns copied broadcast ionosphere coefficients.
+// IonosphereCorrections returns the ionosphere coefficients of the navigation file
+// as IONOCorrections describes them.
 func (b *BroadcastEphemeris) IonosphereCorrections() (IONOCorrections, error) {
 	if b == nil || b.handle == nil {
 		return IONOCorrections{}, ErrClosed
