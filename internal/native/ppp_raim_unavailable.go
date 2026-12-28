@@ -109,10 +109,10 @@ func PppRaimProtectionLevelsWithWeights([]PppRaimGeometryRow, []float64, Geodeti
 func PppRaimFaultFreeAccuracyBounds([]PppRaimGeometryRow, []float64, Geodetic, PppRaimConfig) (PppRaimProtectionLevels, error) {
 	return PppRaimProtectionLevels{}, unavailable()
 }
-func PppRaimFdeFloatEpoch(*SP3, PppFloatConfig, PppRaimConfig) (*PppRaimFdeResult, error) {
+func PppRaimFdeFloatEpoch(EphemerisSourceRef, PppFloatConfig, PppRaimConfig) (*PppRaimFdeResult, error) {
 	return nil, unavailable()
 }
-func PppSolveFloatEpochWithRaim(*SP3, PppFloatConfig, PppRaimConfig) (*PppRaimFdeResult, error) {
+func PppSolveFloatEpochWithRaim(EphemerisSourceRef, PppFloatConfig, PppRaimConfig) (*PppRaimFdeResult, error) {
 	return nil, unavailable()
 }
 func (*PppRaimFdeResult) Close() error {

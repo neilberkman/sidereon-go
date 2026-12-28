@@ -239,81 +239,6 @@ func (i *PreciseEphemerisInterpolant) Close() error {
 	return i.handle.close()
 }
 
-func preciseObservableStates(h *positioningHandle, satellites []string, epochs []float64, shared bool, epoch float64) ([]NativeObservableStateRow, error) {
-	if len(satellites) != len(epochs) && !shared {
-		return nil, errors.New("sidereon: satellite and epoch lengths differ")
-	}
-	var result []NativeObservableStateRow
-	err := h.with(func(pointer unsafe.Pointer) error {
-		return withCStringArray(satellites, func(satPtr **C.char, count C.size_t) error {
-			n := len(satellites)
-			positionCount, err := checkedNativeProduct(n, 3, "precise observable-state position")
-			if err != nil {
-				return err
-			}
-			positions := make([]C.double, positionCount)
-			clocks := make([]C.double, n)
-			hasClocks := make([]C.bool, n)
-			elements := make([]C.enum_SidereonObservableStateElementStatus, n)
-			statuses := make([]C.enum_SidereonStatus, n)
-			var epochMemory unsafe.Pointer
-			if !shared {
-				epochMemory, err = checkedNativeMalloc(n, unsafe.Sizeof(C.double(0)))
-				if err != nil {
-					return err
-				}
-				if epochMemory != nil {
-					defer C.free(epochMemory)
-				}
-				epochValues := unsafe.Slice((*C.double)(epochMemory), n)
-				for j := range epochs {
-					epochValues[j] = C.double(epochs[j])
-				}
-			}
-			var pp, cp, ep *C.double
-			var hp *C.bool
-			var esp *C.enum_SidereonObservableStateElementStatus
-			var sp *C.enum_SidereonStatus
-			if n != 0 {
-				pp, cp, hp = &positions[0], &clocks[0], &hasClocks[0]
-				esp, sp = &elements[0], &statuses[0]
-				if !shared {
-					ep = (*C.double)(epochMemory)
-				}
-			}
-			rowErrors, err := callObservableRows(func() uint32 {
-				if shared {
-					return uint32(C.sidereon_precise_ephemeris_interpolant_observable_states_at_shared_j2000_s((*C.SidereonPreciseEphemerisInterpolant)(pointer), (**C.char)(satPtr), count, C.double(epoch), pp, cp, hp, esp, sp))
-				} else {
-					return uint32(C.sidereon_precise_ephemeris_interpolant_observable_states_at_j2000_s((*C.SidereonPreciseEphemerisInterpolant)(pointer), (**C.char)(satPtr), ep, count, pp, cp, hp, esp, sp))
-				}
-			}, n)
-			if err != nil {
-				return err
-			}
-			result = make([]NativeObservableStateRow, n)
-			for j := range result {
-				if err := validateObservableStateElementStatusValue(uint32(elements[j])); err != nil {
-					return err
-				}
-				if err := validateObservableStateResultStatusValue(uint32(statuses[j])); err != nil {
-					return err
-				}
-				result[j].ClockS, result[j].HasClock = float64(clocks[j]), bool(hasClocks[j])
-				result[j].ElementStatus, result[j].ResultStatus = uint32(elements[j]), uint32(statuses[j])
-				for axis := range result[j].Position {
-					result[j].Position[axis] = float64(positions[j*3+axis])
-				}
-			}
-			if err := attachObservableRowErrors(result, rowErrors); err != nil {
-				return err
-			}
-			return nil
-		})
-	})
-	return result, err
-}
-
 func (s *PreciseEphemerisSamples) ObservableStates(satellites []string, epochs []float64) ([]NativeObservableStateRow, error) {
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed
@@ -409,20 +334,6 @@ func preciseSourceObservable(source unsafe.Pointer, satellites []string, epochs 
 		*result = out
 		return nil
 	})
-}
-
-func (i *PreciseEphemerisInterpolant) ObservableStates(satellites []string, epochs []float64) ([]NativeObservableStateRow, error) {
-	if i == nil || i.handle == nil {
-		return nil, ErrClosed
-	}
-	return preciseObservableStates(i.handle, satellites, epochs, false, 0)
-}
-
-func (i *PreciseEphemerisInterpolant) ObservableStatesShared(satellites []string, epoch float64) ([]NativeObservableStateRow, error) {
-	if i == nil || i.handle == nil {
-		return nil, ErrClosed
-	}
-	return preciseObservableStates(i.handle, satellites, nil, true, epoch)
 }
 
 func (i *PreciseEphemerisInterpolant) GapThresholdFactor() (float64, error) {

@@ -39,3 +39,59 @@ func copyRowsLocked[T any](label string, call func(*T, C.size_t, *C.size_t, *C.s
 	}
 	return rows[:got], nil
 }
+
+// allocRows returns C memory for the rows of a list, all bytes zero. No rows give nil.
+func allocRows[T any](alloc *cRtkAlloc, count int, label string) ([]T, error) {
+	var zero T
+	bytes, err := checkedNativeAllocationSize(count, unsafe.Sizeof(zero))
+	if err != nil || count == 0 {
+		return nil, err
+	}
+	memory, err := alloc.malloc(bytes, label)
+	if err != nil {
+		return nil, err
+	}
+	return unsafe.Slice((*T)(memory), count), nil
+}
+
+// firstRow returns the address of a list for C, NULL for one without rows.
+func firstRow[T any](rows []T) *T {
+	if len(rows) == 0 {
+		return nil
+	}
+	return &rows[0]
+}
+
+// doublesToC returns a list of numbers for C.
+func doublesToC(values []float64) []C.double {
+	out := make([]C.double, len(values))
+	for i, value := range values {
+		out[i] = C.double(value)
+	}
+	return out
+}
+
+// tokensToC copies satellite tokens into C memory.
+func tokensToC(alloc *cRtkAlloc, values []string, label string) (**C.char, C.size_t, error) {
+	rows, err := allocRows[*C.char](alloc, len(values), label)
+	if err != nil {
+		return nil, 0, err
+	}
+	for i, value := range values {
+		if len(value) >= 16 {
+			return nil, 0, errTokenTooLong
+		}
+		if rows[i], err = alloc.cstring(value, label); err != nil {
+			return nil, 0, err
+		}
+	}
+	return firstRow(rows), C.size_t(len(values)), nil
+}
+
+func tokensFromC(rows []C.SidereonSatelliteToken) []string {
+	out := make([]string, len(rows))
+	for i, row := range rows {
+		out[i] = tokenFromC(row)
+	}
+	return out
+}

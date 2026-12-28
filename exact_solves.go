@@ -1,21 +1,8 @@
 package sidereon
 
-import "sidereon.dev/go/v4/internal/native"
-
 // SolveBroadcastV2AtExactEpoch solves broadcast SPP with exact receive time and model selectors.
 func SolveBroadcastV2AtExactEpoch(broadcast *BroadcastEphemeris, input SPPInputsV2, receiveEpoch *ExactEpoch) (*SPPSolutionHandle, error) {
-	if broadcast == nil || broadcast.handle == nil || receiveEpoch == nil || receiveEpoch.handle == nil {
-		return nil, ErrClosed
-	}
-	nativeInput, err := nativeSppV2(input)
-	if err != nil {
-		return nil, publicError(err)
-	}
-	handle, err := native.SolveBroadcastV2AtExactEpoch(broadcast.handle, nativeInput, receiveEpoch.handle)
-	if err != nil {
-		return nil, publicError(err)
-	}
-	return &SPPSolutionHandle{handle: handle}, nil
+	return SolveSPPV2AtExactEpoch(broadcast, input, receiveEpoch)
 }
 
 // SolveBroadcastV2AtExactEpoch solves the broadcast message at the supplied exact receive epoch using the selected SBAS region and correction mode.

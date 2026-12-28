@@ -105,6 +105,16 @@ type PPPObservation struct {
 	Frequency1Hz float64
 	// Frequency2Hz is the frequency2 hz in hertz.
 	Frequency2Hz float64
+	// Code1Signal, Code2Signal, Phase1Signal and Phase2Signal are the RINEX 3 band
+	// and attribute of the first and second code and carrier phase, for example 1C.
+	// Either all four are stated or none. An SSR bias applies only to an
+	// observation formed from exactly its signals, so without them there is none.
+	Code1Signal, Code2Signal, Phase1Signal, Phase2Signal string
+	// HasGLONASSChannel reports that GLONASSChannel is stated, also when it is zero.
+	HasGLONASSChannel bool
+	// GLONASSChannel is the frequency channel of a GLONASS satellite. It resolves
+	// the carriers where the frequencies are not given.
+	GLONASSChannel int8
 }
 
 // PPPEpoch is one static PPP epoch and its observation rows.
@@ -909,7 +919,7 @@ func nativePPPLookup(lookup *PPPCorrectionLookup) *native.PppCorrectionLookup {
 }
 
 func nativePPPObservation(value PPPObservation) native.PppObservation {
-	return native.PppObservation{SatelliteID: value.SatelliteID, AmbiguityID: value.AmbiguityID, CodeM: value.CodeM, PhaseM: value.PhaseM, Frequency1Hz: value.Frequency1Hz, Frequency2Hz: value.Frequency2Hz}
+	return native.PppObservation(stated(value))
 }
 
 func nativePPPEpoch(value PPPEpoch) native.PppEpoch {
@@ -1382,14 +1392,15 @@ func (c *PPPCorrections) DegradedReason() (StationTideDegradeReason, error) {
 }
 
 // SolvePPPFloat solves a static multi-epoch float PPP arc through C.
-func SolvePPPFloat(sp3 *SP3, config PPPFloatConfig) (*PPPFloatSolution, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
+func SolvePPPFloat(source EphemerisSource, config PPPFloatConfig) (*PPPFloatSolution, error) {
+	src, err := nativeSource(source)
+	if err != nil {
+		return nil, err
 	}
 	if err := checkModes(anyUse, config); err != nil {
 		return nil, err
 	}
-	value, err := native.SolvePppFloat(sp3.handle, nativePPPFloatConfig(config))
+	value, err := native.SolvePppFloat(src, nativePPPFloatConfig(config))
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -1401,14 +1412,15 @@ func SolvePPPFloat(sp3 *SP3, config PPPFloatConfig) (*PPPFloatSolution, error) {
 
 // SolvePPPFloatEpoch solves exactly one float PPP epoch through the engine's
 // single-epoch entry point.
-func SolvePPPFloatEpoch(sp3 *SP3, config PPPFloatConfig) (*PPPFloatSolution, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
+func SolvePPPFloatEpoch(source EphemerisSource, config PPPFloatConfig) (*PPPFloatSolution, error) {
+	src, err := nativeSource(source)
+	if err != nil {
+		return nil, err
 	}
 	if err := checkModes(anyUse, config); err != nil {
 		return nil, err
 	}
-	value, err := native.SolvePppFloatEpoch(sp3.handle, nativePPPFloatConfig(config))
+	value, err := native.SolvePppFloatEpoch(src, nativePPPFloatConfig(config))
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -1416,38 +1428,42 @@ func SolvePPPFloatEpoch(sp3 *SP3, config PPPFloatConfig) (*PPPFloatSolution, err
 }
 
 // SolvePPPAutoInitFloat solves a static float PPP arc using C's SPP auto-seed.
-func SolvePPPAutoInitFloat(sp3 *SP3, config PPPFloatConfig, options PPPAutoInitOptions) (*PPPFloatSolution, error) {
-	return solvePPPAutoInitFloat(EphemerisSourceRef{Kind: EphemerisSourceSP3, SP3: sp3}, config, options, nil)
+func SolvePPPAutoInitFloat(source EphemerisSource, config PPPFloatConfig, options PPPAutoInitOptions) (*PPPFloatSolution, error) {
+	return solvePPPAutoInitFloat(source, config, options, nil)
 }
 
 // SolvePPPAutoInitFloatWithStrategy solves a float PPP arc using the selected
 // engine auto-initialization strategy.
-func SolvePPPAutoInitFloatWithStrategy(sp3 *SP3, config PPPFloatConfig, options PPPAutoInitOptions, strategy PPPAutoInitStrategy) (*PPPFloatSolution, error) {
-	return solvePPPAutoInitFloat(EphemerisSourceRef{Kind: EphemerisSourceSP3, SP3: sp3}, config, options, &strategy)
+func SolvePPPAutoInitFloatWithStrategy(source EphemerisSource, config PPPFloatConfig, options PPPAutoInitOptions, strategy PPPAutoInitStrategy) (*PPPFloatSolution, error) {
+	return solvePPPAutoInitFloat(source, config, options, &strategy)
 }
 
 // SolvePPPAutoInitFixed solves and integer-fixes a PPP arc using C's SPP
 // auto-seed and LAMBDA route.
-func SolvePPPAutoInitFixed(sp3 *SP3, floatConfig PPPFloatConfig, fixedConfig PPPFixedConfig, options PPPAutoInitOptions) (*PPPFixedSolution, error) {
-	return solvePPPAutoInitFixed(EphemerisSourceRef{Kind: EphemerisSourceSP3, SP3: sp3}, floatConfig, fixedConfig, options, nil)
+func SolvePPPAutoInitFixed(source EphemerisSource, floatConfig PPPFloatConfig, fixedConfig PPPFixedConfig, options PPPAutoInitOptions) (*PPPFixedSolution, error) {
+	return solvePPPAutoInitFixed(source, floatConfig, fixedConfig, options, nil)
 }
 
 // SolvePPPAutoInitFixedWithStrategy solves and integer-fixes a PPP arc using
 // the selected engine auto-initialization strategy.
-func SolvePPPAutoInitFixedWithStrategy(sp3 *SP3, floatConfig PPPFloatConfig, fixedConfig PPPFixedConfig, options PPPAutoInitOptions, strategy PPPAutoInitStrategy) (*PPPFixedSolution, error) {
-	return solvePPPAutoInitFixed(EphemerisSourceRef{Kind: EphemerisSourceSP3, SP3: sp3}, floatConfig, fixedConfig, options, &strategy)
+func SolvePPPAutoInitFixedWithStrategy(source EphemerisSource, floatConfig PPPFloatConfig, fixedConfig PPPFixedConfig, options PPPAutoInitOptions, strategy PPPAutoInitStrategy) (*PPPFixedSolution, error) {
+	return solvePPPAutoInitFixed(source, floatConfig, fixedConfig, options, &strategy)
 }
 
 // SolvePPPFixed fixes ambiguities from a previously computed C PPP float
 // solution.
-func SolvePPPFixed(sp3 *SP3, floatSolution *PPPFloatSolution, config PPPFixedConfig) (*PPPFixedSolution, error) {
-	if sp3 == nil || sp3.handle == nil || floatSolution == nil || floatSolution.handle == nil {
+func SolvePPPFixed(source EphemerisSource, floatSolution *PPPFloatSolution, config PPPFixedConfig) (*PPPFixedSolution, error) {
+	if floatSolution == nil || floatSolution.handle == nil {
 		return nil, ErrClosed
+	}
+	src, err := nativeSource(source)
+	if err != nil {
+		return nil, err
 	}
 	if err := checkModes(anyUse, config); err != nil {
 		return nil, err
 	}
-	value, err := native.SolvePppFixed(sp3.handle, floatSolution.handle, nativePPPFixedConfig(config))
+	value, err := native.SolvePppFixed(src, floatSolution.handle, nativePPPFixedConfig(config))
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -1639,12 +1655,36 @@ func (s *PPPFloatSolution) Residuals() ([]PPPFloatResidual, error) {
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed
 	}
-	values, err := s.handle.Residuals()
+	return publicPPPResiduals(s.handle.Residuals())
+}
+
+func publicPPPResiduals(values []native.PppFloatResidual, err error) ([]PPPFloatResidual, error) {
 	result := make([]PPPFloatResidual, len(values))
 	for index, value := range values {
 		result[index] = PPPFloatResidual{EpochIndex: value.EpochIndex, SatelliteID: value.SatelliteID, AmbiguityID: value.AmbiguityID, CodeM: value.CodeM, PhaseM: value.PhaseM, CodeWeight: value.CodeWeight, PhaseWeight: value.PhaseWeight}
 	}
 	return result, publicError(err)
+}
+
+// Residuals returns all weighted residual rows of the fixed solution.
+func (s *PPPFixedSolution) Residuals() ([]PPPFloatResidual, error) {
+	if s == nil || s.handle == nil {
+		return nil, ErrClosed
+	}
+	return publicPPPResiduals(s.handle.Residuals())
+}
+
+// FloatSolution returns the float solution that the fixed one started from. It
+// has its own Close.
+func (s *PPPFixedSolution) FloatSolution() (*PPPFloatSolution, error) {
+	if s == nil || s.handle == nil {
+		return nil, ErrClosed
+	}
+	handle, err := s.handle.FloatSolution()
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return &PPPFloatSolution{handle: handle}, nil
 }
 
 // UnplacedObservationsV2 returns float-solve rows with optional SSR sizes.

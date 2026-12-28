@@ -17,6 +17,6 @@ func SPPInputsFromRINEXObsWithSourceV3(*RinexObs, EphemerisSourceRef, *NativeRin
 func SolveSPPFromRINEXObsWithSourceV3(EphemerisSourceRef, *RinexObs, *NativeRinexSPPOptionsV3, bool, *NativeSPPSolvePolicy, uint32) (*RinexSPPSolutions, error) {
 	return nil, unavailable()
 }
-func SPPInputsFromRTCMMSMV2(*RtcmMessages, *BroadcastEphemeris, *NativeRinexSPPOptionsV3, []RTCMSPPEpochTime) (*RinexSPPInputs, error) {
+func SPPInputsFromRTCMMSMV2(*RtcmMessages, EphemerisSourceRef, *NativeRinexSPPOptionsV3, []RTCMSPPEpochTime) (*RinexSPPInputs, error) {
 	return nil, unavailable()
 }

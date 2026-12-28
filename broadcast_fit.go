@@ -187,8 +187,8 @@ func BroadcastFitOptionsForMessage(message BroadcastFitMessage) (BroadcastFitOpt
 // DefaultBroadcastFitOptions. When the solver fails with BroadcastFitError kind
 // "did_not_converge", the returned BroadcastFit retains the partial fit; when
 // it fails with "not_representable", FloatSolution retains the binary64 fit.
-func FitBroadcastEphemeris(source EphemerisSourceRef, satelliteID string, toe GNSSWeekTow, options *BroadcastFitOptions) (BroadcastFit, error) {
-	nSrc, err := nativeEphemerisSourceRef(source)
+func FitBroadcastEphemeris(source EphemerisSource, satelliteID string, toe GNSSWeekTow, options *BroadcastFitOptions) (BroadcastFit, error) {
+	nSrc, err := nativeSource(source)
 	if err != nil {
 		return BroadcastFit{}, err
 	}
@@ -209,8 +209,8 @@ func FitBroadcastEphemeris(source EphemerisSourceRef, satelliteID string, toe GN
 // broadcast record and an ephemeris source over the fit sample grid. Passing
 // nil for options uses DefaultBroadcastFitOptions. No fit runs here, so
 // Subproblem has no effect.
-func BroadcastRecordFitAccuracy(source EphemerisSourceRef, record BroadcastRecord, options *BroadcastFitOptions) (BroadcastFitAccuracy, error) {
-	nSrc, err := nativeEphemerisSourceRef(source)
+func BroadcastRecordFitAccuracy(source EphemerisSource, record BroadcastRecord, options *BroadcastFitOptions) (BroadcastFitAccuracy, error) {
+	nSrc, err := nativeSource(source)
 	if err != nil {
 		return BroadcastFitAccuracy{}, err
 	}

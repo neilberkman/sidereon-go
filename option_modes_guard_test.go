@@ -198,7 +198,7 @@ func (flow *optionFlow) checkedParameters(function *ast.FuncDecl) map[string]boo
 							direct[name], checked[name] = true, true
 						case flow.checked[target][i]:
 							checked[name] = true
-						case strings.HasPrefix(target, "native") && target != "nativeEphemerisSourceRef":
+						case strings.HasPrefix(target, "native") && target != "nativeEphemerisSourceRef" && target != "nativeSource":
 							converted[name] = true
 						}
 					}

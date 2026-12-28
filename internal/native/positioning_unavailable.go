@@ -111,10 +111,6 @@ type SPPSolution struct {
 }
 type SppSolutionHandle struct{}
 
-type StaticPositionEpochInput struct {
-	Inputs  SppInputsV2
-	Weights []float64
-}
 type NativeSolutionValidationOptions struct {
 	HasMaxGDOP                                                                  bool
 	MaxGDOP                                                                     float64
@@ -298,18 +294,6 @@ type StaticReferenceStationSolution struct{}
 func StaticPositionOptionsInit() (StaticPositionOptionsInput, error) {
 	return StaticPositionOptionsInput{}, unavailable()
 }
-func SolveStaticPositionBroadcast(*BroadcastEphemeris, []StaticPositionEpochInput, *StaticPositionOptionsInput) (*StaticPositionSolution, uint32, error) {
-	return nil, 0, unavailable()
-}
-func SolveStaticPositionSP3(*SP3, []StaticPositionEpochInput, *StaticPositionOptionsInput) (*StaticPositionSolution, uint32, error) {
-	return nil, 0, unavailable()
-}
-func SolveBroadcastV2AtExactEpoch(*BroadcastEphemeris, SppInputsV2, *ExactEpoch) (*SppSolutionHandle, error) {
-	return nil, unavailable()
-}
-func SolveBroadcastV2(*BroadcastEphemeris, SppInputsV2) (*SppSolutionHandle, error) {
-	return nil, unavailable()
-}
 func (s *StaticPositionSolution) Close() error                  { return nil }
 func (s *StaticPositionSolution) Position() ([3]float64, error) { return [3]float64{}, unavailable() }
 func (s *StaticPositionSolution) PositionCovarianceECEFM2() ([9]float64, error) {
@@ -349,7 +333,7 @@ func (s *StaticPositionSolution) StateCovarianceM2() ([]float64, error) { return
 func StaticReferenceStationRinexConfigInit() (StaticReferenceStationRinexConfigInput, error) {
 	return StaticReferenceStationRinexConfigInput{}, unavailable()
 }
-func SolveStaticReferenceStationRinex(*SP3, *RinexObs, *RinexObs, StaticReferenceStationRinexConfigInput) (*StaticReferenceStationSolution, error) {
+func SolveStaticReferenceStationRinex(EphemerisSourceRef, *RinexObs, *RinexObs, StaticReferenceStationRinexConfigInput) (*StaticReferenceStationSolution, error) {
 	return nil, unavailable()
 }
 func (s *StaticReferenceStationSolution) Close() error { return nil }
@@ -374,8 +358,6 @@ func (s *StaticReferenceStationSolution) Metadata() (StaticReferenceStationMetad
 func (s *StaticReferenceStationSolution) ModeReports() ([]StaticReferenceModeReport, error) {
 	return nil, unavailable()
 }
-
-func (*SP3) Solve(SPPConfig) (SPPSolution, error) { return SPPSolution{}, unavailable() }
 
 type TLEMetadata struct {
 	CatalogNumber           string

@@ -510,8 +510,8 @@ func PppPredictKinematicState(state *PppKinematicState, dtS float64, activeAmbig
 	return err
 }
 
-func PppCorrectKinematicState(sp3 *SP3, epochIndex int, epoch PppEpoch, state *PppKinematicState, config *PppKinematicConfig) (*PppKinematicUpdateSummary, error) {
-	if sp3 == nil || sp3.handle == nil || state == nil || state.handle == nil || config == nil || config.handle == nil {
+func PppCorrectKinematicState(src EphemerisSourceRef, epochIndex int, epoch PppEpoch, state *PppKinematicState, config *PppKinematicConfig) (*PppKinematicUpdateSummary, error) {
+	if state == nil || state.handle == nil || config == nil || config.handle == nil {
 		return nil, ErrClosed
 	}
 	position, err := checkedNativeSize(epochIndex)
@@ -519,8 +519,8 @@ func PppCorrectKinematicState(sp3 *SP3, epochIndex int, epoch PppEpoch, state *P
 		return nil, err
 	}
 	var output *C.SidereonPppKinematicUpdateSummary
-	inputs := []nativeHandleInput{{positioning: sp3.handle}, {positioning: state.handle, exclusive: true}, {positioning: config.handle}}
-	err = withNativeHandles(inputs, func(pointers []unsafe.Pointer) error {
+	inputs := []nativeHandleInput{{positioning: state.handle, exclusive: true}, {positioning: config.handle}}
+	err = withSourceAndHandles(src, inputs, func(ref *C.SidereonEphemerisSourceRef, pointers []unsafe.Pointer) error {
 		return withCThreadError(func() error {
 			arena := &pppArena{}
 			defer arena.close()
@@ -528,10 +528,9 @@ func PppCorrectKinematicState(sp3 *SP3, epochIndex int, epoch PppEpoch, state *P
 			if conversionErr != nil {
 				return conversionErr
 			}
-			return statusErrorLocked(uint32(C.sidereon_ppp_correct_kinematic_state((*C.SidereonSp3)(pointers[0]), position, epochs, (*C.SidereonPppKinematicState)(pointers[1]), (*C.SidereonPppKinematicConfig)(pointers[2]), &output)))
+			return statusErrorLocked(uint32(C.sidereon_ppp_correct_kinematic_state_with_source(ref, position, epochs, (*C.SidereonPppKinematicState)(pointers[0]), (*C.SidereonPppKinematicConfig)(pointers[1]), &output)))
 		})
 	})
-	runtime.KeepAlive(sp3)
 	runtime.KeepAlive(state)
 	runtime.KeepAlive(config)
 	if err != nil {
@@ -626,13 +625,13 @@ func (summary *PppKinematicUpdateSummary) Values() (result PppKinematicUpdateSum
 	return result, err
 }
 
-func PppSolveKinematic(sp3 *SP3, epochs []PppEpoch, config *PppKinematicConfig) (*PppKinematicResult, error) {
-	if sp3 == nil || sp3.handle == nil || config == nil || config.handle == nil {
+func PppSolveKinematic(src EphemerisSourceRef, epochs []PppEpoch, config *PppKinematicConfig) (*PppKinematicResult, error) {
+	if config == nil || config.handle == nil {
 		return nil, ErrClosed
 	}
 	var output *C.SidereonPppKinematicResult
-	inputs := []nativeHandleInput{{positioning: sp3.handle}, {positioning: config.handle}}
-	err := withNativeHandles(inputs, func(pointers []unsafe.Pointer) error {
+	inputs := []nativeHandleInput{{positioning: config.handle}}
+	err := withSourceAndHandles(src, inputs, func(ref *C.SidereonEphemerisSourceRef, pointers []unsafe.Pointer) error {
 		return withCThreadError(func() error {
 			arena := &pppArena{}
 			defer arena.close()
@@ -640,10 +639,9 @@ func PppSolveKinematic(sp3 *SP3, epochs []PppEpoch, config *PppKinematicConfig) 
 			if conversionErr != nil {
 				return conversionErr
 			}
-			return statusErrorLocked(uint32(C.sidereon_ppp_solve_kinematic_ppp((*C.SidereonSp3)(pointers[0]), rows, count, (*C.SidereonPppKinematicConfig)(pointers[1]), &output)))
+			return statusErrorLocked(uint32(C.sidereon_ppp_solve_kinematic_ppp_with_source(ref, rows, count, (*C.SidereonPppKinematicConfig)(pointers[0]), &output)))
 		})
 	})
-	runtime.KeepAlive(sp3)
 	runtime.KeepAlive(config)
 	if err != nil {
 		if output != nil {

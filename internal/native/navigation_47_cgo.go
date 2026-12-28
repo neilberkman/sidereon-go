@@ -230,7 +230,7 @@ func SolveSPPWithPlacementPseudoranges(src EphemerisSourceRef, input SppInputsV3
 		beidou_if_bias_corrected: biasCorrected,
 	}
 	var out *C.SidereonSppSolution
-	err = withOptionalSBASIonoGrid(input.SBASIono, func(gridPtr *C.SidereonSbasIonoGrid) error {
+	err = withOptionalSBASIonoGrid(src, input.SBASIono, func(gridPtr *C.SidereonSbasIonoGrid) error {
 		cInput, buildErr := makeSppV3(input, gridPtr, alloc)
 		if buildErr != nil {
 			return buildErr
@@ -264,101 +264,12 @@ func cDopplerVelocityOptions(options *DopplerVelocityOptions) (*C.SidereonDopple
 	return &raw, raw
 }
 
-func SolveSPPWithDopplerV2(sp3 *SP3, input SppInputsV2, observations []NativeSppDopplerObservation, options *DopplerVelocityOptions) (NativeSppDopplerResult, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return NativeSppDopplerResult{}, ErrClosed
-	}
-	alloc := new(cRtkAlloc)
-	defer alloc.close()
-	cinput, err := makeSppV2(input, alloc)
-	if err != nil {
-		return NativeSppDopplerResult{}, err
-	}
-	rows, count, err := makeDopplerRows(observations, alloc)
-	if err != nil {
-		return NativeSppDopplerResult{}, err
-	}
-	var out *C.SidereonSppDopplerSolution
-	var result NativeSppDopplerResult
-	err = sp3.handle.with(func(p unsafe.Pointer) error {
-		cOptsPtr, cOpts := cDopplerVelocityOptions(options)
-		if cOptsPtr != nil {
-			cOptsPtr = &cOpts
-		}
-		return withCThreadError(func() error {
-			status := C.sidereon_solve_spp_with_doppler_velocity_v2((*C.SidereonSp3)(p), cinput, rows, count, cOptsPtr, &out)
-			if err := statusErrorLocked(uint32(status)); err != nil {
-				if out != nil {
-					C.sidereon_spp_doppler_solution_free(out)
-					out = nil
-				}
-				return err
-			}
-			if out == nil {
-				return errors.New("sidereon: native SPP Doppler solve returned no solution")
-			}
-			defer C.sidereon_spp_doppler_solution_free(out)
-			var readErr error
-			result, readErr = readSPPDopplerResultLocked(out)
-			return readErr
-		})
-	})
-	runtime.KeepAlive(sp3)
-	if err != nil {
-		return NativeSppDopplerResult{}, err
-	}
-	return result, nil
-}
-
-func SolveBroadcastWithDopplerV2(broadcast *BroadcastEphemeris, input SppInputsV2, observations []NativeSppDopplerObservation, options *DopplerVelocityOptions) (NativeSppDopplerResult, error) {
-	if broadcast == nil || broadcast.resource == nil {
-		return NativeSppDopplerResult{}, ErrClosed
-	}
-	alloc := new(cRtkAlloc)
-	defer alloc.close()
-	cinput, err := makeSppV2(input, alloc)
-	if err != nil {
-		return NativeSppDopplerResult{}, err
-	}
-	rows, count, err := makeDopplerRows(observations, alloc)
-	if err != nil {
-		return NativeSppDopplerResult{}, err
-	}
-	var out *C.SidereonSppDopplerSolution
-	var result NativeSppDopplerResult
-	err = broadcast.resource.with(func(p unsafe.Pointer) error {
-		cOptsPtr, cOpts := cDopplerVelocityOptions(options)
-		if cOptsPtr != nil {
-			cOptsPtr = &cOpts
-		}
-		return withCThreadError(func() error {
-			status := C.sidereon_solve_broadcast_with_doppler_velocity_v2((*C.SidereonBroadcastEphemeris)(p), cinput, rows, count, cOptsPtr, &out)
-			if err := statusErrorLocked(uint32(status)); err != nil {
-				if out != nil {
-					C.sidereon_spp_doppler_solution_free(out)
-					out = nil
-				}
-				return err
-			}
-			if out == nil {
-				return errors.New("sidereon: native broadcast Doppler solve returned no solution")
-			}
-			defer C.sidereon_spp_doppler_solution_free(out)
-			var readErr error
-			result, readErr = readSPPDopplerResultLocked(out)
-			return readErr
-		})
-	})
-	runtime.KeepAlive(broadcast)
-	if err != nil {
-		return NativeSppDopplerResult{}, err
-	}
-	return result, nil
-}
-
 func (g *SBASIonoGrid) SetVarianceModel(model uint32) error {
 	if g == nil || g.handle == nil {
 		return ErrClosed
+	}
+	if g.assembled {
+		return &StatusError{Code: int(C.SIDEREON_STATUS_INVALID_ARGUMENT), Text: "invalid argument", Detail: "the variance model of a grid of RINEXSPPInputs cannot be changed"}
 	}
 	err := g.handle.write(func(pointer unsafe.Pointer) error {
 		return callStatus(func() uint32 {

@@ -148,6 +148,10 @@ type PppObservation struct {
 	PhaseM       float64
 	Frequency1Hz float64
 	Frequency2Hz float64
+	// The tracking codes are all stated or all empty.
+	Code1Signal, Code2Signal, Phase1Signal, Phase2Signal string
+	HasGLONASSChannel                                    bool
+	GLONASSChannel                                       int8
 }
 
 type PppEpoch struct {
@@ -597,6 +601,19 @@ func cPppEpochs(values []PppEpoch, arena *pppArena) (*C.SidereonPppEpoch, C.size
 			observations[index+j].phase_m = C.double(observation.PhaseM)
 			observations[index+j].freq1_hz = C.double(observation.Frequency1Hz)
 			observations[index+j].freq2_hz = C.double(observation.Frequency2Hz)
+			row := &observations[index+j]
+			for _, signal := range []struct {
+				out  **C.char
+				code string
+			}{{&row.code1_signal, observation.Code1Signal}, {&row.code2_signal, observation.Code2Signal}, {&row.phase1_signal, observation.Phase1Signal}, {&row.phase2_signal, observation.Phase2Signal}} {
+				if signal.code == "" {
+					continue
+				}
+				if *signal.out, stringErr = arena.cstring(signal.code, "PPP observation signal"); stringErr != nil {
+					return nil, 0, stringErr
+				}
+			}
+			row.has_glonass_channel, row.glonass_channel = C.bool(observation.HasGLONASSChannel), C.int8_t(observation.GLONASSChannel)
 		}
 		index += len(value.Observations)
 	}
@@ -1362,6 +1379,28 @@ func cPppFixedConfigV2(config PppFixedConfig, arena *pppArena) (C.SidereonPppFix
 
 // withPppLookup calls fn with the handles and the correction lookup, which is
 // nil without one, on one C thread.
+// withPppSource is withPppLookup for a solve over a source.
+func withPppSource(src EphemerisSourceRef, lookup *PppCorrectionLookup, fn func(*C.SidereonEphemerisSourceRef, []unsafe.Pointer, *C.SidereonPppCorrectionLookup) error, handles ...*positioningHandle) error {
+	inputs := make([]nativeHandleInput, 0, len(handles)+1)
+	for _, handle := range handles {
+		inputs = append(inputs, nativeHandleInput{positioning: handle})
+	}
+	if lookup != nil {
+		inputs = append(inputs, nativeHandleInput{positioning: lookup.handle})
+	}
+	err := withSourceAndHandles(src, inputs, func(ref *C.SidereonEphemerisSourceRef, pointers []unsafe.Pointer) error {
+		return withCThreadError(func() error {
+			var tables *C.SidereonPppCorrectionLookup
+			if lookup != nil {
+				tables = (*C.SidereonPppCorrectionLookup)(pointers[len(pointers)-1])
+			}
+			return fn(ref, pointers, tables)
+		})
+	})
+	runtime.KeepAlive(lookup)
+	return err
+}
+
 func withPppLookup(lookup *PppCorrectionLookup, fn func([]unsafe.Pointer, *C.SidereonPppCorrectionLookup) error, handles ...*positioningHandle) error {
 	if lookup != nil {
 		if lookup.handle == nil {
@@ -1382,68 +1421,69 @@ func withPppLookup(lookup *PppCorrectionLookup, fn func([]unsafe.Pointer, *C.Sid
 	return err
 }
 
-func solvePppFloat(sp3 *SP3, config PppFloatConfig, singleEpoch bool) (*PppFloatSolution, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
+type pppFloatSolve func(*C.SidereonEphemerisSourceRef, *C.SidereonPppFloatConfigV2, *C.SidereonPppCorrectionLookup, **C.SidereonPppFloatSolution) C.enum_SidereonStatus
+
+func solvePppFloat(src EphemerisSourceRef, config PppFloatConfig, solve pppFloatSolve) (*PppFloatSolution, error) {
 	var output *C.SidereonPppFloatSolution
-	err := withPppLookup(config.CorrectionLookup, func(pointers []unsafe.Pointer, tables *C.SidereonPppCorrectionLookup) error {
+	err := withPppSource(src, config.CorrectionLookup, func(ref *C.SidereonEphemerisSourceRef, _ []unsafe.Pointer, tables *C.SidereonPppCorrectionLookup) error {
 		arena := &pppArena{}
 		defer arena.close()
 		cConfig, err := cPppFloatConfigV2(config, arena, true)
 		if err != nil {
 			return err
 		}
-		solve := func() C.enum_SidereonStatus {
-			return C.sidereon_solve_ppp_float_v3((*C.SidereonSp3)(pointers[0]), &cConfig, tables, &output)
-		}
-		if singleEpoch {
-			solve = func() C.enum_SidereonStatus {
-				return C.sidereon_solve_ppp_float_epoch_v2((*C.SidereonSp3)(pointers[0]), &cConfig, tables, &output)
-			}
-		}
-		err = statusErrorLocked(uint32(solve()))
+		err = statusErrorLocked(uint32(solve(ref, &cConfig, tables, &output)))
 		if err != nil && output != nil {
 			C.sidereon_ppp_float_solution_free(output)
 			output = nil
 		}
 		return err
-	}, sp3.handle)
-	runtime.KeepAlive(sp3)
+	})
 	if err != nil {
 		return nil, err
 	}
 	return newPppFloatSolution(output)
 }
 
-func SolvePppFloat(sp3 *SP3, config PppFloatConfig) (*PppFloatSolution, error) {
-	return solvePppFloat(sp3, config, false)
+func SolvePppFloat(src EphemerisSourceRef, config PppFloatConfig) (*PppFloatSolution, error) {
+	return solvePppFloat(src, config, func(ref *C.SidereonEphemerisSourceRef, config *C.SidereonPppFloatConfigV2, tables *C.SidereonPppCorrectionLookup, out **C.SidereonPppFloatSolution) C.enum_SidereonStatus {
+		return C.sidereon_solve_ppp_float_with_source(ref, config, tables, out)
+	})
 }
 
-func SolvePppFloatEpoch(sp3 *SP3, config PppFloatConfig) (*PppFloatSolution, error) {
-	return solvePppFloat(sp3, config, true)
+func SolvePppFloatEpoch(src EphemerisSourceRef, config PppFloatConfig) (*PppFloatSolution, error) {
+	return solvePppFloat(src, config, func(ref *C.SidereonEphemerisSourceRef, config *C.SidereonPppFloatConfigV2, tables *C.SidereonPppCorrectionLookup, out **C.SidereonPppFloatSolution) C.enum_SidereonStatus {
+		return C.sidereon_solve_ppp_float_epoch_with_source(ref, config, tables, out)
+	})
 }
 
-func SolvePppFixed(sp3 *SP3, floatSolution *PppFloatSolution, config PppFixedConfig) (*PppFixedSolution, error) {
-	if sp3 == nil || sp3.handle == nil || floatSolution == nil || floatSolution.handle == nil {
+func SolvePppFixed(src EphemerisSourceRef, floatSolution *PppFloatSolution, config PppFixedConfig) (*PppFixedSolution, error) {
+	return solvePppFixed(src, floatSolution, config, func(ref *C.SidereonEphemerisSourceRef, start *C.SidereonPppFloatSolution, config *C.SidereonPppFixedConfigV2, tables *C.SidereonPppCorrectionLookup, out **C.SidereonPppFixedSolution) C.enum_SidereonStatus {
+		return C.sidereon_solve_ppp_fixed_with_source(ref, start, config, tables, out)
+	})
+}
+
+type pppFixedSolve func(*C.SidereonEphemerisSourceRef, *C.SidereonPppFloatSolution, *C.SidereonPppFixedConfigV2, *C.SidereonPppCorrectionLookup, **C.SidereonPppFixedSolution) C.enum_SidereonStatus
+
+func solvePppFixed(src EphemerisSourceRef, floatSolution *PppFloatSolution, config PppFixedConfig, solve pppFixedSolve) (*PppFixedSolution, error) {
+	if floatSolution == nil || floatSolution.handle == nil {
 		return nil, ErrClosed
 	}
 	var output *C.SidereonPppFixedSolution
-	err := withPppLookup(config.CorrectionLookup, func(pointers []unsafe.Pointer, tables *C.SidereonPppCorrectionLookup) error {
+	err := withPppSource(src, config.CorrectionLookup, func(ref *C.SidereonEphemerisSourceRef, pointers []unsafe.Pointer, tables *C.SidereonPppCorrectionLookup) error {
 		arena := &pppArena{}
 		defer arena.close()
 		cConfig, err := cPppFixedConfigV2(config, arena)
 		if err != nil {
 			return err
 		}
-		err = statusErrorLocked(uint32(C.sidereon_solve_ppp_fixed_v3((*C.SidereonSp3)(pointers[0]), (*C.SidereonPppFloatSolution)(pointers[1]), &cConfig, tables, &output)))
+		err = statusErrorLocked(uint32(solve(ref, (*C.SidereonPppFloatSolution)(pointers[0]), &cConfig, tables, &output)))
 		if err != nil && output != nil {
 			C.sidereon_ppp_fixed_solution_free(output)
 			output = nil
 		}
 		return err
-	}, sp3.handle, floatSolution.handle)
-	runtime.KeepAlive(sp3)
+	}, floatSolution.handle)
 	runtime.KeepAlive(floatSolution)
 	if err != nil {
 		return nil, err

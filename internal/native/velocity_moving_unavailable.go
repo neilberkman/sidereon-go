@@ -60,10 +60,7 @@ const (
 func VelocityOptionsDefaults() (VelocityOptions, error) {
 	return VelocityOptions{}, unavailable()
 }
-func SolveVelocity(*SP3, []VelocityObservation, [3]float64, float64, *VelocityOptions) (*VelocitySolution, error) {
-	return nil, unavailable()
-}
-func SolveVelocityBroadcast(*BroadcastEphemeris, []VelocityObservation, [3]float64, float64, *VelocityOptions) (*VelocitySolution, error) {
+func SolveVelocity(EphemerisSourceRef, []VelocityObservation, [3]float64, float64, *VelocityOptions) (*VelocitySolution, error) {
 	return nil, unavailable()
 }
 func SolveMovingBaseline(MovingBaselineConfig) (*MovingBaselineSolution, error) {

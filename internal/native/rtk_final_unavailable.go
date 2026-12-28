@@ -46,7 +46,7 @@ func RtkRinexWideLaneFixedConfigInit() (RtkRinexWideLaneFixedConfig, error) {
 func SolveStaticRtkArc([]RtkArcEpochInput, RtkStaticArcConfigInput) (*RtkStaticArcSolution, error) {
 	return nil, unavailable()
 }
-func SolveStaticRinexRtkBaseline(*SP3, *RinexObs, *RinexObs, RtkRinexStaticBaselineConfig) (*RtkStaticArcSolution, error) {
+func SolveStaticRinexRtkBaseline(EphemerisSourceRef, *RinexObs, *RinexObs, RtkRinexStaticBaselineConfig) (*RtkStaticArcSolution, error) {
 	return nil, unavailable()
 }
 
@@ -61,7 +61,7 @@ func RtkRinexWideLaneOptionsInit() (RtkRinexWideLaneOptions, error) {
 	return RtkRinexWideLaneOptions{}, unavailable()
 }
 
-func SolveWideLaneFixedRinexRtkBaseline(*SP3, *RinexObs, *RinexObs, RtkRinexWideLaneFixedConfig, *RtkRinexWideLaneOptions) (*RtkWideLaneFixedRinexSolution, error) {
+func SolveWideLaneFixedRinexRtkBaseline(EphemerisSourceRef, *RinexObs, *RinexObs, RtkRinexWideLaneFixedConfig, *RtkRinexWideLaneOptions) (*RtkWideLaneFixedRinexSolution, error) {
 	return nil, unavailable()
 }
 func (*RtkStaticArcSolution) AmbiguityIDs() ([]string, error) {

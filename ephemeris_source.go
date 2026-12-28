@@ -19,6 +19,8 @@ const (
 	EphemerisSourceSBASCorrected EphemerisSourceKind = EphemerisSourceKind(native.EphemerisSourceKindSBASCorrectedValue)
 	// EphemerisSourceSSRCorrected selects an SSR-corrected broadcast ephemeris.
 	EphemerisSourceSSRCorrected EphemerisSourceKind = EphemerisSourceKind(native.EphemerisSourceKindSSRCorrectedValue)
+	// EphemerisSourceFunctions selects a function of the caller.
+	EphemerisSourceFunctions EphemerisSourceKind = EphemerisSourceKind(native.EphemerisSourceKindFunctionsValue)
 )
 
 // EphemerisSourceRef describes a borrowed ephemeris source handle and any
@@ -59,6 +61,12 @@ type EphemerisSourceRef struct {
 	SSRSizePolicy SSRCorrectionSizePolicy
 	// RINEXBroadcastContext optionally supplies broadcast ionosphere and GLONASS channel metadata for RINEX SPP assembly.
 	RINEXBroadcastContext *BroadcastEphemeris
+	// Functions holds the function of the caller when Kind is EphemerisSourceFunctions.
+	Functions *EphemerisFunctions
+	// Ionosphere holds broadcast ionosphere coefficients for the position solves over the
+	// source. They take the place of all sets of its navigation product, at every epoch;
+	// coefficients in the inputs of a solve come first. Nil keeps those of the product.
+	Ionosphere *BroadcastIonosphere
 }
 
 // EphemerisSourceFromSP3 returns an EphemerisSourceRef borrowing an SP3 handle.
@@ -82,6 +90,9 @@ func EphemerisSourceFromPreciseArtifact(artifact *PreciseInterpolantArtifact) Ep
 }
 
 // EphemerisSourceFromSBAS returns an EphemerisSourceRef borrowing an SBAS-corrected broadcast ephemeris.
+// A position solve over it corrects the ionosphere with the grid of the GEO too, see
+// SPPInputsV3.SBASIono. The epochs of SolveSPPFromRINEXObs and of RTCM messages take the
+// grid before the coefficients of the navigation product. SolveRTKLIB does not take it.
 func EphemerisSourceFromSBAS(broadcast *BroadcastEphemeris, store *SBASCorrectionStore, geoSatellite string, mode SBASSolveMode) EphemerisSourceRef {
 	return EphemerisSourceRef{
 		Kind:             EphemerisSourceSBASCorrected,
@@ -171,9 +182,19 @@ func nativeEphemerisSourceRef(src EphemerisSourceRef) (native.EphemerisSourceRef
 		}
 		out.Broadcast = src.Broadcast.handle
 		out.SSRStore = src.SSRStore.handle
+	case EphemerisSourceFunctions:
+		if src.Functions == nil {
+			return native.EphemerisSourceRef{}, ErrClosed
+		}
+		functions, err := nativeEphemerisFunctions(src.Functions)
+		if err != nil {
+			return native.EphemerisSourceRef{}, err
+		}
+		out.Functions = functions
 	default:
 		return native.EphemerisSourceRef{}, invalidArgument("invalid ephemeris source kind")
 	}
+	out.Ionosphere = nativeBroadcastIonosphere(src.Ionosphere)
 	if src.RINEXBroadcastContext != nil {
 		if src.RINEXBroadcastContext.handle == nil {
 			return native.EphemerisSourceRef{}, ErrClosed
@@ -422,6 +443,11 @@ type SPPInputsV3 struct {
 	// SBASIono optionally supplies an owned SBAS ionospheric grid for the solve.
 	// It corrects every satellite: with Ionosphere on, coefficients beside it are
 	// refused.
+	// Nil over an SBAS-corrected EphemerisSourceRef takes the grid of the GEO where its
+	// store has a usable one at the receive time, Ionosphere is on, and neither the inputs
+	// nor the source state coefficients. Coefficients of zeros alone state none. Satellites
+	// outside of the grid are left out (SPPRejectionSBASIONOUncovered), so a solve can have
+	// fewer satellites or too few. SPPSolution.IonosphereModels shows what was taken.
 	SBASIono *SBASIonoGrid
 	// Models optionally overrides Base.Models when non-nil; nil uses Base.Models.
 	Models *SPPModelOptions
@@ -443,8 +469,13 @@ func publicSppV3(v native.SppInputsV3) (SPPInputsV3, error) {
 	if err != nil {
 		return SPPInputsV3{}, err
 	}
+	var grid *SBASIonoGrid
+	if v.SBASIono != nil {
+		grid = &SBASIonoGrid{handle: v.SBASIono}
+	}
 	return SPPInputsV3{
 		Base:                  base,
+		SBASIono:              grid,
 		PseudorangeCode:       PseudorangeCode(v.PseudorangeCode),
 		GalileoNeQuickEnabled: v.GalileoNeQuickPresent,
 		GalileoNeQuick:        GalileoNeQuickCoeffs{AI0: v.GalileoNeQuickAI0, AI1: v.GalileoNeQuickAI1, AI2: v.GalileoNeQuickAI2},
@@ -498,17 +529,17 @@ func nativeSppV3For(use string, v SPPInputsV3) (native.SppInputsV3, error) {
 
 // SolveSPPV3 solves one single-point positioning epoch against any ephemeris
 // source described by EphemerisSourceRef using full SPPInputsV3 controls.
-func SolveSPPV3(source EphemerisSourceRef, input SPPInputsV3) (*SPPSolutionHandle, error) {
+func SolveSPPV3(source EphemerisSource, input SPPInputsV3) (*SPPSolutionHandle, error) {
 	return SolveSPPV3WithNequickGArithmetic(source, input, NequickGArithmeticExact)
 }
 
-// SolveSPPV3WithNequickGArithmetic is SolveSPPV3 with the NeQuick-G arithmetic
-// given by nequickGArithmetic. The choice applies where the solve evaluates
-// NeQuick-G: with GalileoNeQuickEnabled and Base.Base.Ionosphere set and
-// SBASIono nil. Otherwise NequickGArithmeticFast is refused. An unknown value
-// returns StatusInvalidArgument.
-func SolveSPPV3WithNequickGArithmetic(source EphemerisSourceRef, input SPPInputsV3, nequickGArithmetic NequickGArithmetic) (*SPPSolutionHandle, error) {
-	src, err := nativeEphemerisSourceRef(source)
+// SolveSPPV3WithNequickGArithmetic is SolveSPPV3 with the NeQuick-G arithmetic given
+// by nequickGArithmetic. The choice applies where the solve evaluates NeQuick-G: where
+// Base.Base.Ionosphere corrects Galileo satellites with GalileoNeQuick or with the
+// coefficients of the navigation product, and not with an SBAS grid. Otherwise
+// NequickGArithmeticFast is refused. An unknown value returns StatusInvalidArgument.
+func SolveSPPV3WithNequickGArithmetic(source EphemerisSource, input SPPInputsV3, nequickGArithmetic NequickGArithmetic) (*SPPSolutionHandle, error) {
+	src, err := nativeSource(source)
 	if err != nil {
 		return nil, err
 	}
@@ -530,34 +561,17 @@ func SolveSPPV3WithNequickGArithmetic(source EphemerisSourceRef, input SPPInputs
 // full SPPInputsV3 inputs. The limits of Base.Policy and Base.Base.Validation
 // apply to the accepted position; a coarse search returns
 // StatusInvalidArgument.
-func SolveFDEV2(sp3 *SP3, input SPPInputsV3, options FDEOptions) (*FDEResult, error) {
-	return SolveFDEV2WithNequickGArithmetic(sp3, input, options, NequickGArithmeticExact)
+func SolveFDEV2(source EphemerisSource, input SPPInputsV3, options FDEOptions) (*FDEResult, error) {
+	return SolveFDEV2WithNequickGArithmetic(source, input, options, NequickGArithmeticExact)
 }
 
-// SolveFDEV2WithNequickGArithmetic is SolveFDEV2 with the NeQuick-G arithmetic
-// given by nequickGArithmetic. The choice applies where the solve evaluates
-// NeQuick-G: with GalileoNeQuickEnabled and Base.Base.Ionosphere set and
-// SBASIono nil. Otherwise NequickGArithmeticFast is refused. An unknown value
-// returns StatusInvalidArgument.
-func SolveFDEV2WithNequickGArithmetic(sp3 *SP3, input SPPInputsV3, options FDEOptions, nequickGArithmetic NequickGArithmetic) (*FDEResult, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
-	if err := checkModes(anyUse, options); err != nil {
-		return nil, err
-	}
-	ni, err := nativeSppV3(input)
-	if err != nil {
-		return nil, publicError(err)
-	}
-	if err := checkArithmetic(nequickGArithmetic, input); err != nil {
-		return nil, err
-	}
-	h, err := native.SolveFDESPPV2(sp3.handle, ni, nativeFDEOptions(options), uint32(nequickGArithmetic))
-	if err != nil {
-		return nil, publicError(err)
-	}
-	return newFDEResult(h)
+// SolveFDEV2WithNequickGArithmetic is SolveFDEV2 with the NeQuick-G arithmetic given
+// by nequickGArithmetic. The choice applies where the solve evaluates NeQuick-G: where
+// Base.Base.Ionosphere corrects Galileo satellites with GalileoNeQuick or with the
+// coefficients of the navigation product, and not with an SBAS grid. Otherwise
+// NequickGArithmeticFast is refused. An unknown value returns StatusInvalidArgument.
+func SolveFDEV2WithNequickGArithmetic(source EphemerisSource, input SPPInputsV3, options FDEOptions, nequickGArithmetic NequickGArithmetic) (*FDEResult, error) {
+	return SolveFDEWithSourceWithNequickGArithmetic(source, input, options, nequickGArithmetic)
 }
 
 // SolveFDEBroadcastV2 runs fault detection and exclusion against a broadcast
@@ -566,49 +580,34 @@ func SolveFDEBroadcastV2(b *BroadcastEphemeris, input SPPInputsV3, options FDEOp
 	return SolveFDEBroadcastV2WithNequickGArithmetic(b, input, options, NequickGArithmeticExact)
 }
 
-// SolveFDEBroadcastV2WithNequickGArithmetic is SolveFDEBroadcastV2 with the
-// NeQuick-G arithmetic given by nequickGArithmetic. The choice applies where
-// the solve evaluates NeQuick-G: with GalileoNeQuickEnabled and
-// Base.Base.Ionosphere set and SBASIono nil. Otherwise NequickGArithmeticFast
-// is refused. An unknown value returns StatusInvalidArgument.
+// SolveFDEBroadcastV2WithNequickGArithmetic is SolveFDEBroadcastV2 with the NeQuick-G
+// arithmetic given by nequickGArithmetic. The choice applies where the solve evaluates
+// NeQuick-G: where Base.Base.Ionosphere corrects Galileo satellites with
+// GalileoNeQuick or with the coefficients of the navigation product, and not with an
+// SBAS grid. Otherwise NequickGArithmeticFast is refused. An unknown value returns
+// StatusInvalidArgument.
 func SolveFDEBroadcastV2WithNequickGArithmetic(b *BroadcastEphemeris, input SPPInputsV3, options FDEOptions, nequickGArithmetic NequickGArithmetic) (*FDEResult, error) {
-	if b == nil || b.handle == nil {
-		return nil, ErrClosed
-	}
-	if err := checkModes(anyUse, options); err != nil {
-		return nil, err
-	}
-	ni, err := nativeSppV3(input)
-	if err != nil {
-		return nil, publicError(err)
-	}
-	if err := checkArithmetic(nequickGArithmetic, input); err != nil {
-		return nil, err
-	}
-	h, err := native.SolveFDEBroadcastV2(b.handle, ni, nativeFDEOptions(options), uint32(nequickGArithmetic))
-	if err != nil {
-		return nil, publicError(err)
-	}
-	return newFDEResult(h)
+	return SolveFDEWithSourceWithNequickGArithmetic(b, input, options, nequickGArithmetic)
 }
 
 // SolveFDEWithSource runs fault detection and exclusion against any ephemeris
 // source described by EphemerisSourceRef using full SPPInputsV3 inputs. Limits
 // and a coarse search are treated as in SolveFDEV2.
-func SolveFDEWithSource(source EphemerisSourceRef, input SPPInputsV3, options FDEOptions) (*FDEResult, error) {
+func SolveFDEWithSource(source EphemerisSource, input SPPInputsV3, options FDEOptions) (*FDEResult, error) {
 	return SolveFDEWithSourceWithNequickGArithmetic(source, input, options, NequickGArithmeticExact)
 }
 
-// SolveFDEWithSourceWithNequickGArithmetic is SolveFDEWithSource with the
-// NeQuick-G arithmetic given by nequickGArithmetic. The choice applies where
-// the solve evaluates NeQuick-G: with GalileoNeQuickEnabled and
-// Base.Base.Ionosphere set and SBASIono nil. Otherwise NequickGArithmeticFast
-// is refused. An unknown value returns StatusInvalidArgument.
-func SolveFDEWithSourceWithNequickGArithmetic(source EphemerisSourceRef, input SPPInputsV3, options FDEOptions, nequickGArithmetic NequickGArithmetic) (*FDEResult, error) {
+// SolveFDEWithSourceWithNequickGArithmetic is SolveFDEWithSource with the NeQuick-G
+// arithmetic given by nequickGArithmetic. The choice applies where the solve evaluates
+// NeQuick-G: where Base.Base.Ionosphere corrects Galileo satellites with
+// GalileoNeQuick or with the coefficients of the navigation product, and not with an
+// SBAS grid. Otherwise NequickGArithmeticFast is refused. An unknown value returns
+// StatusInvalidArgument.
+func SolveFDEWithSourceWithNequickGArithmetic(source EphemerisSource, input SPPInputsV3, options FDEOptions, nequickGArithmetic NequickGArithmetic) (*FDEResult, error) {
 	if err := checkModes(anyUse, options); err != nil {
 		return nil, err
 	}
-	src, err := nativeEphemerisSourceRef(source)
+	src, err := nativeSource(source)
 	if err != nil {
 		return nil, err
 	}
@@ -628,38 +627,18 @@ func SolveFDEWithSourceWithNequickGArithmetic(source EphemerisSourceRef, input S
 
 // SolveRobustFDEV2 runs robust fault detection and exclusion against an SP3
 // product using full SPPInputsV3 inputs.
-func SolveRobustFDEV2(sp3 *SP3, input SPPInputsV3, robust SPPRobustConfig, options FDEOptions) (*FDEResult, error) {
-	return SolveRobustFDEV2WithNequickGArithmetic(sp3, input, robust, options, NequickGArithmeticExact)
+func SolveRobustFDEV2(source EphemerisSource, input SPPInputsV3, robust SPPRobustConfig, options FDEOptions) (*FDEResult, error) {
+	return SolveRobustFDEV2WithNequickGArithmetic(source, input, robust, options, NequickGArithmeticExact)
 }
 
 // SolveRobustFDEV2WithNequickGArithmetic is SolveRobustFDEV2 with the NeQuick-G
-// arithmetic given by nequickGArithmetic. The choice applies where the solve
-// evaluates NeQuick-G: with GalileoNeQuickEnabled and Base.Base.Ionosphere set
-// and SBASIono nil. Otherwise NequickGArithmeticFast is refused. An unknown
-// value returns StatusInvalidArgument.
-func SolveRobustFDEV2WithNequickGArithmetic(sp3 *SP3, input SPPInputsV3, robust SPPRobustConfig, options FDEOptions, nequickGArithmetic NequickGArithmetic) (*FDEResult, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
-	if err := checkModes(anyUse, options); err != nil {
-		return nil, err
-	}
-	ni, err := nativeSppV3(input)
-	if err != nil {
-		return nil, publicError(err)
-	}
-	if err := checkArithmetic(nequickGArithmetic, input); err != nil {
-		return nil, err
-	}
-	r, err := nativeRobustConfig(robust)
-	if err != nil {
-		return nil, err
-	}
-	h, err := native.SolveRobustFDESPPV2(sp3.handle, ni, r, nativeFDEOptions(options), uint32(nequickGArithmetic))
-	if err != nil {
-		return nil, publicError(err)
-	}
-	return newFDEResult(h)
+// arithmetic given by nequickGArithmetic. The choice applies where the solve evaluates
+// NeQuick-G: where Base.Base.Ionosphere corrects Galileo satellites with
+// GalileoNeQuick or with the coefficients of the navigation product, and not with an
+// SBAS grid. Otherwise NequickGArithmeticFast is refused. An unknown value returns
+// StatusInvalidArgument.
+func SolveRobustFDEV2WithNequickGArithmetic(source EphemerisSource, input SPPInputsV3, robust SPPRobustConfig, options FDEOptions, nequickGArithmetic NequickGArithmetic) (*FDEResult, error) {
+	return SolveRobustFDEWithSourceWithNequickGArithmetic(source, input, robust, options, nequickGArithmetic)
 }
 
 // SolveRobustFDEBroadcastV2 runs robust fault detection and exclusion against a
@@ -668,53 +647,34 @@ func SolveRobustFDEBroadcastV2(b *BroadcastEphemeris, input SPPInputsV3, robust 
 	return SolveRobustFDEBroadcastV2WithNequickGArithmetic(b, input, robust, options, NequickGArithmeticExact)
 }
 
-// SolveRobustFDEBroadcastV2WithNequickGArithmetic is SolveRobustFDEBroadcastV2
-// with the NeQuick-G arithmetic given by nequickGArithmetic. The choice applies
-// where the solve evaluates NeQuick-G: with GalileoNeQuickEnabled and
-// Base.Base.Ionosphere set and SBASIono nil. Otherwise NequickGArithmeticFast
-// is refused. An unknown value returns StatusInvalidArgument.
+// SolveRobustFDEBroadcastV2WithNequickGArithmetic is SolveRobustFDEBroadcastV2 with
+// the NeQuick-G arithmetic given by nequickGArithmetic. The choice applies where the
+// solve evaluates NeQuick-G: where Base.Base.Ionosphere corrects Galileo satellites
+// with GalileoNeQuick or with the coefficients of the navigation product, and not with
+// an SBAS grid. Otherwise NequickGArithmeticFast is refused. An unknown value returns
+// StatusInvalidArgument.
 func SolveRobustFDEBroadcastV2WithNequickGArithmetic(b *BroadcastEphemeris, input SPPInputsV3, robust SPPRobustConfig, options FDEOptions, nequickGArithmetic NequickGArithmetic) (*FDEResult, error) {
-	if b == nil || b.handle == nil {
-		return nil, ErrClosed
-	}
-	if err := checkModes(anyUse, options); err != nil {
-		return nil, err
-	}
-	ni, err := nativeSppV3(input)
-	if err != nil {
-		return nil, publicError(err)
-	}
-	if err := checkArithmetic(nequickGArithmetic, input); err != nil {
-		return nil, err
-	}
-	r, err := nativeRobustConfig(robust)
-	if err != nil {
-		return nil, err
-	}
-	h, err := native.SolveRobustFDEBroadcastV2(b.handle, ni, r, nativeFDEOptions(options), uint32(nequickGArithmetic))
-	if err != nil {
-		return nil, publicError(err)
-	}
-	return newFDEResult(h)
+	return SolveRobustFDEWithSourceWithNequickGArithmetic(b, input, robust, options, nequickGArithmetic)
 }
 
 // SolveRobustFDEWithSource runs robust fault detection and exclusion against
 // any ephemeris source described by EphemerisSourceRef using full SPPInputsV3
 // inputs.
-func SolveRobustFDEWithSource(source EphemerisSourceRef, input SPPInputsV3, robust SPPRobustConfig, options FDEOptions) (*FDEResult, error) {
+func SolveRobustFDEWithSource(source EphemerisSource, input SPPInputsV3, robust SPPRobustConfig, options FDEOptions) (*FDEResult, error) {
 	return SolveRobustFDEWithSourceWithNequickGArithmetic(source, input, robust, options, NequickGArithmeticExact)
 }
 
-// SolveRobustFDEWithSourceWithNequickGArithmetic is SolveRobustFDEWithSource
-// with the NeQuick-G arithmetic given by nequickGArithmetic. The choice applies
-// where the solve evaluates NeQuick-G: with GalileoNeQuickEnabled and
-// Base.Base.Ionosphere set and SBASIono nil. Otherwise NequickGArithmeticFast
-// is refused. An unknown value returns StatusInvalidArgument.
-func SolveRobustFDEWithSourceWithNequickGArithmetic(source EphemerisSourceRef, input SPPInputsV3, robust SPPRobustConfig, options FDEOptions, nequickGArithmetic NequickGArithmetic) (*FDEResult, error) {
+// SolveRobustFDEWithSourceWithNequickGArithmetic is SolveRobustFDEWithSource with the
+// NeQuick-G arithmetic given by nequickGArithmetic. The choice applies where the solve
+// evaluates NeQuick-G: where Base.Base.Ionosphere corrects Galileo satellites with
+// GalileoNeQuick or with the coefficients of the navigation product, and not with an
+// SBAS grid. Otherwise NequickGArithmeticFast is refused. An unknown value returns
+// StatusInvalidArgument.
+func SolveRobustFDEWithSourceWithNequickGArithmetic(source EphemerisSource, input SPPInputsV3, robust SPPRobustConfig, options FDEOptions, nequickGArithmetic NequickGArithmetic) (*FDEResult, error) {
 	if err := checkModes(anyUse, options); err != nil {
 		return nil, err
 	}
-	src, err := nativeEphemerisSourceRef(source)
+	src, err := nativeSource(source)
 	if err != nil {
 		return nil, err
 	}
@@ -813,28 +773,24 @@ func ClassifyGeometryQuality(rank, nParams int, redundancy int32, conditionNumbe
 
 // SolvePPPAutoInitFloatWithSource solves a float PPP arc using SPP
 // auto-initialization against any ephemeris source described by source.
-func SolvePPPAutoInitFloatWithSource(source EphemerisSourceRef, config PPPFloatConfig, options PPPAutoInitOptions) (*PPPFloatSolution, error) {
+func SolvePPPAutoInitFloatWithSource(source EphemerisSource, config PPPFloatConfig, options PPPAutoInitOptions) (*PPPFloatSolution, error) {
 	return solvePPPAutoInitFloat(source, config, options, nil)
 }
 
 // SolvePPPAutoInitFloatWithSourceAndStrategy solves a float PPP arc using the
 // selected auto-init strategy against any ephemeris source described by source.
-func SolvePPPAutoInitFloatWithSourceAndStrategy(source EphemerisSourceRef, config PPPFloatConfig, options PPPAutoInitOptions, strategy PPPAutoInitStrategy) (*PPPFloatSolution, error) {
+func SolvePPPAutoInitFloatWithSourceAndStrategy(source EphemerisSource, config PPPFloatConfig, options PPPAutoInitOptions, strategy PPPAutoInitStrategy) (*PPPFloatSolution, error) {
 	return solvePPPAutoInitFloat(source, config, options, &strategy)
 }
 
 // autoInitInputs checks and converts the options that both solves have.
-func autoInitInputs(source EphemerisSourceRef, options PPPAutoInitOptions, strategy *PPPAutoInitStrategy) (native.EphemerisSourceRef, native.PppAutoInitOptions, *uint32, error) {
-	var src native.EphemerisSourceRef
+func autoInitInputs(source EphemerisSource, options PPPAutoInitOptions, strategy *PPPAutoInitStrategy) (native.EphemerisSourceRef, native.PppAutoInitOptions, *uint32, error) {
 	var start native.PppAutoInitOptions
-	if source.Kind == EphemerisSourceSP3 && (source.SP3 == nil || source.SP3.handle == nil) {
-		return src, start, nil, ErrClosed
-	}
-	if err := checkModes(automaticStart, options); err != nil {
+	src, err := nativeSource(source)
+	if err != nil {
 		return src, start, nil, err
 	}
-	src, err := nativeEphemerisSourceRef(source)
-	if err != nil {
+	if err := checkModes(automaticStart, options); err != nil {
 		return src, start, nil, err
 	}
 	start, err = nativePPPAutoInitOptions(options)
@@ -848,7 +804,7 @@ func autoInitInputs(source EphemerisSourceRef, options PPPAutoInitOptions, strat
 	return src, start, &selected, nil
 }
 
-func solvePPPAutoInitFloat(source EphemerisSourceRef, config PPPFloatConfig, options PPPAutoInitOptions, strategy *PPPAutoInitStrategy) (*PPPFloatSolution, error) {
+func solvePPPAutoInitFloat(source EphemerisSource, config PPPFloatConfig, options PPPAutoInitOptions, strategy *PPPAutoInitStrategy) (*PPPFloatSolution, error) {
 	src, start, selected, err := autoInitInputs(source, options, strategy)
 	if err != nil {
 		return nil, err
@@ -865,18 +821,18 @@ func solvePPPAutoInitFloat(source EphemerisSourceRef, config PPPFloatConfig, opt
 
 // SolvePPPAutoInitFixedWithSource solves an integer-fixed PPP arc using SPP
 // auto-initialization against any ephemeris source described by source.
-func SolvePPPAutoInitFixedWithSource(source EphemerisSourceRef, floatConfig PPPFloatConfig, fixedConfig PPPFixedConfig, options PPPAutoInitOptions) (*PPPFixedSolution, error) {
+func SolvePPPAutoInitFixedWithSource(source EphemerisSource, floatConfig PPPFloatConfig, fixedConfig PPPFixedConfig, options PPPAutoInitOptions) (*PPPFixedSolution, error) {
 	return solvePPPAutoInitFixed(source, floatConfig, fixedConfig, options, nil)
 }
 
 // SolvePPPAutoInitFixedWithSourceAndStrategy solves an integer-fixed PPP arc
 // using the selected auto-init strategy against any ephemeris source described
 // by source.
-func SolvePPPAutoInitFixedWithSourceAndStrategy(source EphemerisSourceRef, floatConfig PPPFloatConfig, fixedConfig PPPFixedConfig, options PPPAutoInitOptions, strategy PPPAutoInitStrategy) (*PPPFixedSolution, error) {
+func SolvePPPAutoInitFixedWithSourceAndStrategy(source EphemerisSource, floatConfig PPPFloatConfig, fixedConfig PPPFixedConfig, options PPPAutoInitOptions, strategy PPPAutoInitStrategy) (*PPPFixedSolution, error) {
 	return solvePPPAutoInitFixed(source, floatConfig, fixedConfig, options, &strategy)
 }
 
-func solvePPPAutoInitFixed(source EphemerisSourceRef, floatConfig PPPFloatConfig, fixedConfig PPPFixedConfig, options PPPAutoInitOptions, strategy *PPPAutoInitStrategy) (*PPPFixedSolution, error) {
+func solvePPPAutoInitFixed(source EphemerisSource, floatConfig PPPFloatConfig, fixedConfig PPPFixedConfig, options PPPAutoInitOptions, strategy *PPPAutoInitStrategy) (*PPPFixedSolution, error) {
 	src, start, selected, err := autoInitInputs(source, options, strategy)
 	if err != nil {
 		return nil, err
@@ -900,14 +856,14 @@ func solvePPPAutoInitFixed(source EphemerisSourceRef, floatConfig PPPFloatConfig
 // SPPInputsFromRINEXObsWithSource assembles SPP inputs from RINEX observations
 // against any ephemeris source described by source (including SP3, Broadcast,
 // or sources with an attached RINEXBroadcastContext).
-func SPPInputsFromRINEXObsWithSource(obs *RINEXObservation, source EphemerisSourceRef, options *RINEXSPPOptions) (*RINEXSPPInputs, error) {
+func SPPInputsFromRINEXObsWithSource(obs *RINEXObservation, source EphemerisSource, options *RINEXSPPOptions) (*RINEXSPPInputs, error) {
 	if obs == nil || obs.handle == nil {
 		return nil, ErrClosed
 	}
 	if err := checkModes(anyUse, options); err != nil {
 		return nil, err
 	}
-	src, err := nativeEphemerisSourceRef(source)
+	src, err := nativeSource(source)
 	if err != nil {
 		return nil, err
 	}
@@ -924,14 +880,14 @@ func SPPInputsFromRINEXObsWithSource(obs *RINEXObservation, source EphemerisSour
 
 // SolveSPPFromRINEXObsWithSource assembles and solves RINEX observation epochs
 // serially against any ephemeris source described by source.
-func SolveSPPFromRINEXObsWithSource(source EphemerisSourceRef, obs *RINEXObservation, options *RINEXSPPOptions, withGeodetic bool, policy *SPPSolvePolicy) (*RINEXSPPSolutions, error) {
+func SolveSPPFromRINEXObsWithSource(source EphemerisSource, obs *RINEXObservation, options *RINEXSPPOptions, withGeodetic bool, policy *SPPSolvePolicy) (*RINEXSPPSolutions, error) {
 	if obs == nil || obs.handle == nil {
 		return nil, ErrClosed
 	}
 	if err := checkModes(anyUse, options); err != nil {
 		return nil, err
 	}
-	src, err := nativeEphemerisSourceRef(source)
+	src, err := nativeSource(source)
 	if err != nil {
 		return nil, err
 	}
@@ -958,14 +914,14 @@ func SolveSPPFromRINEXObsWithSource(source EphemerisSourceRef, obs *RINEXObserva
 // observations against any ephemeris source described by source using
 // RINEXSPPOptionsV2 (including GalileoIonosphereModel selection such as
 // GalileoNeQuickG).
-func SPPInputsFromRINEXObsWithSourceV2(obs *RINEXObservation, source EphemerisSourceRef, options *RINEXSPPOptionsV2) (*RINEXSPPInputs, error) {
+func SPPInputsFromRINEXObsWithSourceV2(obs *RINEXObservation, source EphemerisSource, options *RINEXSPPOptionsV2) (*RINEXSPPInputs, error) {
 	if obs == nil || obs.handle == nil {
 		return nil, ErrClosed
 	}
 	if err := checkModes(anyUse, options); err != nil {
 		return nil, err
 	}
-	src, err := nativeEphemerisSourceRef(source)
+	src, err := nativeSource(source)
 	if err != nil {
 		return nil, err
 	}
@@ -990,24 +946,25 @@ func SPPInputsFromRINEXObsWithSourceV2(obs *RINEXObservation, source EphemerisSo
 // epochs serially against any ephemeris source described by source using
 // RINEXSPPOptionsV2 (including GalileoIonosphereModel selection such as
 // GalileoNeQuickG).
-func SolveSPPFromRINEXObsWithSourceV2(source EphemerisSourceRef, obs *RINEXObservation, options *RINEXSPPOptionsV2, withGeodetic bool, policy *SPPSolvePolicy) (*RINEXSPPSolutions, error) {
+func SolveSPPFromRINEXObsWithSourceV2(source EphemerisSource, obs *RINEXObservation, options *RINEXSPPOptionsV2, withGeodetic bool, policy *SPPSolvePolicy) (*RINEXSPPSolutions, error) {
 	return SolveSPPFromRINEXObsWithSourceV2WithNequickGArithmetic(source, obs, options, withGeodetic, policy, NequickGArithmeticExact)
 }
 
 // SolveSPPFromRINEXObsWithSourceV2WithNequickGArithmetic is
 // SolveSPPFromRINEXObsWithSourceV2 with the NeQuick-G arithmetic given by
-// nequickGArithmetic. The choice applies where the solve evaluates NeQuick-G:
-// with GalileoIonosphere set to GalileoNeQuickG and Ionosphere set. Otherwise
-// NequickGArithmeticFast is refused. An unknown value returns
-// StatusInvalidArgument.
-func SolveSPPFromRINEXObsWithSourceV2WithNequickGArithmetic(source EphemerisSourceRef, obs *RINEXObservation, options *RINEXSPPOptionsV2, withGeodetic bool, policy *SPPSolvePolicy, nequickGArithmetic NequickGArithmetic) (*RINEXSPPSolutions, error) {
+// nequickGArithmetic. The choice applies
+// where Ionosphere corrects Galileo satellites with
+// GalileoNeQuickG or with the coefficients of the navigation product, which the default
+// GalileoBroadcast takes. Otherwise NequickGArithmeticFast is refused. An unknown value
+// returns StatusInvalidArgument.
+func SolveSPPFromRINEXObsWithSourceV2WithNequickGArithmetic(source EphemerisSource, obs *RINEXObservation, options *RINEXSPPOptionsV2, withGeodetic bool, policy *SPPSolvePolicy, nequickGArithmetic NequickGArithmetic) (*RINEXSPPSolutions, error) {
 	if obs == nil || obs.handle == nil {
 		return nil, ErrClosed
 	}
 	if err := checkModes(anyUse, options); err != nil {
 		return nil, err
 	}
-	src, err := nativeEphemerisSourceRef(source)
+	src, err := nativeSource(source)
 	if err != nil {
 		return nil, err
 	}

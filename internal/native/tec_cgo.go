@@ -25,8 +25,10 @@ func (h *tecOwned) closeOwned() error {
 	if h == nil || h.resource == nil {
 		return nil
 	}
+	if err := h.resource.close(); err != nil {
+		return err
+	}
 	h.cleanup.Stop()
-	h.resource.close()
 	return nil
 }
 

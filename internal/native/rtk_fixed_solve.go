@@ -339,6 +339,12 @@ func (c RtkFixedConfig) toC(alloc *cRtkAlloc) (*C.SidereonRtkFixedConfig, error)
 }
 
 func SolveRtkFixed(config RtkFixedConfig) (*RtkFixedSolution, error) {
+	return solveRtkFixed(config, func(config *C.SidereonRtkFixedConfig, out **C.SidereonRtkFixedSolution) C.enum_SidereonStatus {
+		return C.sidereon_solve_rtk_fixed(config, out)
+	})
+}
+
+func solveRtkFixed(config RtkFixedConfig, solve func(*C.SidereonRtkFixedConfig, **C.SidereonRtkFixedSolution) C.enum_SidereonStatus) (*RtkFixedSolution, error) {
 	alloc := new(cRtkAlloc)
 	defer alloc.close()
 	cConfig, err := config.toC(alloc)
@@ -348,7 +354,7 @@ func SolveRtkFixed(config RtkFixedConfig) (*RtkFixedSolution, error) {
 	var pointer *C.SidereonRtkFixedSolution
 	var operationErr error
 	withCThread(func() {
-		status := C.sidereon_solve_rtk_fixed(cConfig, &pointer)
+		status := solve(cConfig, &pointer)
 		operationErr = statusErrorLocked(uint32(status))
 		if operationErr != nil && pointer != nil {
 			C.sidereon_rtk_fixed_solution_free(pointer)

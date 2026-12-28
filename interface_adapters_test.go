@@ -23,7 +23,7 @@ var caseAdapters = map[string]caseAdapter{
 	"rinex_obs.pseudoranges":            pseudoranges,
 	"combinations.ionosphere_free":      ionosphereFree,
 	"velocity.solve_doppler":            solveDoppler,
-	"velocity.doppler_to_range_rate":    nil,
+	"velocity.doppler_to_range_rate":    rangeRateOfDoppler,
 	"raim.check":                        checkResiduals,
 	"raim.chi2_inv":                     chiSquareQuantile,
 	"sp3.read":                          readSP3,
@@ -68,7 +68,7 @@ var caseAdapters = map[string]caseAdapter{
 	"relative.state":                    relativeState,
 	"conjunction.collision_probability": collisionProbability,
 	"almanac.seasons":                   almanacSeasons,
-	"quality.check_solution":            nil,
+	"quality.check_solution":            checkSolution,
 	"events.eclipse_status":             eclipseStatus,
 	"doppler.range_rate":                dopplerRangeRate,
 	"nmea.read":                         readNMEA,
@@ -589,6 +589,32 @@ func checkResiduals(in, options *members) map[string]any {
 		values["worst_satellite"] = result.WorstSatellite
 	}
 	return values
+}
+
+func rangeRateOfDoppler(in, _ *members) map[string]any {
+	value, err := sidereon.DopplerToRangeRate(in.float("doppler_hz"), in.float("carrier_hz"))
+	return map[string]any{"range_rate_m_s": must(value, naming(err, refusal{"", "carrier_hz", "carrier_hz"}))}
+}
+
+func checkSolution(in, options *members) map[string]any {
+	values := sidereon.SolutionValues{PositionECEFM: in.triple("position_m"), ResidualsM: in.floats("residuals_m")}
+	if in.has("pdop") {
+		values.HasPDOP, values.PDOP = true, in.float("pdop")
+	}
+	if in.has("gdop") {
+		values.HasSingleClockGDOP, values.SingleClockGDOP = true, in.float("gdop")
+	}
+	var limits sidereon.SolutionValidationOptions
+	if options.has("max_pdop") {
+		limits.HasMaxPDOP, limits.MaxPDOP = true, options.float("max_pdop")
+	}
+	if options.has("max_gdop") {
+		limits.HasMaxGDOP, limits.MaxGDOP = true, options.float("max_gdop")
+	}
+	if err := sidereon.ValidateSolutionValues(values, limits); err != nil {
+		refuse(naming(err, refusal{"no_solution", "", "exceeds the configured limit"}, refusal{"no_solution", "", "geometry is rank deficient"}, refusal{"no_solution", "", "plausibl"}))
+	}
+	return map[string]any{"accepted": true}
 }
 
 func chiSquareQuantile(in, _ *members) map[string]any {

@@ -61,6 +61,7 @@ var noSwitch = map[string]string{
 	"RadiationShadowOptions.MoonEclipseEnabled":        "is a model",
 	"SP3ContinuityPolicy.ResidualToleranceEnabled":     "is a mode of modeTable",
 	"SGP4FitConfig.UseVelocity":                        "is a mode of modeTable",
+	"SPPMetadata.HasFinalRobustScale":                  "is a result",
 	"TCAPCOptions.UseDefaultCovariance":                "is a mode of modeTable",
 	"TCAPCOptionsV2.UseDefaultPrimaryCovariance":       "is a mode of modeTable",
 	"TCAPCOptionsV2.UseDefaultSecondaryCovariance":     "is a mode of modeTable",

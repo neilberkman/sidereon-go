@@ -828,12 +828,37 @@ Both operations expose optional nominal yaw and orbit angle alongside the
 body axes. `GNSSAttitudeLawGalileoIOVYawRate` selects the Galileo IOV law
 with an explicit yaw rate.
 
+### Ephemeris sources
+
+A solve, a prediction or a visibility search takes an `EphemerisSource`: an `*SP3`
+product, `*BroadcastEphemeris`, a `*PreciseEphemerisInterpolant`, a
+`*PreciseInterpolantArtifact`, an `EphemerisSourceRef` for broadcast ephemerides with SBAS
+or SSR corrections, or `*EphemerisFunctions`, a function of your own:
+
+```go
+source := &sidereon.EphemerisFunctions{
+	TimeScale: sidereon.GPST,
+	State: func(satellite string, tJ2000S, remainderS float64) (sidereon.EphemerisFunctionState, error) {
+		position, clockS, ok := orbits.At(satellite, tJ2000S+remainderS)
+		if !ok {
+			return sidereon.EphemerisFunctionState{}, nil // no ephemeris of this satellite
+		}
+		return sidereon.EphemerisFunctionState{PositionECEFM: position, HasClock: true, ClockS: clockS}, nil
+	},
+}
+solution, err := sidereon.SolveSPP(source, config)
+```
+
+An error of the function ends the call, which returns it unchanged. The parallel batches
+refuse a source with a function.
+
 ### Additional positioning, ephemeris, metadata, and integrity surfaces
 
 - **Polymorphic ephemeris sources and optional-clock queries**: `EphemerisSourceRef`
   (`EphemerisSourceFromSP3`, `EphemerisSourceFromBroadcast`,
   `EphemerisSourceFromPreciseInterpolant`, `EphemerisSourceFromPreciseArtifact`,
-  `EphemerisSourceFromSBAS`, `EphemerisSourceFromSSR`) dispatches SPP (`SolveSPPV3`),
+  `EphemerisSourceFromSBAS`, `EphemerisSourceFromSSR`,
+  `EphemerisSourceFromFunctions`) dispatches SPP (`SolveSPPV3`),
   FDE (`SolveFDEV2`, `SolveFDEBroadcastV2`, `SolveFDEWithSource`),
   robust FDE (`SolveRobustFDEV2`, `SolveRobustFDEBroadcastV2`,
   `SolveRobustFDEWithSource`), RINEX observation SPP assembly/solves
@@ -865,7 +890,7 @@ with an explicit yaw rate.
   `BroadcastRecordFitAccuracy`, `QuantizeBroadcastRecord`,
   `DefaultBroadcastFitOptions`, `BroadcastFitOptionsForMessage`, and message
   accessors fit and quantize GPS LNAV and CNAV navigation records against any
-  `EphemerisSourceRef`.
+  `EphemerisSource`.
 - **Eclipse seasons and GNSS yaw-turn seasons**: `FindEclipseSeasons`,
   `FindGNSSTurnSeasons`, `ConstellationSeasonsSerial`,
   `ConstellationSeasonsParallel`, `EclipseSeasonGeometry`,

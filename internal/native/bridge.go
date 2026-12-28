@@ -45,7 +45,6 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
-	"sync"
 	"unsafe"
 )
 
@@ -684,14 +683,22 @@ type NMEAEpoch struct {
 }
 
 type resource struct {
-	mu      sync.RWMutex
+	mu      handleLock
 	ptr     unsafe.Pointer
 	release func(unsafe.Pointer)
 }
 
 func (r *resource) with(fn func(unsafe.Pointer) error) error {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
+	if callerCalls.Load() == 0 {
+		r.mu.RLock()
+		defer r.mu.RUnlock()
+	} else {
+		hold, err := r.mu.hold(false)
+		if err != nil {
+			return err
+		}
+		defer hold.release()
+	}
 	if r.ptr == nil {
 		return ErrClosed
 	}
@@ -699,26 +706,33 @@ func (r *resource) with(fn func(unsafe.Pointer) error) error {
 }
 
 func (r *resource) withExclusive(fn func(unsafe.Pointer) error) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	hold, err := r.mu.hold(true)
+	if err != nil {
+		return err
+	}
+	defer hold.release()
 	if r.ptr == nil {
 		return ErrClosed
 	}
 	return fn(r.ptr)
 }
 
-func (r *resource) close() {
-	r.mu.Lock()
+func (r *resource) close() error {
+	hold, err := r.mu.hold(true)
+	if err != nil {
+		return err
+	}
 	pointer := r.ptr
 	r.ptr = nil
-	r.mu.Unlock()
+	hold.release()
 	if pointer != nil {
 		withCThread(func() { r.release(pointer) })
 	}
+	return nil
 }
 
 type NMEALog struct {
-	mu       sync.RWMutex
+	mu       handleLock
 	resource *resource
 	cleanup  runtime.Cleanup
 }
@@ -727,9 +741,7 @@ func releaseNMEALog(pointer unsafe.Pointer) {
 	C.sidereon_nmea_log_free((*C.SidereonNmeaLog)(pointer))
 }
 
-func cleanupNMEALog(r *resource) {
-	r.close()
-}
+func cleanupNMEALog(r *resource) { cleanupResource(r) }
 
 func newNMEALog(pointer *C.SidereonNmeaLog) (*NMEALog, error) {
 	if pointer == nil {
@@ -779,29 +791,34 @@ func (l *NMEALog) Close() error {
 	if l == nil {
 		return nil
 	}
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	hold, err := l.mu.hold(true)
+	if err != nil {
+		return err
+	}
+	defer hold.release()
 	if l.resource == nil {
 		return nil
 	}
 	r := l.resource
 	l.resource = nil
 	l.cleanup.Stop()
-	r.close()
-	return nil
+	return r.close()
 }
 
 func (l *NMEALog) Summary() (NMEASummary, error) {
 	if l == nil {
 		return NMEASummary{}, ErrClosed
 	}
-	l.mu.RLock()
-	defer l.mu.RUnlock()
+	hold, err := l.mu.hold(false)
+	if err != nil {
+		return NMEASummary{}, err
+	}
+	defer hold.release()
 	if l.resource == nil {
 		return NMEASummary{}, ErrClosed
 	}
 	var out C.SidereonNmeaSummary
-	err := l.resource.with(func(pointer unsafe.Pointer) error {
+	err = l.resource.with(func(pointer unsafe.Pointer) error {
 		return callStatus(func() uint32 {
 			return C.sidereon_nmea_log_summary((*C.SidereonNmeaLog)(pointer), &out)
 		})
@@ -819,13 +836,16 @@ func (l *NMEALog) Epochs() ([]NMEAEpoch, error) {
 	if l == nil {
 		return nil, ErrClosed
 	}
-	l.mu.RLock()
-	defer l.mu.RUnlock()
+	hold, err := l.mu.hold(false)
+	if err != nil {
+		return nil, err
+	}
+	defer hold.release()
 	if l.resource == nil {
 		return nil, ErrClosed
 	}
 	var epochs []C.SidereonNmeaEpochSummary
-	err := l.resource.with(func(pointer unsafe.Pointer) error {
+	err = l.resource.with(func(pointer unsafe.Pointer) error {
 		var written, required C.size_t
 		err := callStatus(func() uint32 {
 			return C.sidereon_nmea_log_epochs(

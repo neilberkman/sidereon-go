@@ -1016,6 +1016,11 @@ func (e *StatusError) TDMError() *TDMErrorDetail {
 // ErrClosed is returned when an operation uses a handle after Close.
 var ErrClosed = errors.New("sidereon: handle is closed")
 
+// ErrHandleInUse is wrapped by the error of a method that a function of the caller, such as
+// EphemerisFunctions.State, runs on a handle of the call that runs the function, if the
+// call or the method changes the handle. The error names the handle and both calls.
+var ErrHandleInUse = native.ErrHandleInUse
+
 func nativeCountToInt(value uint64, field string) (int, error) {
 	if value > uint64(^uint(0)>>1) {
 		return 0, fmt.Errorf("sidereon: native %s %d does not fit in int", field, value)

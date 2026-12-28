@@ -978,19 +978,19 @@ func TestCgoDirectNativeSPPBatchOwnedRowEngineErrors(t *testing.T) {
 	badConfig := goodConfig
 	badConfig.Observations = obs8[:2] // "G08" and "G10", both GPS
 
-	goodInput := SppInputsV2{Base: goodConfig}
-	badInput := SppInputsV2{Base: badConfig}
-	epochs := []SppInputsV2{goodInput, badInput, goodInput}
+	goodInput := SppInputsV3{Base: SppInputsV2{Base: goodConfig}}
+	badInput := SppInputsV3{Base: SppInputsV2{Base: badConfig}}
+	epochs := []SppInputsV3{goodInput, badInput, goodInput}
 
-	serialBatch, err := SolveSPPBatchSerial(sp3, epochs, false, NativeSPPSolvePolicy{})
+	serialBatch, err := SolveSPPBatchV3(EphemerisSourceRef{SP3: sp3}, epochs, false, false, NativeSPPSolvePolicy{}, 0)
 	if err != nil {
-		t.Fatalf("SolveSPPBatchSerial failed: %v", err)
+		t.Fatalf("serial SolveSPPBatchV3 failed: %v", err)
 	}
 	t.Cleanup(func() { _ = serialBatch.Close() })
 
-	parallelBatch, err := SolveSPPBatchParallel(sp3, epochs, false, NativeSPPSolvePolicy{})
+	parallelBatch, err := SolveSPPBatchV3(EphemerisSourceRef{SP3: sp3}, epochs, false, true, NativeSPPSolvePolicy{}, 0)
 	if err != nil {
-		t.Fatalf("SolveSPPBatchParallel failed: %v", err)
+		t.Fatalf("parallel SolveSPPBatchV3 failed: %v", err)
 	}
 	t.Cleanup(func() { _ = parallelBatch.Close() })
 
@@ -1203,9 +1203,9 @@ func TestCgoDirectNativeSPPBatchOwnedRowEngineErrors(t *testing.T) {
 	}
 
 	// Live batch invalid index semantics
-	liveBatch, err := SolveSPPBatchSerial(sp3, []SppInputsV2{goodInput}, false, NativeSPPSolvePolicy{})
+	liveBatch, err := SolveSPPBatchV3(EphemerisSourceRef{SP3: sp3}, []SppInputsV3{goodInput}, false, false, NativeSPPSolvePolicy{}, 0)
 	if err != nil {
-		t.Fatalf("SolveSPPBatchSerial: %v", err)
+		t.Fatalf("SolveSPPBatchV3: %v", err)
 	}
 	t.Cleanup(func() { _ = liveBatch.Close() })
 

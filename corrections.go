@@ -363,7 +363,7 @@ func (s *SBASCorrectionStore) HasUsableIonosphereGrid(geo string, tJ2000S float6
 // DefaultSPPConfig returns the engine's defaults for a solve with the
 // corrections of the GEO at an epoch in seconds after J2000. TRxJ2000S is that
 // epoch. Both corrections are on: the ionosphere with the grid of the GEO where the
-// inputs of the solve state it, see IonoGrid, otherwise with the coefficients of the
+// store has a usable one, otherwise with the coefficients of the
 // navigation product. HasUsableIonosphereGrid tells whether the store has a usable
 // grid at that epoch. A value set afterwards applies as it is. The caller sets the
 // observations and the time of day.
@@ -498,7 +498,7 @@ func (s *SBASCorrectionStore) CorrectedState(b *BroadcastEphemeris, geo string, 
 
 // solveCorrectedBroadcast solves with the models and limits that the first
 // corrected solves do not take.
-func solveCorrectedBroadcast(source EphemerisSourceRef, config SPPConfig) (SPPSolution, error) {
+func solveCorrectedBroadcast(source EphemerisSource, config SPPConfig) (SPPSolution, error) {
 	if err := checkModes(anyUse, config); err != nil {
 		return SPPSolution{}, err
 	}

@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"sync/atomic"
 	"unsafe"
 )
 
@@ -92,9 +93,13 @@ type SppSolutionHandle struct {
 	handle *surfaceHandle
 }
 
+// RinexSPPInputs owns a native SidereonRinexSppInputs handle. The grids of its epochs are
+// in the same memory, which release frees when the last owner is closed.
 type RinexSPPInputs struct {
-	_      noCopy
-	handle *surfaceHandle
+	_       noCopy
+	handle  *surfaceHandle
+	owners  *atomic.Int64
+	release func()
 }
 
 type RinexSPPSolutions struct {
@@ -159,13 +164,18 @@ func newRinexSPPInputs(pointer *C.SidereonRinexSppInputs) (*RinexSPPInputs, erro
 	if pointer == nil {
 		return nil, errNilNativeHandle
 	}
-	h, err := newSurfaceHandle(unsafe.Pointer(pointer), func(p unsafe.Pointer) {
-		C.sidereon_rinex_spp_inputs_free((*C.SidereonRinexSppInputs)(p))
-	})
+	owners := new(atomic.Int64)
+	owners.Store(1)
+	release := func() {
+		if owners.Add(-1) == 0 {
+			C.sidereon_rinex_spp_inputs_free(pointer)
+		}
+	}
+	h, err := newSurfaceHandle(unsafe.Pointer(pointer), func(unsafe.Pointer) { release() })
 	if err != nil {
 		return nil, err
 	}
-	return &RinexSPPInputs{handle: h}, nil
+	return &RinexSPPInputs{handle: h, owners: owners, release: release}, nil
 }
 
 func newRinexSPPSolutions(pointer *C.SidereonRinexSppSolutions) (*RinexSPPSolutions, error) {
@@ -312,42 +322,88 @@ func makeSppModels(value NativeSPPModelOptions) (*C.SidereonSppModelOptions, err
 	return &C.SidereonSppModelOptions{qzss_clock: C.uint32_t(value.QZSSClock), troposphere_model: troposphereModelToC(value.TroposphereModel)}, nil
 }
 
+func makeSppBase(config SPPConfig, alloc *cRtkAlloc) (*C.SidereonSppInputsV2, error) {
+	count, err := checkedNativeSize(len(config.Observations))
+	if err != nil {
+		return nil, err
+	}
+	for _, observation := range config.Observations {
+		if err := validateSPPSatelliteID(observation.SatelliteID); err != nil {
+			return nil, err
+		}
+	}
+	observationBytes, err := checkedNativeAllocationSize(len(config.Observations), unsafe.Sizeof(C.SidereonObservation{}))
+	if err != nil {
+		return nil, err
+	}
+	var observations *C.SidereonObservation
+	if len(config.Observations) != 0 {
+		memory, e := alloc.malloc(observationBytes, "SPP observations")
+		if e != nil {
+			return nil, e
+		}
+		rows := unsafe.Slice((*C.SidereonObservation)(memory), len(config.Observations))
+		for i, observation := range config.Observations {
+			id, e := alloc.cstring(observation.SatelliteID, "SPP satellite ID")
+			if e != nil {
+				return nil, e
+			}
+			rows[i].sat_id = id
+			rows[i].pseudorange_m = C.double(observation.PseudorangeM)
+		}
+		observations = &rows[0]
+	}
+	inputBytes, err := checkedNativeAllocationSize(1, unsafe.Sizeof(C.SidereonSppInputsV2{}))
+	if err != nil {
+		return nil, err
+	}
+	inputMemory, err := alloc.malloc(inputBytes, "SPP inputs")
+	if err != nil {
+		return nil, err
+	}
+	inputs := (*C.SidereonSppInputsV2)(inputMemory)
+	var initErr error
+	withCThread(func() {
+		initErr = statusErrorLocked(uint32(C.sidereon_spp_inputs_v2_init(inputs)))
+	})
+	if initErr != nil {
+		return nil, initErr
+	}
+	inputs.base.observations = observations
+	inputs.base.observation_count = count
+	inputs.base.t_rx_j2000_s = C.double(config.TRxJ2000S)
+	inputs.base.t_rx_second_of_day_s = C.double(config.TRxSecondOfDayS)
+	inputs.base.day_of_year = C.double(config.DayOfYear)
+	for i := range config.InitialGuess {
+		inputs.base.initial_guess[i] = C.double(config.InitialGuess[i])
+	}
+	inputs.base.ionosphere = C.bool(config.Ionosphere)
+	inputs.base.troposphere = C.bool(config.Troposphere)
+	inputs.base.with_geodetic = C.bool(config.WithGeodetic)
+	for i := 0; i < 4; i++ {
+		inputs.base.klobuchar_alpha[i] = C.double(config.KlobucharAlpha[i])
+		inputs.base.klobuchar_beta[i] = C.double(config.KlobucharBeta[i])
+	}
+	inputs.base.pressure_hpa = C.double(config.PressureHPA)
+	inputs.base.temperature_k = C.double(config.TemperatureK)
+	inputs.base.relative_humidity = C.double(config.RelativeHumidity)
+	inputs.base.pseudorange_code = C.uint32_t(config.PseudorangeCode)
+	if config.Validation != nil {
+		v := config.Validation
+		policy := NativeSPPSolvePolicy{UseValidationOptions: true, Validation: NativeSPPValidationOptions{MaxGDOPEnabled: v.HasMaxGDOP, MaxGDOP: v.MaxGDOP, MaxPDOPEnabled: v.HasMaxPDOP, MaxPDOP: v.MaxPDOP, MinPlausibleRadiusM: v.MinPlausibleRadiusM, MaxPlausibleRadiusM: v.MaxPlausibleRadiusM, MaxConvergedResidualRMSM: v.MaxConvergedResidualRMSM}}
+		if err := nativePolicy(policy, &inputs.policy); err != nil {
+			return nil, err
+		}
+	}
+	return inputs, nil
+}
+
 func makeSppV2(value SppInputsV2, alloc *cRtkAlloc) (*C.SidereonSppInputsV2, error) {
-	dst, err := makeDgnssBaseInputs(value.Base, alloc)
+	dst, err := makeSppBase(value.Base, alloc)
 	if err != nil {
 		return nil, err
 	}
 	return dst, fillSppV2(dst, value, alloc)
-}
-
-func makeSppV2Array(values []SppInputsV2, alloc *cRtkAlloc) (*C.SidereonSppInputsV2, C.size_t, error) {
-	count, err := checkedNativeSize(len(values))
-	if err != nil {
-		return nil, 0, err
-	}
-	if len(values) == 0 {
-		return nil, count, nil
-	}
-	bytes, err := checkedNativeAllocationSize(len(values), unsafe.Sizeof(C.SidereonSppInputsV2{}))
-	if err != nil {
-		return nil, 0, err
-	}
-	memory, err := alloc.malloc(bytes, "SPP V2 input array")
-	if err != nil {
-		return nil, 0, err
-	}
-	rows := unsafe.Slice((*C.SidereonSppInputsV2)(memory), len(values))
-	defaults, err := makeDgnssBaseInputs(SPPConfig{}, alloc)
-	if err != nil {
-		return nil, 0, err
-	}
-	for i := range values {
-		rows[i] = *defaults
-		if err := fillSppV2(&rows[i], values[i], alloc); err != nil {
-			return nil, 0, err
-		}
-	}
-	return &rows[0], count, nil
 }
 
 func makeRinexOptions(value NativeRinexSPPOptions, alloc *cRtkAlloc) (*C.SidereonRinexSppOptions, error) {
@@ -398,19 +454,6 @@ func makeDopplerRows(values []NativeSppDopplerObservation, alloc *cRtkAlloc) (*C
 		rows[i] = C.SidereonSppDopplerObservation{sat_id: id, doppler_hz: C.double(value.DopplerHz), carrier_hz: C.double(value.CarrierHz), sat_clock_drift_s_s: C.double(value.SatelliteClockDriftSS)}
 	}
 	return &rows[0], count, nil
-}
-
-func makeLegacySpp(value SPPConfig, alloc *cRtkAlloc) (*C.SidereonSppInputs, error) {
-	bytes, err := checkedNativeAllocationSize(1, unsafe.Sizeof(C.SidereonSppInputs{}))
-	if err != nil {
-		return nil, err
-	}
-	memory, err := alloc.malloc(bytes, "SPP inputs")
-	if err != nil {
-		return nil, err
-	}
-	dst := (*C.SidereonSppInputs)(memory)
-	return dst, fillSppBase(dst, value, alloc)
 }
 
 func statusCall(fn func() C.enum_SidereonStatus) error {
@@ -574,6 +617,9 @@ func (r *RinexSPPInputs) EpochInputsV3(index int) (SppInputsV3, error) {
 			if op == nil {
 				result, op = sppInputsV3FromC(out)
 			}
+			if op == nil && out.sbas_iono != nil {
+				result.SBASIono, op = r.ownGrid(out.sbas_iono)
+			}
 		})
 		return op
 	})
@@ -581,6 +627,18 @@ func (r *RinexSPPInputs) EpochInputsV3(index int) (SppInputsV3, error) {
 		return SppInputsV3{}, err
 	}
 	return result, nil
+}
+
+// ownGrid gives a grid of the inputs a handle, which keeps their memory after Close.
+func (r *RinexSPPInputs) ownGrid(pointer *C.SidereonSbasIonoGrid) (*SBASIonoGrid, error) {
+	release := r.release
+	r.owners.Add(1)
+	handle, err := newSurfaceHandle(unsafe.Pointer(pointer), func(unsafe.Pointer) { release() })
+	if err != nil {
+		release()
+		return nil, err
+	}
+	return &SBASIonoGrid{handle: handle, assembled: true}, nil
 }
 
 func sppInputsV2FromC(out C.SidereonSppInputsV2) (SppInputsV2, error) {
@@ -1321,260 +1379,6 @@ func SPPInputsV2Init() (SppInputsV2, error) {
 	return sppInputsV2FromC(c)
 }
 
-func SolveSPPV2(sp3 *SP3, input SppInputsV2) (*SppSolutionHandle, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
-	alloc := new(cRtkAlloc)
-	defer alloc.close()
-	cinput, err := makeSppV2(input, alloc)
-	if err != nil {
-		return nil, err
-	}
-	var out *C.SidereonSppSolution
-	models, err := makeSppModels(input.Models)
-	if err != nil {
-		return nil, err
-	}
-	err = sp3.handle.with(func(p unsafe.Pointer) error {
-		return statusCall(func() C.enum_SidereonStatus {
-			return C.sidereon_solve_spp_v2_with_models((*C.SidereonSp3)(p), cinput, models, &out)
-		})
-	})
-	runtime.KeepAlive(input.Base.Observations)
-	if err != nil {
-		if out != nil {
-			withCThread(func() { C.sidereon_spp_solution_free(out) })
-		}
-		return nil, err
-	}
-	return newSppHandle(out)
-}
-
-func SolveSPPV2AtExactEpoch(sp3 *SP3, input SppInputsV2, receiveEpoch *ExactEpoch) (*SppSolutionHandle, error) {
-	if sp3 == nil || sp3.handle == nil || receiveEpoch == nil || receiveEpoch.handle == nil {
-		return nil, ErrClosed
-	}
-	alloc := new(cRtkAlloc)
-	defer alloc.close()
-	cinput, err := makeSppV2(input, alloc)
-	if err != nil {
-		return nil, err
-	}
-	models, err := makeSppModels(input.Models)
-	if err != nil {
-		return nil, err
-	}
-	var out *C.SidereonSppSolution
-	err = withNativeHandles([]nativeHandleInput{{positioning: sp3.handle}, {positioning: receiveEpoch.handle}}, func(pointers []unsafe.Pointer) error {
-		sp3Pointer := pointers[0]
-		epochPointer := pointers[1]
-		return statusCall(func() C.enum_SidereonStatus {
-			return C.sidereon_solve_spp_v2_with_models_at_exact_epoch((*C.SidereonSp3)(sp3Pointer), cinput, models, (*C.SidereonExactEpoch)(epochPointer), &out)
-		})
-	})
-	if err != nil {
-		if out != nil {
-			withCThread(func() { C.sidereon_spp_solution_free(out) })
-		}
-		return nil, err
-	}
-	return newSppHandle(out)
-}
-
-func SolveBroadcastV2AtExactEpoch(broadcast *BroadcastEphemeris, input SppInputsV2, receiveEpoch *ExactEpoch) (*SppSolutionHandle, error) {
-	if broadcast == nil || broadcast.resource == nil || receiveEpoch == nil || receiveEpoch.handle == nil {
-		return nil, ErrClosed
-	}
-	alloc := new(cRtkAlloc)
-	defer alloc.close()
-	cinput, err := makeSppV2(input, alloc)
-	if err != nil {
-		return nil, err
-	}
-	models, err := makeSppModels(input.Models)
-	if err != nil {
-		return nil, err
-	}
-	var output *C.SidereonSppSolution
-	err = withNativeHandles([]nativeHandleInput{{resource: broadcast.resource}, {positioning: receiveEpoch.handle}}, func(pointers []unsafe.Pointer) error {
-		broadcastPointer := pointers[0]
-		epochPointer := pointers[1]
-		return statusCall(func() C.enum_SidereonStatus {
-			return C.sidereon_solve_broadcast_with_models_at_exact_epoch((*C.SidereonBroadcastEphemeris)(broadcastPointer), cinput, models, (*C.SidereonExactEpoch)(epochPointer), &output)
-		})
-	})
-	runtime.KeepAlive(broadcast)
-	runtime.KeepAlive(receiveEpoch)
-	if err != nil {
-		if output != nil {
-			withCThread(func() { C.sidereon_spp_solution_free(output) })
-		}
-		return nil, err
-	}
-	return newSppHandle(output)
-}
-
-func SolveBroadcastV2(broadcast *BroadcastEphemeris, input SppInputsV2) (*SppSolutionHandle, error) {
-	if broadcast == nil || broadcast.resource == nil {
-		return nil, ErrClosed
-	}
-	alloc := new(cRtkAlloc)
-	defer alloc.close()
-	cinput, err := makeSppV2(input, alloc)
-	if err != nil {
-		return nil, err
-	}
-	models, err := makeSppModels(input.Models)
-	if err != nil {
-		return nil, err
-	}
-	var output *C.SidereonSppSolution
-	err = broadcast.resource.with(func(pointer unsafe.Pointer) error {
-		return statusCall(func() C.enum_SidereonStatus {
-			return C.sidereon_solve_broadcast_with_models((*C.SidereonBroadcastEphemeris)(pointer), cinput, models, &output)
-		})
-	})
-	runtime.KeepAlive(broadcast)
-	if err != nil {
-		if output != nil {
-			withCThread(func() { C.sidereon_spp_solution_free(output) })
-		}
-		return nil, err
-	}
-	return newSppHandle(output)
-}
-
-func solveSPPBatch(sp3 *SP3, inputs []SppInputsV2, withGeodetic, parallel bool, policy NativeSPPSolvePolicy) (*SPPBatch, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
-	alloc := new(cRtkAlloc)
-	defer alloc.close()
-	cinputs, count, err := makeSppV2Array(inputs, alloc)
-	if err != nil {
-		return nil, err
-	}
-	var cpolicy C.SidereonSppSolvePolicy
-	if err := nativePolicy(policy, &cpolicy); err != nil {
-		return nil, err
-	}
-	var out *C.SidereonSppBatch
-	err = sp3.handle.with(func(p unsafe.Pointer) error {
-		return statusCall(func() C.enum_SidereonStatus {
-			if parallel {
-				return C.sidereon_solve_spp_batch_parallel((*C.SidereonSp3)(p), cinputs, count, C.bool(withGeodetic), &cpolicy, &out)
-			}
-			return C.sidereon_solve_spp_batch_serial((*C.SidereonSp3)(p), cinputs, count, C.bool(withGeodetic), &cpolicy, &out)
-		})
-	})
-	if err != nil {
-		if out != nil {
-			withCThread(func() { C.sidereon_spp_batch_free(out) })
-		}
-		return nil, err
-	}
-	return newSppBatch(out)
-}
-func SolveSPPBatchSerial(sp3 *SP3, inputs []SppInputsV2, withGeodetic bool, policy NativeSPPSolvePolicy) (*SPPBatch, error) {
-	return solveSPPBatch(sp3, inputs, withGeodetic, false, policy)
-}
-func SolveSPPBatchParallel(sp3 *SP3, inputs []SppInputsV2, withGeodetic bool, policy NativeSPPSolvePolicy) (*SPPBatch, error) {
-	return solveSPPBatch(sp3, inputs, withGeodetic, true, policy)
-}
-
-// SolveSPPBatchV2Serial preserves each epoch's model options, robust controls,
-// GLONASS channels, BeiDou coefficients, and validation policy.
-func SolveSPPBatchV2Serial(sp3 *SP3, inputs []SppInputsV2) (*SPPBatch, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
-	count, err := checkedNativeSize(len(inputs))
-	if err != nil {
-		return nil, err
-	}
-	alloc := new(cRtkAlloc)
-	defer alloc.close()
-	var rows *C.SidereonSppBatchInputV2
-	if len(inputs) > 0 {
-		bytes, e := checkedNativeAllocationSize(len(inputs), unsafe.Sizeof(C.SidereonSppBatchInputV2{}))
-		if e != nil {
-			return nil, e
-		}
-		memory, e := alloc.malloc(bytes, "SPP V2 batch input array")
-		if e != nil {
-			return nil, e
-		}
-		rows = (*C.SidereonSppBatchInputV2)(memory)
-		rowSlice := unsafe.Slice(rows, len(inputs))
-		for i, input := range inputs {
-			cinput, e := makeSppV2(input, alloc)
-			if e != nil {
-				return nil, e
-			}
-			models, e := makeSppModels(input.Models)
-			if e != nil {
-				return nil, e
-			}
-			rowSlice[i] = C.SidereonSppBatchInputV2{inputs: *cinput, models: *models}
-		}
-	}
-	var out *C.SidereonSppBatch
-	err = sp3.handle.with(func(pointer unsafe.Pointer) error {
-		return statusCall(func() C.enum_SidereonStatus {
-			return C.sidereon_solve_spp_batch_v2_serial((*C.SidereonSp3)(pointer), rows, count, &out)
-		})
-	})
-	if err != nil {
-		if out != nil {
-			withCThread(func() { C.sidereon_spp_batch_free(out) })
-		}
-		return nil, err
-	}
-	return newSppBatch(out)
-}
-
-func SolveSPPWithDoppler(sp3 *SP3, input SppInputsV2, observations []NativeSppDopplerObservation) (NativeSppDopplerResult, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return NativeSppDopplerResult{}, ErrClosed
-	}
-	alloc := new(cRtkAlloc)
-	defer alloc.close()
-	cinput, err := makeSppV2(input, alloc)
-	if err != nil {
-		return NativeSppDopplerResult{}, err
-	}
-	rows, count, err := makeDopplerRows(observations, alloc)
-	if err != nil {
-		return NativeSppDopplerResult{}, err
-	}
-	var out *C.SidereonSppDopplerSolution
-	var result NativeSppDopplerResult
-	err = sp3.handle.with(func(p unsafe.Pointer) error {
-		return withCThreadError(func() error {
-			status := C.sidereon_solve_spp_with_doppler_velocity((*C.SidereonSp3)(p), cinput, rows, count, &out)
-			if err := statusErrorLocked(uint32(status)); err != nil {
-				if out != nil {
-					C.sidereon_spp_doppler_solution_free(out)
-					out = nil
-				}
-				return err
-			}
-			if out == nil {
-				return errors.New("sidereon: native SPP Doppler solve returned no solution")
-			}
-			defer C.sidereon_spp_doppler_solution_free(out)
-			var err error
-			result, err = readSPPDopplerResultLocked(out)
-			return err
-		})
-	})
-	if err != nil {
-		return NativeSppDopplerResult{}, err
-	}
-	return result, nil
-}
-
 func SolveSPPFromRINEXObs(broadcast *BroadcastEphemeris, obs *RinexObs, options *NativeRinexSPPOptions, withGeodetic bool, policy *NativeSPPSolvePolicy) (*RinexSPPSolutions, error) {
 	if broadcast == nil || broadcast.resource == nil || obs == nil || obs.resource == nil {
 		return nil, ErrClosed
@@ -1684,11 +1488,14 @@ func FallbackOptionsInit() (FallbackOptions, error) {
 	}, nil
 }
 
-// solveFallback resolves the products and calls the native solve that solve
-// selects, with the SBAS grids of grids locked.
-func solveFallback(precise []*SP3, broadcast *BroadcastEphemeris, grids []SppInputsV3, alloc *cRtkAlloc, solve func(array **C.SidereonSp3, count C.size_t, nav *C.SidereonBroadcastEphemeris, resolved map[uintptr]unsafe.Pointer, out **C.SidereonSourcedSolution) (C.enum_SidereonFallbackStatus, error)) (*SourcedSolution, error) {
-	if broadcast == nil || broadcast.resource == nil {
-		return nil, ErrClosed
+// SolveWithFallback solves over the precise products and takes the fallback source
+// where they do not reach.
+func SolveWithFallback(precise []*SP3, fallback EphemerisSourceRef, input SppInputsV3, options *FallbackOptions) (*SourcedSolution, error) {
+	alloc := new(cRtkAlloc)
+	defer alloc.close()
+	grids := []SppInputsV3{input}
+	if options != nil && options.BroadcastInputs != nil {
+		grids = append(grids, *options.BroadcastInputs)
 	}
 	targets, err := sbasGridLockTargets(grids)
 	if err != nil {
@@ -1702,8 +1509,6 @@ func solveFallback(precise []*SP3, broadcast *BroadcastEphemeris, grids []SppInp
 		keys[i] = uintptr(unsafe.Pointer(item.handle))
 		targets = append(targets, lockTarget{key: keys[i], lock: item.handle.with})
 	}
-	broadcastKey := uintptr(unsafe.Pointer(broadcast.resource))
-	targets = append(targets, lockTarget{key: broadcastKey, lock: broadcast.resource.with})
 	count, err := checkedNativeSize(len(precise))
 	if err != nil {
 		return nil, err
@@ -1721,7 +1526,7 @@ func solveFallback(precise []*SP3, broadcast *BroadcastEphemeris, grids []SppInp
 		array = (**C.SidereonSp3)(memory)
 	}
 	var out *C.SidereonSourcedSolution
-	err = withDeduplicatedLocks(targets, func(resolved map[uintptr]unsafe.Pointer) error {
+	err = withEphemerisSourceRef(fallback, targets, func(ref *C.SidereonEphemerisSourceRef, resolved map[uintptr]unsafe.Pointer) error {
 		if array != nil {
 			rows := unsafe.Slice(array, len(keys))
 			for i, key := range keys {
@@ -1729,15 +1534,18 @@ func solveFallback(precise []*SP3, broadcast *BroadcastEphemeris, grids []SppInp
 			}
 		}
 		return withCThreadError(func() error {
-			status, err := solve(array, count, (*C.SidereonBroadcastEphemeris)(resolved[broadcastKey]), resolved, &out)
+			cinput, err := makeSppV3(input, resolvedSBASGrid(input, resolved), alloc)
 			if err != nil {
 				return err
 			}
-			return fallbackStatusErrorLocked(status)
+			coptions, err := makeFallbackOptions(options, resolved, alloc)
+			if err != nil {
+				return err
+			}
+			return fallbackStatusErrorLocked(C.sidereon_solve_with_fallback_with_source(array, count, ref, cinput, coptions, &out))
 		})
 	})
 	runtime.KeepAlive(precise)
-	runtime.KeepAlive(broadcast)
 	keepSppV3Alive(grids)
 	if err != nil {
 		if out != nil {
@@ -1749,41 +1557,6 @@ func solveFallback(precise []*SP3, broadcast *BroadcastEphemeris, grids []SppInp
 		return nil, missingNativeHandle("fallback solution")
 	}
 	return &SourcedSolution{handle: newPositioningHandle(unsafe.Pointer(out), releaseSourcedSolution)}, nil
-}
-
-// SolveWithFallback solves with the ordinary inputs and no solve policy.
-func SolveWithFallback(precise []*SP3, broadcast *BroadcastEphemeris, input SPPConfig, policy StalenessPolicy) (*SourcedSolution, error) {
-	alloc := new(cRtkAlloc)
-	defer alloc.close()
-	cinput, err := makeLegacySpp(input, alloc)
-	if err != nil {
-		return nil, err
-	}
-	return solveFallback(precise, broadcast, nil, alloc, func(array **C.SidereonSp3, count C.size_t, nav *C.SidereonBroadcastEphemeris, _ map[uintptr]unsafe.Pointer, out **C.SidereonSourcedSolution) (C.enum_SidereonFallbackStatus, error) {
-		return C.sidereon_solve_with_fallback(array, count, nav, cinput, C.SidereonStalenessPolicy{max_staleness_s: C.double(policy.MaxStalenessS)}, out), nil
-	})
-}
-
-// SolveWithFallbackV2 solves with the complete inputs and options. Nil options
-// are the native defaults.
-func SolveWithFallbackV2(precise []*SP3, broadcast *BroadcastEphemeris, input SppInputsV3, options *FallbackOptions) (*SourcedSolution, error) {
-	alloc := new(cRtkAlloc)
-	defer alloc.close()
-	grids := []SppInputsV3{input}
-	if options != nil && options.BroadcastInputs != nil {
-		grids = append(grids, *options.BroadcastInputs)
-	}
-	return solveFallback(precise, broadcast, grids, alloc, func(array **C.SidereonSp3, count C.size_t, nav *C.SidereonBroadcastEphemeris, resolved map[uintptr]unsafe.Pointer, out **C.SidereonSourcedSolution) (C.enum_SidereonFallbackStatus, error) {
-		cinput, err := makeSppV3(input, resolvedSBASGrid(input, resolved), alloc)
-		if err != nil {
-			return 0, err
-		}
-		coptions, err := makeFallbackOptions(options, resolved, alloc)
-		if err != nil {
-			return 0, err
-		}
-		return C.sidereon_solve_with_fallback_v2(array, count, nav, cinput, coptions, out), nil
-	})
 }
 
 func makeFallbackOptions(options *FallbackOptions, resolved map[uintptr]unsafe.Pointer, alloc *cRtkAlloc) (*C.SidereonFallbackOptions, error) {

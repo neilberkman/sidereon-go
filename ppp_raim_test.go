@@ -285,7 +285,7 @@ func TestPPPRAIMExclusionSolveMatchesFloatEpoch(t *testing.T) {
 		t.Fatal(err)
 	}
 	closeAfterTest(t, reference)
-	for name, solve := range map[string]func(*SP3, PPPFloatConfig, PPPRAIMConfig) (*PPPRAIMFDEResult, error){"exclusion": PPPRAIMFDEFloatEpoch, "solve": SolvePPPFloatEpochWithRAIM} {
+	for name, solve := range map[string]func(EphemerisSource, PPPFloatConfig, PPPRAIMConfig) (*PPPRAIMFDEResult, error){"exclusion": PPPRAIMFDEFloatEpoch, "solve": SolvePPPFloatEpochWithRAIM} {
 		result, err := solve(sp3, config, raim)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
@@ -337,7 +337,7 @@ func TestPPPRAIMExclusionSolveMatchesFloatEpoch(t *testing.T) {
 	// A refused float solve is reported as the exclusion solve's cause.
 	weightless := config
 	weightless.Weights.Code = -1
-	for _, solve := range []func(*SP3, PPPFloatConfig, PPPRAIMConfig) (*PPPRAIMFDEResult, error){PPPRAIMFDEFloatEpoch, SolvePPPFloatEpochWithRAIM} {
+	for _, solve := range []func(EphemerisSource, PPPFloatConfig, PPPRAIMConfig) (*PPPRAIMFDEResult, error){PPPRAIMFDEFloatEpoch, SolvePPPFloatEpochWithRAIM} {
 		_, err := solve(sp3, weightless, raim)
 		refusal := pppEngineRefusal(t, err, EngineErrorFamilyPPPRaim, "solve")
 		var fields struct {

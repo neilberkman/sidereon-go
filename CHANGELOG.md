@@ -35,9 +35,68 @@ All notable changes to this module are documented here.
 - `NTRIPClient.Reconnect`, an `NTRIPReconnectPolicy`: when `Run` connects again after a
   lost connection, with `Disabled` for never. `NTRIPClient.HasTimeout` with a zero
   `Timeout` sets no limit.
+- `EphemerisSource`: one way to state where satellite positions and clocks come from. An
+  `*SP3`, `*BroadcastEphemeris`, `*PreciseEphemerisInterpolant`,
+  `*PreciseInterpolantArtifact` and an `EphemerisSourceRef` with SBAS or SSR corrections
+  are one, and so is `*EphemerisFunctions`, a function of the caller. Every solve that took
+  an SP3 product alone takes any of them: positions, batches, fault exclusion, DGNSS,
+  precise point positions, velocities, static positions, RTK from RINEX files, reference
+  stations, inputs from RTCM messages, and the fallback of `SolveWithFallback`.
+- `EphemerisSourceFromFunctions` and `IonosphereSetsAt`, which gives the ionosphere
+  coefficients of a source at an instant.
+- `BroadcastIonosphere.NavICL1`: the coefficients of the NavIC L1 message with the area they
+  are for. `KlobucharArea.Contains` tells whether a receiver is in it.
+- `SolveStaticPosition` and `SolveStaticPositionWithNequickGArithmetic`: a static position
+  over any source.
+- `GeometryVisibleSatellites`, `GeometryVisibilitySeries`, `GeometryPasses`,
+  `ObservableStates`, `ObservableStatesShared`, `EmissionMediaBatch` and `PredictRanges` as
+  functions over any source. `PredictRangesWithMedia` gives ranges with the delays of
+  ionosphere and troposphere, `ObservableMediaCorrections` the delays for a stated
+  direction, and `PseudorangeTransmitState` the transmission time and the satellite state
+  that belong to a pseudorange.
+- `GeometryDOPAt` and `GeometryDOPSeries`: the dilution of precision of the visible
+  satellites at an instant or over a window.
+- `DOPFromDesignRows`, `GeometryCofactorOf`, `GeometryCofactorFromDesignRows`,
+  `PositionCovarianceFromGeometry`, `ErrorEllipseFromGeometry`, `HorizontalErrorEllipse`,
+  `ECEFToENURotation` and `RotateCovarianceECEFToENU`: the matrices behind a dilution of
+  precision.
+- `SagnacRangeM` and `SagnacRotateECEFM`: the rotation of the Earth during the flight of a
+  signal.
+- `RTKFilter`: a baseline filter that takes one epoch at a time. `State` gives its state,
+  and `NewRTKFilterFromState` goes on from it.
+- The steps before a baseline solve, each on its own: `ApplyRTKElevationMask`,
+  `RTKReferenceSatellites`, `SmoothRTKCode`, `PrepareRTKCycleSlips`,
+  `PrepareDualRTKCycleSlips` and `RTKDoubleDifferences`.
+- `RTKFloatSolution.Residuals`, `BaselineCovariance`, `AmbiguityCovariance` and
+  `AmbiguityCovarianceInverse`; `RTKFixedSolution.Residuals`, `BaselineCovariance`,
+  `Validation`, `AmbiguitySatellites` and `FloatSolution`; `PPPFixedSolution.Residuals` and
+  `FloatSolution`.
+- `EstimationStrategy` with `ReferenceEstimationStrategy`, `CanonicalEstimationStrategy`
+  and `SequentialAmbiguityPolicy`: what a solve consists of. `SolveSPPWithStrategy`,
+  `SolveRTKFloatWithStrategy`, `SolveRTKFixedWithStrategy`, `SolvePPPFloatWithStrategy` and
+  `SolvePPPFixedWithStrategy` solve under a stated one, `SolveSPPWithSolver` with a stated
+  least-squares solver.
+- `PPPCorrectionLookup.WithSSRBiases` takes the code and phase biases of an SSR stream into
+  a precise point position; its `PPPSSRBiasReport` tells which were applied.
+  `WithStatedBiases` states biases of your own, and `SSRBiases` lists those of a lookup.
+  The biases follow the signals in the new fields `Code1Signal`, `Code2Signal`,
+  `Phase1Signal`, `Phase2Signal`, `HasGLONASSChannel` and `GLONASSChannel` of
+  `PPPObservation`.
+- `ARAIMGeometryFromSolution` and `EnumerateARAIMFaultModes`: the geometry of a position
+  solution for ARAIM, and the fault modes without a run of it.
+- `ResidualDiagnosticsOf` judges the residuals of a solve, and `ValidateSolutionValues`
+  checks a finished solution against limits.
+- `DopplerToRangeRate` and `RangeRateToDoppler`.
 
 ### Changed
 
+- Functions that took `*SP3` or `EphemerisSourceRef` take the interface `EphemerisSource`.
+  A call compiles as before. A variable of a function type, such as
+  `func(*SP3, SPPConfig) (SPPSolution, error)`, has to be declared with `EphemerisSource`.
+  A nil `*SP3` still returns `ErrClosed`.
+- An error of a position solve over broadcast ephemerides, a fault exclusion or a batch has
+  the family `EngineErrorFamilyFacade` and the kind `spp`, as with every other source; the
+  former error is in its `TypedFields["cause"]`. Read the kind there.
 - The functions that return defaults or assemble inputs have the ionosphere and the
   troposphere on, as the engine corrects by default: `SPPInputsV2Init`,
   `SPPInputsV3Init`, `SBASCorrectionStore.DefaultSPPConfig` and those for batches, static
@@ -80,6 +139,11 @@ All notable changes to this module are documented here.
 - `SolveSPPV3` and the other solves with `GLONASSChannels` refuse a slot that is there
   twice. The last one counted.
 - RAIM and fault exclusion with `FDEWeightsBySatellite` need a weight for every used
+- A position solve with `Ionosphere` on over an SBAS-corrected `EphemerisSourceRef` takes
+  the ionosphere grid of the GEO where the store has a usable one at the receive time. This
+  holds for single epochs, batches, fault exclusion, static positions, velocities and the
+  fallback. It took a grid only from `SBASIono`. To use other corrections, state
+  coefficients in the inputs or in `EphemerisSourceRef.Ionosphere`.
   satellite and return a `QualityError` of the kind `QualityErrorInvalidWeight`
   otherwise. A satellite without a weight had the weight 1; state it to get the old
   result, or use `FDEWeightsUnit` for equal weights.

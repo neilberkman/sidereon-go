@@ -218,17 +218,20 @@ func SolveStaticRTKArc(epochs []RTKArcEpoch, config RTKStaticArcConfig) (*RTKSta
 	return &RTKStaticArcSolution{handle: result}, nil
 }
 
-// SolveStaticRINEXRTKBaseline solves a static RTK baseline from RINEX OBS and
-// SP3 handles.
-// SolveStaticRINEXRTKBaseline solves a static RTK baseline from RINEX observations and SP3 positions.
-func SolveStaticRINEXRTKBaseline(sp3 *SP3, base, rover *RINEXObservation, config RTKRINEXStaticBaselineConfig) (*RTKStaticArcSolution, error) {
+// SolveStaticRINEXRTKBaseline solves a static RTK baseline from RINEX observations
+// and an ephemeris source.
+func SolveStaticRINEXRTKBaseline(source EphemerisSource, base, rover *RINEXObservation, config RTKRINEXStaticBaselineConfig) (*RTKStaticArcSolution, error) {
 	if err := checkModes(anyUse, config); err != nil {
 		return nil, err
 	}
 	if err := validateRTKRINEXArcOptions(config.ArcOptions); err != nil {
 		return nil, err
 	}
-	result, err := native.SolveStaticRinexRtkBaseline(nativeSP3(sp3), nativeRinexObs(base), nativeRinexObs(rover), nativeRTKRINEXStaticConfig(config))
+	src, err := nativeSource(source)
+	if err != nil {
+		return nil, err
+	}
+	result, err := native.SolveStaticRinexRtkBaseline(src, nativeRinexObs(base), nativeRinexObs(rover), nativeRTKRINEXStaticConfig(config))
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -236,14 +239,14 @@ func SolveStaticRINEXRTKBaseline(sp3 *SP3, base, rover *RINEXObservation, config
 }
 
 // SolveWideLaneFixedRINEXRTKBaseline solves a static dual-frequency wide-lane
-// fixed baseline from RINEX OBS and SP3 handles. A satellite with a detected
+// fixed baseline from RINEX observations and an ephemeris source. A satellite with a detected
 // cycle slip is left out; SolveWideLaneFixedRINEXRTKBaselineWithOptions takes
 // another choice.
-func SolveWideLaneFixedRINEXRTKBaseline(sp3 *SP3, base, rover *RINEXObservation, config RTKRINEXWideLaneFixedConfig) (*RTKWideLaneFixedRINEXSolution, error) {
+func SolveWideLaneFixedRINEXRTKBaseline(source EphemerisSource, base, rover *RINEXObservation, config RTKRINEXWideLaneFixedConfig) (*RTKWideLaneFixedRINEXSolution, error) {
 	if err := validateRTKRINEXDualArcOptions(config.ArcOptions); err != nil {
 		return nil, err
 	}
-	return solveWideLaneFixedRINEX(sp3, base, rover, config, nil)
+	return solveWideLaneFixedRINEX(source, base, rover, config, nil)
 }
 
 // RTKRINEXWideLaneOptions chooses the cycle-slip search and the wide-lane
@@ -289,7 +292,7 @@ func nativeRTKRINEXWideLaneOptions(value RTKRINEXWideLaneOptions) native.RtkRine
 // SolveWideLaneFixedRINEXRTKBaselineWithOptions is
 // SolveWideLaneFixedRINEXRTKBaseline with a choice of the cycle-slip search and
 // of the wide-lane estimate. A nil options pointer selects the engine's defaults.
-func SolveWideLaneFixedRINEXRTKBaselineWithOptions(sp3 *SP3, base, rover *RINEXObservation, config RTKRINEXWideLaneFixedConfig, options *RTKRINEXWideLaneOptions) (*RTKWideLaneFixedRINEXSolution, error) {
+func SolveWideLaneFixedRINEXRTKBaselineWithOptions(source EphemerisSource, base, rover *RINEXObservation, config RTKRINEXWideLaneFixedConfig, options *RTKRINEXWideLaneOptions) (*RTKWideLaneFixedRINEXSolution, error) {
 	if err := checkModes(anyUse, options); err != nil {
 		return nil, err
 	}
@@ -300,14 +303,18 @@ func SolveWideLaneFixedRINEXRTKBaselineWithOptions(sp3 *SP3, base, rover *RINEXO
 		options = &RTKRINEXWideLaneOptions{}
 	}
 	converted := nativeRTKRINEXWideLaneOptions(*options)
-	return solveWideLaneFixedRINEX(sp3, base, rover, config, &converted)
+	return solveWideLaneFixedRINEX(source, base, rover, config, &converted)
 }
 
-func solveWideLaneFixedRINEX(sp3 *SP3, base, rover *RINEXObservation, config RTKRINEXWideLaneFixedConfig, options *native.RtkRinexWideLaneOptions) (*RTKWideLaneFixedRINEXSolution, error) {
+func solveWideLaneFixedRINEX(source EphemerisSource, base, rover *RINEXObservation, config RTKRINEXWideLaneFixedConfig, options *native.RtkRinexWideLaneOptions) (*RTKWideLaneFixedRINEXSolution, error) {
 	if err := checkModes(anyUse, config); err != nil {
 		return nil, err
 	}
-	result, err := native.SolveWideLaneFixedRinexRtkBaseline(nativeSP3(sp3), nativeRinexObs(base), nativeRinexObs(rover), nativeRTKRINEXWideLaneFixedConfig(config), options)
+	src, err := nativeSource(source)
+	if err != nil {
+		return nil, err
+	}
+	result, err := native.SolveWideLaneFixedRinexRtkBaseline(src, nativeRinexObs(base), nativeRinexObs(rover), nativeRTKRINEXWideLaneFixedConfig(config), options)
 	if err != nil {
 		return nil, publicError(err)
 	}

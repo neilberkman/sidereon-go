@@ -101,6 +101,10 @@ type PppObservation struct {
 	PhaseM       float64
 	Frequency1Hz float64
 	Frequency2Hz float64
+	// The tracking codes are all stated or all empty.
+	Code1Signal, Code2Signal, Phase1Signal, Phase2Signal string
+	HasGLONASSChannel                                    bool
+	GLONASSChannel                                       int8
 }
 
 type PppEpoch struct {
@@ -368,13 +372,13 @@ func PppCorrectionsBuild(*SP3, []PppCorrectionEpoch, [3]float64, PppCorrectionsO
 func PppCorrectionsBuildWithValidityAndTideConstants(*SP3, []PppCorrectionEpoch, [3]float64, PppCorrectionsOptions, uint32, uint32) (*PppCorrections, error) {
 	return nil, unavailable()
 }
-func SolvePppFloat(*SP3, PppFloatConfig) (*PppFloatSolution, error) {
+func SolvePppFloat(EphemerisSourceRef, PppFloatConfig) (*PppFloatSolution, error) {
 	return nil, unavailable()
 }
-func SolvePppFloatEpoch(*SP3, PppFloatConfig) (*PppFloatSolution, error) {
+func SolvePppFloatEpoch(EphemerisSourceRef, PppFloatConfig) (*PppFloatSolution, error) {
 	return nil, unavailable()
 }
-func SolvePppFixed(*SP3, *PppFloatSolution, PppFixedConfig) (*PppFixedSolution, error) {
+func SolvePppFixed(EphemerisSourceRef, *PppFloatSolution, PppFixedConfig) (*PppFixedSolution, error) {
 	return nil, unavailable()
 }
 func (*PppCorrections) Close() error {

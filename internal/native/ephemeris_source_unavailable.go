@@ -8,6 +8,10 @@ type SBASIonoGrid struct{}
 // RtkWideLaneFixedArcSolution is unavailable when built without native support.
 type RtkWideLaneFixedArcSolution struct{}
 
+func EphemerisSourceIonosphereAt(EphemerisSourceRef, float64) (BroadcastIonosphere, error) {
+	return BroadcastIonosphere{}, ErrUnavailable
+}
+
 func EphemerisSourcePositionOptionalClockSelectedAtJ2000S(EphemerisSourceRef, string, float64, float64) (EphemerisPositionOptionalClock, error) {
 	return EphemerisPositionOptionalClock{}, ErrUnavailable
 }
@@ -60,23 +64,7 @@ func SolveSPPV3(EphemerisSourceRef, SppInputsV3, uint32) (*SppSolutionHandle, er
 	return nil, ErrUnavailable
 }
 
-func SolveFDESPPV2(*SP3, SppInputsV3, NativeFDEOptions, uint32) (*FDESolution, error) {
-	return nil, ErrUnavailable
-}
-
-func SolveFDEBroadcastV2(*BroadcastEphemeris, SppInputsV3, NativeFDEOptions, uint32) (*FDESolution, error) {
-	return nil, ErrUnavailable
-}
-
 func SolveFDEWithSource(EphemerisSourceRef, SppInputsV3, NativeFDEOptions, uint32) (*FDESolution, error) {
-	return nil, ErrUnavailable
-}
-
-func SolveRobustFDESPPV2(*SP3, SppInputsV3, NativeSPPRobustConfig, NativeFDEOptions, uint32) (*FDESolution, error) {
-	return nil, ErrUnavailable
-}
-
-func SolveRobustFDEBroadcastV2(*BroadcastEphemeris, SppInputsV3, NativeSPPRobustConfig, NativeFDEOptions, uint32) (*FDESolution, error) {
 	return nil, ErrUnavailable
 }
 
@@ -165,3 +153,5 @@ func (*RtkWideLaneFixedArcSolution) DroppedCycleSlipSats() ([]string, error) {
 func (*RtkWideLaneFixedArcSolution) SplitCycleSlipArcs() ([]RtkArcSplitArc, error) {
 	return nil, ErrUnavailable
 }
+
+func KlobucharAreaContains(KlobucharArea, Geodetic) (bool, error) { return false, unavailable() }

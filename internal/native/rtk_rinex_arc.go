@@ -243,19 +243,19 @@ func (value RtkRinexDualArcOptions) toC(alloc *cRtkAlloc) (*C.SidereonRtkRinexDu
 	return options, nil
 }
 
-func withRtkRinexInputs(sp3 *SP3, base, rover *RinexObs, fn func(unsafe.Pointer, unsafe.Pointer, unsafe.Pointer) error) error {
-	if sp3 == nil || base == nil || rover == nil {
+func withRtkRinexInputs(src EphemerisSourceRef, base, rover *RinexObs, fn func(*C.SidereonEphemerisSourceRef, *C.SidereonRinexObs, *C.SidereonRinexObs) error) error {
+	if base == nil || rover == nil {
 		return ErrClosed
 	}
-	err := withNativeHandles([]nativeHandleInput{{positioning: sp3.handle}, {resource: base.resource}, {resource: rover.resource}}, func(pointers []unsafe.Pointer) error {
-		return fn(pointers[0], pointers[1], pointers[2])
+	err := withSourceAndHandles(src, []nativeHandleInput{{resource: base.resource}, {resource: rover.resource}}, func(ref *C.SidereonEphemerisSourceRef, pointers []unsafe.Pointer) error {
+		return fn(ref, (*C.SidereonRinexObs)(pointers[0]), (*C.SidereonRinexObs)(pointers[1]))
 	})
 	runtime.KeepAlive(base)
 	runtime.KeepAlive(rover)
 	return err
 }
 
-func BuildRtkRinexArc(sp3 *SP3, base, rover *RinexObs, options *RtkRinexArcOptions) (*RtkRinexArc, error) {
+func BuildRtkRinexArc(src EphemerisSourceRef, base, rover *RinexObs, options *RtkRinexArcOptions) (*RtkRinexArc, error) {
 	if options == nil {
 		value, err := RtkRinexArcOptionsInit()
 		if err != nil {
@@ -271,9 +271,9 @@ func BuildRtkRinexArc(sp3 *SP3, base, rover *RinexObs, options *RtkRinexArcOptio
 	}
 	var pointer *C.SidereonRtkRinexArc
 	var operationErr error
-	err = withRtkRinexInputs(sp3, base, rover, func(sp3Pointer, basePointer, roverPointer unsafe.Pointer) error {
+	err = withRtkRinexInputs(src, base, rover, func(ref *C.SidereonEphemerisSourceRef, basePointer, roverPointer *C.SidereonRinexObs) error {
 		withCThread(func() {
-			status := C.sidereon_build_rinex_rtk_arc((*C.SidereonSp3)(sp3Pointer), (*C.SidereonRinexObs)(basePointer), (*C.SidereonRinexObs)(roverPointer), cOptions, &pointer)
+			status := C.sidereon_build_rinex_rtk_arc_with_source(ref, basePointer, roverPointer, cOptions, &pointer)
 			operationErr = statusErrorLocked(uint32(status))
 			if operationErr != nil && pointer != nil {
 				C.sidereon_rtk_rinex_arc_free(pointer)
@@ -291,7 +291,7 @@ func BuildRtkRinexArc(sp3 *SP3, base, rover *RinexObs, options *RtkRinexArcOptio
 	return newRtkRinexArc(pointer)
 }
 
-func BuildRtkRinexDualFrequencyArc(sp3 *SP3, base, rover *RinexObs, options *RtkRinexDualArcOptions) (*RtkRinexDualFrequencyArc, error) {
+func BuildRtkRinexDualFrequencyArc(src EphemerisSourceRef, base, rover *RinexObs, options *RtkRinexDualArcOptions) (*RtkRinexDualFrequencyArc, error) {
 	if options == nil {
 		value, err := RtkRinexDualArcOptionsInit()
 		if err != nil {
@@ -307,9 +307,9 @@ func BuildRtkRinexDualFrequencyArc(sp3 *SP3, base, rover *RinexObs, options *Rtk
 	}
 	var pointer *C.SidereonRtkRinexDualFrequencyArc
 	var operationErr error
-	err = withRtkRinexInputs(sp3, base, rover, func(sp3Pointer, basePointer, roverPointer unsafe.Pointer) error {
+	err = withRtkRinexInputs(src, base, rover, func(ref *C.SidereonEphemerisSourceRef, basePointer, roverPointer *C.SidereonRinexObs) error {
 		withCThread(func() {
-			status := C.sidereon_build_dual_frequency_rinex_rtk_arc((*C.SidereonSp3)(sp3Pointer), (*C.SidereonRinexObs)(basePointer), (*C.SidereonRinexObs)(roverPointer), cOptions, &pointer)
+			status := C.sidereon_build_dual_frequency_rinex_rtk_arc_with_source(ref, basePointer, roverPointer, cOptions, &pointer)
 			operationErr = statusErrorLocked(uint32(status))
 			if operationErr != nil && pointer != nil {
 				C.sidereon_rtk_rinex_dual_frequency_arc_free(pointer)

@@ -45,12 +45,6 @@ func (*BroadcastEphemeris) LeapSeconds() (float64, bool, error) {
 func (*BroadcastEphemeris) ObservableState(string, float64) ([3]float64, float64, bool, error) {
 	return [3]float64{}, 0, false, unavailable()
 }
-func (*BroadcastEphemeris) ObservableStates([]string, []float64) ([]NativeObservableStateRow, error) {
-	return nil, unavailable()
-}
-func (*BroadcastEphemeris) ObservableStatesShared([]string, float64) ([]NativeObservableStateRow, error) {
-	return nil, unavailable()
-}
 func (*BroadcastEphemeris) PredictObservables(string, [3]float64, float64, *NativeObservablesOptions) (NativePredictedObservables, error) {
 	return NativePredictedObservables{}, unavailable()
 }

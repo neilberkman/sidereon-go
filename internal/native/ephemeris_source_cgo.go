@@ -21,6 +21,8 @@ import (
 type SBASIonoGrid struct {
 	_      noCopy
 	handle *surfaceHandle
+	// assembled marks a grid in the memory of assembled inputs, which nothing changes.
+	assembled bool
 }
 
 // RtkWideLaneFixedArcSolution owns a native SidereonRtkWideLaneFixedArcSolution handle.
@@ -153,6 +155,10 @@ func collectSourceLockTargets(src EphemerisSourceRef, targets *[]lockTarget) err
 		if err := addResource(src.SSRStore.resource); err != nil {
 			return err
 		}
+	case EphemerisSourceKindFunctionsValue:
+		if src.Functions == nil || src.Functions.State == nil {
+			return invalidArgument("the ephemeris source has no function")
+		}
 	default:
 		return invalidArgument("invalid ephemeris source kind")
 	}
@@ -164,6 +170,7 @@ func collectSourceLockTargets(src EphemerisSourceRef, targets *[]lockTarget) err
 	return nil
 }
 
+// buildSourceRefFromResolved makes the reference to a source that has handles.
 func buildSourceRefFromResolved(src EphemerisSourceRef, resolved map[uintptr]unsafe.Pointer) (C.SidereonEphemerisSourceRef, error) {
 	var ref C.SidereonEphemerisSourceRef
 	switch src.Kind {
@@ -252,6 +259,18 @@ func keepSourceAlive(src EphemerisSourceRef) {
 	runtime.KeepAlive(src.SBASStore)
 	runtime.KeepAlive(src.SSRStore)
 	runtime.KeepAlive(src.RINEXBroadcastContext)
+	runtime.KeepAlive(src.Functions)
+}
+
+// withFunctionsOf runs a call over sources, by withFunctionOfCaller if one of them is a
+// function of the caller.
+func withFunctionsOf(call func() error, sources ...EphemerisSourceRef) error {
+	for _, src := range sources {
+		if src.Kind == EphemerisSourceKindFunctionsValue {
+			return withFunctionOfCaller(call)
+		}
+	}
+	return call()
 }
 
 func withEphemerisSourceRef(src EphemerisSourceRef, extra []lockTarget, fn func(*C.SidereonEphemerisSourceRef, map[uintptr]unsafe.Pointer) error) error {
@@ -259,15 +278,14 @@ func withEphemerisSourceRef(src EphemerisSourceRef, extra []lockTarget, fn func(
 	if err := collectSourceLockTargets(src, &targets); err != nil {
 		return err
 	}
-	err := withDeduplicatedLocks(targets, func(resolved map[uintptr]unsafe.Pointer) error {
-		ref, buildErr := buildSourceRefFromResolved(src, resolved)
-		if buildErr != nil {
-			return buildErr
-		}
-		return fn(&ref, resolved)
-	})
+	var call sourceCall
+	err := withFunctionsOf(func() error {
+		return withDeduplicatedLocks(targets, func(resolved map[uintptr]unsafe.Pointer) error {
+			return call.withRef(src, resolved, func(ref *C.SidereonEphemerisSourceRef) error { return fn(ref, resolved) })
+		})
+	}, src)
 	keepSourceAlive(src)
-	return err
+	return call.finish(err)
 }
 
 func withEphemerisSourceRefPair(first, second EphemerisSourceRef, extra []lockTarget, fn func(*C.SidereonEphemerisSourceRef, *C.SidereonEphemerisSourceRef, map[uintptr]unsafe.Pointer) error) error {
@@ -278,19 +296,46 @@ func withEphemerisSourceRefPair(first, second EphemerisSourceRef, extra []lockTa
 	if err := collectSourceLockTargets(second, &targets); err != nil {
 		return err
 	}
-	err := withDeduplicatedLocks(targets, func(resolved map[uintptr]unsafe.Pointer) error {
-		refA, errA := buildSourceRefFromResolved(first, resolved)
-		if errA != nil {
-			return errA
-		}
-		refB, errB := buildSourceRefFromResolved(second, resolved)
-		if errB != nil {
-			return errB
-		}
-		return fn(&refA, &refB, resolved)
-	})
+	var callA, callB sourceCall
+	err := withFunctionsOf(func() error {
+		return withDeduplicatedLocks(targets, func(resolved map[uintptr]unsafe.Pointer) error {
+			return callA.withRef(first, resolved, func(refA *C.SidereonEphemerisSourceRef) error {
+				return callB.withRef(second, resolved, func(refB *C.SidereonEphemerisSourceRef) error { return fn(refA, refB, resolved) })
+			})
+		})
+	}, first, second)
 	keepSourceAlive(first)
 	keepSourceAlive(second)
+	return callB.finish(callA.finish(err))
+}
+
+// withSourceAndHandles is withEphemerisSourceRef beside other handles, whose
+// pointers fn gets in the order of inputs.
+func withSourceAndHandles(src EphemerisSourceRef, inputs []nativeHandleInput, fn func(*C.SidereonEphemerisSourceRef, []unsafe.Pointer) error) error {
+	targets := make([]lockTarget, len(inputs))
+	for i, input := range inputs {
+		if input.key() == nil {
+			return ErrClosed
+		}
+		lock := input.resource.with
+		switch {
+		case input.positioning != nil && input.exclusive:
+			lock = input.positioning.withExclusive
+		case input.positioning != nil:
+			lock = input.positioning.with
+		case input.exclusive:
+			lock = input.resource.withExclusive
+		}
+		targets[i] = lockTarget{key: uintptr(input.key()), lock: lock}
+	}
+	err := withEphemerisSourceRef(src, targets, func(ref *C.SidereonEphemerisSourceRef, resolved map[uintptr]unsafe.Pointer) error {
+		pointers := make([]unsafe.Pointer, len(targets))
+		for i, target := range targets {
+			pointers[i] = resolved[target.key]
+		}
+		return fn(ref, pointers)
+	})
+	runtime.KeepAlive(inputs)
 	return err
 }
 
@@ -707,36 +752,43 @@ func fillSppV3(dst *C.SidereonSppInputsV3, value SppInputsV3, sbasGridPtr *C.Sid
 	return nil
 }
 
-func withOptionalSBASIonoGrid(grid *SBASIonoGrid, fn func(*C.SidereonSbasIonoGrid) error) error {
+// withOptionalSBASIonoGrid holds a grid during a call over a source.
+func withOptionalSBASIonoGrid(src EphemerisSourceRef, grid *SBASIonoGrid, fn func(*C.SidereonSbasIonoGrid) error) error {
 	if grid == nil {
 		return fn(nil)
 	}
 	if grid.handle == nil {
 		return ErrClosed
 	}
-	err := grid.handle.read(func(pointer unsafe.Pointer) error {
-		return fn((*C.SidereonSbasIonoGrid)(pointer))
-	})
+	err := withFunctionsOf(func() error {
+		return grid.handle.read(func(pointer unsafe.Pointer) error {
+			return fn((*C.SidereonSbasIonoGrid)(pointer))
+		})
+	}, src)
 	runtime.KeepAlive(grid)
 	return err
 }
 
 func SolveSPPV3(src EphemerisSourceRef, input SppInputsV3, nequickGArithmetic uint32) (*SppSolutionHandle, error) {
+	return solveSppV3(src, input, func(ref *C.SidereonEphemerisSourceRef, cInput *C.SidereonSppInputsV3, out **C.SidereonSppSolution) C.enum_SidereonStatus {
+		if nequickGArithmetic != NequickGArithmeticExact {
+			return C.sidereon_solve_spp_v3_with_nequick_g_arithmetic(ref, cInput, C.uint32_t(nequickGArithmetic), out)
+		}
+		return C.sidereon_solve_spp_v3(ref, cInput, out)
+	})
+}
+
+func solveSppV3(src EphemerisSourceRef, input SppInputsV3, solve func(*C.SidereonEphemerisSourceRef, *C.SidereonSppInputsV3, **C.SidereonSppSolution) C.enum_SidereonStatus) (*SppSolutionHandle, error) {
 	alloc := new(cRtkAlloc)
 	defer alloc.close()
 	var out *C.SidereonSppSolution
-	err := withOptionalSBASIonoGrid(input.SBASIono, func(gridPtr *C.SidereonSbasIonoGrid) error {
+	err := withOptionalSBASIonoGrid(src, input.SBASIono, func(gridPtr *C.SidereonSbasIonoGrid) error {
 		cInput, buildErr := makeSppV3(input, gridPtr, alloc)
 		if buildErr != nil {
 			return buildErr
 		}
 		return withEphemerisSourceRef(src, nil, func(ref *C.SidereonEphemerisSourceRef, _ map[uintptr]unsafe.Pointer) error {
-			return statusCall(func() C.enum_SidereonStatus {
-				if nequickGArithmetic != NequickGArithmeticExact {
-					return C.sidereon_solve_spp_v3_with_nequick_g_arithmetic(ref, cInput, C.uint32_t(nequickGArithmetic), &out)
-				}
-				return C.sidereon_solve_spp_v3(ref, cInput, &out)
-			})
+			return statusCall(func() C.enum_SidereonStatus { return solve(ref, cInput, &out) })
 		})
 	})
 	runtime.KeepAlive(input.Base.Base.Observations)
@@ -749,88 +801,6 @@ func SolveSPPV3(src EphemerisSourceRef, input SppInputsV3, nequickGArithmetic ui
 	return newSppHandle(out)
 }
 
-func SolveFDESPPV2(sp3 *SP3, input SppInputsV3, options NativeFDEOptions, nequickGArithmetic uint32) (*FDESolution, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
-	alloc := new(cRtkAlloc)
-	defer alloc.close()
-	cOptions, weightMemory, weightIDs, err := nativeFDEOptions(options)
-	if err != nil {
-		return nil, err
-	}
-	defer C.free(weightMemory)
-	defer freeCStrings(weightIDs)
-	var out *C.SidereonFdeSolution
-	err = withOptionalSBASIonoGrid(input.SBASIono, func(gridPtr *C.SidereonSbasIonoGrid) error {
-		cInput, buildErr := makeSppV3(input, gridPtr, alloc)
-		if buildErr != nil {
-			return buildErr
-		}
-		return sp3.handle.with(func(pointer unsafe.Pointer) error {
-			var opErr error
-			withCThread(func() {
-				if nequickGArithmetic != NequickGArithmeticExact {
-					opErr = fdeStatusErrorLocked(uint32(C.sidereon_fde_solve_spp_v2_with_nequick_g_arithmetic((*C.SidereonSp3)(pointer), cInput, &cOptions, C.uint32_t(nequickGArithmetic), &out)))
-				} else {
-					opErr = fdeStatusErrorLocked(uint32(C.sidereon_fde_solve_spp_v2((*C.SidereonSp3)(pointer), cInput, &cOptions, &out)))
-				}
-				if opErr != nil && out != nil {
-					C.sidereon_fde_solution_free(out)
-					out = nil
-				}
-			})
-			return opErr
-		})
-	})
-	runtime.KeepAlive(sp3)
-	if err != nil {
-		return nil, err
-	}
-	return newFDESolution(out)
-}
-
-func SolveFDEBroadcastV2(b *BroadcastEphemeris, input SppInputsV3, options NativeFDEOptions, nequickGArithmetic uint32) (*FDESolution, error) {
-	if b == nil || b.resource == nil {
-		return nil, ErrClosed
-	}
-	alloc := new(cRtkAlloc)
-	defer alloc.close()
-	cOptions, weightMemory, weightIDs, err := nativeFDEOptions(options)
-	if err != nil {
-		return nil, err
-	}
-	defer C.free(weightMemory)
-	defer freeCStrings(weightIDs)
-	var out *C.SidereonFdeSolution
-	err = withOptionalSBASIonoGrid(input.SBASIono, func(gridPtr *C.SidereonSbasIonoGrid) error {
-		cInput, buildErr := makeSppV3(input, gridPtr, alloc)
-		if buildErr != nil {
-			return buildErr
-		}
-		return b.resource.with(func(pointer unsafe.Pointer) error {
-			var opErr error
-			withCThread(func() {
-				if nequickGArithmetic != NequickGArithmeticExact {
-					opErr = fdeStatusErrorLocked(uint32(C.sidereon_fde_solve_broadcast_v2_with_nequick_g_arithmetic((*C.SidereonBroadcastEphemeris)(pointer), cInput, &cOptions, C.uint32_t(nequickGArithmetic), &out)))
-				} else {
-					opErr = fdeStatusErrorLocked(uint32(C.sidereon_fde_solve_broadcast_v2((*C.SidereonBroadcastEphemeris)(pointer), cInput, &cOptions, &out)))
-				}
-				if opErr != nil && out != nil {
-					C.sidereon_fde_solution_free(out)
-					out = nil
-				}
-			})
-			return opErr
-		})
-	})
-	runtime.KeepAlive(b)
-	if err != nil {
-		return nil, err
-	}
-	return newFDESolution(out)
-}
-
 func SolveFDEWithSource(src EphemerisSourceRef, input SppInputsV3, options NativeFDEOptions, nequickGArithmetic uint32) (*FDESolution, error) {
 	alloc := new(cRtkAlloc)
 	defer alloc.close()
@@ -841,7 +811,7 @@ func SolveFDEWithSource(src EphemerisSourceRef, input SppInputsV3, options Nativ
 	defer C.free(weightMemory)
 	defer freeCStrings(weightIDs)
 	var out *C.SidereonFdeSolution
-	err = withOptionalSBASIonoGrid(input.SBASIono, func(gridPtr *C.SidereonSbasIonoGrid) error {
+	err = withOptionalSBASIonoGrid(src, input.SBASIono, func(gridPtr *C.SidereonSbasIonoGrid) error {
 		cInput, buildErr := makeSppV3(input, gridPtr, alloc)
 		if buildErr != nil {
 			return buildErr
@@ -868,96 +838,6 @@ func SolveFDEWithSource(src EphemerisSourceRef, input SppInputsV3, options Nativ
 	return newFDESolution(out)
 }
 
-func SolveRobustFDESPPV2(sp3 *SP3, input SppInputsV3, robust NativeSPPRobustConfig, options NativeFDEOptions, nequickGArithmetic uint32) (*FDESolution, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
-	alloc := new(cRtkAlloc)
-	defer alloc.close()
-	var cRobust C.SidereonSppRobustConfig
-	if err := nativeRobust(robust, &cRobust); err != nil {
-		return nil, err
-	}
-	cOptions, weightMemory, weightIDs, err := nativeFDEOptions(options)
-	if err != nil {
-		return nil, err
-	}
-	defer C.free(weightMemory)
-	defer freeCStrings(weightIDs)
-	var out *C.SidereonFdeSolution
-	err = withOptionalSBASIonoGrid(input.SBASIono, func(gridPtr *C.SidereonSbasIonoGrid) error {
-		cInput, buildErr := makeSppV3(input, gridPtr, alloc)
-		if buildErr != nil {
-			return buildErr
-		}
-		return sp3.handle.with(func(pointer unsafe.Pointer) error {
-			var opErr error
-			withCThread(func() {
-				if nequickGArithmetic != NequickGArithmeticExact {
-					opErr = fdeStatusErrorLocked(uint32(C.sidereon_robust_fde_solve_spp_v2_with_nequick_g_arithmetic((*C.SidereonSp3)(pointer), cInput, &cRobust, &cOptions, C.uint32_t(nequickGArithmetic), &out)))
-				} else {
-					opErr = fdeStatusErrorLocked(uint32(C.sidereon_robust_fde_solve_spp_v2((*C.SidereonSp3)(pointer), cInput, &cRobust, &cOptions, &out)))
-				}
-				if opErr != nil && out != nil {
-					C.sidereon_fde_solution_free(out)
-					out = nil
-				}
-			})
-			return opErr
-		})
-	})
-	runtime.KeepAlive(sp3)
-	if err != nil {
-		return nil, err
-	}
-	return newFDESolution(out)
-}
-
-func SolveRobustFDEBroadcastV2(b *BroadcastEphemeris, input SppInputsV3, robust NativeSPPRobustConfig, options NativeFDEOptions, nequickGArithmetic uint32) (*FDESolution, error) {
-	if b == nil || b.resource == nil {
-		return nil, ErrClosed
-	}
-	alloc := new(cRtkAlloc)
-	defer alloc.close()
-	var cRobust C.SidereonSppRobustConfig
-	if err := nativeRobust(robust, &cRobust); err != nil {
-		return nil, err
-	}
-	cOptions, weightMemory, weightIDs, err := nativeFDEOptions(options)
-	if err != nil {
-		return nil, err
-	}
-	defer C.free(weightMemory)
-	defer freeCStrings(weightIDs)
-	var out *C.SidereonFdeSolution
-	err = withOptionalSBASIonoGrid(input.SBASIono, func(gridPtr *C.SidereonSbasIonoGrid) error {
-		cInput, buildErr := makeSppV3(input, gridPtr, alloc)
-		if buildErr != nil {
-			return buildErr
-		}
-		return b.resource.with(func(pointer unsafe.Pointer) error {
-			var opErr error
-			withCThread(func() {
-				if nequickGArithmetic != NequickGArithmeticExact {
-					opErr = fdeStatusErrorLocked(uint32(C.sidereon_robust_fde_solve_broadcast_v2_with_nequick_g_arithmetic((*C.SidereonBroadcastEphemeris)(pointer), cInput, &cRobust, &cOptions, C.uint32_t(nequickGArithmetic), &out)))
-				} else {
-					opErr = fdeStatusErrorLocked(uint32(C.sidereon_robust_fde_solve_broadcast_v2((*C.SidereonBroadcastEphemeris)(pointer), cInput, &cRobust, &cOptions, &out)))
-				}
-				if opErr != nil && out != nil {
-					C.sidereon_fde_solution_free(out)
-					out = nil
-				}
-			})
-			return opErr
-		})
-	})
-	runtime.KeepAlive(b)
-	if err != nil {
-		return nil, err
-	}
-	return newFDESolution(out)
-}
-
 func SolveRobustFDEWithSource(src EphemerisSourceRef, input SppInputsV3, robust NativeSPPRobustConfig, options NativeFDEOptions, nequickGArithmetic uint32) (*FDESolution, error) {
 	alloc := new(cRtkAlloc)
 	defer alloc.close()
@@ -972,7 +852,7 @@ func SolveRobustFDEWithSource(src EphemerisSourceRef, input SppInputsV3, robust 
 	defer C.free(weightMemory)
 	defer freeCStrings(weightIDs)
 	var out *C.SidereonFdeSolution
-	err = withOptionalSBASIonoGrid(input.SBASIono, func(gridPtr *C.SidereonSbasIonoGrid) error {
+	err = withOptionalSBASIonoGrid(src, input.SBASIono, func(gridPtr *C.SidereonSbasIonoGrid) error {
 		cInput, buildErr := makeSppV3(input, gridPtr, alloc)
 		if buildErr != nil {
 			return buildErr

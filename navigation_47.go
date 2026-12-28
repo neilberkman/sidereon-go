@@ -236,18 +236,18 @@ type SPPPlacementOptions struct {
 
 // SolveSPPWithPlacementPseudoranges solves SPP using placement.Pseudoranges for transmit-epoch placement
 // and input observations for fitting.
-func SolveSPPWithPlacementPseudoranges(source EphemerisSourceRef, input SPPInputsV3, placement SPPPlacementOptions) (*SPPSolutionHandle, error) {
+func SolveSPPWithPlacementPseudoranges(source EphemerisSource, input SPPInputsV3, placement SPPPlacementOptions) (*SPPSolutionHandle, error) {
 	return SolveSPPWithPlacementPseudorangesWithNequickGArithmetic(source, input, placement, NequickGArithmeticExact)
 }
 
 // SolveSPPWithPlacementPseudorangesWithNequickGArithmetic is
 // SolveSPPWithPlacementPseudoranges with the NeQuick-G arithmetic given by
-// nequickGArithmetic. The choice applies where the solve evaluates NeQuick-G:
-// with GalileoNeQuickEnabled and Base.Base.Ionosphere set and SBASIono nil.
-// Otherwise NequickGArithmeticFast is refused. An unknown value returns
-// StatusInvalidArgument.
-func SolveSPPWithPlacementPseudorangesWithNequickGArithmetic(source EphemerisSourceRef, input SPPInputsV3, placement SPPPlacementOptions, nequickGArithmetic NequickGArithmetic) (*SPPSolutionHandle, error) {
-	src, err := nativeEphemerisSourceRef(source)
+// nequickGArithmetic. The choice applies where the solve evaluates NeQuick-G: where
+// Base.Base.Ionosphere corrects Galileo satellites with GalileoNeQuick or with the
+// coefficients of the navigation product, and not with an SBAS grid. Otherwise
+// NequickGArithmeticFast is refused. An unknown value returns StatusInvalidArgument.
+func SolveSPPWithPlacementPseudorangesWithNequickGArithmetic(source EphemerisSource, input SPPInputsV3, placement SPPPlacementOptions, nequickGArithmetic NequickGArithmetic) (*SPPSolutionHandle, error) {
+	src, err := nativeSource(source)
 	if err != nil {
 		return nil, err
 	}
@@ -306,33 +306,8 @@ func nativeDopplerVelocityOptions(options *DopplerVelocityOptions) *native.Doppl
 // Passing nil options selects the derivative of the range. input.Models and
 // the limits and coarse search of input.Policy apply to the position as in
 // SolveSPPWithDopplerVelocity.
-func SolveSPPWithDopplerVelocityV2(sp3 *SP3, input SPPInputsV2, rows []SPPDopplerObservation, options *DopplerVelocityOptions) (SPPDopplerSolution, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return SPPDopplerSolution{}, ErrClosed
-	}
-	values := make([]native.NativeSppDopplerObservation, len(rows))
-	for i, x := range rows {
-		values[i] = native.NativeSppDopplerObservation{
-			SatelliteID:           x.SatelliteID,
-			DopplerHz:             x.DopplerHz,
-			CarrierHz:             x.CarrierHz,
-			SatelliteClockDriftSS: x.SatelliteClockDriftSPerS,
-		}
-	}
-	ninput, err := nativeSppV2(input)
-	if err != nil {
-		return SPPDopplerSolution{}, publicError(err)
-	}
-	var v native.NativeSppDopplerResult
-	if hasModels(ninput) {
-		v, err = native.SolveSPPWithDopplerV3(sp3.handle, nativeSppV3FromV2(ninput), values, nativeDopplerVelocityOptions(options), native.NequickGArithmeticExact)
-	} else {
-		v, err = native.SolveSPPWithDopplerV2(sp3.handle, ninput, values, nativeDopplerVelocityOptions(options))
-	}
-	if err != nil {
-		return SPPDopplerSolution{}, publicError(err)
-	}
-	return publicSPPDopplerSolution(v), nil
+func SolveSPPWithDopplerVelocityV2(source EphemerisSource, input SPPInputsV2, rows []SPPDopplerObservation, options *DopplerVelocityOptions) (SPPDopplerSolution, error) {
+	return SolveSPPWithDopplerVelocityV3(source, SPPInputsV3{Base: input, PseudorangeCode: input.Base.PseudorangeCode}, rows, options)
 }
 
 // SolveBroadcastWithDopplerVelocityV2 solves SPP and Doppler velocity against a broadcast ephemeris with an explicit Earth-rotation convention.
@@ -340,32 +315,7 @@ func SolveSPPWithDopplerVelocityV2(sp3 *SP3, input SPPInputsV2, rows []SPPDopple
 // the limits and coarse search of input.Policy apply to the position as in
 // SolveSPPWithDopplerVelocity.
 func SolveBroadcastWithDopplerVelocityV2(broadcast *BroadcastEphemeris, input SPPInputsV2, rows []SPPDopplerObservation, options *DopplerVelocityOptions) (SPPDopplerSolution, error) {
-	if broadcast == nil || broadcast.handle == nil {
-		return SPPDopplerSolution{}, ErrClosed
-	}
-	values := make([]native.NativeSppDopplerObservation, len(rows))
-	for i, x := range rows {
-		values[i] = native.NativeSppDopplerObservation{
-			SatelliteID:           x.SatelliteID,
-			DopplerHz:             x.DopplerHz,
-			CarrierHz:             x.CarrierHz,
-			SatelliteClockDriftSS: x.SatelliteClockDriftSPerS,
-		}
-	}
-	ninput, err := nativeSppV2(input)
-	if err != nil {
-		return SPPDopplerSolution{}, publicError(err)
-	}
-	var v native.NativeSppDopplerResult
-	if hasModels(ninput) {
-		v, err = native.SolveBroadcastWithDopplerV3(broadcast.handle, nativeSppV3FromV2(ninput), values, nativeDopplerVelocityOptions(options), native.NequickGArithmeticExact)
-	} else {
-		v, err = native.SolveBroadcastWithDopplerV2(broadcast.handle, ninput, values, nativeDopplerVelocityOptions(options))
-	}
-	if err != nil {
-		return SPPDopplerSolution{}, publicError(err)
-	}
-	return publicSPPDopplerSolution(v), nil
+	return SolveSPPWithDopplerVelocityV3(broadcast, SPPInputsV3{Base: input, PseudorangeCode: input.Base.PseudorangeCode}, rows, options)
 }
 
 // SBASIonoVarianceModel selects how SBASIonoGrid evaluates slant ionospheric delay variance.

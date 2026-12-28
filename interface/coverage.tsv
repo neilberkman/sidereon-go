@@ -12,8 +12,8 @@ antex.find_antenna	36a1e2e0c9a3	full	ANTEX.AntennaAt ANTEX.SatelliteAntenna ANTE
 antex.phase_center	b2650de9385e	full	Antenna.Frequency Antenna.FrequencyPCVSamples Antenna.PCO Antenna.PCV Antenna.ValidAt	
 antex.read	0cb788e17bed	full	ParseANTEX ParseANTEXWithOutcome ANTEX.Header ANTEX.HeaderComment ANTEX.SkippedRecords	
 antex.write	09ea4f7ef809	full	ANTEX.Encode ANTEX.EncodeWithOutcome	
-araim.fault_modes	cc15d6419f58	absent		Not available yet: the fault modes without a run of ARAIM; ARAIMResult.FaultModes gives those of a run.
-araim.protection_levels	b7a84f48f589	partial	RunARAIM ARAIMWithAlgorithm ARAIMDetailed	Not available yet: the geometry taken from a finished position solution.
+araim.fault_modes	cc15d6419f58	full	EnumerateARAIMFaultModes ARAIMResult.FaultModes	
+araim.protection_levels	b7a84f48f589	full	RunARAIM ARAIMWithAlgorithm ARAIMDetailed ARAIMGeometryFromSolution	
 artifact.map_file	473f50598bed	absent		A Go program maps a file with its own means; terrain stores and interpolation stores are mapped by the calls that open them.
 attitude.dyb_axes	d8dcbda7293e	full	ComputeDYBAxes	
 attitude.gnss	e6d57dced576	full	NewGNSSAttitudeProvider GNSSAttitudeProvider.Attitude GNSSAttitudeProvider.AttitudeBatch GNSSAttitudeLawForBlock OrbitAttitudeTrajectoryFromSP3 OrbitAttitudeTrajectoryFromBroadcast	
@@ -129,13 +129,13 @@ de.sun_moon	ac4cd82c1a13	full	DEEphemeris.SunMoonAtTDBSeconds DEEphemeris.SunMoo
 density.local_solar_time	95f05b2fab05	absent		Not available yet: the local solar time as a value; NRLMSISE00 derives it when none is stated.
 density.nrlmsise00	2966f25ef182	partial	NRLMSISE00	Not available yet: the exospheric temperature, the densities of the species and the switches of the model.
 dgnss.apply	43e6b4b41ad5	full	ApplyDGNSSCorrections	
-dgnss.corrections	1900783e1598	partial	DGNSSPseudorangeCorrections	Not available yet: other ephemeris sources than an SP3 product.
-dgnss.solve	d267793dd9ed	partial	SolveDGNSSPosition SolveDGNSSPositionV2 SolveDGNSSPositionV3	Not available yet: other ephemeris sources than an SP3 product.
-dop.error_ellipse	b4b7b17ff2b1	partial	ErrorEllipse2x2 IntegrityErrorEllipse2x2 IntegrityErrorEllipse2x2Unit	Not available yet: the ellipse of a geometry; only that of a covariance is given.
-dop.from_line_of_sight	d49f86812900	partial	ComputeDOP ComputeDOPWithConvention	Not available yet: the dilution of precision of stated design rows.
-dop.geometry_cofactor	b49758daa6f0	absent		Not available yet: the cofactor matrix of a geometry.
+dgnss.corrections	1900783e1598	full	DGNSSPseudorangeCorrections	
+dgnss.solve	d267793dd9ed	full	SolveDGNSSPosition SolveDGNSSPositionV2 SolveDGNSSPositionV3	
+dop.error_ellipse	b4b7b17ff2b1	full	ErrorEllipseFromGeometry HorizontalErrorEllipse ErrorEllipse2x2 IntegrityErrorEllipse2x2 IntegrityErrorEllipse2x2Unit	
+dop.from_line_of_sight	d49f86812900	full	ComputeDOP ComputeDOPWithConvention DOPFromDesignRows	
+dop.geometry_cofactor	b49758daa6f0	full	GeometryCofactorOf GeometryCofactorFromDesignRows	
 dop.line_of_sight	46dd62e60fba	full	LineOfSightFromAzEl	
-dop.position_covariance	3cdf55561c5f	absent		Not available yet: the position covariance of a geometry; the solutions give their own.
+dop.position_covariance	3cdf55561c5f	full	PositionCovarianceFromGeometry ECEFToENURotation RotateCovarianceECEFToENU	
 dop.rtklib	e88e3e7e7d34	full	DOPRTKLIB TryDOPRTKLIB	
 doppler.range_rate	e86f559ad98d	full	ComputeDopplerRangeRate ComputeDopplerShift	
 download.candidate_walk	0e92c571a2e6	full	NextCandidateWalkStep	
@@ -164,7 +164,7 @@ error_metrics.ellipse	fee8d2f3abbe	full	ErrorEllipseFromENU
 error_metrics.from_covariance	e4d63d2079f7	full	ErrorMetricsFromECEF ErrorMetricsFromENU ErrorMetricsFromPositionCovariance	
 error_metrics.from_kinematic_solution	a749b485f2aa	full	ErrorMetricsFromKinematicSolution	
 error_metrics.percentile_radius	c763c65dea35	full	HorizontalProtectionRadius VerticalProtectionRadius SphericalProtectionRadius	
-estimation.strategies	436ed535296c	partial	SolvePPPAutoInitFloatWithStrategy SolvePPPAutoInitFixedWithStrategy	Not available yet: a stated strategy for the SPP and RTK solves and the recipe behind a strategy.
+estimation.strategies	436ed535296c	full	ReferenceEstimationStrategy CanonicalEstimationStrategy EstimationStrategy.Recipe EstimationStrategy.AmbiguityPolicy SequentialAmbiguityPolicy SolveSPPWithStrategy SolveRTKFloatWithStrategy SolveRTKFixedWithStrategy SolvePPPFloatWithStrategy SolvePPPFixedWithStrategy SolvePPPAutoInitFloatWithStrategy SolvePPPAutoInitFixedWithStrategy	
 events.bisect	3cd6ffcd8c6c	absent		Not available yet: a bisection of a bracketed zero crossing.
 events.constellation_seasons	da5db30cb1bd	full	ConstellationSeasonsParallel ConstellationSeasonsSerial	
 events.eclipse_seasons	7bcdec985853	full	FindEclipseSeasons	
@@ -252,11 +252,11 @@ geoid.read_grid	fe1427e33808	full	GeoidGridFromText GeoidGridFromSamples GeoidGr
 geoid.reference	48ead7d6fe0a	full	GeoidGrid.Reference GeoidGrid.ReferenceText GeoidGrid.SetReference GeoidGrid.CheckFrameCompatibility	
 geoid.undulation	8deb3951955e	full	GeoidUndulation EGM96Undulation	
 geometry.azimuth_elevation	ab3a8f9ad07f	full	AzimuthElevationRTKLIB TryAzimuthElevationRTKLIB	
-geometry.dop	72cacf90d805	absent		Not available yet: the dilution of precision of the visible satellites at an epoch or over a window.
-geometry.earth_rotation	7d50de8594dd	absent		Not available yet: the correction of a range or a position for the rotation of the Earth.
-geometry.passes	1b295f911a6c	partial	SP3.GeometryPasses	Not available yet: the search over other ephemeris sources than an SP3 product.
-geometry.visibility_series	dae44e43b5f7	partial	SP3.GeometryVisibilitySeries	Not available yet: the count over other ephemeris sources than an SP3 product.
-geometry.visible	6c65ffcdc8cd	partial	SP3.GeometryVisible	Not available yet: the list over other ephemeris sources than an SP3 product.
+geometry.dop	72cacf90d805	full	GeometryDOPAt GeometryDOPSeries	
+geometry.earth_rotation	7d50de8594dd	full	SagnacRangeM SagnacRotateECEFM	
+geometry.passes	1b295f911a6c	full	GeometryPasses SP3.GeometryPasses	
+geometry.visibility_series	dae44e43b5f7	full	GeometryVisibilitySeries SP3.GeometryVisibilitySeries	
+geometry.visible	6c65ffcdc8cd	full	GeometryVisibleSatellites SP3.GeometryVisible	
 geometry_quality.classify	c4593ce53da1	full	ClassifyGeometryQuality	
 gnss_almanac.health	c20e42186d59	absent		Not available yet: the decoded health; the record has the number of the file.
 gnss_almanac.position	78c133f8dfc3	full	GNSSAlmanac.SatelliteStateAt	
@@ -316,13 +316,13 @@ nmea.write_vtg	86becc96d694	full	WriteNMEAVTG
 ntrip.client	d13eba3558be	full	NTRIPClient.Connect NTRIPClient.Run NewNTRIPMachine NTRIPMachine.ConnectionRequest NTRIPMachine.Push NTRIPMachine.TryGGAMessage NTRIPRequestBytes	
 ntrip.gga	968cbb6fc6dc	partial	NTRIPMachine.TryGGAMessage NTRIPConnection.SendGGAMessage	Not available yet: the position message without a connection.
 ntrip.sourcetable	9dda7a327efb	partial	ParseNTRIPSourcetable NTRIPSourcetable.Streams NTRIPSourcetable.Summary NTRIPSourcetable.Text	Not available yet: the caster, network and unknown records as values.
-observables.emission_media	42101ec10897	partial	SP3.EmissionMediaBatch BroadcastEphemeris.EmissionMediaBatch	Not available yet: other ephemeris sources than an SP3 product and broadcast ephemeris.
-observables.media_corrections	d4f89790fe6a	partial	SP3.PredictObservablesBatchWithMedia BroadcastEphemeris.PredictObservablesBatchWithMedia	Not available yet: the corrections for a stated direction without a prediction of the observables.
+observables.emission_media	42101ec10897	full	EmissionMediaBatch	
+observables.media_corrections	d4f89790fe6a	full	ObservableMediaCorrections	
 observables.predict	3ec1237b3919	full	SP3.PredictObservables BroadcastEphemeris.PredictObservables SP3.PredictObservablesBatchWithMedia EphemerisSourceRef.PredictObservablesBatchWithMedia	
-observables.predict_ranges	cc7ca1af16ac	partial	SP3.PredictRanges PreciseEphemerisSamples.PredictRanges	Not available yet: ranges with ionosphere and troposphere delays.
-observables.pseudorange_transmit_state	666650c0962e	absent		Not available yet: the transmission epoch and the satellite state that belong to a measured pseudorange.
-observables.states	36099d731c57	partial	SP3.ObservableStates SP3.ObservableStatesShared BroadcastEphemeris.ObservableStates PreciseEphemerisSamples.ObservableStates PreciseEphemerisInterpolant.ObservableStates	Not available yet: the states of ephemeris sources with SBAS or SSR corrections.
-observables.transmit_state	bd9c1593f755	partial	SP3.PredictObservables BroadcastEphemeris.PredictObservables	Not available yet: the state at transmission as a call of its own; a prediction of the observables contains it.
+observables.predict_ranges	cc7ca1af16ac	full	PredictRanges PredictRangesWithMedia PreciseEphemerisSamples.PredictRanges	
+observables.pseudorange_transmit_state	666650c0962e	full	PseudorangeTransmitState	
+observables.states	bfe0a385c148	full	ObservableStates ObservableStatesShared PreciseEphemerisSamples.ObservableStates	
+observables.transmit_state	bd9c1593f755	full	EphemerisSourceRef.PredictObservablesBatch PseudorangeTransmitState SP3.PredictObservables BroadcastEphemeris.PredictObservables	
 observation.parallactic_angle	bc1ef3df8f19	full	ParallacticAngle	
 observation.sub_observer_point	5e1ef944755a	full	SubObserverPoint	
 observation.sub_solar_point	3df409cddc38	full	SubSolarPoint TerminatorLatitude	
@@ -358,13 +358,13 @@ passes.visible	d0924a4bb0e1	partial	VisibleSatellites SatelliteConstellation.Vis
 ppp.auto_init	d3793fc879d8	full	SolvePPPAutoInitFloat SolvePPPAutoInitFixed SolvePPPAutoInitFloatWithSource SolvePPPAutoInitFixedWithSource	
 ppp.cycle_slips	3916e9b35b89	full	DetectPPPCycleSlips UpdatePPPGeometryFree UpdatePPPMelbourneWubbena NewPPPSatelliteCycleSlipState	
 ppp.prepare_wide_lane	c05dd5f9c0d9	full	PreparePPPWideLaneFixedEpochs	
-ppp.raim	a0f4d6012379	partial	PPPRAIMGlobalTest PPPRAIMGlobalTestWithGeometry PPPRAIMPerSatelliteStatistics PPPRAIMFDEFloatEpoch SolvePPPFloatEpochWithRAIM	Not available yet: other ephemeris sources than an SP3 product for the exclusion of satellites.
+ppp.raim	a0f4d6012379	full	PPPRAIMGlobalTest PPPRAIMGlobalTestWithGeometry PPPRAIMPerSatelliteStatistics PPPRAIMFDEFloatEpoch SolvePPPFloatEpochWithRAIM	
 ppp.receiver_antenna	b54f90cac633	full	SolvePPPFloat SolvePPPFixed SolvePPPKinematic	
-ppp.solve_fixed	cc2f32344bb5	partial	SolvePPPFixed PPPFixedSolution.Position PPPFixedSolution.FixedAmbiguities PPPFixedSolution.FloatPosition	Not available yet: the residuals and the complete float solution of a fixed solution, and other ephemeris sources than an SP3 product with a stated float solution.
-ppp.solve_float	d5de076834c1	partial	SolvePPPFloat SolvePPPFloatEpoch PPPFloatSolution.Residuals	Not available yet: other ephemeris sources than an SP3 product with a stated initial state; SolvePPPAutoInitFloatWithSource takes them and finds the initial state itself.
-ppp.solve_kinematic	2ec0512c4439	partial	SolvePPPKinematic NewPPPKinematicState PredictPPPKinematicState CorrectPPPKinematicState	Not available yet: other ephemeris sources than an SP3 product.
+ppp.solve_fixed	cc2f32344bb5	full	SolvePPPFixed PPPFixedSolution.Position PPPFixedSolution.FixedAmbiguities PPPFixedSolution.FloatPosition PPPFixedSolution.Residuals PPPFixedSolution.FloatSolution	
+ppp.solve_float	6b518a29409d	full	SolvePPPFloat SolvePPPFloatEpoch PPPFloatSolution.Residuals	
+ppp.solve_kinematic	2ec0512c4439	full	SolvePPPKinematic NewPPPKinematicState PredictPPPKinematicState CorrectPPPKinematicState	
 ppp.split_arcs	1c571743cdf9	full	SplitPPPFloatCycleSlipEpochs	
-ppp.ssr_biases	7ede79472a4b	absent		Not available yet: the code and phase biases of an SSR store in a static solve.
+ppp.ssr_biases	7ede79472a4b	full	PPPCorrectionLookup.WithSSRBiases PPPCorrectionLookup.WithStatedBiases PPPCorrectionLookup.SSRBiases PPPSSRBiasReport.Observations PPPSSRBiasReport.PhaseContinuity	
 ppp.troposphere	c5cfba940737	full	DefaultPPPTroposphereOptions SolvePPPFloat SolvePPPFixed SolvePPPKinematic	
 ppp_corrections.build	6841c2f2b5ee	full	BuildPPPCorrections BuildPPPCorrectionsWithValidityAndTideConstants BuildPPPLookup BuildPPPLookupWithValidity	
 prediction_quality.assess	77c4311e8bb5	full	AssessPrediction NewPredictionSpan InstantPredictionSpan	
@@ -396,8 +396,8 @@ propagation.integrators	c563d8e7e418	full	PropagateStateWithMethod DefaultIntegr
 propagation.state	b041e33244a8	full	PropagateState PropagateStateWithForceModel PropagateStateWithTideSystem	
 propagation.transition_matrix	ca05a6aa2790	full	StateTransitionMatrixToWithContext PropagateVariational	
 quality.normality	69415e23ef17	full	ResidualMomentsOf ResidualJarqueBera ResidualShapiroWilk ResidualSkewness ResidualKurtosis	
-quality.residual_diagnostics	9a4139ab7951	absent		Not available yet: the summary of the residuals of a solve; ResidualMomentsOf and the tests beside it take the residuals.
-quality.validate_solution	5269fbc011fa	absent		Not available yet: a check of a finished solution; the solves take the limits as an option.
+quality.residual_diagnostics	9a4139ab7951	full	ResidualDiagnosticsOf	
+quality.validate_solution	9ab67afa70ed	full	ValidateSolutionValues SolutionValuesOf	
 quality.weights	ced4c40f2524	full	PseudorangeVariance PseudorangeSigmas WeightVector	
 raim.check	7fc09656c855	full	RAIM RAIMForSolution SPPSolutionHandle.RAIM	
 raim.chi2_inv	c75cdc44141e	full	ChiSquareInverse ChiSquareInverseSurvival	
@@ -410,7 +410,7 @@ reduced_orbit.piecewise_fit	d128064fa54e	full	ReducedOrbitFitPiecewise
 reduced_orbit.piecewise_fit_source	e689a6b89b48	partial	ReducedOrbitFitPiecewiseSP3Source ReducedOrbitFitPiecewiseTLESource	Not available yet: satellites that have an OMM only.
 reduced_orbit.piecewise_position	2bd32d2566f6	full	ReducedOrbitPiecewise.Position ReducedOrbitPiecewise.PositionVelocity ReducedOrbitPiecewise.SelectSegment	
 reduced_orbit.position	2a2e2693141a	full	ReducedOrbitElements.Position ReducedOrbitElements.PositionVelocity PositionVelocityGCRSAtOffset	
-reference_station.solve	7e408847b2f3	partial	SolveStaticReferenceStationRINEX	Not available yet: other ephemeris sources than an SP3 product.
+reference_station.solve	7e408847b2f3	full	SolveStaticReferenceStationRINEX	
 relative.axes	bd0dbd474963	full	RelativeRotation	
 relative.clohessy_wiltshire	cd21137819cc	full	CWPropagate CWStateTransitionMatrix	
 relative.mean_motion	a54728f3f50e	full	RelativeMeanMotionCircular RelativeMeanMotionFromState	
@@ -460,20 +460,20 @@ rtcm.stream_report	5e21adcb6bc8	full	RTCMStreamDiagnostics.Skipped RTCMStreamDia
 rtcm.system_parameters	d7253d5ca7f5	full	RTCMMessages.SystemParameters BuildRTCMSystemParameters	
 rtcm.text	600740c1f434	full	RTCMMessages.Text BuildRTCMText	
 rtcm.transformation	f345c3a923f2	full	RTCMMessages.HelmertTransformation RTCMMessages.Projection RTCMMessages.ResidualGrid BuildRTCMHelmertTransformation BuildRTCMProjection BuildRTCMResidualGrid	
-rtk.cycle_slips	ac03492104b4	absent		Not available yet: the step as a call of its own; the arc solves do it when their preprocessing states it.
-rtk.double_differences	9d6b3b458256	absent		Not available yet: the double differences themselves.
-rtk.elevation_mask	3ea519334496	absent		Not available yet: the step as a call of its own; the arc solves do it when their preprocessing states it.
-rtk.filter	f64eb51a0d0b	absent		Not available yet: a filter that takes one epoch at a time; the arc solves take all epochs at once.
-rtk.from_rinex	29507818cf13	partial	BuildRINEXRTKArc BuildDualFrequencyRINEXRTKArc	Not available yet: other ephemeris sources than an SP3 product.
+rtk.cycle_slips	ac03492104b4	full	PrepareRTKCycleSlips PrepareDualRTKCycleSlips	
+rtk.double_differences	9d6b3b458256	full	RTKDoubleDifferences	
+rtk.elevation_mask	3ea519334496	full	ApplyRTKElevationMask	
+rtk.filter	f64eb51a0d0b	full	NewRTKFilter NewRTKFilterFromState RTKFilter.Update RTKFilter.State	
+rtk.from_rinex	29507818cf13	full	BuildRINEXRTKArc BuildDualFrequencyRINEXRTKArc	
 rtk.ionosphere_free	c7efce92f3ed	full	PrepareIonosphereFreeRTKArc	
-rtk.reference_satellites	9ed61a94db2c	absent		Not available yet: the choice as a call of its own; the arc solves report the satellites that they chose.
+rtk.reference_satellites	9ed61a94db2c	full	RTKReferenceSatellites	
 rtk.relative_positioning	7890408c30a4	full	NewRTKLIBRelpos NewRTKLIBRelposV2 RTKLIBRelpos.Update RTKLIBRelpos.Solution RTKLIBRelpos.State RTKLIBRelpos.Covariance	
 rtk.relative_positioning_settings	b2fcee6f8546	full	DefaultRelposOptions DefaultRelposOptionsV2	
 rtk.satellite_number	952a5841d759	full	RTKLIBSatelliteNumber RTKLIBSatelliteSystem	
-rtk.smooth_code	79def2c444aa	absent		Not available yet: the step as a call of its own; the arc solves do it when their preprocessing states it.
+rtk.smooth_code	79def2c444aa	full	SmoothRTKCode	
 rtk.solve_arc	1324ca4f40a1	full	SolveRTKArc	
-rtk.solve_fixed	d4be5596d589	partial	SolveRTKFixed RTKFixedSolution.Metadata RTKFixedSolution.FixedAmbiguities RTKFixedSolution.FixedBaselineECEF	Not available yet: the residuals, the validation result and the covariance of the baseline.
-rtk.solve_float	66868bdb0a43	partial	SolveRTKFloat RTKFloatSolution.Metadata RTKFloatSolution.Ambiguities RTKFloatSolution.BaselineECEF	Not available yet: the residuals and the covariance of the baseline.
+rtk.solve_fixed	d4be5596d589	full	SolveRTKFixed RTKFixedSolution.Metadata RTKFixedSolution.FixedAmbiguities RTKFixedSolution.FixedBaselineECEF RTKFixedSolution.Residuals RTKFixedSolution.BaselineCovariance RTKFixedSolution.Validation RTKFixedSolution.FloatSolution	
+rtk.solve_float	66868bdb0a43	full	SolveRTKFloat RTKFloatSolution.Metadata RTKFloatSolution.Ambiguities RTKFloatSolution.BaselineECEF RTKFloatSolution.Residuals RTKFloatSolution.BaselineCovariance RTKFloatSolution.AmbiguityCovariance	
 rtk.solve_moving	5f9e05b5b23d	full	SolveMovingBaseline	
 rtk.solve_static_arc	c4879032967d	full	SolveStaticRTKArc SolveStaticRINEXRTKBaseline	
 rtk.solve_wide_lane_fixed_arc	adfc19b94f60	full	SolveWideLaneFixedRTKArc SolveWideLaneFixedRINEXRTKBaseline	
@@ -553,20 +553,20 @@ spk.inertial_frames	33f2390b2713	absent		Not available yet: the names and rotati
 spk.read	667fefcf0d7d	partial	LoadSPK	Not available yet: the list of the segments and several kernels with their load order.
 spk.segments	01508d668b59	absent		Not available yet: the evaluation of one segment; SPK.State selects the segment itself.
 spk.state	8001a9cba985	partial	SPK.State SPK.StateInFrame	Not available yet: a state from several kernels.
-spp.ephemeris_source	d92f75184bcf	partial	EphemerisSourceFromSP3 EphemerisSourceFromSBAS EphemerisSourceFromSSR EphemerisSourceFromPreciseInterpolant	Not available yet: a source of the caller.
-spp.from_rtcm	74c0d23adf5d	partial	SPPInputsFromRTCMMSM SPPInputsFromRTCMMSMV2	Not available yet: other ephemeris sources than broadcast ephemeris.
+spp.ephemeris_source	711036e57261	full	EphemerisSourceFromFunctions EphemerisSourceFromSP3 EphemerisSourceFromBroadcast EphemerisSourceFromSBAS EphemerisSourceFromSSR EphemerisSourceFromPreciseInterpolant IonosphereSetsAt KlobucharArea.Contains	
+spp.from_rtcm	a383e1fff821	full	SPPInputsFromRTCMMSM SPPInputsFromRTCMMSMV2	
 spp.models	975c692bbf01	full	SolveSPP SolveBroadcast SPPInputsV3Init KlobucharGPS20040101 GalileoUsesGPSKlobuchar	
 spp.robust	1f5f03f1baf1	full	SolveSPP SolveBroadcast SolveRobustFDE	
-spp.solve_assembled	0337fdf6ca79	partial	SPPInputsFromRINEXObs SPPInputsFromRINEXObsWithSource RINEXSPPInputs.EpochInputsV3 RINEXSPPInputs.Solve	Not available yet: the root mean square of the residuals of a solution.
-spp.solve_batch	8370f22b36b8	partial	SolveSPPBatchSerial SolveSPPBatchParallel SolveSPPBatchSerialV3 SolveSPPBatchParallelV3	Not available yet: other ephemeris sources than an SP3 product.
+spp.solve_assembled	1ce1194b71a3	full	SPPInputsFromRINEXObs SPPInputsFromRINEXObsWithSource RINEXSPPInputs.EpochInputsV3 RINEXSPPInputs.Solve	
+spp.solve_batch	8370f22b36b8	full	SolveSPPBatchSerial SolveSPPBatchParallel SolveSPPBatchSerialV3 SolveSPPBatchParallelV3	
 spp.solve_exact_epoch	db28a58add08	full	SolveSPPV2AtExactEpoch SolveBroadcastV2AtExactEpoch SBASCorrectionStore.SolveBroadcastAtExactEpoch SSRCorrectionStore.SolveBroadcastAtExactEpoch	
-spp.solve_rinex	006832727746	partial	SolveSPPFromRINEXObs	Not available yet: the root mean square of the residuals of a solution.
-spp.solve_rows	44fc334824b0	partial	SolveSPP SolveBroadcast SPPSolutionHandle.Solution	Not available yet: the root mean square of the residuals of a solution.
+spp.solve_rinex	006832727746	full	SolveSPPFromRINEXObs	
+spp.solve_rows	2a77d1c33985	full	SolveSPP SolveSPPV3 SolveBroadcast SPPSolutionHandle.Solution	
 spp.solve_rtklib	b7ba1cbe60b5	full	SolveRTKLIB	
-spp.solve_with_fallback	902fa7d32baf	partial	SolveWithFallback SolveWithFallbackV2 SourcedSolution.Solution	Not available yet: a fallback on broadcast ephemeris with SBAS or SSR corrections.
+spp.solve_with_fallback	902fa7d32baf	full	SolveWithFallback SolveWithFallbackV2 SourcedSolution.Solution	
 spp.solve_with_placement	ec0a3cea92b0	full	SolveSPPWithPlacementPseudoranges	
-spp.solve_with_solver	7fb87369a5ea	absent		Not available yet: a least-squares solver of the caller.
-spp.solve_with_velocity	c3d522cb4a35	partial	SolveSPPWithDopplerVelocity SolveBroadcastWithDopplerVelocity SolveSPPWithDopplerVelocityV3 SolveBroadcastWithDopplerVelocityV3	Not available yet: other ephemeris sources than an SP3 product and broadcast ephemeris.
+spp.solve_with_solver	7fb87369a5ea	full	SolveSPPWithSolver	
+spp.solve_with_velocity	c3d522cb4a35	full	SolveSPPWithDopplerVelocity SolveBroadcastWithDopplerVelocity SolveSPPWithDopplerVelocityV3 SolveBroadcastWithDopplerVelocityV3	
 ssr.bias_lookup	6faf031981f3	partial	SSRCorrectionStore.CodeBias SSRCorrectionStore.PhaseBias	Not available yet: the age, the discontinuity counter and the reason when a bias cannot be used.
 ssr.corrected_source	50c74555abd8	partial	EphemerisSourceFromSSR SSRCorrectionStore.CorrectedState SSRCorrectionStore.CorrectedStateAtEpochQueriesChecked SSRCorrectionStore.VelocitySelectedAtEpochQuery	Not available yet: the group delay that a single-frequency pseudorange takes from the source.
 ssr.correction_limits	091ee93d9406	full	SSRCorrectionStore.CorrectedStateAtEpochQueriesChecked EphemerisSourceFromSSR	
@@ -582,7 +582,7 @@ ssr.ut1_validity	48ed03c9675e	absent		Not available yet: a stated rule for insta
 ssr.vtec	064bd592bdd8	full	SSRCorrectionStore.EvaluateVTEC SSRCorrectionStore.SetVTECMaxAge	
 staleness.select_ionex	e0db3629ea80	full	SelectIONEX SelectIONEXAtInstant SelectIONEXOverRange SelectIONEXOverInstantRange	
 staleness.select_sp3	61a0ed2c4eac	full	SelectSP3 SelectSP3OverRange	
-static.solve	c8f5259ed414	partial	SolveStaticPositionSP3 SolveStaticPositionBroadcast SolveStaticPositionSP3V3 SolveStaticPositionBroadcastV3	Not available yet: other ephemeris sources than an SP3 product and broadcast ephemeris.
+static.solve	f6c547ab3d06	full	SolveStaticPosition SolveStaticPositionSP3 SolveStaticPositionBroadcast	
 station_series.network_field	995fbe09fc39	full	NetworkMotionField	
 station_series.steps	f3c9302c5436	full	DetectGeodeticSteps	
 station_series.trajectory	fa1bdfc98032	full	FitGeodeticTrajectory	
@@ -639,6 +639,6 @@ troposphere.mapping	251e0541ac74	full	TropoMappingFactors TropoMappingFactorsWit
 troposphere.slant_delay	1d2c594f476d	full	TropoSlantDelay	
 troposphere.wet_profile	2e8e21f52bfe	full	TropoZWDDelayXYZ ZWDZenithWetDelay	
 troposphere.zenith_delay	3bd23e6a6ce2	full	TropoZenithDelay TropoZenithDelayWithOptions	
-velocity.doppler_to_range_rate	ee91c789b08e	absent		Not available yet: the range rate of a Doppler shift.
-velocity.solve_doppler	205dbac4b1f9	partial	SolveVelocity SolveVelocityBroadcast	Not available yet: other ephemeris sources than an SP3 product and broadcast ephemeris.
-velocity.solve_rows	d065e9caebbc	partial	SolveVelocity SolveVelocityBroadcast SolvePPPVelocityLeastSquares PredictPPPRangeRateMS	Not available yet: other ephemeris sources than an SP3 product and broadcast ephemeris.
+velocity.doppler_to_range_rate	ee91c789b08e	full	DopplerToRangeRate RangeRateToDoppler	
+velocity.solve_doppler	205dbac4b1f9	full	SolveVelocity SolveVelocityBroadcast	
+velocity.solve_rows	d065e9caebbc	full	SolveVelocity SolveVelocityBroadcast SolvePPPVelocityLeastSquares PredictPPPRangeRateMS	

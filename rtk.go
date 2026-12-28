@@ -167,22 +167,27 @@ type RTKFloatSolution struct {
 	handle *native.RtkFloatSolution
 }
 
+func nativeRTKSatMeasurements(values []RTKSatMeasurement) []native.RtkSatMeasurement {
+	result := make([]native.RtkSatMeasurement, len(values))
+	for i, row := range values {
+		result[i] = native.RtkSatMeasurement(row)
+	}
+	return result
+}
+
+func nativeRTKEpochs(values []RTKEpoch) []native.RtkEpoch {
+	result := make([]native.RtkEpoch, len(values))
+	for i, epoch := range values {
+		epoch = stated(epoch)
+		result[i] = native.RtkEpoch{References: nativeRTKSatMeasurements(epoch.References), NonReference: nativeRTKSatMeasurements(epoch.NonReference), HasVelocityMPS: epoch.HasVelocityMPS, VelocityMPS: epoch.VelocityMPS, DTS: epoch.DTS}
+	}
+	return result
+}
+
 func nativeRTKFloatConfig(value RTKFloatConfig) native.RtkFloatConfig {
 	value = rtkFloatConfigDefaults.complete(value)
 	result := native.RtkFloatConfig{BaseECEFM: value.BaseECEFM, AmbiguityIDs: append([]string(nil), value.AmbiguityIDs...), InitialBaselineM: value.InitialBaselineM, Model: native.RtkMeasurementModel{CodeSigmaM: value.Model.CodeSigmaM, PhaseSigmaM: value.Model.PhaseSigmaM, Sagnac: value.Model.Sagnac, Stochastic: value.Model.Stochastic, ElevationWeighting: value.Model.ElevationWeighting}, Options: native.RtkFloatOptions{PositionTolM: value.Options.PositionTolM, AmbiguityTolM: value.Options.AmbiguityTolM, MaxIterations: value.Options.MaxIterations}}
-	result.Epochs = make([]native.RtkEpoch, len(value.Epochs))
-	for i, epoch := range value.Epochs {
-		epoch = stated(epoch)
-		result.Epochs[i] = native.RtkEpoch{HasVelocityMPS: epoch.HasVelocityMPS, VelocityMPS: epoch.VelocityMPS, DTS: epoch.DTS}
-		result.Epochs[i].References = make([]native.RtkSatMeasurement, len(epoch.References))
-		result.Epochs[i].NonReference = make([]native.RtkSatMeasurement, len(epoch.NonReference))
-		for j, row := range epoch.References {
-			result.Epochs[i].References[j] = native.RtkSatMeasurement{SatelliteID: row.SatelliteID, SDAmbiguityID: row.SDAmbiguityID, BaseCodeM: row.BaseCodeM, BasePhaseM: row.BasePhaseM, RoverCodeM: row.RoverCodeM, RoverPhaseM: row.RoverPhaseM, BaseTXPos: row.BaseTXPos, RoverTXPos: row.RoverTXPos, Pos: row.Pos}
-		}
-		for j, row := range epoch.NonReference {
-			result.Epochs[i].NonReference[j] = native.RtkSatMeasurement{SatelliteID: row.SatelliteID, SDAmbiguityID: row.SDAmbiguityID, BaseCodeM: row.BaseCodeM, BasePhaseM: row.BasePhaseM, RoverCodeM: row.RoverCodeM, RoverPhaseM: row.RoverPhaseM, BaseTXPos: row.BaseTXPos, RoverTXPos: row.RoverTXPos, Pos: row.Pos}
-		}
-	}
+	result.Epochs = nativeRTKEpochs(value.Epochs)
 	return result
 }
 

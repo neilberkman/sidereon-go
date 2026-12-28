@@ -117,39 +117,16 @@ func nativeFDEOptions(v FDEOptions) native.NativeFDEOptions {
 }
 
 // SolveFDE computes fault-detection and exclusion diagnostics using positioning data.
-func SolveFDE(sp3 *SP3, config SPPConfig, options FDEOptions) (*FDEResult, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
+func SolveFDE(source EphemerisSource, config SPPConfig, options FDEOptions) (*FDEResult, error) {
 	if err := checkModes(anyUse, config, options); err != nil {
 		return nil, err
 	}
-	if config.Models != (SPPModelOptions{}) {
-		return SolveFDEV2(sp3, SPPInputsV3{Base: SPPInputsV2{Base: config}}, options)
-	}
-	h, e := native.SolveFDESPP(sp3.handle, nativeSPPConfig(config), nativeFDEOptions(options))
-	if e != nil {
-		return nil, publicError(e)
-	}
-	return newFDEResult(h)
+	return SolveFDEWithSource(source, sppInputsV3([]SPPInputsV2{{Base: config}})[0], options)
 }
 
 // SolveFDEBroadcast computes fault-detection and exclusion diagnostics using positioning data.
 func SolveFDEBroadcast(b *BroadcastEphemeris, config SPPConfig, options FDEOptions) (*FDEResult, error) {
-	if b == nil || b.handle == nil {
-		return nil, ErrClosed
-	}
-	if err := checkModes(anyUse, config, options); err != nil {
-		return nil, err
-	}
-	if config.Models != (SPPModelOptions{}) {
-		return SolveFDEBroadcastV2(b, SPPInputsV3{Base: SPPInputsV2{Base: config}}, options)
-	}
-	h, e := native.SolveFDEBroadcast(b.handle, nativeSPPConfig(config), nativeFDEOptions(options))
-	if e != nil {
-		return nil, publicError(e)
-	}
-	return newFDEResult(h)
+	return SolveFDE(b, config, options)
 }
 
 func nativeRobustConfig(v SPPRobustConfig) (native.NativeSPPRobustConfig, error) {
@@ -161,47 +138,16 @@ func nativeRobustConfig(v SPPRobustConfig) (native.NativeSPPRobustConfig, error)
 }
 
 // SolveRobustFDE computes robust fault-detection and exclusion diagnostics using positioning data.
-func SolveRobustFDE(sp3 *SP3, config SPPConfig, robust SPPRobustConfig, options FDEOptions) (*FDEResult, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
+func SolveRobustFDE(source EphemerisSource, config SPPConfig, robust SPPRobustConfig, options FDEOptions) (*FDEResult, error) {
 	if err := checkModes(anyUse, config, options); err != nil {
 		return nil, err
 	}
-	r, err := nativeRobustConfig(robust)
-	if err != nil {
-		return nil, err
-	}
-	if config.Models != (SPPModelOptions{}) {
-		return SolveRobustFDEV2(sp3, SPPInputsV3{Base: SPPInputsV2{Base: config}}, robust, options)
-	}
-	h, err := native.SolveRobustFDESPP(sp3.handle, nativeSPPConfig(config), r, nativeFDEOptions(options))
-	if err != nil {
-		return nil, publicError(err)
-	}
-	return newFDEResult(h)
+	return SolveRobustFDEWithSource(source, sppInputsV3([]SPPInputsV2{{Base: config}})[0], robust, options)
 }
 
 // SolveRobustFDEBroadcast computes robust fault-detection and exclusion diagnostics using positioning data.
 func SolveRobustFDEBroadcast(b *BroadcastEphemeris, config SPPConfig, robust SPPRobustConfig, options FDEOptions) (*FDEResult, error) {
-	if b == nil || b.handle == nil {
-		return nil, ErrClosed
-	}
-	if err := checkModes(anyUse, config, options); err != nil {
-		return nil, err
-	}
-	r, err := nativeRobustConfig(robust)
-	if err != nil {
-		return nil, err
-	}
-	if config.Models != (SPPModelOptions{}) {
-		return SolveRobustFDEBroadcastV2(b, SPPInputsV3{Base: SPPInputsV2{Base: config}}, robust, options)
-	}
-	h, err := native.SolveRobustFDEBroadcast(b.handle, nativeSPPConfig(config), r, nativeFDEOptions(options))
-	if err != nil {
-		return nil, publicError(err)
-	}
-	return newFDEResult(h)
+	return SolveRobustFDE(b, config, robust, options)
 }
 
 // Solution returns the positioning solution produced by fault detection and exclusion.
