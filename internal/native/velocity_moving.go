@@ -208,35 +208,16 @@ func solveVelocityWith(observations []VelocityObservation, receiver [3]float64, 
 	return &VelocitySolution{handle: newPositioningHandle(unsafe.Pointer(solution), releaseVelocitySolution)}, nil
 }
 
-func SolveVelocity(sp3 *SP3, observations []VelocityObservation, receiver [3]float64, tRx float64, options *VelocityOptions) (*VelocitySolution, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
+// SolveVelocity solves receiver velocity and clock drift over a source.
+func SolveVelocity(src EphemerisSourceRef, observations []VelocityObservation, receiver [3]float64, tRx float64, options *VelocityOptions) (*VelocitySolution, error) {
 	var result *VelocitySolution
-	var operationErr error
-	err := sp3.handle.with(func(pointer unsafe.Pointer) error {
-		result, operationErr = solveVelocityWith(observations, receiver, tRx, options, func(rows *C.SidereonVelocityObservation, count C.size_t, position *C.double, epoch C.double, opts *C.SidereonVelocityOptions, output **C.SidereonVelocitySolution) C.enum_SidereonStatus {
-			return C.sidereon_solve_velocity((*C.SidereonSp3)(pointer), rows, count, position, epoch, opts, output)
+	err := withEphemerisSourceRef(src, nil, func(ref *C.SidereonEphemerisSourceRef, _ map[uintptr]unsafe.Pointer) error {
+		var err error
+		result, err = solveVelocityWith(observations, receiver, tRx, options, func(rows *C.SidereonVelocityObservation, count C.size_t, position *C.double, epoch C.double, opts *C.SidereonVelocityOptions, output **C.SidereonVelocitySolution) C.enum_SidereonStatus {
+			return C.sidereon_solve_velocity_with_source(ref, rows, count, position, epoch, opts, output)
 		})
-		return operationErr
+		return err
 	})
-	runtime.KeepAlive(sp3)
-	return result, err
-}
-
-func SolveVelocityBroadcast(broadcast *BroadcastEphemeris, observations []VelocityObservation, receiver [3]float64, tRx float64, options *VelocityOptions) (*VelocitySolution, error) {
-	if broadcast == nil || broadcast.resource == nil {
-		return nil, ErrClosed
-	}
-	var result *VelocitySolution
-	var operationErr error
-	err := broadcast.resource.with(func(pointer unsafe.Pointer) error {
-		result, operationErr = solveVelocityWith(observations, receiver, tRx, options, func(rows *C.SidereonVelocityObservation, count C.size_t, position *C.double, epoch C.double, opts *C.SidereonVelocityOptions, output **C.SidereonVelocitySolution) C.enum_SidereonStatus {
-			return C.sidereon_solve_velocity_broadcast((*C.SidereonBroadcastEphemeris)(pointer), rows, count, position, epoch, opts, output)
-		})
-		return operationErr
-	})
-	runtime.KeepAlive(broadcast)
 	return result, err
 }
 

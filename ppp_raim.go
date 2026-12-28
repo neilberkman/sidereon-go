@@ -291,14 +291,15 @@ func PPPRAIMFaultFreeAccuracyBounds(geometry []PPPRAIMGeometryRow, weights []flo
 // PPPRAIMFDEFloatEpoch runs one-epoch PPP fault detection and exclusion.
 // config must describe exactly one epoch, as for SolvePPPFloatEpoch. Close
 // the returned result after use.
-func PPPRAIMFDEFloatEpoch(sp3 *SP3, config PPPFloatConfig, raim PPPRAIMConfig) (*PPPRAIMFDEResult, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
+func PPPRAIMFDEFloatEpoch(source EphemerisSource, config PPPFloatConfig, raim PPPRAIMConfig) (*PPPRAIMFDEResult, error) {
+	src, err := nativeSource(source)
+	if err != nil {
+		return nil, err
 	}
 	if err := checkModes(anyUse, config); err != nil {
 		return nil, err
 	}
-	handle, err := native.PppRaimFdeFloatEpoch(sp3.handle, nativePPPFloatConfig(config), nativePPPRAIMConfig(raim))
+	handle, err := native.PppRaimFdeFloatEpoch(src, nativePPPFloatConfig(config), nativePPPRAIMConfig(raim))
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -307,14 +308,15 @@ func PPPRAIMFDEFloatEpoch(sp3 *SP3, config PPPFloatConfig, raim PPPRAIMConfig) (
 
 // SolvePPPFloatEpochWithRAIM solves one float epoch and applies PPP fault
 // detection and exclusion to it. Close the returned result after use.
-func SolvePPPFloatEpochWithRAIM(sp3 *SP3, config PPPFloatConfig, raim PPPRAIMConfig) (*PPPRAIMFDEResult, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
+func SolvePPPFloatEpochWithRAIM(source EphemerisSource, config PPPFloatConfig, raim PPPRAIMConfig) (*PPPRAIMFDEResult, error) {
+	src, err := nativeSource(source)
+	if err != nil {
+		return nil, err
 	}
 	if err := checkModes(anyUse, config); err != nil {
 		return nil, err
 	}
-	handle, err := native.PppSolveFloatEpochWithRaim(sp3.handle, nativePPPFloatConfig(config), nativePPPRAIMConfig(raim))
+	handle, err := native.PppSolveFloatEpochWithRaim(src, nativePPPFloatConfig(config), nativePPPRAIMConfig(raim))
 	if err != nil {
 		return nil, publicError(err)
 	}

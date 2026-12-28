@@ -455,11 +455,15 @@ func PredictPPPKinematicState(state *PPPKinematicState, dtS float64, activeAmbig
 // CorrectPPPKinematicState applies one epoch of measurements to state in
 // place. epochIndex is the epoch's zero-based index in the arc, used to label
 // diagnostics. Close the returned summary after use.
-func CorrectPPPKinematicState(sp3 *SP3, epochIndex int, epoch PPPEpoch, state *PPPKinematicState, config *PPPKinematicConfig) (*PPPKinematicUpdateSummary, error) {
-	if sp3 == nil || sp3.handle == nil || state == nil || state.handle == nil || config == nil || config.handle == nil {
+func CorrectPPPKinematicState(source EphemerisSource, epochIndex int, epoch PPPEpoch, state *PPPKinematicState, config *PPPKinematicConfig) (*PPPKinematicUpdateSummary, error) {
+	if state == nil || state.handle == nil || config == nil || config.handle == nil {
 		return nil, ErrClosed
 	}
-	handle, err := native.PppCorrectKinematicState(sp3.handle, epochIndex, nativePPPEpoch(epoch), state.handle, config.handle)
+	src, err := nativeSource(source)
+	if err != nil {
+		return nil, err
+	}
+	handle, err := native.PppCorrectKinematicState(src, epochIndex, nativePPPEpoch(epoch), state.handle, config.handle)
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -498,15 +502,19 @@ func (summary *PPPKinematicUpdateSummary) Values() (PPPKinematicUpdateSummaryVal
 // SolvePPPKinematic runs the kinematic PPP filter over time-ordered epochs,
 // starting from the configuration's initial state. Close the returned result
 // after use.
-func SolvePPPKinematic(sp3 *SP3, epochs []PPPEpoch, config *PPPKinematicConfig) (*PPPKinematicResult, error) {
-	if sp3 == nil || sp3.handle == nil || config == nil || config.handle == nil {
+func SolvePPPKinematic(source EphemerisSource, epochs []PPPEpoch, config *PPPKinematicConfig) (*PPPKinematicResult, error) {
+	if config == nil || config.handle == nil {
 		return nil, ErrClosed
+	}
+	src, err := nativeSource(source)
+	if err != nil {
+		return nil, err
 	}
 	values := make([]native.PppEpoch, len(epochs))
 	for index, epoch := range epochs {
 		values[index] = nativePPPEpoch(epoch)
 	}
-	handle, err := native.PppSolveKinematic(sp3.handle, values, config.handle)
+	handle, err := native.PppSolveKinematic(src, values, config.handle)
 	if err != nil {
 		return nil, publicError(err)
 	}

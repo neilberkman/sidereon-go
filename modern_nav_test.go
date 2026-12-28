@@ -596,8 +596,9 @@ func TestModernNavPositioningByCode(t *testing.T) {
 	// CNV1 records carry no B2b I delay: the solve refuses with the typed missing-delay error.
 	_, err := solve(BeiDouSPPSignalB2BI, first, NavMessagePreferModern)
 	want := jsonAt(t, golden, "station", "b2b_i_missing", "err").(string)
-	status := requireEngineError(t, "missing B2b I", err, EngineErrorFamilySpp, engineKindFromDebug(want))
-	if status.Engine.TypedFields["kind"].String != "missing" {
+	status := requireEngineError(t, "missing B2b I", err, EngineErrorFamilyFacade, "spp")
+	cause := status.Engine.TypedFields["cause"].Object["fields"].Object["cause"].Object
+	if cause["kind"].String != engineKindFromDebug(want) || cause["fields"].Object["kind"].String != "missing" {
 		t.Fatalf("missing delay fields = %s", status.Engine.Fields)
 	}
 }

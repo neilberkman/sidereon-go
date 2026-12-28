@@ -308,6 +308,9 @@ func TestOptionDefaults(t *testing.T) {
 	testDefault(t, "DefaultFusionFilterConfig", DefaultFusionFilterConfig)
 	testDefault(t, "DefaultGapFitOptions", DefaultGapFitOptions)
 	testDefault(t, "DefaultGeodesicPolygonOptions", withoutError(DefaultGeodesicPolygonOptions))
+	testDefault(t, "DefaultGeometryDOPOptions", DefaultGeometryDOPOptions)
+	testDefault(t, "DefaultRTKFilterUpdateConfig", DefaultRTKFilterUpdateConfig)
+	testDefault(t, "DefaultPPPSSRBiasOptions", DefaultPPPSSRBiasOptions)
 	testDefault(t, "DefaultGeodeticStepDetectionOptions", DefaultGeodeticStepDetectionOptions)
 	testDefault(t, "DefaultGeodeticTrajectoryFitOptions", DefaultGeodeticTrajectoryFitOptions)
 	testDefault(t, "DefaultGeodeticTrajectoryModel", DefaultGeodeticTrajectoryModel)
@@ -513,6 +516,11 @@ func TestEmptyOptionsConvertToDefaults(t *testing.T) {
 	requireSameConversion(t, "DecayConfig", DefaultDecayConfig, passed(nativeDecayConfig))
 	requireSameConversion(t, "SeasonOptions", DefaultSeasonOptions, passed(seasonOptionsToNative))
 	requireSameConversion(t, "EOPConversionOptions", DefaultEOPConversionOptions, passedPointerWithError(nativeEOPConversionOptions))
+	requireSameConversion(t, "GeometryDOPOptions", DefaultGeometryDOPOptions, func(value *GeometryDOPOptions) (native.GeometryDopOptions, error) {
+		return nativeGeometryDOPOptions(value)
+	})
+	requireSameConversion(t, "RTKFilterUpdateConfig", DefaultRTKFilterUpdateConfig, passed(nativeRTKFilterUpdateConfig))
+	requireSameConversion(t, "PPPSSRBiasOptions", DefaultPPPSSRBiasOptions, passedWithError(nativePPPSSRBiasOptions))
 	requireSameConversion(t, "SPPInputsV3", SPPInputsV3Init, passedWithError(nativeSppV3))
 	requireSameConversion(t, "PseudorangeVarianceOptions", PseudorangeVarianceOptionsInit, passed(nativeVarianceOptions))
 	requireSameConversion(t, "ExactCacheSingleFlightOptions", DefaultExactCacheSingleFlightOptions, passedWithError(nativeExactCacheSingleFlightOptions))
@@ -675,4 +683,15 @@ func TestLiteralsStateTheirCorrectionsAndWeather(t *testing.T) {
 	config := PropagationConfig{PositionKm: state.PositionKm, VelocityKmPerS: state.VelocityKmPerS, HasDrag: true, Drag: DragParameters{BCFactorM2PerKg: 0.01}}
 	_, err = PropagateState(config, []float64{60})
 	requireStatusCode(t, "propagation with drag without weather", err, StatusInvalidArgument)
+}
+
+// The space weather of a quiet Sun is one set of values in the library.
+func TestDefaultSpaceWeatherIsTheReference(t *testing.T) {
+	f107, f107a, ap, err := native.AtmosphereReferenceIndices()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := DefaultSpaceWeather(); err != nil || got != (SpaceWeather{F107: f107, F107A: f107a, Ap: ap}) {
+		t.Errorf("DefaultSpaceWeather = %+v, %v, want %g %g %g", got, err, f107, f107a, ap)
+	}
 }

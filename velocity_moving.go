@@ -64,11 +64,12 @@ func nativeVelocityObservations(values []VelocityObservation) []native.VelocityO
 }
 
 // SolveVelocity solves receiver velocity and clock drift against an SP3 source.
-func SolveVelocity(sp3 *SP3, observations []VelocityObservation, receiverECEFM [3]float64, tRxJ2000S float64, options *VelocityOptions) (*VelocitySolution, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
+func SolveVelocity(source EphemerisSource, observations []VelocityObservation, receiverECEFM [3]float64, tRxJ2000S float64, options *VelocityOptions) (*VelocitySolution, error) {
+	src, err := nativeSource(source)
+	if err != nil {
+		return nil, err
 	}
-	value, err := native.SolveVelocity(sp3.handle, nativeVelocityObservations(observations), receiverECEFM, tRxJ2000S, nativeVelocityOptions(options))
+	value, err := native.SolveVelocity(src, nativeVelocityObservations(observations), receiverECEFM, tRxJ2000S, nativeVelocityOptions(options))
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -80,17 +81,7 @@ func SolveVelocity(sp3 *SP3, observations []VelocityObservation, receiverECEFM [
 
 // SolveVelocityBroadcast solves receiver velocity against broadcast ephemeris.
 func SolveVelocityBroadcast(broadcast *BroadcastEphemeris, observations []VelocityObservation, receiverECEFM [3]float64, tRxJ2000S float64, options *VelocityOptions) (*VelocitySolution, error) {
-	if broadcast == nil || broadcast.handle == nil {
-		return nil, ErrClosed
-	}
-	value, err := native.SolveVelocityBroadcast(broadcast.handle, nativeVelocityObservations(observations), receiverECEFM, tRxJ2000S, nativeVelocityOptions(options))
-	if err != nil {
-		return nil, publicError(err)
-	}
-	if value == nil {
-		return nil, errNilNativeHandle
-	}
-	return &VelocitySolution{handle: value}, nil
+	return SolveVelocity(broadcast, observations, receiverECEFM, tRxJ2000S, options)
 }
 
 // Close releases the velocity solution and is idempotent.

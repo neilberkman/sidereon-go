@@ -11,16 +11,10 @@ enum SidereonStatus sidereon_static_position_solution_rejected_sats_v2(const str
 import "C"
 
 import (
-	"errors"
 	"fmt"
 	"runtime"
 	"unsafe"
 )
-
-type StaticPositionEpochInput struct {
-	Inputs  SppInputsV2
-	Weights []float64
-}
 
 type StaticPositionOptionsInput struct {
 	InitialPositionM [3]float64
@@ -202,51 +196,6 @@ func (a *staticArena) close() {
 	}
 }
 
-func makeStaticEpochs(values []StaticPositionEpochInput, arena *staticArena) (*C.SidereonStaticPositionEpoch, C.size_t, error) {
-	count, err := checkedNativeSize(len(values))
-	if err != nil {
-		return nil, 0, err
-	}
-	if len(values) == 0 {
-		return nil, count, nil
-	}
-	memory, err := arena.calloc(len(values), unsafe.Sizeof(C.SidereonStaticPositionEpoch{}), "static position epochs")
-	if err != nil {
-		return nil, 0, err
-	}
-	rows := unsafe.Slice((*C.SidereonStaticPositionEpoch)(memory), len(values))
-	for index, value := range values {
-		var initErr error
-		withCThread(func() { initErr = statusErrorLocked(uint32(C.sidereon_spp_inputs_v2_init(&rows[index].inputs))) })
-		if initErr != nil {
-			return nil, 0, initErr
-		}
-		if len(value.Weights) != 0 && len(value.Weights) != len(value.Inputs.Base.Observations) {
-			return nil, 0, invalidArgument("static position weights must match observations")
-		}
-		if e := fillSppV2(&rows[index].inputs, value.Inputs, &arena.alloc); e != nil {
-			return nil, 0, e
-		}
-		if len(value.Weights) != 0 {
-			weightCount, e := checkedNativeSize(len(value.Weights))
-			if e != nil {
-				return nil, 0, e
-			}
-			weightMemory, e := arena.calloc(len(value.Weights), unsafe.Sizeof(C.double(0)), "static position weights")
-			if e != nil {
-				return nil, 0, e
-			}
-			weights := unsafe.Slice((*C.double)(weightMemory), len(value.Weights))
-			for i, weight := range value.Weights {
-				weights[i] = C.double(weight)
-			}
-			rows[index].weights = &weights[0]
-			rows[index].weight_count = weightCount
-		}
-	}
-	return &rows[0], count, nil
-}
-
 func makeStaticOptions(value StaticPositionOptionsInput, arena *staticArena) (*C.SidereonStaticPositionOptions, error) {
 	memory, err := arena.calloc(1, unsafe.Sizeof(C.SidereonStaticPositionOptions{}), "static position options")
 	if err != nil {
@@ -266,103 +215,6 @@ func makeStaticOptions(value StaticPositionOptionsInput, arena *staticArena) (*C
 	options.robust.max_outer = maxOuter
 	options.robust.outer_tol_m = C.double(value.Robust.OuterToleranceM)
 	return options, nil
-}
-
-func solveStaticPosition(source unsafe.Pointer, broadcast bool, epochs []StaticPositionEpochInput, options *StaticPositionOptionsInput) (*StaticPositionSolution, uint32, error) {
-	arena := new(staticArena)
-	defer arena.close()
-	epochPointer, epochCount, err := makeStaticEpochs(epochs, arena)
-	if err != nil {
-		return nil, 0, err
-	}
-	optionMemory, err := arena.calloc(1, unsafe.Sizeof(C.SidereonStaticPositionOptionsV2{}), "static-position V2 options")
-	if err != nil {
-		return nil, 0, err
-	}
-	optionPointer := (*C.SidereonStaticPositionOptionsV2)(optionMemory)
-	if err := callStatus(func() uint32 { return uint32(C.sidereon_static_position_options_v2_init(optionPointer)) }); err != nil {
-		return nil, 0, err
-	}
-	if options != nil {
-		baseOptions, optionErr := makeStaticOptions(*options, arena)
-		if optionErr != nil {
-			return nil, 0, optionErr
-		}
-		optionPointer.base = *baseOptions
-		models, modelErr := makeSppModels(options.Models)
-		if modelErr != nil {
-			return nil, 0, modelErr
-		}
-		optionPointer.models = *models
-	}
-	var kind C.enum_SidereonStaticPositionErrorKind
-	var pointer *C.SidereonStaticPositionSolution
-	err = withCThreadError(func() error {
-		var status C.enum_SidereonStatus
-		if broadcast {
-			status = C.sidereon_solve_static_position_broadcast_v2((*C.SidereonBroadcastEphemeris)(source), epochPointer, epochCount, optionPointer, &kind, &pointer)
-		} else {
-			status = C.sidereon_solve_static_position_sp3_v2((*C.SidereonSp3)(source), epochPointer, epochCount, optionPointer, &kind, &pointer)
-		}
-		if e := statusErrorLocked(uint32(status)); e != nil {
-			if pointer != nil {
-				C.sidereon_static_position_solution_free(pointer)
-				pointer = nil
-			}
-			return e
-		}
-		return nil
-	})
-	if kindErr := validateStaticPositionErrorKind(uint32(kind)); kindErr != nil {
-		if pointer != nil {
-			C.sidereon_static_position_solution_free(pointer)
-		}
-		return nil, 0, kindErr
-	}
-	if err != nil {
-		return nil, uint32(kind), err
-	}
-	if pointer == nil {
-		return nil, uint32(kind), errors.New("sidereon: native static-position solve returned no solution")
-	}
-	h, err := newStaticPositionSolution(pointer)
-	if err != nil {
-		C.sidereon_static_position_solution_free(pointer)
-		return nil, 0, err
-	}
-	return h, uint32(kind), nil
-}
-
-func SolveStaticPositionBroadcast(source *BroadcastEphemeris, epochs []StaticPositionEpochInput, options *StaticPositionOptionsInput) (*StaticPositionSolution, uint32, error) {
-	if source == nil || source.resource == nil {
-		return nil, 0, ErrClosed
-	}
-	var result *StaticPositionSolution
-	var kind uint32
-	err := source.resource.with(func(pointer unsafe.Pointer) error {
-		var e error
-		result, kind, e = solveStaticPosition(pointer, true, epochs, options)
-		return e
-	})
-	runtime.KeepAlive(source)
-	runtime.KeepAlive(epochs)
-	return result, kind, err
-}
-
-func SolveStaticPositionSP3(source *SP3, epochs []StaticPositionEpochInput, options *StaticPositionOptionsInput) (*StaticPositionSolution, uint32, error) {
-	if source == nil || source.handle == nil {
-		return nil, 0, ErrClosed
-	}
-	var result *StaticPositionSolution
-	var kind uint32
-	err := source.handle.with(func(pointer unsafe.Pointer) error {
-		var e error
-		result, kind, e = solveStaticPosition(pointer, false, epochs, options)
-		return e
-	})
-	runtime.KeepAlive(source)
-	runtime.KeepAlive(epochs)
-	return result, kind, err
 }
 
 func StaticPositionOptionsInit() (StaticPositionOptionsInput, error) {
@@ -958,8 +810,8 @@ func StaticReferenceStationRinexConfigInit() (StaticReferenceStationRinexConfigI
 	return StaticReferenceStationRinexConfigInput{ReferencePositionM: [3]float64{float64(out.reference_position_m[0]), float64(out.reference_position_m[1]), float64(out.reference_position_m[2])}, EnableCodeDGNSS: bool(out.enable_code_dgnss), EnableCarrierRTK: bool(out.enable_carrier_rtk), WithGeodetic: bool(out.with_geodetic), Carrier: carrier}, nil
 }
 
-func SolveStaticReferenceStationRinex(sp3 *SP3, reference, rover *RinexObs, value StaticReferenceStationRinexConfigInput) (*StaticReferenceStationSolution, error) {
-	if sp3 == nil || sp3.handle == nil || reference == nil || rover == nil || reference.resource == nil || rover.resource == nil {
+func SolveStaticReferenceStationRinex(src EphemerisSourceRef, reference, rover *RinexObs, value StaticReferenceStationRinexConfigInput) (*StaticReferenceStationSolution, error) {
+	if reference == nil || rover == nil || reference.resource == nil || rover.resource == nil {
 		return nil, ErrClosed
 	}
 	alloc := new(cRtkAlloc)
@@ -982,9 +834,9 @@ func SolveStaticReferenceStationRinex(sp3 *SP3, reference, rover *RinexObs, valu
 		}
 	}
 	var out *C.SidereonStaticReferenceStationSolution
-	err = withNativeHandles([]nativeHandleInput{{positioning: sp3.handle}, {resource: reference.resource}, {resource: rover.resource}}, func(pointers []unsafe.Pointer) error {
+	err = withSourceAndHandles(src, []nativeHandleInput{{resource: reference.resource}, {resource: rover.resource}}, func(ref *C.SidereonEphemerisSourceRef, pointers []unsafe.Pointer) error {
 		return withCThreadError(func() error {
-			status := C.sidereon_solve_static_reference_station_rinex_v2((*C.SidereonSp3)(pointers[0]), (*C.SidereonRinexObs)(pointers[1]), (*C.SidereonRinexObs)(pointers[2]), config, policy, &out)
+			status := C.sidereon_solve_static_reference_station_rinex_with_source(ref, (*C.SidereonRinexObs)(pointers[0]), (*C.SidereonRinexObs)(pointers[1]), config, policy, &out)
 			e := statusErrorLocked(uint32(status))
 			if e != nil && out != nil {
 				C.sidereon_static_reference_station_solution_free(out)
@@ -993,7 +845,6 @@ func SolveStaticReferenceStationRinex(sp3 *SP3, reference, rover *RinexObs, valu
 			return e
 		})
 	})
-	runtime.KeepAlive(sp3)
 	runtime.KeepAlive(reference)
 	runtime.KeepAlive(rover)
 	if err != nil {

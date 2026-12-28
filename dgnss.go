@@ -52,11 +52,12 @@ func nativeDGNSSObservations(values []DGNSSObservation) []native.DgnssCodeObserv
 // resolve to the same satellite (including distinct spellings such as "G05" and
 // "G5") fail with StatusInvalidArgument and EngineErrorFamilyDgnss regardless
 // of input order.
-func DGNSSPseudorangeCorrections(sp3 *SP3, basePosition [3]float64, observations []DGNSSObservation, receiveTimeJ2000S float64) (*DGNSSCorrections, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
+func DGNSSPseudorangeCorrections(source EphemerisSource, basePosition [3]float64, observations []DGNSSObservation, receiveTimeJ2000S float64) (*DGNSSCorrections, error) {
+	src, err := nativeSource(source)
+	if err != nil {
+		return nil, err
 	}
-	handle, err := native.DgnssPseudorangeCorrections(sp3.handle, basePosition, nativeDGNSSObservations(observations), receiveTimeJ2000S)
+	handle, err := native.DgnssPseudorangeCorrections(src, basePosition, nativeDGNSSObservations(observations), receiveTimeJ2000S)
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -154,21 +155,11 @@ func (a *DGNSSApplied) Dropped(index int) (string, error) {
 // the base corrections, and with config.Validation and config.Models.QZSSClock
 // to the rover solve. A rover position outside the limits of config.Validation
 // returns StatusSolve and no solution.
-func SolveDGNSSPosition(sp3 *SP3, basePosition [3]float64, base, rover []DGNSSObservation, config SPPConfig) (*DGNSSSolution, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
+func SolveDGNSSPosition(source EphemerisSource, basePosition [3]float64, base, rover []DGNSSObservation, config SPPConfig) (*DGNSSSolution, error) {
 	if err := checkModes(differentialSolve, config); err != nil {
 		return nil, err
 	}
-	if config.Models != (SPPModelOptions{}) || config.Validation != nil {
-		return SolveDGNSSPositionV2(sp3, basePosition, base, rover, SPPInputsV2{Base: config})
-	}
-	handle, err := native.SolveDgnssPosition(sp3.handle, basePosition, nativeDGNSSObservations(base), nativeDGNSSObservations(rover), nativeSPPConfig(config))
-	if err != nil {
-		return nil, publicError(err)
-	}
-	return &DGNSSSolution{handle: handle}, nil
+	return SolveDGNSSPositionV2(source, basePosition, base, rover, SPPInputsV2{Base: config})
 }
 
 // SolveDGNSSPositionV2 is SolveDGNSSPosition with the V2 SPP inputs: the
@@ -183,24 +174,8 @@ func SolveDGNSSPosition(sp3 *SP3, basePosition [3]float64, base, rover []DGNSSOb
 // StatusInvalidArgument instead of being ignored: input.Base.Ionosphere,
 // input.Base.Troposphere, BeidouKlobucharEnabled, a troposphere model, and
 // Klobuchar or meteorology values, which only those switches would apply.
-func SolveDGNSSPositionV2(sp3 *SP3, basePosition [3]float64, base, rover []DGNSSObservation, input SPPInputsV2) (*DGNSSSolution, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
-	nativeInput, err := nativeSppV2(input)
-	if err != nil {
-		return nil, publicError(err)
-	}
-	var handle *native.DgnssSolution
-	if hasModels(nativeInput) {
-		handle, err = native.SolveDgnssPositionV3(sp3.handle, basePosition, nativeDGNSSObservations(base), nativeDGNSSObservations(rover), nativeSppV3FromV2(nativeInput))
-	} else {
-		handle, err = native.SolveDgnssPositionV2(sp3.handle, basePosition, nativeDGNSSObservations(base), nativeDGNSSObservations(rover), nativeInput)
-	}
-	if err != nil {
-		return nil, publicError(err)
-	}
-	return &DGNSSSolution{handle: handle}, nil
+func SolveDGNSSPositionV2(source EphemerisSource, basePosition [3]float64, base, rover []DGNSSObservation, input SPPInputsV2) (*DGNSSSolution, error) {
+	return SolveDGNSSPositionV3(source, basePosition, base, rover, SPPInputsV3{Base: input, PseudorangeCode: input.Base.PseudorangeCode})
 }
 
 // Close releases the DGNSS solution. It is idempotent and safe to call

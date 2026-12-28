@@ -207,3 +207,33 @@ func TestDefaultNTRIPGGAPosition(t *testing.T) {
 		t.Fatalf("%+v, %v", got, err)
 	}
 }
+
+// The arithmetic applies to the coefficients of the product too, in the precise solve of a
+// fallback as well.
+func TestFastNeQuickWithTheCoefficientsOfTheProduct(t *testing.T) {
+	sp3, _, _ := loadTestSP3AndNav(t)
+	nav, input := usualSolve(t)
+	closeAfterTest(t, orbitalResult[*SPPSolutionHandle](t)(SolveSPPV3WithNequickGArithmetic(nav, input, NequickGArithmeticFast)))
+	off := input
+	off.Base.Base.Ionosphere = false
+	options := orbitalResult[FallbackOptions](t)(DefaultFallbackOptions())
+	options.NequickGArithmetic, options.BroadcastInputs = NequickGArithmeticFast, &off
+	solved := orbitalResource[*SourcedSolution](t)(SolveWithFallbackV2([]*SP3{sp3}, nav, input, &options))
+	solution := orbitalResult[SPPSolution](t)(solved.Solution())
+	if want := (SystemIonosphere{GNSSSystemGalileo, AppliedIonosphereNeQuickG}); len(solution.IonosphereModels) != 2 || solution.IonosphereModels[1] != want {
+		t.Errorf("models %v", solution.IonosphereModels)
+	}
+}
+
+func TestRatioThresholdOfAPolicy(t *testing.T) {
+	strategy := orbitalResult[EstimationStrategy](t)(ReferenceEstimationStrategy(EstimationTechniqueRTK))
+	for _, threshold := range []float64{0, 1, 3} {
+		if policy := orbitalResult[EstimationAmbiguityPolicy](t)(SequentialAmbiguityPolicy(threshold)); policy.RatioThreshold != threshold {
+			t.Errorf("threshold %g: %+v", threshold, policy)
+		}
+	}
+	for _, threshold := range []float64{0.5, -1, math.NaN()} {
+		requireStatusCode(t, "threshold", second(strategy.AmbiguityPolicy(threshold, 4)), StatusInvalidArgument)
+		requireStatusCode(t, "sequential threshold", second(SequentialAmbiguityPolicy(threshold)), StatusInvalidArgument)
+	}
+}

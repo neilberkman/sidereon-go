@@ -21,12 +21,6 @@ func RINEXNavFrameTransmissionTimes([]byte) ([]BroadcastTransmissionTime, error)
 func SolveSPPWithPlacementPseudoranges(EphemerisSourceRef, SppInputsV3, SPPPlacementOptions, uint32) (*SppSolutionHandle, error) {
 	return nil, unavailable()
 }
-func SolveSPPWithDopplerV2(*SP3, SppInputsV2, []NativeSppDopplerObservation, *DopplerVelocityOptions) (NativeSppDopplerResult, error) {
-	return NativeSppDopplerResult{}, unavailable()
-}
-func SolveBroadcastWithDopplerV2(*BroadcastEphemeris, SppInputsV2, []NativeSppDopplerObservation, *DopplerVelocityOptions) (NativeSppDopplerResult, error) {
-	return NativeSppDopplerResult{}, unavailable()
-}
 func (*SBASIonoGrid) SetVarianceModel(uint32) error { return unavailable() }
 func (*SBASIonoGrid) SlantVarianceM2WithModel(Geodetic, float64, float64, float64, float64, uint32) (float64, bool, error) {
 	return 0, false, unavailable()

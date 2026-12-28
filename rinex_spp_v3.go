@@ -171,11 +171,11 @@ func SolveSPPFromRINEXObsV3WithNequickGArithmetic(broadcast *BroadcastEphemeris,
 // SPPInputsFromRINEXObsWithSourceV3 assembles usable RINEX observation epochs
 // against any ephemeris source described by EphemerisSourceRef using
 // RINEXSPPOptionsV3.
-func SPPInputsFromRINEXObsWithSourceV3(obs *RINEXObservation, source EphemerisSourceRef, options *RINEXSPPOptionsV3) (*RINEXSPPInputs, error) {
+func SPPInputsFromRINEXObsWithSourceV3(obs *RINEXObservation, source EphemerisSource, options *RINEXSPPOptionsV3) (*RINEXSPPInputs, error) {
 	if obs == nil || obs.handle == nil {
 		return nil, ErrClosed
 	}
-	src, err := nativeEphemerisSourceRef(source)
+	src, err := nativeSource(source)
 	if err != nil {
 		return nil, err
 	}
@@ -193,7 +193,7 @@ func SPPInputsFromRINEXObsWithSourceV3(obs *RINEXObservation, source EphemerisSo
 // SolveSPPFromRINEXObsWithSourceV3 assembles and solves usable RINEX
 // observation epochs against any ephemeris source described by
 // EphemerisSourceRef using RINEXSPPOptionsV3.
-func SolveSPPFromRINEXObsWithSourceV3(source EphemerisSourceRef, obs *RINEXObservation, options *RINEXSPPOptionsV3, withGeodetic bool, policy *SPPSolvePolicy) (*RINEXSPPSolutions, error) {
+func SolveSPPFromRINEXObsWithSourceV3(source EphemerisSource, obs *RINEXObservation, options *RINEXSPPOptionsV3, withGeodetic bool, policy *SPPSolvePolicy) (*RINEXSPPSolutions, error) {
 	return SolveSPPFromRINEXObsWithSourceV3WithNequickGArithmetic(source, obs, options, withGeodetic, policy, NequickGArithmeticExact)
 }
 
@@ -204,11 +204,11 @@ func SolveSPPFromRINEXObsWithSourceV3(source EphemerisSourceRef, obs *RINEXObser
 // GalileoNeQuickG or with the coefficients of the navigation product, which the default
 // GalileoBroadcast takes. Otherwise NequickGArithmeticFast is refused. An unknown value
 // returns StatusInvalidArgument.
-func SolveSPPFromRINEXObsWithSourceV3WithNequickGArithmetic(source EphemerisSourceRef, obs *RINEXObservation, options *RINEXSPPOptionsV3, withGeodetic bool, policy *SPPSolvePolicy, nequickGArithmetic NequickGArithmetic) (*RINEXSPPSolutions, error) {
+func SolveSPPFromRINEXObsWithSourceV3WithNequickGArithmetic(source EphemerisSource, obs *RINEXObservation, options *RINEXSPPOptionsV3, withGeodetic bool, policy *SPPSolvePolicy, nequickGArithmetic NequickGArithmetic) (*RINEXSPPSolutions, error) {
 	if obs == nil || obs.handle == nil {
 		return nil, ErrClosed
 	}
-	src, err := nativeEphemerisSourceRef(source)
+	src, err := nativeSource(source)
 	if err != nil {
 		return nil, err
 	}
@@ -234,9 +234,13 @@ func SolveSPPFromRINEXObsWithSourceV3WithNequickGArithmetic(source EphemerisSour
 // SPPInputsFromRTCMMSMV2 assembles mapped RTCM MSM epochs into SPP inputs
 // using RINEXSPPOptionsV3 (exposing signal priorities and satellite filtering).
 // Close the returned inputs after use.
-func SPPInputsFromRTCMMSMV2(messages *RTCMMessages, broadcast *BroadcastEphemeris, options *RINEXSPPOptionsV3, times []RTCMSPPEpochTime) (*RINEXSPPInputs, error) {
-	if messages == nil || messages.handle == nil || broadcast == nil || broadcast.handle == nil {
+func SPPInputsFromRTCMMSMV2(messages *RTCMMessages, source EphemerisSource, options *RINEXSPPOptionsV3, times []RTCMSPPEpochTime) (*RINEXSPPInputs, error) {
+	if messages == nil || messages.handle == nil {
 		return nil, ErrClosed
+	}
+	src, err := nativeSource(source)
+	if err != nil {
+		return nil, err
 	}
 	no, err := nativeRinexSppOptionsV3(options)
 	if err != nil {
@@ -254,7 +258,7 @@ func SPPInputsFromRTCMMSMV2(messages *RTCMMessages, broadcast *BroadcastEphemeri
 		}
 		rows[i] = native.RTCMSPPEpochTime{System: uint32(t.System), EpochTime: t.EpochTime, TRxJ2000S: t.TRxJ2000S, Epoch: nativeEpoch(t.Epoch)}
 	}
-	h, err := native.SPPInputsFromRTCMMSMV2(messages.handle, broadcast.handle, no, rows)
+	h, err := native.SPPInputsFromRTCMMSMV2(messages.handle, src, no, rows)
 	if err != nil {
 		return nil, publicError(err)
 	}

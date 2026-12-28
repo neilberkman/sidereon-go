@@ -119,19 +119,7 @@ func nativeRTKFixedConfig(value RTKFixedConfig) native.RtkFixedConfig {
 		FloatOnlySystems: make([]uint32, len(value.FloatOnlySystems)),
 		InitialBaselineM: value.InitialBaselineM,
 	}
-	result.Epochs = make([]native.RtkEpoch, len(value.Epochs))
-	for i, epoch := range value.Epochs {
-		epoch = stated(epoch)
-		result.Epochs[i] = native.RtkEpoch{HasVelocityMPS: epoch.HasVelocityMPS, VelocityMPS: epoch.VelocityMPS, DTS: epoch.DTS}
-		result.Epochs[i].References = make([]native.RtkSatMeasurement, len(epoch.References))
-		result.Epochs[i].NonReference = make([]native.RtkSatMeasurement, len(epoch.NonReference))
-		for j, row := range epoch.References {
-			result.Epochs[i].References[j] = native.RtkSatMeasurement{SatelliteID: row.SatelliteID, SDAmbiguityID: row.SDAmbiguityID, BaseCodeM: row.BaseCodeM, BasePhaseM: row.BasePhaseM, RoverCodeM: row.RoverCodeM, RoverPhaseM: row.RoverPhaseM, BaseTXPos: row.BaseTXPos, RoverTXPos: row.RoverTXPos, Pos: row.Pos}
-		}
-		for j, row := range epoch.NonReference {
-			result.Epochs[i].NonReference[j] = native.RtkSatMeasurement{SatelliteID: row.SatelliteID, SDAmbiguityID: row.SDAmbiguityID, BaseCodeM: row.BaseCodeM, BasePhaseM: row.BasePhaseM, RoverCodeM: row.RoverCodeM, RoverPhaseM: row.RoverPhaseM, BaseTXPos: row.BaseTXPos, RoverTXPos: row.RoverTXPos, Pos: row.Pos}
-		}
-	}
+	result.Epochs = nativeRTKEpochs(value.Epochs)
 	result.AmbiguitySatellites = make([]native.RtkAmbiguitySatellite, len(value.AmbiguitySatellites))
 	for i, row := range value.AmbiguitySatellites {
 		result.AmbiguitySatellites[i] = native.RtkAmbiguitySatellite{ID: row.ID, SatelliteID: row.SatelliteID}

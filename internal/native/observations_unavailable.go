@@ -978,12 +978,6 @@ func EmissionMediaOptionsV2Init() (NativeEmissionMediaOptions, error) {
 	return NativeEmissionMediaOptions{}, protocolUnavailable()
 }
 func MissingObservablePosition() ([3]float64, error) { return [3]float64{}, protocolUnavailable() }
-func (*BroadcastEphemeris) EmissionBatch([]string, []float64, [3]float64, *NativeEmissionMediaOptions) ([]NativeEmissionMediaRow, error) {
-	return nil, protocolUnavailable()
-}
-func (*SP3) EmissionBatch([]string, []float64, [3]float64, *NativeEmissionMediaOptions) ([]NativeEmissionMediaRow, error) {
-	return nil, protocolUnavailable()
-}
 
 type NativeFrequencyChannel struct {
 	Slot    uint8

@@ -159,32 +159,14 @@ func MergeInputIdentity([]NativeSp3ArtifactIdentity, *NativeSp3MergeOptions) (*S
 func (*ExactSp3Request) Close() error {
 	return nil
 }
-func (*SP3) GeometryPasses([3]float64, float64, float64, uint64, float64, []uint32) ([]NativeVisibilityPass, error) {
-	return nil, unavailable()
-}
-func (*SP3) GeometryVisibilitySeries([3]float64, float64, float64, uint64, float64, []uint32) ([]NativeVisibilitySeriesPoint, error) {
-	return nil, unavailable()
-}
-func (*SP3) GeometryVisible([3]float64, float64, float64, []uint32) ([]NativeGeometryVisible, error) {
-	return nil, unavailable()
-}
 func (*SP3) ObservableState(string, float64) ([3]float64, float64, bool, error) {
 	return [3]float64{}, 0, false, unavailable()
-}
-func (*SP3) ObservableStates([]string, []float64) ([]NativeObservableStateRow, error) {
-	return nil, unavailable()
-}
-func (*SP3) ObservableStatesShared([]string, float64) ([]NativeObservableStateRow, error) {
-	return nil, unavailable()
 }
 func (*SP3) PredictObservables(string, [3]float64, float64, *NativeObservablesOptions) (NativePredictedObservables, error) {
 	return NativePredictedObservables{}, unavailable()
 }
 func (*SP3) PredictObservablesBatch([]NativePredictRequest, *NativeObservablesOptions) ([]NativePredictedObservables, []bool, error) {
 	return nil, nil, unavailable()
-}
-func (*SP3) PredictRanges([]NativePredictRequest, *NativeObservablesOptions) ([]NativeRangePrediction, error) {
-	return nil, unavailable()
 }
 func (*SP3) StencilExtent() (float64, float64, error) {
 	return 0, 0, unavailable()

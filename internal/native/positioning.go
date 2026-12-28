@@ -14,7 +14,6 @@ import (
 	"runtime"
 	"sort"
 	"strings"
-	"sync"
 	"unsafe"
 )
 
@@ -22,7 +21,7 @@ import (
 // resource lock also protects the native pointer itself, so both explicit
 // Close and the cleanup callback clear the pointer before releasing it.
 type positioningHandle struct {
-	mu       sync.RWMutex
+	mu       handleLock
 	resource *resource
 	cleanup  runtime.Cleanup
 }
@@ -30,7 +29,7 @@ type positioningHandle struct {
 func newPositioningHandle(pointer unsafe.Pointer, release func(unsafe.Pointer)) *positioningHandle {
 	r := &resource{ptr: pointer, release: release}
 	handle := &positioningHandle{resource: r}
-	handle.cleanup = runtime.AddCleanup(handle, func(r *resource) { r.close() }, r)
+	handle.cleanup = runtime.AddCleanup(handle, cleanupResource, r)
 	return handle
 }
 
@@ -38,8 +37,16 @@ func (h *positioningHandle) with(fn func(unsafe.Pointer) error) error {
 	if h == nil {
 		return ErrClosed
 	}
-	h.mu.RLock()
-	defer h.mu.RUnlock()
+	if callerCalls.Load() == 0 {
+		h.mu.RLock()
+		defer h.mu.RUnlock()
+	} else {
+		hold, err := h.mu.hold(false)
+		if err != nil {
+			return err
+		}
+		defer hold.release()
+	}
 	if h.resource == nil {
 		return ErrClosed
 	}
@@ -51,8 +58,11 @@ func (h *positioningHandle) withExclusive(fn func(unsafe.Pointer) error) error {
 	if h == nil {
 		return ErrClosed
 	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
+	hold, err := h.mu.hold(true)
+	if err != nil {
+		return err
+	}
+	defer hold.release()
 	if h.resource == nil {
 		return ErrClosed
 	}
@@ -63,15 +73,18 @@ func (h *positioningHandle) close() error {
 	if h == nil {
 		return nil
 	}
-	h.mu.Lock()
+	hold, err := h.mu.hold(true)
+	if err != nil {
+		return err
+	}
 	resource := h.resource
 	h.resource = nil
 	if resource != nil {
 		h.cleanup.Stop()
 	}
-	h.mu.Unlock()
+	hold.release()
 	if resource != nil {
-		resource.close()
+		return resource.close()
 	}
 	return nil
 }
@@ -87,27 +100,6 @@ func (input nativeHandleInput) key() unsafe.Pointer {
 		return unsafe.Pointer(input.positioning)
 	}
 	return unsafe.Pointer(input.resource)
-}
-
-type nativeHandleLock struct {
-	mutex     *sync.RWMutex
-	exclusive bool
-}
-
-func (lock nativeHandleLock) acquire() {
-	if lock.exclusive {
-		lock.mutex.Lock()
-	} else {
-		lock.mutex.RLock()
-	}
-}
-
-func (lock nativeHandleLock) release() {
-	if lock.exclusive {
-		lock.mutex.Unlock()
-	} else {
-		lock.mutex.RUnlock()
-	}
 }
 
 // withNativeHandles acquires positioning handles and direct resources in
@@ -133,7 +125,7 @@ func withNativeHandles(inputs []nativeHandleInput, fn func([]unsafe.Pointer) err
 	}
 	sort.Slice(keys, func(i, j int) bool { return uintptr(keys[i]) < uintptr(keys[j]) })
 
-	locked := make([]nativeHandleLock, 0, 2*len(keys))
+	locked := make([]handleHold, 0, 2*len(keys))
 	defer func() {
 		for i := len(locked) - 1; i >= 0; i-- {
 			locked[i].release()
@@ -145,18 +137,22 @@ func withNativeHandles(inputs []nativeHandleInput, fn func([]unsafe.Pointer) err
 		target := input.resource
 		exclusive := input.exclusive
 		if handle := input.positioning; handle != nil {
-			lock := nativeHandleLock{mutex: &handle.mu, exclusive: exclusive}
-			lock.acquire()
-			locked = append(locked, lock)
+			hold, err := handle.mu.hold(exclusive)
+			if err != nil {
+				return err
+			}
+			locked = append(locked, hold)
 			target = handle.resource
 			exclusive = false // The outer lock already serializes native access.
 		}
 		if target == nil {
 			return ErrClosed
 		}
-		lock := nativeHandleLock{mutex: &target.mu, exclusive: exclusive}
-		lock.acquire()
-		locked = append(locked, lock)
+		hold, err := target.mu.hold(exclusive)
+		if err != nil {
+			return err
+		}
+		locked = append(locked, hold)
 		if target.ptr == nil {
 			return ErrClosed
 		}

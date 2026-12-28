@@ -294,35 +294,22 @@ func publicSPPSolution(result native.SPPSolution) SPPSolution {
 }
 
 // SolveSPP solves one single-point positioning epoch through the C ABI.
-func SolveSPP(sp3 *SP3, config SPPConfig) (SPPSolution, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return SPPSolution{}, ErrClosed
-	}
+func SolveSPP(source EphemerisSource, config SPPConfig) (SPPSolution, error) {
 	if err := checkModes(anyUse, config); err != nil {
 		return SPPSolution{}, err
 	}
-	if config.Models != (SPPModelOptions{}) || config.Validation != nil {
-		input := SPPInputsV2{Base: config, Models: config.Models}
-		input.Base.Validation = nil
-		policy := SPPSolvePolicy{}
-		if config.Validation != nil {
-			policy.UseValidationOptions = true
-			policy.Validation = *config.Validation
-		}
-		input.Policy = policy
-		handle, err := SolveSPPV2(sp3, input)
-		if err != nil {
-			return SPPSolution{}, err
-		}
-		solution, solveErr := handle.Solution()
-		closeErr := handle.Close()
-		return solution, errors.Join(solveErr, closeErr)
+	input := SPPInputsV2{Base: config, Models: config.Models}
+	input.Base.Validation = nil
+	if config.Validation != nil {
+		input.Policy.UseValidationOptions = true
+		input.Policy.Validation = *config.Validation
 	}
-	result, err := sp3.handle.Solve(nativeSPPConfig(config))
+	handle, err := SolveSPPV2(source, input)
 	if err != nil {
-		return SPPSolution{}, publicError(err)
+		return SPPSolution{}, err
 	}
-	return publicSPPSolution(result), nil
+	solution, solveErr := handle.Solution()
+	return solution, errors.Join(solveErr, handle.Close())
 }
 
 func nativeSPPConfig(config SPPConfig) native.SPPConfig {

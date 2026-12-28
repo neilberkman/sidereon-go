@@ -1,3 +1,4 @@
+sidereon_atmosphere_reference_indices	DefaultSpaceWeather returns the same three indices; a test compares them.
 sidereon_covariance_propagation_options_init	Every default is the zero value of the Go type or its nil process noise.
 sidereon_doppler_velocity_options_v1_default	The zero value of DopplerEarthRotation is the same default; a test compares them.
 sidereon_force_model_components_init	DefaultPropagationConfig returns the same force components from sidereon_state_propagation_config_init.
@@ -24,10 +25,11 @@ sidereon_rtk_wide_lane_options_init	DefaultRTKWideLaneFixedArcConfig returns the
 sidereon_rtklib_spp_inputs_init	RTKLIBSPPInputs has observations and an initial guess, no defaults.
 sidereon_sbas_iono_variance_model_default	The zero value of SBASIonoVarianceModel is the same default; a test compares them.
 sidereon_sp3_frame_reconciliation_options_init	Every default is the zero value of the Go type for frame reconciliation.
+sidereon_spp_batch_input_v3_init	The batch call over a source takes SidereonSppInputsV3 rows, which sidereon_spp_inputs_v3_init fills, and the policy of the whole call.
 sidereon_spp_inputs_init	SPPInputsV2Init returns the same values from sidereon_spp_inputs_v2_init.
 sidereon_spp_solve_policy_init	The zero value of SPPSolvePolicy selects the defaults of the engine.
 sidereon_tca_force_options_init	DefaultPropagationConfig returns the same force components from sidereon_state_propagation_config_init.
 sidereon_tca_pc_options_init	TCAPCOptions uses the default covariance when neither covariance is given; a test compares the default.
 sidereon_tca_propagated_covariance_pc_options_init	DefaultTCAPropagatedCovariancePCOptionsV2 returns the options from sidereon_tca_propagated_covariance_pc_options_v2_init.
 sidereon_tle_ops_mode_default	The zero value of OpsMode is the same default; a test compares them.
-sidereon_validate_receiver_solution	Not available yet: the validation of an existing receiver solution.
+sidereon_validate_receiver_solution	SolutionValuesOf and ValidateSolutionValues apply the same checks to the values of a solution.

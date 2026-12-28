@@ -431,7 +431,7 @@ func TestSolveSPPBatchV3SerialBitExact(t *testing.T) {
 	badSeeds.Base.Policy.CoarseSearchSeeds = math.MaxInt64
 	_, err = SolveSPPBatchV3Serial(sp3, []SPPInputsV3{e0, badSeeds})
 	st := requireStatusCode(t, "coarse-search seed count", err, StatusInvalidArgument)
-	if !strings.Contains(st.Detail, "sidereon_solve_spp_batch_v3_serial epoch 1") || !strings.Contains(st.Detail, "coarse_search_seeds") {
+	if !strings.Contains(st.Detail, "epoch 1") || !strings.Contains(st.Detail, "coarse_search_seeds") {
 		t.Fatalf("coarse-search seed count detail = %q", st.Detail)
 	}
 	conflict := e0

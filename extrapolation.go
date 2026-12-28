@@ -12,8 +12,8 @@ import "sidereon.dev/go/v4/internal/native"
 // pseudorange over the speed of light. The solutions of single-point and
 // velocity solves name these satellites; for static and precise-point solves
 // this function answers it.
-func EphemerisExtrapolatesAtJ2000S(source EphemerisSourceRef, satellite string, tJ2000S float64) (bool, error) {
-	ref, err := nativeEphemerisSourceRef(source)
+func EphemerisExtrapolatesAtJ2000S(source EphemerisSource, satellite string, tJ2000S float64) (bool, error) {
+	ref, err := nativeSource(source)
 	if err != nil {
 		return false, err
 	}

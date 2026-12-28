@@ -296,19 +296,8 @@ func nativeSppV2For(use string, v SPPInputsV2) (native.SppInputsV2, error) {
 }
 
 // SolveSPPV2AtExactEpoch preserves the receive-epoch representation through the native solve.
-func SolveSPPV2AtExactEpoch(sp3 *SP3, input SPPInputsV2, receiveEpoch *ExactEpoch) (*SPPSolutionHandle, error) {
-	if sp3 == nil || sp3.handle == nil || receiveEpoch == nil || receiveEpoch.handle == nil {
-		return nil, ErrClosed
-	}
-	nativeInput, err := nativeSppV2(input)
-	if err != nil {
-		return nil, publicError(err)
-	}
-	result, err := native.SolveSPPV2AtExactEpoch(sp3.handle, nativeInput, receiveEpoch.handle)
-	if err != nil {
-		return nil, publicError(err)
-	}
-	return &SPPSolutionHandle{handle: result}, nil
+func SolveSPPV2AtExactEpoch(source EphemerisSource, input SPPInputsV2, receiveEpoch *ExactEpoch) (*SPPSolutionHandle, error) {
+	return SolveSPPV3AtExactEpoch(source, SPPInputsV3{Base: input, PseudorangeCode: input.Base.PseudorangeCode}, receiveEpoch)
 }
 func nativeRinexSppOptions(v RINEXSPPOptions) (native.NativeRinexSPPOptions, error) {
 	if err := checkModes(anyUse, v); err != nil {
@@ -413,7 +402,9 @@ func withoutUnusedData(v SPPInputsV2) SPPInputsV2 {
 // ionosphere correction, and no weather or troposphere model when it was
 // assembled without the troposphere correction.
 // Read retained Galileo NeQuick-G coefficients with GalileoNeQuick and
-// apply them with Solve.
+// apply them with Solve. An epoch assembled with the ionosphere grid of an SBAS-corrected
+// source has the coefficients of the navigation product here and no grid; EpochInputsV3
+// gives the grid.
 func (r *RINEXSPPInputs) EpochInputs(i int) (SPPInputsV2, error) {
 	if r == nil || r.handle == nil {
 		return SPPInputsV2{}, ErrClosed
@@ -430,6 +421,9 @@ func (r *RINEXSPPInputs) EpochInputs(i int) (SPPInputsV2, error) {
 	if e != nil {
 		return SPPInputsV2{}, publicError(e)
 	}
+	if complete.SBASIono != nil {
+		_ = complete.SBASIono.Close()
+	}
 	models := complete.Base.Models
 	out.Models = SPPModelOptions{QZSSClock: QZSSClock(models.QZSSClock), TroposphereModel: TroposphereModel(models.TroposphereModel)}
 	return withoutUnusedData(out), nil
@@ -440,7 +434,9 @@ func (r *RINEXSPPInputs) EpochInputs(i int) (SPPInputsV2, error) {
 // coefficients (GalileoNeQuickEnabled and GalileoNeQuick), and the QZSS clock
 // and troposphere model of the assembly options in Base.Models. As in
 // EpochInputs, the data and the model of a correction that is off are left out.
-// Models and SBASIono are nil. Passing the result to SolveSPPV3 solves the epoch as the
+// Models is nil. SBASIono is the ionosphere grid of an SBAS-corrected source where the epoch
+// was assembled with it; the coefficients are left out then. The grid stays readable after
+// Close of the inputs, and its variance model cannot be changed. Passing the result to SolveSPPV3 solves the epoch as the
 // assembly configured it. An index outside the assembled epochs returns
 // StatusInvalidArgument; a closed handle returns ErrClosed.
 func (r *RINEXSPPInputs) EpochInputsV3(i int) (SPPInputsV3, error) {
@@ -710,87 +706,39 @@ func (s *SPPSolutionHandle) SystemTDOPs() ([]SPPSystemTDOP, error) {
 }
 
 // SolveSPPV2 solves one extended SPP epoch through the native solver.
-func SolveSPPV2(sp3 *SP3, input SPPInputsV2) (*SPPSolutionHandle, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
-	ninput, e := nativeSppV2(input)
-	if e != nil {
-		return nil, publicError(e)
-	}
-	v, e := native.SolveSPPV2(sp3.handle, ninput)
-	if e != nil {
-		return nil, publicError(e)
-	}
-	return &SPPSolutionHandle{handle: v}, nil
+func SolveSPPV2(source EphemerisSource, input SPPInputsV2) (*SPPSolutionHandle, error) {
+	return SolveSPPV3(source, SPPInputsV3{Base: input, PseudorangeCode: input.Base.PseudorangeCode})
 }
 
 // SolveSPPBatchSerial solves SPP epochs serially through the native solver, each
 // with its own models.
 // policy applies to the epochs that state no limits and no coarse search of
 // their own; two different policies for an epoch return StatusInvalidArgument.
-func SolveSPPBatchSerial(sp3 *SP3, inputs []SPPInputsV2, withGeodetic bool, policy SPPSolvePolicy) (*SPPBatch, error) {
-	return solveSPPBatch(sp3, inputs, withGeodetic, false, policy)
+func SolveSPPBatchSerial(source EphemerisSource, inputs []SPPInputsV2, withGeodetic bool, policy SPPSolvePolicy) (*SPPBatch, error) {
+	return solveSPPBatch(source, inputs, withGeodetic, false, policy)
 }
 
-func solveSPPBatch(sp3 *SP3, inputs []SPPInputsV2, withGeodetic, parallel bool, policy SPPSolvePolicy) (*SPPBatch, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
-	values, complete, models := make([]native.SppInputsV2, len(inputs)), make([]native.SppInputsV3, len(inputs)), false
-	for i, x := range inputs {
-		value, e := nativeSppV2(x)
-		if e != nil {
-			return nil, publicError(e)
-		}
-		values[i], complete[i], models = value, nativeSppV3FromV2(value), models || hasModels(value)
-	}
-	npolicy, e := nativeSolvePolicy(policy)
-	if e != nil {
-		return nil, publicError(e)
-	}
-	var v *native.SPPBatch
-	switch {
-	case models: // only the V3 calls take them
-		v, e = native.SolveSPPBatchV3(sp3.handle, complete, withGeodetic, parallel, npolicy, native.NequickGArithmeticExact)
-	case parallel:
-		v, e = native.SolveSPPBatchParallel(sp3.handle, values, withGeodetic, npolicy)
-	default:
-		v, e = native.SolveSPPBatchSerial(sp3.handle, values, withGeodetic, npolicy)
-	}
-	if e != nil {
-		return nil, publicError(e)
-	}
-	return &SPPBatch{handle: v}, nil
+func solveSPPBatch(source EphemerisSource, inputs []SPPInputsV2, withGeodetic, parallel bool, policy SPPSolvePolicy) (*SPPBatch, error) {
+	return solveSPPBatchV3(source, sppInputsV3(inputs), withGeodetic, parallel, policy, NequickGArithmeticExact)
 }
 
 // SolveSPPBatchV2Serial solves rows serially while preserving all per-row V2 controls.
-func SolveSPPBatchV2Serial(sp3 *SP3, inputs []SPPInputsV2) (*SPPBatch, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
-	values := make([]native.SppInputsV2, len(inputs))
-	for i, x := range inputs {
-		value, err := nativeSppV2(x)
-		if err != nil {
-			return nil, publicError(err)
-		}
-		values[i] = value
-	}
-	v, err := native.SolveSPPBatchV2Serial(sp3.handle, values)
-	if err != nil {
-		return nil, publicError(err)
-	}
-	return &SPPBatch{handle: v}, nil
+func SolveSPPBatchV2Serial(source EphemerisSource, inputs []SPPInputsV2) (*SPPBatch, error) {
+	return SolveSPPBatchV3Serial(source, sppInputsV3(inputs))
 }
 
 // SolveSPPBatchParallel is SolveSPPBatchSerial solved in parallel.
-func SolveSPPBatchParallel(sp3 *SP3, inputs []SPPInputsV2, withGeodetic bool, policy SPPSolvePolicy) (*SPPBatch, error) {
-	return solveSPPBatch(sp3, inputs, withGeodetic, true, policy)
+func SolveSPPBatchParallel(source EphemerisSource, inputs []SPPInputsV2, withGeodetic bool, policy SPPSolvePolicy) (*SPPBatch, error) {
+	return solveSPPBatch(source, inputs, withGeodetic, true, policy)
 }
 
-func hasModels(input native.SppInputsV2) bool {
-	return input.Models != (native.NativeSPPModelOptions{})
+// sppInputsV3 gives the inputs to the calls that take the complete ones.
+func sppInputsV3(inputs []SPPInputsV2) []SPPInputsV3 {
+	out := make([]SPPInputsV3, len(inputs))
+	for i, input := range inputs {
+		out[i] = SPPInputsV3{Base: input, PseudorangeCode: input.Base.PseudorangeCode}
+	}
+	return out
 }
 
 // nativeSppV3FromV2 passes V2 inputs to a call that also takes the models.
@@ -803,25 +751,8 @@ func nativeSppV3FromV2(input native.SppInputsV2) native.SppInputsV3 {
 // limits of input.Policy and its coarse search apply to the position; a
 // position they refuse returns an error and no solution. A policy equal to
 // that of SPPInputsV2Init states nothing: the engine's default limits apply.
-func SolveSPPWithDopplerVelocity(sp3 *SP3, input SPPInputsV2, rows []SPPDopplerObservation) (SPPDopplerSolution, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return SPPDopplerSolution{}, ErrClosed
-	}
-	values := nativeDopplerRows(rows)
-	ninput, e := nativeSppV2(input)
-	if e != nil {
-		return SPPDopplerSolution{}, publicError(e)
-	}
-	var v native.NativeSppDopplerResult
-	if hasModels(ninput) {
-		v, e = native.SolveSPPWithDopplerV3(sp3.handle, nativeSppV3FromV2(ninput), values, nil, native.NequickGArithmeticExact)
-	} else {
-		v, e = native.SolveSPPWithDoppler(sp3.handle, ninput, values)
-	}
-	if e != nil {
-		return SPPDopplerSolution{}, publicError(e)
-	}
-	return publicSPPDopplerSolution(v), nil
+func SolveSPPWithDopplerVelocity(source EphemerisSource, input SPPInputsV2, rows []SPPDopplerObservation) (SPPDopplerSolution, error) {
+	return SolveSPPWithDopplerVelocityV2(source, input, rows, nil)
 }
 
 // SolveSPPFromRINEXObs assembles and solves native RINEX SPP epochs.

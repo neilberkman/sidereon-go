@@ -13,8 +13,9 @@ type StaticPositionEpoch struct {
 	// and epochs that state different ones return StatusInvalidArgument. A zero
 	// value there counts as left out: one epoch with TroposphereRTKLIB gives that
 	// model to epochs with TroposphereSaastamoinenNiell, which is zero, without a
-	// comparison of the two. The InitialGuess of an epoch is not used; the solve
-	// starts from StaticPositionOptions.InitialPositionM. An epoch that enables
+	// comparison of the two. The solve starts from
+	// StaticPositionOptions.InitialPositionM, and where that is zero from the
+	// InitialGuess of the first epoch. An epoch that enables
 	// robust reweighting is refused; StaticPositionOptions states it.
 	Inputs SPPInputsV2
 	// Weights contains positive observation multipliers aligned with
@@ -259,11 +260,11 @@ type StaticPositionSolution struct {
 	handle *native.StaticPositionSolution
 }
 
-func nativeStaticEpochs(values []StaticPositionEpoch, options *StaticPositionOptions) ([]native.StaticPositionEpochInput, error) {
+func nativeStaticEpochs(values []StaticPositionEpoch, options *StaticPositionOptions) ([]native.StaticPositionEpochV3Input, error) {
 	if err := checkStaticModels(options, len(values), func(i int) bool { return values[i].Inputs.Base.Troposphere }); err != nil {
 		return nil, err
 	}
-	result := make([]native.StaticPositionEpochInput, len(values))
+	result := make([]native.StaticPositionEpochV3Input, len(values))
 	for i, value := range values {
 		if err := refuseEmpty("StaticPositionEpoch.Weights", value.Weights); err != nil {
 			return nil, err
@@ -272,24 +273,9 @@ func nativeStaticEpochs(values []StaticPositionEpoch, options *StaticPositionOpt
 		if err != nil {
 			return nil, err
 		}
-		result[i] = native.StaticPositionEpochInput{Inputs: inputs, Weights: append([]float64(nil), value.Weights...)}
+		result[i] = native.StaticPositionEpochV3Input{Inputs: nativeSppV3FromV2(inputs), Weights: append([]float64(nil), value.Weights...)}
 	}
 	return result, nil
-}
-
-// staticEpochsForV3 returns the epochs for the V3 calls, which alone take the
-// models of an epoch and the trust-region step, or nil if none is stated.
-func staticEpochsForV3(epochs []native.StaticPositionEpochInput, options *StaticPositionOptions) []native.StaticPositionEpochV3Input {
-	stated := options != nil && options.Subproblem != TrustRegionSubproblemMinpackLMPar
-	result := make([]native.StaticPositionEpochV3Input, len(epochs))
-	for i, epoch := range epochs {
-		result[i] = native.StaticPositionEpochV3Input{Inputs: nativeSppV3FromV2(epoch.Inputs), Weights: epoch.Weights}
-		stated = stated || hasModels(epoch.Inputs)
-	}
-	if !stated {
-		return nil
-	}
-	return result
 }
 
 func nativeStaticOptions(value *StaticPositionOptions) (*native.StaticPositionOptionsInput, error) {
@@ -317,66 +303,29 @@ func DefaultStaticPositionOptions() (StaticPositionOptions, error) {
 	return StaticPositionOptions{InitialPositionM: value.InitialPositionM, WithGeodetic: value.WithGeodetic, RobustEnabled: value.RobustEnabled, Robust: SPPRobustConfig{HasHuberK: true, HuberK: value.Robust.HuberK, ScaleFloorM: value.Robust.ScaleFloorM, MaxOuter: maxOuter, OuterToleranceM: value.Robust.OuterToleranceM}, Models: SPPModelOptions{QZSSClock: QZSSClock(value.Models.QZSSClock), TroposphereModel: TroposphereModel(value.Models.TroposphereModel)}}, nil
 }
 
-func solveStaticPositionBroadcast(source *BroadcastEphemeris, epochs []StaticPositionEpoch, options *StaticPositionOptions) (*StaticPositionSolution, StaticPositionErrorKind, error) {
-	if source == nil || source.handle == nil {
-		return nil, 0, ErrClosed
-	}
-	if err := checkModes(anyUse, epochs); err != nil {
+func solveStaticEpochs(source EphemerisSource, epochs []StaticPositionEpoch, options *StaticPositionOptions) (*StaticPositionSolution, StaticPositionErrorKind, error) {
+	src, err := nativeSource(source)
+	if err != nil {
 		return nil, 0, err
 	}
-	cOptions, err := nativeStaticOptions(options)
-	if err != nil {
+	if err := checkModes(anyUse, epochs); err != nil {
 		return nil, 0, err
 	}
 	nativeEpochs, err := nativeStaticEpochs(epochs, options)
 	if err != nil {
 		return nil, 0, err
 	}
-	var h *native.StaticPositionSolution
-	var kind uint32
-	if complete := staticEpochsForV3(nativeEpochs, options); complete != nil {
-		h, kind, err = native.SolveStaticPositionBroadcastV3(source.handle, complete, cOptions, native.NequickGArithmeticExact)
-	} else {
-		h, kind, err = native.SolveStaticPositionBroadcast(source.handle, nativeEpochs, cOptions)
-	}
-	if err != nil {
-		return nil, StaticPositionErrorKind(kind), publicError(err)
-	}
-	return &StaticPositionSolution{handle: h}, StaticPositionErrorKind(kind), nil
+	return solveStatic(src, nativeEpochs, options, NequickGArithmeticExact)
 }
 
 // SolveStaticPositionBroadcast solves shared receiver position from broadcast ephemerides.
 func SolveStaticPositionBroadcast(source *BroadcastEphemeris, epochs []StaticPositionEpoch, options *StaticPositionOptions) (*StaticPositionSolution, StaticPositionErrorKind, error) {
-	return solveStaticPositionBroadcast(source, epochs, options)
+	return solveStaticEpochs(source, epochs, options)
 }
 
 // SolveStaticPositionSP3 solves shared receiver position from an SP3 product.
 func SolveStaticPositionSP3(source *SP3, epochs []StaticPositionEpoch, options *StaticPositionOptions) (*StaticPositionSolution, StaticPositionErrorKind, error) {
-	if source == nil || source.handle == nil {
-		return nil, 0, ErrClosed
-	}
-	if err := checkModes(anyUse, epochs); err != nil {
-		return nil, 0, err
-	}
-	cOptions, err := nativeStaticOptions(options)
-	if err != nil {
-		return nil, 0, err
-	}
-	nativeEpochs, err := nativeStaticEpochs(epochs, options)
-	if err != nil {
-		return nil, 0, err
-	}
-	var h *native.StaticPositionSolution
-	var kind uint32
-	if complete := staticEpochsForV3(nativeEpochs, options); complete != nil {
-		h, kind, err = native.SolveStaticPositionSP3V3(source.handle, complete, cOptions, native.NequickGArithmeticExact)
-	} else {
-		h, kind, err = native.SolveStaticPositionSP3(source.handle, nativeEpochs, cOptions)
-	}
-	if err != nil {
-		return nil, StaticPositionErrorKind(kind), publicError(err)
-	}
-	return &StaticPositionSolution{handle: h}, StaticPositionErrorKind(kind), nil
+	return solveStaticEpochs(source, epochs, options)
 }
 
 // Close releases the static-position result. It is idempotent and race-safe.
@@ -683,7 +632,7 @@ func DefaultStaticReferenceStationRinexConfig() (StaticReferenceStationRinexConf
 }
 
 // SolveStaticReferenceStationRINEX solves a static reference-station coordinate.
-func SolveStaticReferenceStationRINEX(sp3 *SP3, reference, rover *RINEXObservation, config StaticReferenceStationRinexConfig) (*StaticReferenceStationSolution, error) {
+func SolveStaticReferenceStationRINEX(source EphemerisSource, reference, rover *RINEXObservation, config StaticReferenceStationRinexConfig) (*StaticReferenceStationSolution, error) {
 	if err := checkModes(anyUse, config); err != nil {
 		return nil, err
 	}
@@ -691,8 +640,12 @@ func SolveStaticReferenceStationRINEX(sp3 *SP3, reference, rover *RINEXObservati
 	if err := validateRTKRINEXArcOptions(config.Carrier.ArcOptions); err != nil {
 		return nil, err
 	}
-	if sp3 == nil || sp3.handle == nil || reference == nil || reference.handle == nil || rover == nil || rover.handle == nil {
+	if reference == nil || reference.handle == nil || rover == nil || rover.handle == nil {
 		return nil, ErrClosed
+	}
+	src, err := nativeSource(source)
+	if err != nil {
+		return nil, err
 	}
 	var policy *native.NativeSPPSolvePolicy
 	if config.CodePolicy != nil {
@@ -702,7 +655,7 @@ func SolveStaticReferenceStationRINEX(sp3 *SP3, reference, rover *RINEXObservati
 		}
 		policy = &value
 	}
-	h, err := native.SolveStaticReferenceStationRinex(nativeSP3(sp3), nativeRinexObs(reference), nativeRinexObs(rover), native.StaticReferenceStationRinexConfigInput{ReferencePositionM: config.ReferencePositionM, EnableCodeDGNSS: config.EnableCodeDGNSS, EnableCarrierRTK: config.EnableCarrierRTK, WithGeodetic: true, Carrier: nativeRTKRINEXStaticConfig(config.Carrier), CodePolicy: policy})
+	h, err := native.SolveStaticReferenceStationRinex(src, nativeRinexObs(reference), nativeRinexObs(rover), native.StaticReferenceStationRinexConfigInput{ReferencePositionM: config.ReferencePositionM, EnableCodeDGNSS: config.EnableCodeDGNSS, EnableCarrierRTK: config.EnableCarrierRTK, WithGeodetic: true, Carrier: nativeRTKRINEXStaticConfig(config.Carrier), CodePolicy: policy})
 	if err != nil {
 		return nil, publicError(err)
 	}

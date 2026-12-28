@@ -43,24 +43,6 @@ func RINEXSPPOptionsInit() (NativeRinexSPPOptions, error) {
 func SPPInputsV2Init() (SppInputsV2, error) {
 	return SppInputsV2{}, unavailable()
 }
-func SolveSPPV2(*SP3, SppInputsV2) (*SppSolutionHandle, error) {
-	return nil, unavailable()
-}
-func SolveSPPV2AtExactEpoch(*SP3, SppInputsV2, *ExactEpoch) (*SppSolutionHandle, error) {
-	return nil, unavailable()
-}
-func SolveSPPBatchSerial(*SP3, []SppInputsV2, bool, NativeSPPSolvePolicy) (*SPPBatch, error) {
-	return nil, unavailable()
-}
-func SolveSPPBatchParallel(*SP3, []SppInputsV2, bool, NativeSPPSolvePolicy) (*SPPBatch, error) {
-	return nil, unavailable()
-}
-func SolveSPPBatchV2Serial(*SP3, []SppInputsV2) (*SPPBatch, error) {
-	return nil, unavailable()
-}
-func SolveSPPWithDoppler(*SP3, SppInputsV2, []NativeSppDopplerObservation) (NativeSppDopplerResult, error) {
-	return NativeSppDopplerResult{}, unavailable()
-}
 func SolveSPPFromRINEXObs(*BroadcastEphemeris, *RinexObs, *NativeRinexSPPOptions, bool, *NativeSPPSolvePolicy) (*RinexSPPSolutions, error) {
 	return nil, unavailable()
 }
@@ -70,10 +52,7 @@ func SPPInputsFromRINEXObs(*RinexObs, *BroadcastEphemeris, *NativeRinexSPPOption
 func FallbackOptionsInit() (FallbackOptions, error) {
 	return FallbackOptions{}, unavailable()
 }
-func SolveWithFallbackV2([]*SP3, *BroadcastEphemeris, SppInputsV3, *FallbackOptions) (*SourcedSolution, error) {
-	return nil, unavailable()
-}
-func SolveWithFallback([]*SP3, *BroadcastEphemeris, SPPConfig, StalenessPolicy) (*SourcedSolution, error) {
+func SolveWithFallback([]*SP3, EphemerisSourceRef, SppInputsV3, *FallbackOptions) (*SourcedSolution, error) {
 	return nil, unavailable()
 }
 func (*RinexSPPInputs) Close() error {

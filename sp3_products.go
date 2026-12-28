@@ -1014,64 +1014,19 @@ func geometrySystems(values []GNSSSystem) ([]uint32, error) {
 // that is not nil is refused. A window that ends before it starts returns
 // StatusInvalidArgument; equal ends are one instant.
 func (s *SP3) GeometryPasses(receiver ECEF, windowStart, windowEnd float64, stepSeconds uint64, elevationMaskDeg float64, systems []GNSSSystem) ([]VisibilityPass, error) {
-	if s == nil || s.handle == nil {
-		return nil, ErrClosed
-	}
-	nativeSystems, err := geometrySystems(systems)
-	if err != nil {
-		return nil, err
-	}
-	values, err := s.handle.GeometryPasses([3]float64{receiver.X, receiver.Y, receiver.Z}, windowStart, windowEnd, stepSeconds, elevationMaskDeg, nativeSystems)
-	if err != nil {
-		return nil, publicError(err)
-	}
-	result := make([]VisibilityPass, len(values))
-	for i, value := range values {
-		result[i] = VisibilityPass{Satellite: value.Satellite, RiseStepIndex: value.RiseStepIndex, SetStepIndex: value.SetStepIndex, PeakElevation: value.PeakElevation, PeakStepIndex: value.PeakStepIndex}
-	}
-	return result, nil
+	return GeometryPasses(s, receiver, GeometrySeriesWindow{StartJ2000S: windowStart, EndJ2000S: windowEnd, StepS: stepSeconds}, elevationMaskDeg, GeometrySelection{Systems: systems})
 }
 
 // GeometryVisibilitySeries counts visible satellites over sampled epochs. systems
 // and the window are read as in GeometryPasses; equal ends give one epoch.
 func (s *SP3) GeometryVisibilitySeries(receiver ECEF, windowStart, windowEnd float64, stepSeconds uint64, elevationMaskDeg float64, systems []GNSSSystem) ([]VisibilitySeriesPoint, error) {
-	if s == nil || s.handle == nil {
-		return nil, ErrClosed
-	}
-	nativeSystems, err := geometrySystems(systems)
-	if err != nil {
-		return nil, err
-	}
-	values, err := s.handle.GeometryVisibilitySeries([3]float64{receiver.X, receiver.Y, receiver.Z}, windowStart, windowEnd, stepSeconds, elevationMaskDeg, nativeSystems)
-	if err != nil {
-		return nil, publicError(err)
-	}
-	result := make([]VisibilitySeriesPoint, len(values))
-	for i, value := range values {
-		result[i] = VisibilitySeriesPoint{StepIndex: value.StepIndex, Visible: value.Visible}
-	}
-	return result, nil
+	return GeometryVisibilitySeries(s, receiver, GeometrySeriesWindow{StartJ2000S: windowStart, EndJ2000S: windowEnd, StepS: stepSeconds}, elevationMaskDeg, GeometrySelection{Systems: systems})
 }
 
 // GeometryVisible lists satellites above an elevation mask at one epoch. systems
 // is read as in GeometryPasses.
 func (s *SP3) GeometryVisible(receiver ECEF, epochJ2000S, elevationMaskDeg float64, systems []GNSSSystem) ([]GeometryVisible, error) {
-	if s == nil || s.handle == nil {
-		return nil, ErrClosed
-	}
-	nativeSystems, err := geometrySystems(systems)
-	if err != nil {
-		return nil, err
-	}
-	values, err := s.handle.GeometryVisible([3]float64{receiver.X, receiver.Y, receiver.Z}, epochJ2000S, elevationMaskDeg, nativeSystems)
-	if err != nil {
-		return nil, publicError(err)
-	}
-	result := make([]GeometryVisible, len(values))
-	for i, value := range values {
-		result[i] = GeometryVisible{Satellite: value.Satellite, ElevationDeg: value.ElevationDeg, AzimuthDeg: value.AzimuthDeg}
-	}
-	return result, nil
+	return GeometryVisibleSatellites(s, receiver, epochJ2000S, elevationMaskDeg, GeometrySelection{Systems: systems})
 }
 
 // ObservableState evaluates one precise SP3 ECEF state in metres and its
@@ -1086,26 +1041,12 @@ func (s *SP3) ObservableState(satelliteID string, epochJ2000S float64) ([3]float
 
 // ObservableStates evaluates per-satellite SP3 states.
 func (s *SP3) ObservableStates(satellites []string, epochsJ2000S []float64) ([]ObservableStateRow, error) {
-	if s == nil || s.handle == nil {
-		return nil, ErrClosed
-	}
-	values, err := s.handle.ObservableStates(satellites, epochsJ2000S)
-	if err != nil {
-		return nil, publicError(err)
-	}
-	return publicObservableStates(values), nil
+	return ObservableStates(s, satellites, epochsJ2000S)
 }
 
 // ObservableStatesShared evaluates all requested satellites at one epoch.
 func (s *SP3) ObservableStatesShared(satellites []string, epochJ2000S float64) ([]ObservableStateRow, error) {
-	if s == nil || s.handle == nil {
-		return nil, ErrClosed
-	}
-	values, err := s.handle.ObservableStatesShared(satellites, epochJ2000S)
-	if err != nil {
-		return nil, publicError(err)
-	}
-	return publicObservableStates(values), nil
+	return ObservableStatesShared(s, satellites, epochJ2000S)
 }
 
 // PredictObservables computes one SP3 geometric/signal prediction.
@@ -1156,30 +1097,7 @@ func (s *SP3) PredictObservablesBatch(requests []PredictRequest, options *Observ
 // PredictRanges computes geometry-only range predictions through SP3. A stated
 // CarrierHz is refused, because a range has no Doppler shift.
 func (s *SP3) PredictRanges(requests []PredictRequest, options *ObservablesOptions) ([]RangePrediction, error) {
-	if err := checkModes(rangePrediction, options); err != nil {
-		return nil, err
-	}
-	options = observablesOptionsDefaults.completePointer(options)
-	if s == nil || s.handle == nil {
-		return nil, ErrClosed
-	}
-	nativeRequests := make([]native.NativePredictRequest, len(requests))
-	for i, request := range requests {
-		nativeRequests[i] = native.NativePredictRequest{SatelliteID: request.SatelliteID, ReceiverECEF: [3]float64{request.ReceiverECEF.X, request.ReceiverECEF.Y, request.ReceiverECEF.Z}, TRxJ2000S: request.TRxJ2000S}
-	}
-	var nativeOptions *native.NativeObservablesOptions
-	if options != nil {
-		nativeOptions = &native.NativeObservablesOptions{CarrierHz: options.CarrierHz, LightTime: options.LightTime, Sagnac: options.Sagnac}
-	}
-	values, err := s.handle.PredictRanges(nativeRequests, nativeOptions)
-	if err != nil {
-		return nil, publicError(err)
-	}
-	result := make([]RangePrediction, len(values))
-	for i, value := range values {
-		result[i] = RangePrediction{GeometricRangeM: value.GeometricRangeM, HasSatelliteClock: value.HasSatelliteClock, SatelliteClockS: value.SatelliteClockS, TransmitTimeJ2000S: value.TransmitTimeJ2000S, SatellitePositionECEF: value.SatellitePositionECEF}
-	}
-	return result, nil
+	return PredictRanges(s, requests, options, false)
 }
 
 // StencilExtent returns the SP3 interpolation reach before and after a query, in seconds.

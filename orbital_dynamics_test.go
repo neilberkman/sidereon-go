@@ -35,6 +35,9 @@ func orbitalResult[T any](t *testing.T) func(T, error) T {
 	}
 }
 
+// second is the error of a call whose result is not needed.
+func second[T any](_ T, err error) error { return err }
+
 func orbitalEqual[T comparable](t *testing.T, expected T) func(T, error) {
 	t.Helper()
 	return func(value T, err error) {

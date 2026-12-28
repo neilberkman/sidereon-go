@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -827,6 +828,10 @@ func TestRINEXAndRTCMSPPV3OptionsBitExact(t *testing.T) {
 	times := []RTCMSPPEpochTime{{System: GNSSSystemGalileo, EpochTime: 345600000, TRxJ2000S: 646315200, Epoch: CalendarEpoch{Year: 2020, Month: 6, Day: 25}}}
 	rtcmInputs := orbitalResource[*RINEXSPPInputs](t)(SPPInputsFromRTCMMSMV2(messages, nav, &rtcmOpts, times))
 	rtcmEp := orbitalResult[SPPInputsV2](t)(rtcmInputs.EpochInputs(0))
+	overSource := orbitalResource[*RINEXSPPInputs](t)(SPPInputsFromRTCMMSMV2(messages, EphemerisSourceFromBroadcast(nav), &rtcmOpts, times))
+	if got := orbitalResult[SPPInputsV2](t)(overSource.EpochInputs(0)); !reflect.DeepEqual(got, rtcmEp) {
+		t.Errorf("over a source reference = %+v, want %+v", got, rtcmEp)
+	}
 	wantRTCMSats := jsonAt(t, fx, "rtcm_sats").([]any)
 	if len(rtcmEp.Base.Observations) != len(wantRTCMSats) {
 		t.Fatalf("rtcm obs len = %d, want %d", len(rtcmEp.Base.Observations), len(wantRTCMSats))

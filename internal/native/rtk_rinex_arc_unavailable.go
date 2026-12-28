@@ -60,10 +60,10 @@ type RtkRinexArc struct{}
 
 type RtkRinexDualFrequencyArc struct{}
 
-func BuildRtkRinexArc(*SP3, *RinexObs, *RinexObs, *RtkRinexArcOptions) (*RtkRinexArc, error) {
+func BuildRtkRinexArc(EphemerisSourceRef, *RinexObs, *RinexObs, *RtkRinexArcOptions) (*RtkRinexArc, error) {
 	return nil, unavailable()
 }
-func BuildRtkRinexDualFrequencyArc(*SP3, *RinexObs, *RinexObs, *RtkRinexDualArcOptions) (*RtkRinexDualFrequencyArc, error) {
+func BuildRtkRinexDualFrequencyArc(EphemerisSourceRef, *RinexObs, *RinexObs, *RtkRinexDualArcOptions) (*RtkRinexDualFrequencyArc, error) {
 	return nil, unavailable()
 }
 func (*RtkRinexArc) Close() error {

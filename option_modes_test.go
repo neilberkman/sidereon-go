@@ -28,8 +28,9 @@ var fieldsOfEveryMode = map[string]string{
 	"CCSDSCDSTime":                      "DayWidth Days Epoch MillisOfDay SubmillisResolution",
 	"CCSDSCUCEpoch":                     "Kind",
 	"EmissionMediaOptions":              "CarrierHz IonosphereKind MinElevationEnabled MinElevationRad TroposphereEnabled",
-	"EphemerisSourceRef":                "Kind RINEXBroadcastContext",
+	"EphemerisSourceRef":                "Ionosphere Kind RINEXBroadcastContext",
 	"FDEOptions":                        "HasPFA HasUseValidationOptions PFA Systems SystemsEnabled WeightsMode",
+	"GeometryDOPOptions":                "ElevationMaskDeg HasElevationMaskDeg LightTime Satellites Weighting",
 	"GeodeticTrajectoryFitOptions":      "Loss MaxNFEV MaxNFEVPresent Subproblem",
 	"GeofenceUncertainty":               "Kind",
 	"GeoidQuery":                        "AllowGap CoordinateFrame Degrees Kind Latitude Longitude Method",
@@ -44,6 +45,7 @@ var fieldsOfEveryMode = map[string]string{
 	"PPPCorrectionsOptions":             "CodeBias HasCodeBiasClockReference OceanLoading PhaseWindup PoleTide SatelliteAntenna SolidEarthTide",
 	"PPPFloatConfig":                    "CorrectionLookup Corrections Epochs Options Troposphere Weights",
 	"PPPKinematicMotionModel":           "Kind",
+	"PPPSSRBiasOptions":                 "ApplyCodeBiases ApplyPhaseBiases HasApplyCodeBiases HasApplyPhaseBiases",
 	"PPPTroposphereOptions":             "Enabled",
 	"ProcessNoise":                      "Kind",
 	"PropagationConfig":                 "AbsTol Drag EpochTDBSeconds ForceModel HasDrag HasMinStepS InitialStepS Integrator MaxStepS MaxSteps MinStepS MuEnabled MuKm3S2 PositionKm RelTol VelocityKmPerS",
@@ -56,6 +58,7 @@ var fieldsOfEveryMode = map[string]string{
 	"RTKRINEXStaticBaselineConfig":      "ArcOptions BaseM FixedOptions FloatOptions InitialBaselineM Model Preprocessing ReferenceMode ResidualOptions",
 	"RTKRINEXWideLaneFixedConfig":       "ApplyTroposphere ArcOptions BaseM FixedOptions FloatOptions HasApplyTroposphere InitialBaselineM Model ReferenceMode ResidualOptions",
 	"RTKRINEXWideLaneOptions":           "HasCycleSlip NoCycleSlipSearch WideLane",
+	"RTKReferenceChoice":                "ReferenceMode",
 	"RTKStaticArcConfig":                "FixedOptions FloatOptions ResidualOptions",
 	"RTKWideLaneArcConfig":              "BaseM HasCycleSlip NoCycleSlipSearch Options ReferenceMode",
 	"RTKWideLaneFixedArcConfig":         "IonosphereFree SolveBranch WideLane",
@@ -281,7 +284,11 @@ func modeChoices(kind reflect.Type, prefix string, depth int) []modeChoice {
 				add(on, func(value reflect.Value) { value.SetBool(on) })
 			}
 		case reflect.Uint32:
-			for number := range uint64(7) {
+			count := uint64(7)
+			if field.Type == reflect.TypeFor[EphemerisSourceKind]() {
+				count = 8
+			}
+			for number := range count {
 				add(number, func(value reflect.Value) { value.SetUint(number) })
 			}
 		case reflect.Pointer, reflect.Slice:
@@ -391,6 +398,9 @@ func TestModeTableAcceptsInTheListedModes(t *testing.T) {
 // modesOfFields holds the fields that decide whether a field of modeTable is
 // read, each with the values that let it be read.
 var modesOfFields = map[string]string{
+	"PPPSSRBiasOptions.Continuity":                                                             "HasApplyPhaseBiases false",
+	"RTKReferenceChoice.ReferenceSatellite":                                                    "ReferenceMode 1,3,4,5,6",
+	"RTKReferenceChoice.ReferencePerSystem":                                                    "ReferenceMode 2,3,4,5,6",
 	"StaticReferenceStationRinexConfig.CodePolicy":                                             "HasEnableCodeDGNSS false",
 	"SP3ContinuityPolicy.OrbitTolerance":                                                       "OrbitClass 0,1,2; HasResidualToleranceEnabled false; HasResidualToleranceM false",
 	"SP3ContinuityPolicy.ResidualToleranceM":                                                   "OrbitClass 0,1,2; HasResidualToleranceEnabled false",
@@ -417,20 +427,23 @@ var modesOfFields = map[string]string{
 	"EmissionMediaOptions.TropoMappingModel":                                                   "TroposphereEnabled true",
 	"EmissionMediaOptions.TropoVMF1Ah":                                                         "TroposphereEnabled true; TropoMappingModel 1,2,3,4,5,6",
 	"EmissionMediaOptions.TropoVMF1Aw":                                                         "TroposphereEnabled true; TropoMappingModel 1,2,3,4,5,6",
-	"EphemerisSourceRef.Broadcast":                                                             "Kind 1,4,5,6",
-	"EphemerisSourceRef.PreciseArtifact":                                                       "Kind 3,6",
-	"EphemerisSourceRef.PreciseInterpolant":                                                    "Kind 2,6",
-	"EphemerisSourceRef.SBASGeoSatellite":                                                      "Kind 4,6",
-	"EphemerisSourceRef.SBASMode":                                                              "Kind 4,6",
-	"EphemerisSourceRef.SBASStore":                                                             "Kind 4,6",
-	"EphemerisSourceRef.SP3":                                                                   "Kind 0,6",
-	"EphemerisSourceRef.SSRAllowRegionalProvider":                                              "Kind 5,6",
-	"EphemerisSourceRef.SSRMissingAction":                                                      "Kind 5,6",
-	"EphemerisSourceRef.SSRRegionalProviderID":                                                 "Kind 5,6",
-	"EphemerisSourceRef.HasSSRStaleness":                                                       "Kind 5,6",
-	"EphemerisSourceRef.SSRSizePolicy":                                                         "Kind 5,6",
-	"EphemerisSourceRef.SSRStalenessS":                                                         "Kind 5,6",
-	"EphemerisSourceRef.SSRStore":                                                              "Kind 5,6",
+	"EphemerisSourceRef.Broadcast":                                                             "Kind 1,4,5,7",
+	"GeometryDOPOptions.Selection.Satellites":                                                  "Satellites nil",
+	"GeometryDOPOptions.Selection.Systems":                                                     "Satellites nil",
+	"EphemerisSourceRef.Functions":                                                             "Kind 6,7",
+	"EphemerisSourceRef.PreciseArtifact":                                                       "Kind 3,7",
+	"EphemerisSourceRef.PreciseInterpolant":                                                    "Kind 2,7",
+	"EphemerisSourceRef.SBASGeoSatellite":                                                      "Kind 4,7",
+	"EphemerisSourceRef.SBASMode":                                                              "Kind 4,7",
+	"EphemerisSourceRef.SBASStore":                                                             "Kind 4,7",
+	"EphemerisSourceRef.SP3":                                                                   "Kind 0,7",
+	"EphemerisSourceRef.SSRAllowRegionalProvider":                                              "Kind 5,7",
+	"EphemerisSourceRef.SSRMissingAction":                                                      "Kind 5,7",
+	"EphemerisSourceRef.SSRRegionalProviderID":                                                 "Kind 5,7",
+	"EphemerisSourceRef.HasSSRStaleness":                                                       "Kind 5,7",
+	"EphemerisSourceRef.SSRSizePolicy":                                                         "Kind 5,7",
+	"EphemerisSourceRef.SSRStalenessS":                                                         "Kind 5,7",
+	"EphemerisSourceRef.SSRStore":                                                              "Kind 5,7",
 	"FDEOptions.Weights":                                                                       "WeightsMode 2,3,4,5,6",
 	"GeodeticTrajectoryFitOptions.FScaleM":                                                     "Loss 1,2,3,4,5,6",
 	"GeofenceUncertainty.CovarianceM2":                                                         "Kind 0,1,3,4,5,6",

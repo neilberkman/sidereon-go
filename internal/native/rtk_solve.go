@@ -220,6 +220,12 @@ func (c RtkFloatConfig) toC(alloc *cRtkAlloc) (*C.SidereonRtkFloatConfig, error)
 }
 
 func SolveRtkFloat(config RtkFloatConfig) (*RtkFloatSolution, error) {
+	return solveRtkFloat(config, func(config *C.SidereonRtkFloatConfig, out **C.SidereonRtkFloatSolution) C.enum_SidereonStatus {
+		return C.sidereon_solve_rtk_float(config, out)
+	})
+}
+
+func solveRtkFloat(config RtkFloatConfig, solve func(*C.SidereonRtkFloatConfig, **C.SidereonRtkFloatSolution) C.enum_SidereonStatus) (*RtkFloatSolution, error) {
 	alloc := new(cRtkAlloc)
 	defer alloc.close()
 	cConfig, err := config.toC(alloc)
@@ -229,7 +235,7 @@ func SolveRtkFloat(config RtkFloatConfig) (*RtkFloatSolution, error) {
 	var pointer *C.SidereonRtkFloatSolution
 	var operationErr error
 	withCThread(func() {
-		status := C.sidereon_solve_rtk_float(cConfig, &pointer)
+		status := solve(cConfig, &pointer)
 		operationErr = statusErrorLocked(uint32(status))
 		if operationErr != nil && pointer != nil {
 			C.sidereon_rtk_float_solution_free(pointer)

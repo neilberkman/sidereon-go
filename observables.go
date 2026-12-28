@@ -2,7 +2,6 @@ package sidereon
 
 import (
 	"encoding/json"
-	"runtime"
 
 	"sidereon.dev/go/v4/internal/native"
 )
@@ -181,25 +180,7 @@ func MissingObservablePositionECEF() ([3]float64, error) {
 // EmissionMediaBatch evaluates aligned satellite IDs and J2000 epochs using
 // broadcast ephemerides and an ECEF receiver position in metres.
 func (b *BroadcastEphemeris) EmissionMediaBatch(satellites []string, epochs []float64, receiver ECEF, options *EmissionMediaOptions) ([]EmissionMediaRow, error) {
-	if b == nil || b.handle == nil {
-		return nil, ErrClosed
-	}
-	o, err := nativeEmissionMediaOptions(options)
-	if err != nil {
-		return nil, err
-	}
-	v, e := b.handle.EmissionBatch(satellites, epochs, [3]float64{receiver.X, receiver.Y, receiver.Z}, o)
-	if options != nil {
-		runtime.KeepAlive(options.IONEX)
-	}
-	if e != nil {
-		return nil, publicError(e)
-	}
-	out := make([]EmissionMediaRow, len(v))
-	for i, x := range v {
-		out[i] = fromNativeEmissionMedia(x)
-	}
-	return out, nil
+	return EmissionMediaBatch(b, satellites, epochs, receiver, options)
 }
 
 func fromNativeEmissionMedia(x native.NativeEmissionMediaRow) EmissionMediaRow {
@@ -217,25 +198,7 @@ func publicObservableRowError(value *native.NativeObservableRowError) *Observabl
 // loaded SP3 product through the native engine. Epochs are J2000 seconds and
 // the receiver position is ECEF metres.
 func (s *SP3) EmissionMediaBatch(satellites []string, epochs []float64, receiver ECEF, options *EmissionMediaOptions) ([]EmissionMediaRow, error) {
-	if s == nil || s.handle == nil {
-		return nil, ErrClosed
-	}
-	o, err := nativeEmissionMediaOptions(options)
-	if err != nil {
-		return nil, err
-	}
-	v, err := s.handle.EmissionBatch(satellites, epochs, [3]float64{receiver.X, receiver.Y, receiver.Z}, o)
-	if options != nil {
-		runtime.KeepAlive(options.IONEX)
-	}
-	if err != nil {
-		return nil, publicError(err)
-	}
-	out := make([]EmissionMediaRow, len(v))
-	for i, x := range v {
-		out[i] = fromNativeEmissionMedia(x)
-	}
-	return out, nil
+	return EmissionMediaBatch(s, satellites, epochs, receiver, options)
 }
 
 // EphemerisSampleStatus identifies whether a sampled ephemeris row is valid
@@ -341,9 +304,6 @@ type PredictRequest struct {
 func fromNativeSample(value native.NativeEphemerisSampleRow) EphemerisSampleRow {
 	return EphemerisSampleRow{SatelliteID: value.SatelliteID, EpochJ2000S: value.EpochJ2000S, Status: EphemerisSampleStatus(value.Status), PositionECEFM: value.Position, HasPosition: value.HasPosition, ClockS: value.ClockS, HasClock: value.HasClock}
 }
-func fromNativeState(value native.NativeObservableStateRow) ObservableStateRow {
-	return ObservableStateRow{PositionECEFM: value.Position, ClockS: value.ClockS, HasClock: value.HasClock, ElementStatus: ObservableStateElementStatus(value.ElementStatus), ResultStatus: StatusCode(value.ResultStatus), Error: publicObservableRowError(value.Error)}
-}
 func fromNativePredicted(value native.NativePredictedObservables) PredictedObservables {
 	return PredictedObservables{GeometricRangeM: value.GeometricRangeM, RangeRateMPerS: value.RangeRateMPerS, DopplerHz: value.DopplerHz, HasSatelliteClock: value.HasSatelliteClock, SatelliteClockS: value.SatelliteClockS, ElevationDeg: value.ElevationDeg, AzimuthDeg: value.AzimuthDeg, TransmitOffsetUS: value.TransmitOffsetUS, TransmitTimeJ2000S: value.TransmitTimeJ2000S, LOSUnit: value.LOSUnit, SatellitePositionECEFM: value.SatellitePosition, SatelliteVelocityMPerS: value.SatelliteVelocity}
 }
@@ -378,34 +338,12 @@ func (b *BroadcastEphemeris) ObservableState(satelliteID string, epochJ2000S flo
 // ObservableStates evaluates the index-aligned satellite and J2000 epoch
 // vectors through the broadcast state route.
 func (b *BroadcastEphemeris) ObservableStates(satellites []string, epochsJ2000S []float64) ([]ObservableStateRow, error) {
-	if b == nil || b.handle == nil {
-		return nil, ErrClosed
-	}
-	values, err := b.handle.ObservableStates(satellites, epochsJ2000S)
-	if err != nil {
-		return nil, publicError(err)
-	}
-	out := make([]ObservableStateRow, len(values))
-	for i, value := range values {
-		out[i] = fromNativeState(value)
-	}
-	return out, nil
+	return ObservableStates(b, satellites, epochsJ2000S)
 }
 
 // ObservableStatesShared evaluates one shared J2000 epoch for all satellites.
 func (b *BroadcastEphemeris) ObservableStatesShared(satellites []string, epochJ2000S float64) ([]ObservableStateRow, error) {
-	if b == nil || b.handle == nil {
-		return nil, ErrClosed
-	}
-	values, err := b.handle.ObservableStatesShared(satellites, epochJ2000S)
-	if err != nil {
-		return nil, publicError(err)
-	}
-	out := make([]ObservableStateRow, len(values))
-	for i, value := range values {
-		out[i] = fromNativeState(value)
-	}
-	return out, nil
+	return ObservableStatesShared(b, satellites, epochJ2000S)
 }
 
 // PredictObservables computes one satellite's geometric observables from an

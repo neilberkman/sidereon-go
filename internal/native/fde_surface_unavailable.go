@@ -41,18 +41,6 @@ type NativeFDEUnresolvedError struct {
 func FDEOptionsDefault() (NativeFDEOptions, error) {
 	return NativeFDEOptions{}, unavailable()
 }
-func SolveFDESPP(*SP3, SPPConfig, NativeFDEOptions) (*FDESolution, error) {
-	return nil, unavailable()
-}
-func SolveFDEBroadcast(*BroadcastEphemeris, SPPConfig, NativeFDEOptions) (*FDESolution, error) {
-	return nil, unavailable()
-}
-func SolveRobustFDESPP(*SP3, SPPConfig, NativeSPPRobustConfig, NativeFDEOptions) (*FDESolution, error) {
-	return nil, unavailable()
-}
-func SolveRobustFDEBroadcast(*BroadcastEphemeris, SPPConfig, NativeSPPRobustConfig, NativeFDEOptions) (*FDESolution, error) {
-	return nil, unavailable()
-}
 func (*BroadcastEphemeris) NavMessagePreference() (uint32, error) {
 	return 0, unavailable()
 }

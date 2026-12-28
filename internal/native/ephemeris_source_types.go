@@ -7,6 +7,7 @@ const (
 	EphemerisSourceKindPreciseArtifactValue    uint32 = 3
 	EphemerisSourceKindSBASCorrectedValue      uint32 = 4
 	EphemerisSourceKindSSRCorrectedValue       uint32 = 5
+	EphemerisSourceKindFunctionsValue          uint32 = 6
 )
 
 const (
@@ -38,6 +39,53 @@ type EphemerisSourceRef struct {
 	SSRRegionalProviderID    uint16
 	SSRSizePolicy            uint32
 	RINEXBroadcastContext    *BroadcastEphemeris
+	Functions                *EphemerisFunctions
+	Ionosphere               *BroadcastIonosphere
+}
+
+// EphemerisFunctions is a source whose states a Go function gives.
+type EphemerisFunctions struct {
+	State                   func(satellite string, tJ2000S, remainderS float64) (EphemerisFunctionState, error)
+	ClockIncludesRelativity bool
+	HasTimeScale            bool
+	TimeScale               uint32
+}
+
+// EphemerisFunctionState is the state that such a function gives.
+type EphemerisFunctionState struct {
+	HasState           bool
+	PositionECEFM      [3]float64
+	HasClock           bool
+	ClockS             float64
+	HasVelocity        bool
+	VelocityECEFMS     [3]float64
+	HasGroupDelay      bool
+	GroupDelayS        float64
+	HasClockRelativity bool
+	ClockRelativityS   float64
+	VarianceM2         float64
+}
+
+// KlobucharSet holds one set of Klobuchar coefficients.
+type KlobucharSet struct {
+	Present     bool
+	Alpha, Beta [4]float64
+}
+
+// KlobucharArea is the area that a Klobuchar set is for, degrees.
+type KlobucharArea struct {
+	LongitudeDeg, LatitudeDeg [2]float64
+}
+
+// BroadcastIonosphere holds the ionosphere coefficients of all systems.
+type BroadcastIonosphere struct {
+	GPS, BeiDou                 KlobucharSet
+	GalileoPresent              bool
+	Galileo                     [3]float64
+	QZSSWideArea, QZSSJapanArea KlobucharSet
+	NavIC                       KlobucharSet
+	NavICL1                     KlobucharSet
+	NavICL1Area                 KlobucharArea
 }
 
 // EphemerisPositionOptionalClock carries satellite ECEF position in metres and

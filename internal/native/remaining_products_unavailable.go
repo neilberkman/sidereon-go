@@ -50,12 +50,6 @@ func StalenessPolicyDefault() StalenessPolicy        { panic(unavailable()) }
 func (*PreciseEphemerisInterpolant) GapThresholdFactor() (float64, error) {
 	return 0, unavailable()
 }
-func (*PreciseEphemerisInterpolant) ObservableStates([]string, []float64) ([]NativeObservableStateRow, error) {
-	return nil, unavailable()
-}
-func (*PreciseEphemerisInterpolant) ObservableStatesShared([]string, float64) ([]NativeObservableStateRow, error) {
-	return nil, unavailable()
-}
 func (*PreciseEphemerisSamples) GapThresholdFactor() (float64, error) {
 	return 0, unavailable()
 }

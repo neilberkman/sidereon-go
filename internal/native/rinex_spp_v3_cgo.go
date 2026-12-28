@@ -269,10 +269,10 @@ func SolveSPPFromRINEXObsWithSourceV3(src EphemerisSourceRef, obs *RinexObs, opt
 	return newRinexSPPSolutions(out)
 }
 
-// SPPInputsFromRTCMMSMV2 assembles mapped RTCM MSM epochs against broadcast
-// ephemerides using V3 options.
-func SPPInputsFromRTCMMSMV2(messages *RtcmMessages, broadcast *BroadcastEphemeris, options *NativeRinexSPPOptionsV3, times []RTCMSPPEpochTime) (*RinexSPPInputs, error) {
-	if messages == nil || messages.resource == nil || broadcast == nil || broadcast.resource == nil {
+// SPPInputsFromRTCMMSMV2 assembles mapped RTCM MSM epochs over any
+// ephemeris source using V3 options.
+func SPPInputsFromRTCMMSMV2(messages *RtcmMessages, src EphemerisSourceRef, options *NativeRinexSPPOptionsV3, times []RTCMSPPEpochTime) (*RinexSPPInputs, error) {
+	if messages == nil || messages.resource == nil {
 		return nil, ErrClosed
 	}
 	alloc := new(cRtkAlloc)
@@ -285,11 +285,13 @@ func SPPInputsFromRTCMMSMV2(messages *RtcmMessages, broadcast *BroadcastEphemeri
 		return C.SidereonRtcmSppEpochTime{system: C.uint32_t(v.System), epoch_time: C.uint32_t(v.EpochTime), t_rx_j2000_s: C.double(v.TRxJ2000S), epoch: reducedEpoch(v.Epoch)}
 	})
 	var out *C.SidereonRinexSppInputs
-	err = withNativeHandles([]nativeHandleInput{{resource: messages.resource}, {resource: broadcast.resource}}, func(p []unsafe.Pointer) error {
-		return callStatus(func() uint32 {
-			return uint32(C.sidereon_spp_inputs_from_rtcm_msm_v2((*C.SidereonRtcmMessages)(p[0]), (*C.SidereonBroadcastEphemeris)(p[1]), cOpts, unsafe.SliceData(rows), C.size_t(len(rows)), &out))
+	target := lockTarget{key: uintptr(unsafe.Pointer(messages.resource)), lock: messages.resource.with}
+	err = withEphemerisSourceRef(src, []lockTarget{target}, func(ref *C.SidereonEphemerisSourceRef, resolved map[uintptr]unsafe.Pointer) error {
+		return statusCall(func() C.enum_SidereonStatus {
+			return C.sidereon_spp_inputs_from_rtcm_msm_with_source((*C.SidereonRtcmMessages)(resolved[target.key]), ref, cOpts, unsafe.SliceData(rows), C.size_t(len(rows)), &out)
 		})
 	})
+	runtime.KeepAlive(messages)
 	runtime.KeepAlive(rows)
 	if err != nil {
 		if out != nil {

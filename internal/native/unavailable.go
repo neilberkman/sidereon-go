@@ -11,6 +11,7 @@ import (
 // sidereon_linux_glibc or sidereon_linux_musl. Use sidereon_use_system_lib
 // with CGO_LDFLAGS when linking a system installation.
 var ErrClosed = errors.New("sidereon: handle is closed")
+var ErrHandleInUse = errors.New("sidereon: handle is in use")
 var ErrUnavailable = errors.New("sidereon: native backend is unavailable on this target")
 
 type SGP4ErrorInfo struct {

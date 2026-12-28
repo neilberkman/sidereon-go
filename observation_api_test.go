@@ -725,7 +725,7 @@ func TestObservablesRoutesWithCommittedProducts(t *testing.T) {
 		t.Fatalf("valid mixed row = %+v", detailedRows[0])
 	}
 	failed := detailedRows[1].Error
-	if failed == nil || failed.Index != 1 || failed.Status != StatusSolve || failed.DecodeError != nil || failed.EngineError == nil || failed.EngineError.Family != EngineErrorFamilyObservables || failed.EngineError.Operation != "sidereon_broadcast_emission_media_batch_at_j2000_s" || failed.EngineError.Kind != "no_ephemeris" || !json.Valid(failed.Payload) || detailedRows[1].Status != EmissionMediaGap || detailedRows[1].ResultStatus != StatusSolve {
+	if failed == nil || failed.Index != 1 || failed.Status != StatusSolve || failed.DecodeError != nil || failed.EngineError == nil || failed.EngineError.Family != EngineErrorFamilyObservables || failed.EngineError.Operation != "sidereon_emission_media_batch_with_source" || failed.EngineError.Kind != "no_ephemeris" || !json.Valid(failed.Payload) || detailedRows[1].Status != EmissionMediaGap || detailedRows[1].ResultStatus != StatusSolve {
 		if failed == nil {
 			t.Fatalf("failed mixed row envelope/status = %+v", detailedRows[1])
 			return

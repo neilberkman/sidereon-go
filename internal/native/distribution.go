@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
-	"sync"
 	"unsafe"
 )
 
@@ -494,7 +493,7 @@ func CatalogPredictedIONEXCandidates(year int, month, day uint8, sample string) 
 // shared read access where the native object is read-only. It owns no Go
 // pointer in C; every release function runs on the locked C thread.
 type ntripHandle struct {
-	mu      sync.RWMutex
+	mu      handleLock
 	ptr     unsafe.Pointer
 	release func(unsafe.Pointer)
 }
@@ -506,8 +505,11 @@ func (*noCopy) Lock()   {}
 func (*noCopy) Unlock() {}
 
 func (h *ntripHandle) with(fn func(unsafe.Pointer) error) error {
-	h.mu.Lock()
-	defer h.mu.Unlock()
+	hold, err := h.mu.hold(true)
+	if err != nil {
+		return err
+	}
+	defer hold.release()
 	if h.ptr == nil {
 		return ErrClosed
 	}
@@ -515,8 +517,11 @@ func (h *ntripHandle) with(fn func(unsafe.Pointer) error) error {
 }
 
 func (h *ntripHandle) read(fn func(unsafe.Pointer) error) error {
-	h.mu.RLock()
-	defer h.mu.RUnlock()
+	hold, err := h.mu.hold(false)
+	if err != nil {
+		return err
+	}
+	defer hold.release()
 	if h.ptr == nil {
 		return ErrClosed
 	}
@@ -524,8 +529,11 @@ func (h *ntripHandle) read(fn func(unsafe.Pointer) error) error {
 }
 
 func (h *ntripHandle) close() {
-	h.mu.Lock()
-	defer h.mu.Unlock()
+	hold, err := h.mu.hold(true)
+	if err != nil {
+		return // No call that runs a function of the caller holds a handle of this kind.
+	}
+	defer hold.release()
 	if h.ptr == nil {
 		return
 	}

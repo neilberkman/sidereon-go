@@ -155,7 +155,7 @@ func addPositioningModes(add func(reflect.Type, modeOptions)) {
 					return true
 				}
 			}
-			return v.Kind > EphemerisSourceSSRCorrected
+			return v.Kind > EphemerisSourceFunctions
 		}
 	}
 	add(reflect.TypeFor[EphemerisSourceRef](), withoutDefaults[EphemerisSourceRef](
@@ -163,6 +163,7 @@ func addPositioningModes(add func(reflect.Type, modeOptions)) {
 		when(is(EphemerisSourceBroadcast, EphemerisSourceSBASCorrected, EphemerisSourceSSRCorrected), "applies only with a broadcast or a corrected broadcast source", "Broadcast"),
 		when(is(EphemerisSourcePreciseInterpolant), "applies only with EphemerisSourcePreciseInterpolant", "PreciseInterpolant"),
 		when(is(EphemerisSourcePreciseArtifact), "applies only with EphemerisSourcePreciseArtifact", "PreciseArtifact"),
+		when(is(EphemerisSourceFunctions), "applies only with EphemerisSourceFunctions", "Functions"),
 		when(is(EphemerisSourceSBASCorrected), "applies only with EphemerisSourceSBASCorrected", "SBASStore", "SBASGeoSatellite", "SBASMode"),
 		when(is(EphemerisSourceSSRCorrected), "applies only with EphemerisSourceSSRCorrected", "SSRStore", "HasSSRStaleness", "SSRStalenessS", "SSRMissingAction", "SSRAllowRegionalProvider", "SSRRegionalProviderID", "SSRSizePolicy"),
 	))
@@ -185,6 +186,9 @@ func addPPPModes(add func(reflect.Type, modeOptions)) {
 	))
 	add(reflect.TypeFor[PPPCorrectionsOptions](), withoutDefaults[PPPCorrectionsOptions](
 		when(func(v PPPCorrectionsOptions) bool { return v.CodeBias != nil }, "applies only with CodeBias", "CodeBiasSystemPairs", "CodeBiasSatellitePairs", "CodeBiasClockReference"),
+	))
+	add(reflect.TypeFor[PPPSSRBiasOptions](), withDefaults(pppSSRBiasOptionsDefaults,
+		when(func(v PPPSSRBiasOptions) bool { return v.ApplyPhaseBiases }, "applies only with ApplyPhaseBiases", "Continuity"),
 	))
 	add(reflect.TypeFor[PPPKinematicMotionModel](), withoutDefaults[PPPKinematicMotionModel](
 		when(func(v PPPKinematicMotionModel) bool { return v.Kind != PPPKinematicMotionHold }, "applies only with PPPKinematicMotionConstantVelocity", "VelocityMS"),
@@ -214,6 +218,9 @@ func sequentialFields(prefix string) modeRule {
 }
 
 func addRTKModes(add func(reflect.Type, modeOptions)) {
+	add(reflect.TypeFor[RTKReferenceChoice](), withoutDefaults[RTKReferenceChoice](
+		referenceModes(func(v RTKReferenceChoice) RTKArcReferenceMode { return v.ReferenceMode })...,
+	))
 	add(reflect.TypeFor[RTKArcConfig](), withDefaults(rtkArcConfigDefaults,
 		referenceModes(func(v RTKArcConfig) RTKArcReferenceMode { return v.ReferenceMode })...,
 	))
@@ -482,6 +489,9 @@ func addAnalysisModes(add func(reflect.Type, modeOptions)) {
 	))
 	add(reflect.TypeFor[RINEXRepairOptions](), withSwitches(rinexRepairOptionsDefaults,
 		never(navigationRepair, "does not apply to a navigation file", "Program", "RunBy", "Date", "SetInterval", "SetTimeOfLastObs", "SetObservationCounts", "DropEmptyRecords"),
+	))
+	add(reflect.TypeFor[GeometryDOPOptions](), withDefaults(geometryDOPOptionsDefaults,
+		when(func(v GeometryDOPOptions) bool { return v.Satellites == nil }, "does not apply beside Satellites, which are taken as they are", "Selection.Satellites", "Selection.Systems"),
 	))
 	add(reflect.TypeFor[ObservablesOptions](), withDefaults(observablesOptionsDefaults,
 		never(rangePrediction, "does not apply to ranges, which have no Doppler shift", "CarrierHz"),

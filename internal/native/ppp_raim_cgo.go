@@ -368,12 +368,9 @@ func PppRaimFaultFreeAccuracyBounds(geometry []PppRaimGeometryRow, weights []flo
 	return pppRaimProtection(pppRaimProtectionFaultFree, geometry, weights, receiver, config)
 }
 
-func pppRaimFde(sp3 *SP3, config PppFloatConfig, raim PppRaimConfig, solve bool) (*PppRaimFdeResult, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
+func pppRaimFde(src EphemerisSourceRef, config PppFloatConfig, raim PppRaimConfig, solve bool) (*PppRaimFdeResult, error) {
 	var output *C.SidereonPppRaimFdeResult
-	err := withPppLookup(config.CorrectionLookup, func(pointers []unsafe.Pointer, tables *C.SidereonPppCorrectionLookup) error {
+	err := withPppSource(src, config.CorrectionLookup, func(ref *C.SidereonEphemerisSourceRef, _ []unsafe.Pointer, tables *C.SidereonPppCorrectionLookup) error {
 		arena := &pppArena{}
 		defer arena.close()
 		cConfig, conversionErr := cPppFloatConfigV2(config, arena, true)
@@ -381,11 +378,10 @@ func pppRaimFde(sp3 *SP3, config PppFloatConfig, raim PppRaimConfig, solve bool)
 			return conversionErr
 		}
 		if solve {
-			return statusErrorLocked(uint32(C.sidereon_ppp_solve_float_epoch_with_raim_v2((*C.SidereonSp3)(pointers[0]), &cConfig, tables, cPppRaimConfig(raim), &output)))
+			return statusErrorLocked(uint32(C.sidereon_ppp_solve_float_epoch_with_raim_with_source(ref, &cConfig, tables, cPppRaimConfig(raim), &output)))
 		}
-		return statusErrorLocked(uint32(C.sidereon_ppp_raim_fde_float_epoch_v2((*C.SidereonSp3)(pointers[0]), &cConfig, tables, cPppRaimConfig(raim), &output)))
-	}, sp3.handle)
-	runtime.KeepAlive(sp3)
+		return statusErrorLocked(uint32(C.sidereon_ppp_raim_fde_float_epoch_with_source(ref, &cConfig, tables, cPppRaimConfig(raim), &output)))
+	})
 	if err != nil {
 		if output != nil {
 			releasePppRaimFdeResult(unsafe.Pointer(output))
@@ -398,12 +394,12 @@ func pppRaimFde(sp3 *SP3, config PppFloatConfig, raim PppRaimConfig, solve bool)
 	return &PppRaimFdeResult{handle: newPositioningHandle(unsafe.Pointer(output), releasePppRaimFdeResult)}, nil
 }
 
-func PppRaimFdeFloatEpoch(sp3 *SP3, config PppFloatConfig, raim PppRaimConfig) (*PppRaimFdeResult, error) {
-	return pppRaimFde(sp3, config, raim, false)
+func PppRaimFdeFloatEpoch(src EphemerisSourceRef, config PppFloatConfig, raim PppRaimConfig) (*PppRaimFdeResult, error) {
+	return pppRaimFde(src, config, raim, false)
 }
 
-func PppSolveFloatEpochWithRaim(sp3 *SP3, config PppFloatConfig, raim PppRaimConfig) (*PppRaimFdeResult, error) {
-	return pppRaimFde(sp3, config, raim, true)
+func PppSolveFloatEpochWithRaim(src EphemerisSourceRef, config PppFloatConfig, raim PppRaimConfig) (*PppRaimFdeResult, error) {
+	return pppRaimFde(src, config, raim, true)
 }
 
 func pppRaimStatisticFromC(value C.SidereonPppRaimSatelliteStatistic, satellite string) PppRaimSatelliteStatistic {

@@ -259,8 +259,8 @@ func DefaultRTKRINEXDualArcOptions() (RTKRINEXDualArcOptions, error) {
 }
 
 // BuildRINEXRTKArc builds a single-frequency RTK arc from parsed paired RINEX
-// observations and an SP3 source.
-func BuildRINEXRTKArc(sp3 *SP3, base, rover *RINEXObservation, options *RTKRINEXArcOptions) (*RTKRINEXArc, error) {
+// observations and an ephemeris source.
+func BuildRINEXRTKArc(source EphemerisSource, base, rover *RINEXObservation, options *RTKRINEXArcOptions) (*RTKRINEXArc, error) {
 	var nativeOptions *native.RtkRinexArcOptions
 	if options != nil {
 		if err := validateRTKRINEXArcOptions(*options); err != nil {
@@ -269,7 +269,11 @@ func BuildRINEXRTKArc(sp3 *SP3, base, rover *RINEXObservation, options *RTKRINEX
 		value := nativeRTKRINEXArcOptions(*options)
 		nativeOptions = &value
 	}
-	handle, err := native.BuildRtkRinexArc(nativeSP3(sp3), nativeRinexObs(base), nativeRinexObs(rover), nativeOptions)
+	src, err := nativeSource(source)
+	if err != nil {
+		return nil, err
+	}
+	handle, err := native.BuildRtkRinexArc(src, nativeRinexObs(base), nativeRinexObs(rover), nativeOptions)
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -277,13 +281,13 @@ func BuildRINEXRTKArc(sp3 *SP3, base, rover *RINEXObservation, options *RTKRINEX
 }
 
 // BuildRTKRINEXArc is an alias for BuildRINEXRTKArc.
-func BuildRTKRINEXArc(sp3 *SP3, base, rover *RINEXObservation, options *RTKRINEXArcOptions) (*RTKRINEXArc, error) {
-	return BuildRINEXRTKArc(sp3, base, rover, options)
+func BuildRTKRINEXArc(source EphemerisSource, base, rover *RINEXObservation, options *RTKRINEXArcOptions) (*RTKRINEXArc, error) {
+	return BuildRINEXRTKArc(source, base, rover, options)
 }
 
 // BuildDualFrequencyRINEXRTKArc builds a dual-frequency RTK arc from parsed
-// paired RINEX observations and an SP3 source.
-func BuildDualFrequencyRINEXRTKArc(sp3 *SP3, base, rover *RINEXObservation, options *RTKRINEXDualArcOptions) (*RTKRINEXDualFrequencyArc, error) {
+// paired RINEX observations and an ephemeris source.
+func BuildDualFrequencyRINEXRTKArc(source EphemerisSource, base, rover *RINEXObservation, options *RTKRINEXDualArcOptions) (*RTKRINEXDualFrequencyArc, error) {
 	var nativeOptions *native.RtkRinexDualArcOptions
 	if options != nil {
 		if err := validateRTKRINEXDualArcOptions(*options); err != nil {
@@ -292,7 +296,11 @@ func BuildDualFrequencyRINEXRTKArc(sp3 *SP3, base, rover *RINEXObservation, opti
 		value := nativeRTKRINEXDualArcOptions(*options)
 		nativeOptions = &value
 	}
-	handle, err := native.BuildRtkRinexDualFrequencyArc(nativeSP3(sp3), nativeRinexObs(base), nativeRinexObs(rover), nativeOptions)
+	src, err := nativeSource(source)
+	if err != nil {
+		return nil, err
+	}
+	handle, err := native.BuildRtkRinexDualFrequencyArc(src, nativeRinexObs(base), nativeRinexObs(rover), nativeOptions)
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -301,21 +309,14 @@ func BuildDualFrequencyRINEXRTKArc(sp3 *SP3, base, rover *RINEXObservation, opti
 
 // BuildRINEXRTKDualFrequencyArc is an alias for
 // BuildDualFrequencyRINEXRTKArc.
-func BuildRINEXRTKDualFrequencyArc(sp3 *SP3, base, rover *RINEXObservation, options *RTKRINEXDualArcOptions) (*RTKRINEXDualFrequencyArc, error) {
-	return BuildDualFrequencyRINEXRTKArc(sp3, base, rover, options)
+func BuildRINEXRTKDualFrequencyArc(source EphemerisSource, base, rover *RINEXObservation, options *RTKRINEXDualArcOptions) (*RTKRINEXDualFrequencyArc, error) {
+	return BuildDualFrequencyRINEXRTKArc(source, base, rover, options)
 }
 
 // BuildDualFrequencyRTKRINEXArc is an alias for
 // BuildDualFrequencyRINEXRTKArc.
-func BuildDualFrequencyRTKRINEXArc(sp3 *SP3, base, rover *RINEXObservation, options *RTKRINEXDualArcOptions) (*RTKRINEXDualFrequencyArc, error) {
-	return BuildDualFrequencyRINEXRTKArc(sp3, base, rover, options)
-}
-
-func nativeSP3(value *SP3) *native.SP3 {
-	if value == nil {
-		return nil
-	}
-	return value.handle
+func BuildDualFrequencyRTKRINEXArc(source EphemerisSource, base, rover *RINEXObservation, options *RTKRINEXDualArcOptions) (*RTKRINEXDualFrequencyArc, error) {
+	return BuildDualFrequencyRINEXRTKArc(source, base, rover, options)
 }
 
 func nativeRinexObs(value *RINEXObservation) *native.RinexObs {

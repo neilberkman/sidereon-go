@@ -605,7 +605,7 @@ func cStringOrEmpty(value *C.char) string {
 	return C.GoString(value)
 }
 
-func SolveStaticRinexRtkBaseline(sp3 *SP3, base, rover *RinexObs, config RtkRinexStaticBaselineConfig) (*RtkStaticArcSolution, error) {
+func SolveStaticRinexRtkBaseline(src EphemerisSourceRef, base, rover *RinexObs, config RtkRinexStaticBaselineConfig) (*RtkStaticArcSolution, error) {
 	alloc := new(cRtkAlloc)
 	defer alloc.close()
 	cConfig, err := copyRtkRinexStaticBaselineConfig(config, alloc)
@@ -614,9 +614,9 @@ func SolveStaticRinexRtkBaseline(sp3 *SP3, base, rover *RinexObs, config RtkRine
 	}
 	var pointer *C.SidereonRtkStaticArcSolution
 	var operationErr error
-	err = withRtkRinexInputs(sp3, base, rover, func(sp3Pointer, basePointer, roverPointer unsafe.Pointer) error {
+	err = withRtkRinexInputs(src, base, rover, func(ref *C.SidereonEphemerisSourceRef, basePointer, roverPointer *C.SidereonRinexObs) error {
 		withCThread(func() {
-			status := C.sidereon_solve_static_rinex_rtk_baseline((*C.SidereonSp3)(sp3Pointer), (*C.SidereonRinexObs)(basePointer), (*C.SidereonRinexObs)(roverPointer), cConfig, &pointer)
+			status := C.sidereon_solve_static_rinex_rtk_baseline_with_source(ref, basePointer, roverPointer, cConfig, &pointer)
 			operationErr = statusErrorLocked(uint32(status))
 			if operationErr != nil && pointer != nil {
 				C.sidereon_rtk_static_arc_solution_free(pointer)
@@ -669,7 +669,7 @@ func rtkRinexWideLaneOptionsToC(options RtkRinexWideLaneOptions) (value C.Sidere
 	return value, nil
 }
 
-func SolveWideLaneFixedRinexRtkBaseline(sp3 *SP3, base, rover *RinexObs, config RtkRinexWideLaneFixedConfig, options *RtkRinexWideLaneOptions) (*RtkWideLaneFixedRinexSolution, error) {
+func SolveWideLaneFixedRinexRtkBaseline(src EphemerisSourceRef, base, rover *RinexObs, config RtkRinexWideLaneFixedConfig, options *RtkRinexWideLaneOptions) (*RtkWideLaneFixedRinexSolution, error) {
 	alloc := new(cRtkAlloc)
 	defer alloc.close()
 	cConfig, err := copyRtkRinexWideLaneFixedConfig(config, alloc)
@@ -684,14 +684,13 @@ func SolveWideLaneFixedRinexRtkBaseline(sp3 *SP3, base, rover *RinexObs, config 
 	}
 	var pointer *C.SidereonRtkWideLaneFixedRinexSolution
 	var operationErr error
-	err = withRtkRinexInputs(sp3, base, rover, func(sp3Pointer, basePointer, roverPointer unsafe.Pointer) error {
+	err = withRtkRinexInputs(src, base, rover, func(ref *C.SidereonEphemerisSourceRef, basePointer, roverPointer *C.SidereonRinexObs) error {
 		withCThread(func() {
-			var status C.enum_SidereonStatus
+			var stated *C.SidereonRtkRinexWideLaneOptions
 			if options != nil {
-				status = C.sidereon_solve_wide_lane_fixed_rinex_rtk_baseline_with_options((*C.SidereonSp3)(sp3Pointer), (*C.SidereonRinexObs)(basePointer), (*C.SidereonRinexObs)(roverPointer), cConfig, &cOptions, &pointer)
-			} else {
-				status = C.sidereon_solve_wide_lane_fixed_rinex_rtk_baseline((*C.SidereonSp3)(sp3Pointer), (*C.SidereonRinexObs)(basePointer), (*C.SidereonRinexObs)(roverPointer), cConfig, &pointer)
+				stated = &cOptions
 			}
+			status := C.sidereon_solve_wide_lane_fixed_rinex_rtk_baseline_with_source(ref, basePointer, roverPointer, cConfig, stated, &pointer)
 			operationErr = statusErrorLocked(uint32(status))
 			if operationErr != nil && pointer != nil {
 				C.sidereon_rtk_wide_lane_fixed_rinex_solution_free(pointer)

@@ -102,82 +102,6 @@ func makeDgnssObservations(values []DgnssCodeObservation, alloc *cRtkAlloc) (*C.
 	return &rows[0], nil
 }
 
-func makeDgnssBaseInputs(config SPPConfig, alloc *cRtkAlloc) (*C.SidereonSppInputsV2, error) {
-	count, err := checkedNativeSize(len(config.Observations))
-	if err != nil {
-		return nil, err
-	}
-	for _, observation := range config.Observations {
-		if err := validateSPPSatelliteID(observation.SatelliteID); err != nil {
-			return nil, err
-		}
-	}
-	observationBytes, err := checkedNativeAllocationSize(len(config.Observations), unsafe.Sizeof(C.SidereonObservation{}))
-	if err != nil {
-		return nil, err
-	}
-	var observations *C.SidereonObservation
-	if len(config.Observations) != 0 {
-		memory, e := alloc.malloc(observationBytes, "DGNSS SPP observations")
-		if e != nil {
-			return nil, e
-		}
-		rows := unsafe.Slice((*C.SidereonObservation)(memory), len(config.Observations))
-		for i, observation := range config.Observations {
-			id, e := alloc.cstring(observation.SatelliteID, "DGNSS SPP satellite ID")
-			if e != nil {
-				return nil, e
-			}
-			rows[i].sat_id = id
-			rows[i].pseudorange_m = C.double(observation.PseudorangeM)
-		}
-		observations = &rows[0]
-	}
-	inputBytes, err := checkedNativeAllocationSize(1, unsafe.Sizeof(C.SidereonSppInputsV2{}))
-	if err != nil {
-		return nil, err
-	}
-	inputMemory, err := alloc.malloc(inputBytes, "DGNSS SPP inputs")
-	if err != nil {
-		return nil, err
-	}
-	inputs := (*C.SidereonSppInputsV2)(inputMemory)
-	var initErr error
-	withCThread(func() {
-		initErr = statusErrorLocked(uint32(C.sidereon_spp_inputs_v2_init(inputs)))
-	})
-	if initErr != nil {
-		return nil, initErr
-	}
-	inputs.base.observations = observations
-	inputs.base.observation_count = count
-	inputs.base.t_rx_j2000_s = C.double(config.TRxJ2000S)
-	inputs.base.t_rx_second_of_day_s = C.double(config.TRxSecondOfDayS)
-	inputs.base.day_of_year = C.double(config.DayOfYear)
-	for i := range config.InitialGuess {
-		inputs.base.initial_guess[i] = C.double(config.InitialGuess[i])
-	}
-	inputs.base.ionosphere = C.bool(config.Ionosphere)
-	inputs.base.troposphere = C.bool(config.Troposphere)
-	inputs.base.with_geodetic = C.bool(config.WithGeodetic)
-	for i := 0; i < 4; i++ {
-		inputs.base.klobuchar_alpha[i] = C.double(config.KlobucharAlpha[i])
-		inputs.base.klobuchar_beta[i] = C.double(config.KlobucharBeta[i])
-	}
-	inputs.base.pressure_hpa = C.double(config.PressureHPA)
-	inputs.base.temperature_k = C.double(config.TemperatureK)
-	inputs.base.relative_humidity = C.double(config.RelativeHumidity)
-	inputs.base.pseudorange_code = C.uint32_t(config.PseudorangeCode)
-	if config.Validation != nil {
-		v := config.Validation
-		policy := NativeSPPSolvePolicy{UseValidationOptions: true, Validation: NativeSPPValidationOptions{MaxGDOPEnabled: v.HasMaxGDOP, MaxGDOP: v.MaxGDOP, MaxPDOPEnabled: v.HasMaxPDOP, MaxPDOP: v.MaxPDOP, MinPlausibleRadiusM: v.MinPlausibleRadiusM, MaxPlausibleRadiusM: v.MaxPlausibleRadiusM, MaxConvergedResidualRMSM: v.MaxConvergedResidualRMSM}}
-		if err := nativePolicy(policy, &inputs.policy); err != nil {
-			return nil, err
-		}
-	}
-	return inputs, nil
-}
-
 func (c *DgnssCorrections) Close() error {
 	if c == nil || c.handle == nil {
 		return nil
@@ -226,10 +150,7 @@ func (c *DgnssCorrections) Correction(satelliteID string) (float64, bool, error)
 	return float64(value), bool(present), err
 }
 
-func DgnssPseudorangeCorrections(sp3 *SP3, basePosition [3]float64, observations []DgnssCodeObservation, receiveTimeJ2000S float64) (*DgnssCorrections, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
+func DgnssPseudorangeCorrections(src EphemerisSourceRef, basePosition [3]float64, observations []DgnssCodeObservation, receiveTimeJ2000S float64) (*DgnssCorrections, error) {
 	alloc := new(cRtkAlloc)
 	defer alloc.close()
 	base, err := makeDgnssObservations(observations, alloc)
@@ -245,10 +166,10 @@ func DgnssPseudorangeCorrections(sp3 *SP3, basePosition [3]float64, observations
 		basePositionC[i] = C.double(basePosition[i])
 	}
 	var pointer *C.SidereonDgnssCorrections
-	var operationErr error
-	err = sp3.handle.with(func(sp3Pointer unsafe.Pointer) error {
+	err = withEphemerisSourceRef(src, nil, func(ref *C.SidereonEphemerisSourceRef, _ map[uintptr]unsafe.Pointer) error {
+		var operationErr error
 		withCThread(func() {
-			status := C.sidereon_dgnss_pseudorange_corrections((*C.SidereonSp3)(sp3Pointer), &basePositionC[0], base, baseCount, C.double(receiveTimeJ2000S), &pointer)
+			status := C.sidereon_dgnss_pseudorange_corrections_with_source(ref, &basePositionC[0], base, baseCount, C.double(receiveTimeJ2000S), &pointer)
 			operationErr = statusErrorLocked(uint32(status))
 			if operationErr != nil && pointer != nil {
 				C.sidereon_dgnss_corrections_free(pointer)
@@ -374,89 +295,6 @@ func ApplyDgnssCorrections(observations []DgnssCodeObservation, corrections *Dgn
 		return nil, err
 	}
 	return newDgnssApplied(pointer)
-}
-
-// SolveDgnssPosition solves with the legacy SPP fields. The atmospheric
-// fields of config are passed to C, whose DGNSS solve replaces them.
-func SolveDgnssPosition(sp3 *SP3, basePosition [3]float64, base, rover []DgnssCodeObservation, config SPPConfig) (*DgnssSolution, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
-	alloc := new(cRtkAlloc)
-	defer alloc.close()
-	inputs, err := makeDgnssBaseInputs(config, alloc)
-	if err != nil {
-		return nil, err
-	}
-	return solveDgnssPosition(sp3, basePosition, base, rover, inputs, alloc)
-}
-
-// SolveDgnssPositionV2 solves with the V2 SPP inputs. The robust loss, the
-// pseudorange code, and the GLONASS channels reach the solve. The ionosphere,
-// troposphere, and BeiDou Klobuchar switches are refused, because the DGNSS
-// solve applies none of them.
-func SolveDgnssPositionV2(sp3 *SP3, basePosition [3]float64, base, rover []DgnssCodeObservation, value SppInputsV2) (*DgnssSolution, error) {
-	if sp3 == nil || sp3.handle == nil {
-		return nil, ErrClosed
-	}
-	alloc := new(cRtkAlloc)
-	defer alloc.close()
-	inputs, err := makeSppV2(value, alloc)
-	if err != nil {
-		return nil, err
-	}
-	atmospheric := func(field string) error {
-		return invalidArgument("the DGNSS solve applies no atmospheric correction; " + field + " must be false")
-	}
-	switch {
-	case value.Base.Ionosphere:
-		return nil, atmospheric("Base.Ionosphere")
-	case value.Base.Troposphere:
-		return nil, atmospheric("Base.Troposphere")
-	case value.BeidouEnabled:
-		return nil, atmospheric("BeidouKlobucharEnabled")
-	}
-	return solveDgnssPosition(sp3, basePosition, base, rover, inputs, alloc)
-}
-
-func solveDgnssPosition(sp3 *SP3, basePosition [3]float64, base, rover []DgnssCodeObservation, inputs *C.SidereonSppInputsV2, alloc *cRtkAlloc) (*DgnssSolution, error) {
-	baseObservations, err := makeDgnssObservations(base, alloc)
-	if err != nil {
-		return nil, err
-	}
-	roverObservations, err := makeDgnssObservations(rover, alloc)
-	if err != nil {
-		return nil, err
-	}
-	baseCount, err := checkedNativeSize(len(base))
-	if err != nil {
-		return nil, err
-	}
-	roverCount, err := checkedNativeSize(len(rover))
-	if err != nil {
-		return nil, err
-	}
-	var basePositionC [3]C.double
-	for i := range basePosition {
-		basePositionC[i] = C.double(basePosition[i])
-	}
-	var pointer *C.SidereonDgnssSolution
-	err = sp3.handle.with(func(sp3Pointer unsafe.Pointer) error {
-		var operationErr error
-		withCThread(func() {
-			status := C.sidereon_dgnss_position_solve((*C.SidereonSp3)(sp3Pointer), &basePositionC[0], baseObservations, baseCount, roverObservations, roverCount, inputs, &pointer)
-			operationErr = statusErrorLocked(uint32(status))
-			if operationErr != nil && pointer != nil {
-				C.sidereon_dgnss_solution_free(pointer)
-				pointer = nil
-			}
-		})
-		return operationErr
-	})
-	if err != nil {
-		return nil, err
-	}
-	return newDgnssSolution(pointer)
 }
 
 func (s *DgnssSolution) Close() error {

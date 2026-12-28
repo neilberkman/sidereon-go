@@ -97,10 +97,10 @@ func NewPppKinematicState([3]float64, float64, float64, []PppFloatMapEntry, []fl
 func PppPredictKinematicState(*PppKinematicState, float64, []string, *PppKinematicConfig) error {
 	return unavailable()
 }
-func PppCorrectKinematicState(*SP3, int, PppEpoch, *PppKinematicState, *PppKinematicConfig) (*PppKinematicUpdateSummary, error) {
+func PppCorrectKinematicState(EphemerisSourceRef, int, PppEpoch, *PppKinematicState, *PppKinematicConfig) (*PppKinematicUpdateSummary, error) {
 	return nil, unavailable()
 }
-func PppSolveKinematic(*SP3, []PppEpoch, *PppKinematicConfig) (*PppKinematicResult, error) {
+func PppSolveKinematic(EphemerisSourceRef, []PppEpoch, *PppKinematicConfig) (*PppKinematicResult, error) {
 	return nil, unavailable()
 }
 func (*PppKinematicConfig) Close() error {

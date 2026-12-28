@@ -232,26 +232,12 @@ func (i *PreciseEphemerisInterpolant) Close() error {
 
 // ObservableStates evaluates per-satellite J2000 epochs through the interpolant.
 func (i *PreciseEphemerisInterpolant) ObservableStates(satellites []string, epochs []float64) ([]ObservableStateRow, error) {
-	if i == nil || i.handle == nil {
-		return nil, ErrClosed
-	}
-	rows, err := i.handle.ObservableStates(append([]string(nil), satellites...), append([]float64(nil), epochs...))
-	if err != nil {
-		return nil, publicError(err)
-	}
-	return publicObservableStates(rows), nil
+	return ObservableStates(i, satellites, epochs)
 }
 
 // ObservableStatesShared evaluates all requested satellites at one J2000 epoch.
 func (i *PreciseEphemerisInterpolant) ObservableStatesShared(satellites []string, epoch float64) ([]ObservableStateRow, error) {
-	if i == nil || i.handle == nil {
-		return nil, ErrClosed
-	}
-	rows, err := i.handle.ObservableStatesShared(append([]string(nil), satellites...), epoch)
-	if err != nil {
-		return nil, publicError(err)
-	}
-	return publicObservableStates(rows), nil
+	return ObservableStatesShared(i, satellites, epoch)
 }
 
 // PreciseInterpolantArtifact is opened from copied bytes. Pathname-based C

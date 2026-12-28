@@ -1,8 +1,6 @@
 package sidereon
 
 import (
-	"errors"
-
 	"sidereon.dev/go/v4/internal/native"
 )
 
@@ -405,33 +403,7 @@ type SPPDopplerVelocitySolution struct {
 // the navigation file that are valid at reception, or those of config when the
 // file has none.
 func SolveBroadcast(broadcast *BroadcastEphemeris, config SPPConfig) (SPPSolution, error) {
-	if broadcast == nil || broadcast.handle == nil {
-		return SPPSolution{}, ErrClosed
-	}
-	if err := checkModes(anyUse, config); err != nil {
-		return SPPSolution{}, err
-	}
-	if config.Models != (SPPModelOptions{}) || config.Validation != nil {
-		input := SPPInputsV2{Base: config, Models: config.Models}
-		input.Base.Validation = nil
-		if config.Validation != nil {
-			input.Policy.UseValidationOptions = true
-			input.Policy.Validation = *config.Validation
-		}
-		nativeInput, err := nativeSppV2(input)
-		if err != nil {
-			return SPPSolution{}, publicError(err)
-		}
-		handle, err := native.SolveBroadcastV2(broadcast.handle, nativeInput)
-		if err != nil {
-			return SPPSolution{}, publicError(err)
-		}
-		result, solveErr := handle.Solution()
-		closeErr := handle.Close()
-		return publicSPPSolution(result), errors.Join(publicError(solveErr), publicError(closeErr))
-	}
-	result, err := broadcast.handle.SolveBroadcast(nativeSPPConfig(config))
-	return publicSPPSolution(result), publicError(err)
+	return SolveSPP(broadcast, config)
 }
 
 // SolveBroadcastWithDopplerVelocity solves broadcast SPP and its native Doppler

@@ -334,15 +334,15 @@ func DefaultPredictionQualityOptions() (PredictionQualityOptions, error) {
 // AssessPrediction assesses a predicted ephemeris source against a truth
 // ephemeris source over span for satellites. Passing nil for options uses
 // DefaultPredictionQualityOptions.
-func AssessPrediction(predicted, truth EphemerisSourceRef, satellites []string, span PredictionSpan, options *PredictionQualityOptions) (*PredictionQualityReport, error) {
+func AssessPrediction(predicted, truth EphemerisSource, satellites []string, span PredictionSpan, options *PredictionQualityOptions) (*PredictionQualityReport, error) {
 	if err := checkModes(anyUse, options); err != nil {
 		return nil, err
 	}
-	nPred, err := nativeEphemerisSourceRef(predicted)
+	nPred, err := nativeSource(predicted)
 	if err != nil {
 		return nil, err
 	}
-	nTruth, err := nativeEphemerisSourceRef(truth)
+	nTruth, err := nativeSource(truth)
 	if err != nil {
 		return nil, err
 	}
@@ -364,15 +364,15 @@ func AssessPrediction(predicted, truth EphemerisSourceRef, satellites []string, 
 // AssessPredictionContinuity measures continuity between earlier and later
 // ephemeris predictions over span for satellites. Passing nil for options uses
 // DefaultPredictionQualityOptions; stated SISREWeights are refused.
-func AssessPredictionContinuity(earlier, later EphemerisSourceRef, satellites []string, span PredictionSpan, options *PredictionQualityOptions) (*PredictionContinuityReport, error) {
+func AssessPredictionContinuity(earlier, later EphemerisSource, satellites []string, span PredictionSpan, options *PredictionQualityOptions) (*PredictionContinuityReport, error) {
 	if err := checkModes(continuityOfOrbits, options); err != nil {
 		return nil, err
 	}
-	nEarlier, err := nativeEphemerisSourceRef(earlier)
+	nEarlier, err := nativeSource(earlier)
 	if err != nil {
 		return nil, err
 	}
-	nLater, err := nativeEphemerisSourceRef(later)
+	nLater, err := nativeSource(later)
 	if err != nil {
 		return nil, err
 	}

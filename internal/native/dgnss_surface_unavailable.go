@@ -18,13 +18,10 @@ type DgnssApplied struct{}
 
 type DgnssSolution struct{}
 
-func DgnssPseudorangeCorrections(*SP3, [3]float64, []DgnssCodeObservation, float64) (*DgnssCorrections, error) {
+func DgnssPseudorangeCorrections(EphemerisSourceRef, [3]float64, []DgnssCodeObservation, float64) (*DgnssCorrections, error) {
 	return nil, unavailable()
 }
 func ApplyDgnssCorrections([]DgnssCodeObservation, *DgnssCorrections) (*DgnssApplied, error) {
-	return nil, unavailable()
-}
-func SolveDgnssPosition(*SP3, [3]float64, []DgnssCodeObservation, []DgnssCodeObservation, SPPConfig) (*DgnssSolution, error) {
 	return nil, unavailable()
 }
 func (*DgnssApplied) Close() error {
@@ -59,8 +56,4 @@ func (*DgnssSolution) DroppedSatellites() ([]string, error) {
 }
 func (*DgnssSolution) Solution() (SPPSolution, error) {
 	return SPPSolution{}, unavailable()
-}
-
-func SolveDgnssPositionV2(*SP3, [3]float64, []DgnssCodeObservation, []DgnssCodeObservation, SppInputsV2) (*DgnssSolution, error) {
-	return nil, unavailable()
 }
