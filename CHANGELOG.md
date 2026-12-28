@@ -196,6 +196,35 @@ All notable changes to this module are documented here.
   `PredictFusionCovariance`, `JosephCovarianceUpdate`, `ApplyFusionErrorState`,
   `FusionCovarianceIsPSD` and `ReprojectFusionCovariance`: the steps of the filter as
   functions.
+- `NewSGP4SatelliteFromElements`, `SGP4Satellite.TLE` and `TLE.SGP4Satellite`: a satellite of
+  an OMM or of elements goes into every function that takes a `*TLE`, such as passes, look
+  angles, ground tracks, visibility and constellations. `TLE.Lines` refuses a satellite that
+  did not come from lines.
+- `EncodeTLE`, `TLELineChecksum`, `EncodeTLECatalogNumber` and `DecodeTLECatalogNumber` write
+  element lines and catalog numbers up to 339999.
+- `TLE.FindPassesWithValidity`, `TLE.GroundTrackWithValidity`, `GroundTracksWithValidity`,
+  `CoverageLookAnglesWithValidity` and the methods of `SatelliteConstellation` that end in
+  `WithValidity` accept instants outside the UT1 table and report the use of the long-term
+  UT1. `VisibilityOutcomes` and `CoverageGrid.VisibleOutcomes` tell a hidden satellite from
+  one that cannot be computed, and `CoverageGrid.StationCoverage` has the visible and the
+  failed satellites and the largest elevation of each station.
+- `DenseOutput.State` and `DenseOutput.Segments`: the state at an instant and the steps of a
+  propagation. `ForceModel.Derivative` gives the derivative of a state.
+- `PropagationUT1Degraded` tells whether a propagation used the long-term UT1.
+- `ReducedOrbitSource` is an SP3 satellite, a TLE or an OMM. `SampleReducedOrbitSource`,
+  `ReducedOrbitFitSource`, `ReducedOrbitFitPiecewiseSource`, `ReducedOrbitDriftSource` and
+  `ReducedOrbitPiecewise.DriftSource` take one with a limit of the steps and a rule for UT1,
+  and the other functions of reduced orbits have a form that ends in `WithValidity`.
+- `FindSatelliteTCACandidates`, `FindSatelliteTCAConjunctions`,
+  `ScreenSatelliteTCACandidates`, `ScreenSatelliteTCAConjunctions`,
+  `ScreenTCASatelliteCatalog` and their forms with propagated covariances search the closest
+  approaches of `*SGP4Satellite`. `TCACollisionProbabilityWithPropagatedCovariance` takes an
+  approach that is already known.
+- `ScreenCatalogPairs` and `ScreenStateVectorCatalog` compare states at one epoch.
+- `CDM.Snapshot`, `OEM.Snapshot` and `OPM.Snapshot` give every field of a message, and
+  `NewCDMFromData`, `NewOEMFromData` and `NewOPMFromData` make a message from fields.
+  `OEM.SegmentStates`, `OEM.SegmentCovariances`, `OPM.State`, `OPM.Covariance` and
+  `CDM.RelativeState` give the numbers alone.
 
 ### Changed
 

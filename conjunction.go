@@ -356,49 +356,15 @@ func FindTCAConjunctions(primaryLine1, primaryLine2, secondaryLine1, secondaryLi
 // FindTCAConjunctionsWithPropagatedCovarianceFromTLEs combines C TCA
 // refinement with covariance propagation to each candidate TCA.
 func FindTCAConjunctionsWithPropagatedCovarianceFromTLEs(primaryLine1, primaryLine2, secondaryLine1, secondaryLine2 string, start, end JulianDate, tcaOptions *TCAFinderOptions, pcOptions TCAPropagatedCovariancePCOptions) ([]TCAConjunction, error) {
-	if err := checkModes(anyUse, pcOptions); err != nil {
+	pc, err := nativeTCAPropagatedOptions(pcOptions)
+	if err != nil {
 		return nil, err
-	}
-	pcOptions = tcaPropagatedCovariancePCOptionsDefaults.complete(pcOptions)
-	var nativeOptions *native.TCAFinderOptions
-	if tcaOptions != nil {
-		nativeOptions = &native.TCAFinderOptions{CoarseStepSeconds: tcaOptions.CoarseStepSeconds, TimeToleranceSeconds: tcaOptions.TimeToleranceSeconds}
-	}
-	var nativeNoise *native.NativeProcessNoise
-	if pcOptions.ProcessNoise != nil {
-		n := nativeProcessNoise(*pcOptions.ProcessNoise)
-		nativeNoise = &n
 	}
 	values, err := native.FindTCAConjunctionsWithPropagatedCovarianceFromTLEs(
 		[4]string{primaryLine1, primaryLine2, secondaryLine1, secondaryLine2},
-		start.Whole, start.Fraction, end.Whole, end.Fraction, nativeOptions,
-		native.TCAPropagatedCovariancePCOptions{
-			ForceOptions:         orbitOptional(pcOptions.ForceOptions, nativeTCAForceOptions),
-			ProcessNoise:         nativeNoise,
-			HardBodyRadiusKm:     pcOptions.HardBodyRadiusKm,
-			Method:               nativePCMethod(pcOptions.Method),
-			PrimaryCovariance0:   pcOptions.PrimaryCovariance0,
-			SecondaryCovariance0: pcOptions.SecondaryCovariance0,
-			ForceModel:           nativePropagationForceModel(pcOptions.ForceModel),
-			Integrator:           nativePropagationIntegrator(pcOptions.Integrator),
-			AbsTol:               pcOptions.AbsTol,
-			RelTol:               pcOptions.RelTol,
-			InitialStepSeconds:   pcOptions.InitialStepSeconds,
-			MinStepSeconds:       pcOptions.MinStepSeconds,
-			MaxStepSeconds:       pcOptions.MaxStepSeconds,
-			MaxSteps:             pcOptions.MaxSteps,
-			MuKm3PerS2Enabled:    pcOptions.MuKm3PerS2Enabled,
-			MuKm3PerS2:           pcOptions.MuKm3PerS2,
-		},
+		start.Whole, start.Fraction, end.Whole, end.Fraction, nativeOptions(tcaOptions), pc,
 	)
-	if err != nil {
-		return nil, publicError(err)
-	}
-	out := make([]TCAConjunction, len(values))
-	for i := range out {
-		out[i] = publicTCAConjunction(values[i])
-	}
-	return out, nil
+	return orbitMap(values, publicTCAConjunction), publicError(err)
 }
 
 // ScreenTCACandidatesFromTLECatalog serially screens a primary TLE against

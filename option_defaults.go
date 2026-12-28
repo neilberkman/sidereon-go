@@ -177,18 +177,19 @@ func withoutError[T any](load func() T) func() (T, error) {
 }
 
 var (
-	allanOptionsDefaults          = engineDefaults(DefaultAllanOptions)
-	almanacSearchDefaults         = engineDefaults(DefaultAlmanacSearch)
-	atmosphereInputDefaults       = engineDefaults(withoutError(DefaultAtmosphereInput))
-	bodyObserveOptionsDefaults    = engineDefaults(DefaultBodyObserveOptions)
-	broadcastEventOptionsDefaults = engineDefaults(DefaultBroadcastEventOptions)
-	broadcastFitOptionsDefaults   = engineDefaults(DefaultBroadcastFitOptions)
-	broadcastOptionsDefaults      = engineDefaults(DefaultBroadcastOptions)
-	clockJumpOptionsDefaults      = engineDefaults(DefaultClockJumpOptions)
-	cycleSlipOptionsDefaults      = engineDefaults(CycleSlipOptionsDefault)
-	decayConfigDefaults           = engineDefaults(DefaultDecayConfig)
-	denseQPOptionsDefaults        = engineDefaults(DefaultDenseQPOptions)
-	dragParametersDefaults        = engineDefaults(func() (DragParameters, error) {
+	allanOptionsDefaults            = engineDefaults(DefaultAllanOptions)
+	almanacSearchDefaults           = engineDefaults(DefaultAlmanacSearch)
+	atmosphereInputDefaults         = engineDefaults(withoutError(DefaultAtmosphereInput))
+	bodyObserveOptionsDefaults      = engineDefaults(DefaultBodyObserveOptions)
+	broadcastEventOptionsDefaults   = engineDefaults(DefaultBroadcastEventOptions)
+	broadcastFitOptionsDefaults     = engineDefaults(DefaultBroadcastFitOptions)
+	broadcastOptionsDefaults        = engineDefaults(DefaultBroadcastOptions)
+	catalogScreeningOptionsDefaults = engineDefaults(DefaultCatalogScreeningOptions)
+	clockJumpOptionsDefaults        = engineDefaults(DefaultClockJumpOptions)
+	cycleSlipOptionsDefaults        = engineDefaults(CycleSlipOptionsDefault)
+	decayConfigDefaults             = engineDefaults(DefaultDecayConfig)
+	denseQPOptionsDefaults          = engineDefaults(DefaultDenseQPOptions)
+	dragParametersDefaults          = engineDefaults(func() (DragParameters, error) {
 		config, err := DefaultPropagationConfig()
 		return config.Drag, err
 	})

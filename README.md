@@ -908,6 +908,10 @@ refuse a source with a function.
 - **The inertial filter step by step**: `(*FusionFilter).UpdateTight` takes any ephemeris
   source, `LastCorrection` gives the gain of an update, and `FusionFilterState` corrects a
   state without a filter.
+- **Orbits without element lines, and messages from fields**: `NewSGP4SatelliteFromElements`
+  and `(*SGP4Satellite).TLE` give an OMM the passes, look angles and close approaches of a
+  TLE. `NewOEMFromData`, `NewOPMFromData` and `NewCDMFromData` write a message from its
+  fields, and `(*DenseOutput).Segments` gives the steps of a propagation.
 - **GPS broadcast ephemeris fitting and quantization**: `FitBroadcastEphemeris`,
   `BroadcastRecordFitAccuracy`, `QuantizeBroadcastRecord`,
   `DefaultBroadcastFitOptions`, `BroadcastFitOptionsForMessage`, and message

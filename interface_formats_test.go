@@ -105,13 +105,33 @@ func decodeStation(in, _ *members) map[string]any {
 func readOEM(in, _ *members) map[string]any {
 	message, err := sidereon.ParseOEMKVN(in.content("message"))
 	closing(in, message, reading(err))
-	return map[string]any{"segment_count": int64(must(message.SegmentCount()))}
+	segment := must(message.Snapshot()).Segments[0]
+	epochs, positions, velocities := []string{}, [][3]float64{}, [][3]float64{}
+	for i, state := range must(message.SegmentStates(0)) {
+		epochs = append(epochs, segment.States[i].Epoch)
+		positions, velocities = append(positions, state.PositionKm), append(velocities, state.VelocityKmPerS)
+	}
+	return map[string]any{
+		"segment_count": int64(must(message.SegmentCount())),
+		"object_id":     segment.Metadata.ObjectID, "ref_frame": segment.Metadata.RefFrame, "time_system": segment.Metadata.TimeSystem,
+		"epochs": epochs, "positions_km": positions, "velocities_km_s": velocities,
+		"covariance_count": int64(len(must(message.SegmentCovariances(0)))),
+	}
 }
 
 func readOPM(in, _ *members) map[string]any {
 	message, err := sidereon.ParseOPMKVN(in.content("message"))
 	closing(in, message, reading(err))
-	return map[string]any{}
+	data, state := must(message.Snapshot()), must(message.State())
+	values := map[string]any{
+		"object_id": data.Metadata.ObjectID, "ref_frame": data.Metadata.RefFrame, "time_system": data.Metadata.TimeSystem,
+		"epoch": data.State.Epoch, "position_km": state.PositionKm, "velocity_km_s": state.VelocityKmPerS,
+		"mass_kg": nil, "maneuver_count": int64(len(data.Maneuvers)),
+	}
+	if data.Spacecraft != nil && data.Spacecraft.MassKg != nil {
+		values["mass_kg"] = *data.Spacecraft.MassKg
+	}
+	return values
 }
 
 func readCDM(in, _ *members) map[string]any {
