@@ -641,6 +641,9 @@ func readSP3(in, _ *members) map[string]any {
 	if must(stated, err) {
 		values["time_scale"] = must(sidereon.TimeScaleLabel(scale))
 	}
+	header := must(product.Header())
+	values["agency"], values["coordinate_system"], values["epoch_interval_s"] = header.Agency, header.CoordinateSystem, header.EpochIntervalS
+	values["skipped_records"] = int64(must(product.SkippedRecords()))
 	return values
 }
 

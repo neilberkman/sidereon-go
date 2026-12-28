@@ -62,6 +62,7 @@ var switchedFields = map[reflect.Type]map[string][]string{
 	reflect.TypeFor[PropagationConfig]():           {"MuEnabled": {"MuKm3S2"}},
 	reflect.TypeFor[PseudorangeVarianceOptions]():  {"HasCN0": {"CN0DBHz"}},
 	reflect.TypeFor[RAIMOptions]():                 {"SystemsEnabled": {"Systems"}},
+	reflect.TypeFor[ReferenceState]():              {"HasClock": {"ClockS"}},
 	reflect.TypeFor[RINEXRepairOptions]():          {"HasFileStamp": {"Program", "RunBy", "Date"}},
 	reflect.TypeFor[RINEXSPPOptions]():             {"InitialGuessEnabled": {"InitialGuess"}, "RobustEnabled": {"Robust"}},
 	reflect.TypeFor[RINEXSPPOptionsV3]():           {"SatellitesEnabled": {"Satellites"}},

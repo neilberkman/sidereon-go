@@ -79,7 +79,7 @@ broadcast_comparison.compare_window	0fcf801933b8	partial	CompareBroadcastWindow	
 broadcast_fit.accuracy	19240c51dc17	full	BroadcastRecordFitAccuracy	
 broadcast_fit.fit	a1ba43cbf5d0	full	FitBroadcastEphemeris	
 broadcast_fit.quantize	f75d63564a86	full	QuantizeBroadcastRecord	
-cache.commit_record	0792fe98721b	absent		Not available yet: the record that ties cached bytes to a product identity; the product cache writes and checks it itself.
+cache.commit_record	0792fe98721b	full	BuildExactCacheCommitRecord VerifyExactCacheCommitRecord ProductIdentity.SHA256	
 cache.prune	050eac909959	full	PruneExactCache	
 cache.store	bb69e0818b56	full	OpenExactProductCache NewExactProductCache ExactProductCache.Publish ExactProductCache.Read BeginExactCacheFlight OpenExactCacheSingleFlight	
 carrier_phase.code_minus_carrier	60da4232bc88	full	CodeMinusCarrier	
@@ -155,7 +155,7 @@ eop.leap_seconds	428176b8a6b9	partial	ParseEOPFile EOPFile.TAIMinusUTCAtMJD EOPF
 eop.providers	d3159a6538b5	partial	NewIERS2010EarthOrientationProvider IERS2010EarthOrientationProvider.OrientationAtTDBSeconds EOPFile.ToPolarMotionProvider EOPPolarMotionProvider.OrientationAtTDBSeconds	Not available yet: a polar motion provider from samples.
 eop.ut1_entries	3ffe1328ec37	absent		Not available yet: the UT1 entries as a list; TimeScalesFromScaleWithEOP takes the file itself.
 eop.ut1_validity	fd49506fee72	full	UT1CoverageCoversJdTt UT1CoverageInfo	
-ephemeris.sample	b358fb0dbdd8	partial	SP3.EphemerisSample BroadcastEphemeris.EphemerisSample PreciseEphemerisSamples.Sample SSRCorrectionStore.EphemerisSample	Not available yet: the samples of a precise interpolant and of broadcast ephemeris with SBAS corrections.
+ephemeris.sample	b358fb0dbdd8	full	SampleEphemeris SP3.EphemerisSample BroadcastEphemeris.EphemerisSample PreciseEphemerisSamples.Sample SSRCorrectionStore.EphemerisSample	
 erp.evaluate	b0224af775ec	partial	IGSERP.EvaluateAtUTCMJD	Not available yet: the value at an instant of another time scale than UTC.
 erp.providers	f3d7c0550156	partial	IGSERP.ToIERS2010Provider IGSERP.ToIERS2010ProviderWithPolicy	Not available yet: the polar motion samples of the file.
 erp.read	a902b378ac7c	full	ParseIGSERP IGSERP.Records IGSERP.RecordsJSON	
@@ -369,20 +369,20 @@ ppp.troposphere	c5cfba940737	full	DefaultPPPTroposphereOptions SolvePPPFloat Sol
 ppp_corrections.build	6841c2f2b5ee	full	BuildPPPCorrections BuildPPPCorrectionsWithValidityAndTideConstants BuildPPPLookup BuildPPPLookupWithValidity	
 prediction_quality.assess	77c4311e8bb5	full	AssessPrediction NewPredictionSpan InstantPredictionSpan	
 prediction_quality.continuity	376da985e7f3	full	AssessPredictionContinuity	
-products.candidates	5b4ea20ad01e	partial	PredictedIONEXLineCandidates	Not available yet: the candidate issues of the ultra-rapid orbits and the candidate dates of ionosphere maps.
-products.catalog	b43e8c44fad3	partial	AllowedHosts SupportedSamples DefaultSampleForDate ProductSolutionClass SP3ContentStartConventionFor	Not available yet: the lists of the centers, their products and the open mirrors.
+products.candidates	5b4ea20ad01e	full	PredictedIONEXLineCandidates UltraIssueCandidates LatestUltraSP3 UltraSP3Locations GIMDateCandidates PredictedDayOffset	
+products.catalog	b43e8c44fad3	full	ProductCatalog CenterCatalog OpenMirror AllowedHosts SupportedSamples DefaultSampleForDate ProductSolutionClass SP3ContentStartConventionFor	
 products.celestrak	6362405e65dd	full	CelestrakGPURL CelestrakGPSourceEntry CelestrakConstellationURL ParseCelestrakGPResponse	
 products.distribution	b248be71f93b	full	DistributionLocationFor	
 products.earth_orientation	215cf7f63e04	full	DataEarthOrientationProduct DataEarthOrientationProductJSON	
-products.hgt_to_dted	36fe16a91e40	absent		Not available yet: the conversion of an SRTM tile to DTED.
+products.hgt_to_dted	36fe16a91e40	full	TerrainTileIndex.HGTToDTED	
 products.identity	bdfdb74fe80c	full	ResolveProductIdentity ProductIdentityFor ProductIdentity.IsSatisfiedBy ProductIdentity.IsServedByCached ValidateExactProductSet CatalogIdentityCacheKey	
 products.navcen	4b18bd351127	full	NAVCENConstellationURL NAVCENSourceEntry	
 products.next_issue	edd85c501a00	full	NextIssueDue	
-products.published	f411da90df59	partial	NewestPublishedProduct PublicationListingURLs	Not available yet: the age of an issue and the first published one of a list of candidates.
-products.space_weather	e835c8a0a15d	absent		Not available yet: the address and file names of the space weather products.
+products.published	f411da90df59	full	NewestPublishedProduct PublicationListingURLs ParseArchiveListing ResolveFirstPublished PublishedIssueAgeMinutes	
+products.space_weather	e835c8a0a15d	full	SpaceWeatherLocationFor	
 products.spec	ca40e09c50bc	full	ProductIdentityFor ResolveProductIdentity DistributionLocationFor DataDayOfYear	
-products.station_observations	615552a565aa	absent		Not available yet: the file name and address of the daily observations of a station.
-products.terrain	b61b4be1e9ed	absent		Not available yet: the address and file names of terrain tiles.
+products.station_observations	615552a565aa	full	StationObservationsFor	
+products.terrain	b61b4be1e9ed	full	TerrainTileAt ParseTerrainTileID TerrainTileIndex.Tile	
 propagation.brouwer_lyddane	b61629cec3cf	full	NewBrouwerLyddanePropagator BrouwerLyddanePropagatorFromMeanElements BrouwerLyddanePropagator.Propagate BrouwerLyddanePropagator.Ephemeris BrouwerLyddanePropagator.MeanElements	
 propagation.context	90a64e0fc343	partial	EstimateDecayWithContext PropagateCovarianceWithContext PropagateStateWithCovarianceWithContext StateTransitionMatrixToWithContext	Not available yet: the report of the instants outside the UT1 table.
 propagation.covariance	37b947af59d5	full	PropagateCovariance PropagateCovarianceWithContext PropagateStateWithCovarianceWithContext CovarianceTransport CovarianceEphemeris.CovarianceAt	
@@ -522,28 +522,28 @@ signal.multipath_envelope	85ff99c1dd37	full	MultipathErrorEnvelope
 signal.tracking_jitter	9313c8dac770	full	DLLThermalNoiseJitter DLLLowerBound	
 sp3.accuracy	0f0c190f90cc	full	SP3.RecordAccuracy SP3.RecordAccuracyCodes SP3.PreciseAccuracySamples	
 sp3.align_clocks	fa5b2188b861	full	SP3.AlignClockReference SP3.ClockReferenceOffsets	
-sp3.clock_records	41eed525c0d4	absent		Not available yet: the clock records of satellites without a position.
-sp3.compare	bdb2f85aadd9	absent		Not available yet: the comparison of the interpolation with a reference series.
-sp3.continuity	bb4bfdda479f	partial	SP3.CheckContinuity SP3.CheckContinuityWithOptions SP3.Continuity SP3.ContinuityReportJSON SP3.ContinuityVerdictJSON	Not available yet: a check of samples that are not in an SP3 product.
+sp3.clock_records	41eed525c0d4	full	SP3.ClockRecord SP3.ClockRecordsAt	
+sp3.compare	bdb2f85aadd9	full	ComparePositionSeries	
+sp3.continuity	bb4bfdda479f	full	SP3.CheckContinuity SP3.CheckContinuityWithOptions SP3.Continuity SP3.ContinuityReportJSON SP3.ContinuityVerdictJSON CheckSampleContinuityJSON	
 sp3.continuity_options	223fadc2c80b	full	SP3.ContinuityWithOptions DefaultSP3ContinuityPolicy DefaultSP3OrbitResidualTolerance	
 sp3.coverage	90e2172f8ab4	full	SP3.Coverage	
 sp3.exact	067005bbc883	full	LoadExactSP3 LoadExactSP3WithOptions NewExactSP3Request SP3.ValidateExact	
 sp3.interpolant	f6b81787af84	full	BuildPreciseEphemerisInterpolantFromSP3 BuildPreciseEphemerisInterpolantFromSamples PreciseEphemerisInterpolant.StateAt	
-sp3.interpolant_store	82c0fb3efc06	partial	SP3.ArtifactBytes OpenPreciseInterpolantArtifact OpenPreciseInterpolantArtifactFile OpenPreciseInterpolantArtifactAttestedFile PreciseInterpolantArtifact.State	Not available yet: the epochs and the records of the product in a store, and whether the store is mapped from a file.
+sp3.interpolant_store	82c0fb3efc06	full	SP3.ArtifactBytes OpenPreciseInterpolantArtifact OpenPreciseInterpolantArtifactFile OpenPreciseInterpolantArtifactAttestedFile PreciseInterpolantArtifact.State PreciseInterpolantArtifact.ProductEpochs PreciseInterpolantArtifact.ProductRecords PreciseInterpolantArtifact.IsMemoryMapped	
 sp3.merge	032942fb20a2	full	MergeSP3 NewSP3MergeOptions SP3MergeOptions.Validate	
-sp3.merge_continuity	581dec7bd39a	partial	SP3MergeReport.ContinuityJSON SP3MergeReport.ContinuityVerdictJSON SP3MergeReport.ContinuitySelectedNodes	Not available yet: the changes of source that influence a stated instant.
+sp3.merge_continuity	581dec7bd39a	full	SP3MergeReport.ContinuityJSON SP3MergeReport.ContinuityVerdictJSON SP3MergeReport.ContinuitySelectedNodes SP3MergeReport.ViolationsInfluencingJSON	
 sp3.merge_identity	b3f71fa71718	full	BuildSP3MergeInputIdentity	
 sp3.merge_report	8739a44813a6	full	SP3MergeReport.Flag SP3MergeReport.DroppedInputEpochs SP3MergeReport.ClockOmissions SP3MergeReport.ProvenanceCells SP3MergeReport.ProvenanceTransitions	
-sp3.merge_splices	a4b2d6e10de3	absent		Not available yet: the changes of source that influence a value.
+sp3.merge_splices	a4b2d6e10de3	full	SP3MergeReport.SplicesInfluencingJSON	
 sp3.merge_statistics	8690d8839c95	full	SP3MergeReport.AgreementSummary SP3MergeReport.AgreementMetrics SP3MergeReport.EpochAgreement	
 sp3.position	3dbe0508aa7f	full	SP3.StateAt SP3.Interpolate SP3.SetExtrapolation SP3.StencilExtent SP3.PositionRTKLIB SP3.TransmitStateRTKLIB	
-sp3.positioning_accuracy_samples	51406d81a6ec	absent		Not available yet: samples with the accuracies that a position solve takes.
+sp3.positioning_accuracy_samples	51406d81a6ec	full	SP3.PositioningAccuracySamples	
 sp3.prediction	2ec1b8eaf024	full	SP3.EpochPrediction SP3.PredictionSummary	
-sp3.read	4e5a321ed856	partial	LoadSP3 LoadSP3WithOptions SP3.Epochs SP3.Satellites SP3.DeclaredStart SP3.DeclaredEpochCount	Not available yet: the agency, the coordinate system, the epoch interval and the other fields of the header, the comments and the skipped records.
+sp3.read	4e5a321ed856	full	LoadSP3 LoadSP3WithOptions SP3.Epochs SP3.Satellites SP3.DeclaredStart SP3.DeclaredEpochCount SP3.Header SP3.Comments SP3.SkippedRecords	
 sp3.sample_source	3cad16a6d123	full	BuildPreciseEphemerisSamples BuildPreciseEphemerisSamplesWithAccuracy PreciseEphemerisSamples.ObservableStates PreciseEphemerisSamples.SetExtrapolation	
-sp3.sample_source_cubic_clock	ace20109b53b	absent		Not available yet: a source from cubic clock polynomials.
+sp3.sample_source_cubic_clock	ace20109b53b	full	BuildPreciseEphemerisSamplesCubicClock	
 sp3.samples	0b37b8297efa	full	SP3.PreciseSamples SP3.PreciseSamplesV2 SP3.PreciseAccuracySamples SP3.PreciseAccuracySamplesV2	
-sp3.state_samples	5f5d8f549219	absent		Not available yet: the samples of an SP3 product with their velocity.
+sp3.state_samples	5f5d8f549219	full	SP3.StateSamples OrientedPreciseEphemerisStateSample.ToECI	
 sp3.states	abf71c65af1f	full	SP3.State SP3.Satellites	
 sp3.write	073fd3230b9d	full	SP3.Text SP3.Encode SP3.ToSP3StringWithRounding SP3.ToSP3StringWithAccuracyRounding	
 space_weather.read	4eb30f9f69fd	full	ParseSpaceWeatherTable ParseSpaceWeatherCSV ParseSpaceWeatherTXT	

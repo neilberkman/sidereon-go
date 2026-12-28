@@ -886,6 +886,12 @@ refuse a source with a function.
   block/PRN/reassignment/mass/center-of-mass/eccentricity/TX-power/GLONASS-channel
   queries, `SatellitesAt`, `ConstellationFromSatMetadataAt`, and
   `(*Constellation).MergeSatMetadataAt` returning `DatedCatalog`.
+- **Product catalog and archive listings**: `ProductCatalog`, `CenterCatalog` and
+  `OpenMirror` list what each center provides. `UltraIssueCandidates`,
+  `LatestUltraSP3`, `UltraSP3Locations` and `GIMDateCandidates` name the products to look
+  for at an instant, and `ParseArchiveListing` with `ResolveFirstPublished` finds them in
+  an archive listing. `SpaceWeatherLocationFor`, `StationObservationsFor` and
+  `TerrainTileAt` name the other files. None of them connects to a server.
 - **GPS broadcast ephemeris fitting and quantization**: `FitBroadcastEphemeris`,
   `BroadcastRecordFitAccuracy`, `QuantizeBroadcastRecord`,
   `DefaultBroadcastFitOptions`, `BroadcastFitOptionsForMessage`, and message
