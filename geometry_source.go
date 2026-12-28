@@ -33,7 +33,7 @@ func NewGeometrySeriesWindow(startJ2000S, endJ2000S float64, stepS uint64) (Geom
 type GeometrySelection struct {
 	// Satellites lists the satellites, such as "G05". Nil takes all of the source; a
 	// source with a function cannot list its satellites and needs them here. An empty
-	// list is refused.
+	// list and a satellite stated twice are refused.
 	Satellites []string
 	// Systems lists the constellations to keep. Nil keeps every one; an empty list is
 	// refused.

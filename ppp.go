@@ -117,7 +117,10 @@ type PPPObservation struct {
 	GLONASSChannel int8
 }
 
-// PPPEpoch is one static PPP epoch and its observation rows.
+// PPPEpoch is one static PPP epoch and its observation rows. It has one observation of a
+// satellite, or one of each of its signals. Two signals of a satellite have ambiguity ids
+// of their own and different signals or carrier frequencies. A solve refuses any other
+// repetition.
 type PPPEpoch struct {
 	// Civil is the civil-time observable.
 	Civil CivilDateTime
