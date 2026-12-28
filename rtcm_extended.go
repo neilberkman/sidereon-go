@@ -635,10 +635,14 @@ func (m *RTCMMessages) GLONASSCodePhaseBiases(index int) (RTCMGLONASSCodePhaseBi
 	return RTCMGLONASSCodePhaseBiases{ReferenceStationID: value.ReferenceStationID, Aligned: value.Aligned, Reserved: value.Reserved, HasL1CA: value.HasL1CA, L1CA: value.L1CA, HasL1P: value.HasL1P, L1P: value.L1P, HasL2CA: value.HasL2CA, L2CA: value.L2CA, HasL2P: value.HasL2P, L2P: value.L2P, TrailingBits: RTCMTrailingBits(value.TrailingBits)}, nil
 }
 
+func nativeRTCMGLONASSCodePhaseBiases(value RTCMGLONASSCodePhaseBiases) native.NativeRTCMGLONASSCodePhaseBiases {
+	value = stated(value)
+	return native.NativeRTCMGLONASSCodePhaseBiases{ReferenceStationID: value.ReferenceStationID, Aligned: value.Aligned, Reserved: value.Reserved, HasL1CA: value.HasL1CA, L1CA: value.L1CA, HasL1P: value.HasL1P, L1P: value.L1P, HasL2CA: value.HasL2CA, L2CA: value.L2CA, HasL2P: value.HasL2P, L2P: value.L2P, TrailingBits: []bool(value.TrailingBits)}
+}
+
 // BuildRTCMGLONASSCodePhaseBiases encodes the supplied typed payload as an RTCM message and validates its field ranges.
 func BuildRTCMGLONASSCodePhaseBiases(value RTCMGLONASSCodePhaseBiases) (*RTCMMessages, error) {
-	value = stated(value)
-	handle, err := native.BuildRTCMGLONASSCodePhaseBiases(native.NativeRTCMGLONASSCodePhaseBiases{ReferenceStationID: value.ReferenceStationID, Aligned: value.Aligned, Reserved: value.Reserved, HasL1CA: value.HasL1CA, L1CA: value.L1CA, HasL1P: value.HasL1P, L1P: value.L1P, HasL2CA: value.HasL2CA, L2CA: value.L2CA, HasL2P: value.HasL2P, L2P: value.L2P, TrailingBits: []bool(value.TrailingBits)})
+	handle, err := native.BuildRTCMGLONASSCodePhaseBiases(nativeRTCMGLONASSCodePhaseBiases(value))
 	if err != nil {
 		return nil, publicError(err)
 	}

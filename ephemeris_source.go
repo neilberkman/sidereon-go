@@ -59,6 +59,23 @@ type EphemerisSourceRef struct {
 	SSRRegionalProviderID uint16
 	// SSRSizePolicy selects strict or lenient SSR correction magnitude checks.
 	SSRSizePolicy SSRCorrectionSizePolicy
+	// SSRRegionalProviders are providers whose corrections in a regional reference frame
+	// are used, besides SSRRegionalProviderID. Nil states none, and an empty list is
+	// refused.
+	SSRRegionalProviders []uint16
+	// SSRSatelliteAntennas are the antennas for corrections that refer to the centre of
+	// mass, to go from it to the phase centre. They go together with
+	// SSRSatelliteAttitude; one without the other is refused.
+	SSRSatelliteAntennas *ANTEX
+	// SSRSatelliteAttitude is the attitude of the satellites for the same corrections.
+	SSRSatelliteAttitude SSRSatelliteAttitude
+	// SSRPermissiveUT1 lets the direction of the Sun for the attitude use the long-term
+	// UT1 at an instant outside the UT1 table. Without it such an instant is refused.
+	SSRPermissiveUT1 bool
+	// SSRUT1Departure receives the side of the UT1 table on which a call first used the
+	// long-term UT1. A call that used none leaves it as it is, so set it to
+	// UT1NotDegraded before. Calls that run at the same time need one each.
+	SSRUT1Departure *UT1DegradeReason
 	// RINEXBroadcastContext optionally supplies broadcast ionosphere and GLONASS channel metadata for RINEX SPP assembly.
 	RINEXBroadcastContext *BroadcastEphemeris
 	// Functions holds the function of the caller when Kind is EphemerisSourceFunctions.
@@ -182,6 +199,11 @@ func nativeEphemerisSourceRef(src EphemerisSourceRef) (native.EphemerisSourceRef
 		}
 		out.Broadcast = src.Broadcast.handle
 		out.SSRStore = src.SSRStore.handle
+		options, err := nativeSSRSourceOptions(src)
+		if err != nil {
+			return native.EphemerisSourceRef{}, err
+		}
+		out.SSROptions = options
 	case EphemerisSourceFunctions:
 		if src.Functions == nil {
 			return native.EphemerisSourceRef{}, ErrClosed

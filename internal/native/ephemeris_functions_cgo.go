@@ -15,6 +15,8 @@ typedef struct GoSourceMemory {
 	SidereonEphemerisSourceRefV2 ref;
 	SidereonEphemerisSourceFunctions functions;
 	SidereonBroadcastIonosphere ionosphere;
+	SidereonSsrSourceOptions ssr_options;
+	uint32_t ut1_departure;
 	uintptr_t call;
 } GoSourceMemory;
 
@@ -137,7 +139,7 @@ func (call *sourceCall) withRef(src EphemerisSourceRef, resolved map[uintptr]uns
 		if ref, err = buildSourceRefFromResolved(src, resolved); err != nil {
 			return err
 		}
-		if src.Ionosphere == nil {
+		if src.Ionosphere == nil && src.SSROptions == nil {
 			return fn(&ref)
 		}
 	}
@@ -179,7 +181,32 @@ func (call *sourceCall) withRef(src EphemerisSourceRef, resolved map[uintptr]uns
 		}
 		memory.ref.ionosphere = &memory.ionosphere
 	}
-	return fn(&memory.ref.base)
+	options := src.SSROptions
+	if options == nil {
+		return fn(&memory.ref.base)
+	}
+	alloc := new(cRtkAlloc)
+	defer alloc.close()
+	providers, first, err := rowsOrEmpty[C.uint16_t](alloc, len(options.RegionalProviders), options.RegionalProviders == nil, "SSR regional providers")
+	if err != nil {
+		return err
+	}
+	for i, provider := range options.RegionalProviders {
+		providers[i] = C.uint16_t(provider)
+	}
+	memory.ssr_options = C.SidereonSsrSourceOptions{
+		regional_providers: first, regional_provider_count: C.size_t(len(options.RegionalProviders)),
+		satellite_attitude: C.uint32_t(options.SatelliteAttitude), ut1_permissive: C.bool(options.PermissiveUT1), ut1_departure: &memory.ut1_departure,
+	}
+	if options.SatelliteAntennas != nil {
+		memory.ssr_options.satellite_antennas = (*C.SidereonAntex)(resolved[uintptr(unsafe.Pointer(options.SatelliteAntennas.handle))])
+	}
+	memory.ref.ssr_options = &memory.ssr_options
+	err = fn(&memory.ref.base)
+	if options.UT1Departure != nil && memory.ut1_departure != C.SIDEREON_DEGRADE_REASON_NONE {
+		*options.UT1Departure = uint32(memory.ut1_departure)
+	}
+	return err
 }
 
 // EphemerisSourceIonosphereAt returns the coefficients that a solve over the source

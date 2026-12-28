@@ -165,7 +165,7 @@ func addPositioningModes(add func(reflect.Type, modeOptions)) {
 		when(is(EphemerisSourcePreciseArtifact), "applies only with EphemerisSourcePreciseArtifact", "PreciseArtifact"),
 		when(is(EphemerisSourceFunctions), "applies only with EphemerisSourceFunctions", "Functions"),
 		when(is(EphemerisSourceSBASCorrected), "applies only with EphemerisSourceSBASCorrected", "SBASStore", "SBASGeoSatellite", "SBASMode"),
-		when(is(EphemerisSourceSSRCorrected), "applies only with EphemerisSourceSSRCorrected", "SSRStore", "HasSSRStaleness", "SSRStalenessS", "SSRMissingAction", "SSRAllowRegionalProvider", "SSRRegionalProviderID", "SSRSizePolicy"),
+		when(is(EphemerisSourceSSRCorrected), "applies only with EphemerisSourceSSRCorrected", "SSRStore", "HasSSRStaleness", "SSRStalenessS", "SSRMissingAction", "SSRAllowRegionalProvider", "SSRRegionalProviderID", "SSRSizePolicy", "SSRRegionalProviders", "SSRSatelliteAntennas", "SSRSatelliteAttitude", "SSRPermissiveUT1", "SSRUT1Departure"),
 	))
 }
 

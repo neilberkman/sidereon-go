@@ -167,6 +167,9 @@ func collectSourceLockTargets(src EphemerisSourceRef, targets *[]lockTarget) err
 			return err
 		}
 	}
+	if src.SSROptions != nil && src.SSROptions.SatelliteAntennas != nil {
+		return addPositioning(src.SSROptions.SatelliteAntennas.handle)
+	}
 	return nil
 }
 
@@ -260,6 +263,7 @@ func keepSourceAlive(src EphemerisSourceRef) {
 	runtime.KeepAlive(src.SSRStore)
 	runtime.KeepAlive(src.RINEXBroadcastContext)
 	runtime.KeepAlive(src.Functions)
+	runtime.KeepAlive(src.SSROptions)
 }
 
 // withFunctionsOf runs a call over sources, by withFunctionOfCaller if one of them is a

@@ -786,7 +786,10 @@ func (s *BiasSet) NoticeText(index int, part BiasNoticeText) (string, error) {
 	return value, publicError(err)
 }
 
-// BiasSINEXText writes the set as Bias-SINEX UTF-8 text.
+// BiasSINEXText writes the set as Bias-SINEX UTF-8 text. A CODE DCB product that names its
+// receivers with DOMES numbers is refused, since the station column has nine characters.
+// To write such a product, read it from a text that names the receivers by their
+// four-character codes alone.
 func (s *BiasSet) BiasSINEXText() (string, error) {
 	if s == nil || s.native == nil {
 		return "", ErrClosed
@@ -796,6 +799,7 @@ func (s *BiasSet) BiasSINEXText() (string, error) {
 }
 
 // BiasSINEXBytes writes Bias-SINEX bytes, preserving retained non-UTF-8 source lines.
+// It refuses what BiasSINEXText refuses.
 func (s *BiasSet) BiasSINEXBytes() ([]byte, error) {
 	if s == nil || s.native == nil {
 		return nil, ErrClosed
