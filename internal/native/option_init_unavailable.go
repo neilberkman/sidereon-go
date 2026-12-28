@@ -18,6 +18,8 @@ func CorrelateOptionsInit() (SignalDefaults, error) { return SignalDefaults{}, u
 
 func NTRIPConfigInit() (NTRIPDefaults, error) { return NTRIPDefaults{}, unavailable() }
 
+func NTRIPGGAPositionInit() (NTRIPGGAPosition, error) { return NTRIPGGAPosition{}, unavailable() }
+
 func StationTideOptionsInit() (StationTideDefaults, error) {
 	return StationTideDefaults{}, unavailable()
 }

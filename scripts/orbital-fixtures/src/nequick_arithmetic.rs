@@ -31,6 +31,9 @@ use crate::request_options::sol_json;
 const BROADCAST_AI0: f64 = 62.875092;
 const SP3_AI0: f64 = 60.031251;
 const NAV_AI0: &str = "2.0002e+01";
+/// The start of the static solves. From the start of the epoch both arithmetics
+/// give the same position.
+const STATIC_START_M: [f64; 3] = [100.0, 0.0, 0.0];
 
 fn b(value: f64) -> String {
     format!("{:016x}", value.to_bits())
@@ -158,8 +161,8 @@ where
         }
         "static" => {
             let epochs = [StaticEpoch::from_solve_inputs(inputs.clone())];
-            let options =
-                StaticSolveOptions::default()
+            let options = StaticSolveOptions::default()
+                .with_initial_position_m(STATIC_START_M)
                 .with_troposphere_model(inputs.troposphere_model)
                 .with_subproblem(TrustRegionSubproblem::SciPy);
             let solution = solve_static(source, &epochs, options).unwrap();

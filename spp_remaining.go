@@ -58,11 +58,16 @@ type SPPInputsV2 struct {
 type GalileoIonosphereModel uint32
 
 const (
-	// GalileoGPSKlobuchar applies the GPS broadcast model.
+	// GalileoGPSKlobuchar applies the GPS Klobuchar set, whatever the navigation
+	// product has.
 	GalileoGPSKlobuchar GalileoIonosphereModel = iota
 	// GalileoNeQuickG uses Galileo NeQuick-G (European Commission OS SIS ICD
-	// Issue 1.2) along the slant ray with the epoch's GAL coefficients.
+	// Issue 1.2) along the slant ray with the epoch's GAL coefficients, and needs
+	// them.
 	GalileoNeQuickG
+	// GalileoBroadcast uses NeQuick-G in an epoch where the navigation product has
+	// GAL coefficients, and the GPS Klobuchar set in one without. It is the default.
+	GalileoBroadcast
 )
 
 // UnsupportedGalileoIonosphereError reports a model selection that requires
@@ -111,20 +116,32 @@ type RINEXSPPOptionsV2 struct {
 	_ struct{}
 
 	RINEXSPPOptions
-	// GalileoIonosphere selects the broadcast ionosphere model for Galileo.
+	// GalileoIonosphere selects the ionosphere model for Galileo.
 	GalileoIonosphere GalileoIonosphereModel
+	// HasGalileoIonosphere states GalileoIonosphere when it is GalileoGPSKlobuchar,
+	// its zero. Otherwise the default GalileoBroadcast applies to a zero.
+	HasGalileoIonosphere bool
 }
 
 // WithGalileoIonosphere returns extended options with the selected Galileo model.
 func (v RINEXSPPOptions) WithGalileoIonosphere(model GalileoIonosphereModel) RINEXSPPOptionsV2 {
-	return RINEXSPPOptionsV2{RINEXSPPOptions: v, GalileoIonosphere: model}
+	return RINEXSPPOptionsV2{RINEXSPPOptions: v, GalileoIonosphere: model, HasGalileoIonosphere: true}
 }
 
 func (options *RINEXSPPOptionsV2) split() (*RINEXSPPOptions, *GalileoIonosphereModel) {
 	if options == nil {
 		return nil, nil
 	}
-	return &options.RINEXSPPOptions, &options.GalileoIonosphere
+	model := options.galileoModel()
+	return &options.RINEXSPPOptions, &model
+}
+
+// galileoModel returns the model that the options state, or the default.
+func (options RINEXSPPOptionsV2) galileoModel() GalileoIonosphereModel {
+	if options.GalileoIonosphere == GalileoGPSKlobuchar && !options.HasGalileoIonosphere {
+		return GalileoBroadcast
+	}
+	return options.GalileoIonosphere
 }
 
 func (options *RINEXSPPOptions) nativeOptions() (*native.NativeRinexSPPOptions, error) {
@@ -260,6 +277,9 @@ func nativeSppV2For(use string, v SPPInputsV2) (native.SppInputsV2, error) {
 		}
 		v.Models = inner
 	}
+	if err := refuseRepeatedSlots(v.GLONASSChannels); err != nil {
+		return native.SppInputsV2{}, err
+	}
 	channels := make([]native.NativeGlonassChannel, len(v.GLONASSChannels))
 	for i, x := range v.GLONASSChannels {
 		channels[i] = native.NativeGlonassChannel{Slot: x.Slot, Channel: x.Channel}
@@ -313,7 +333,7 @@ func publicSppV2(v native.SppInputsV2) (SPPInputsV2, error) {
 	if err != nil {
 		return SPPInputsV2{}, err
 	}
-	out := SPPInputsV2{Base: SPPConfig{TRxJ2000S: v.Base.TRxJ2000S, TRxSecondOfDayS: v.Base.TRxSecondOfDayS, DayOfYear: v.Base.DayOfYear, InitialGuess: v.Base.InitialGuess, Ionosphere: v.Base.Ionosphere, Troposphere: v.Base.Troposphere, WithGeodetic: v.Base.WithGeodetic, KlobucharAlpha: v.Base.KlobucharAlpha, KlobucharBeta: v.Base.KlobucharBeta, PressureHPA: v.Base.PressureHPA, TemperatureK: v.Base.TemperatureK, RelativeHumidity: v.Base.RelativeHumidity, PseudorangeCode: PseudorangeCode(v.Base.PseudorangeCode)}, Models: SPPModelOptions{QZSSClock: QZSSClock(v.Models.QZSSClock), TroposphereModel: TroposphereModel(v.Models.TroposphereModel)}, BeidouKlobucharEnabled: v.BeidouEnabled, BeidouKlobucharAlpha: v.BeidouAlpha, BeidouKlobucharBeta: v.BeidouBeta, RobustEnabled: v.RobustEnabled, Robust: SPPRobustConfig{HuberK: v.Robust.HuberK, ScaleFloorM: v.Robust.ScaleFloorM, MaxOuter: maxOuter, OuterToleranceM: v.Robust.OuterToleranceM}, Policy: SPPSolvePolicy{UseValidationOptions: v.Policy.UseValidationOptions, CoarseSearchEnabled: v.Policy.CoarseSearchEnabled, CoarseSearchSeeds: uint64(seeds)}}
+	out := SPPInputsV2{Base: SPPConfig{TRxJ2000S: v.Base.TRxJ2000S, TRxSecondOfDayS: v.Base.TRxSecondOfDayS, DayOfYear: v.Base.DayOfYear, InitialGuess: v.Base.InitialGuess, Ionosphere: v.Base.Ionosphere, Troposphere: v.Base.Troposphere, WithGeodetic: v.Base.WithGeodetic, KlobucharAlpha: v.Base.KlobucharAlpha, KlobucharBeta: v.Base.KlobucharBeta, PressureHPA: v.Base.PressureHPA, TemperatureK: v.Base.TemperatureK, RelativeHumidity: v.Base.RelativeHumidity, PseudorangeCode: PseudorangeCode(v.Base.PseudorangeCode)}, Models: SPPModelOptions{QZSSClock: QZSSClock(v.Models.QZSSClock), TroposphereModel: TroposphereModel(v.Models.TroposphereModel)}, BeidouKlobucharEnabled: v.BeidouEnabled, BeidouKlobucharAlpha: v.BeidouAlpha, BeidouKlobucharBeta: v.BeidouBeta, RobustEnabled: v.RobustEnabled, Robust: SPPRobustConfig{HasHuberK: true, HuberK: v.Robust.HuberK, ScaleFloorM: v.Robust.ScaleFloorM, MaxOuter: maxOuter, OuterToleranceM: v.Robust.OuterToleranceM}, Policy: SPPSolvePolicy{UseValidationOptions: v.Policy.UseValidationOptions, CoarseSearchEnabled: v.Policy.CoarseSearchEnabled, CoarseSearchSeeds: uint64(seeds)}}
 	out.Base.Observations = make([]SPPObservation, len(v.Base.Observations))
 	for i, x := range v.Base.Observations {
 		out.Base.Observations[i] = SPPObservation{SatelliteID: x.SatelliteID, PseudorangeM: x.PseudorangeM}
@@ -335,7 +355,7 @@ func RINEXSPPOptionsInit() (RINEXSPPOptions, error) {
 	if err != nil {
 		return RINEXSPPOptions{}, err
 	}
-	return RINEXSPPOptions{HasIonosphere: true, Ionosphere: v.Ionosphere, HasTroposphere: true, Troposphere: v.Troposphere, InitialGuessEnabled: v.InitialGuessEnabled, InitialGuess: v.InitialGuess, PressureHPA: v.PressureHPA, TemperatureK: v.TemperatureK, RelativeHumidity: v.RelativeHumidity, RobustEnabled: v.RobustEnabled, Robust: SPPRobustConfig{HuberK: v.Robust.HuberK, ScaleFloorM: v.Robust.ScaleFloorM, MaxOuter: maxOuter, OuterToleranceM: v.Robust.OuterToleranceM}}, nil
+	return RINEXSPPOptions{HasIonosphere: true, Ionosphere: v.Ionosphere, HasTroposphere: true, Troposphere: v.Troposphere, InitialGuessEnabled: v.InitialGuessEnabled, InitialGuess: v.InitialGuess, PressureHPA: v.PressureHPA, TemperatureK: v.TemperatureK, RelativeHumidity: v.RelativeHumidity, RobustEnabled: v.RobustEnabled, Robust: SPPRobustConfig{HasHuberK: true, HuberK: v.Robust.HuberK, ScaleFloorM: v.Robust.ScaleFloorM, MaxOuter: maxOuter, OuterToleranceM: v.Robust.OuterToleranceM}}, nil
 }
 
 // SPPInputsV2Init returns C's V2 defaults.
@@ -612,18 +632,17 @@ func (s *SPPSolutionHandle) PositionCovarianceENUM2() ([9]float64, error) {
 	return v, publicError(e)
 }
 
-// RejectedSatellites returns detached rejected-satellite rows.
+// RejectedSatellites returns every satellite that the solve rejected, with its
+// reason as an SPPRejectionReason. RejectedSatellitesV2 has the size of a
+// correction beside the reason.
 func (s *SPPSolutionHandle) RejectedSatellites() ([]SPPRejectedSatellite, error) {
-	if s == nil || s.handle == nil {
-		return nil, ErrClosed
+	values, err := s.RejectedSatellitesV2()
+	if err != nil {
+		return nil, err
 	}
-	v, e := s.handle.RejectedSatellites()
-	if e != nil {
-		return nil, publicError(e)
-	}
-	out := make([]SPPRejectedSatellite, len(v))
-	for i, x := range v {
-		out[i] = SPPRejectedSatellite{SatelliteID: x.SatelliteID, Reason: x.Reason}
+	out := make([]SPPRejectedSatellite, len(values))
+	for i, value := range values {
+		out[i] = SPPRejectedSatellite{SatelliteID: value.SatelliteID, Reason: uint32(value.Reason)}
 	}
 	return out, nil
 }
@@ -817,9 +836,10 @@ func SolveSPPFromRINEXObsV2(broadcast *BroadcastEphemeris, obs *RINEXObservation
 
 // SolveSPPFromRINEXObsV2WithNequickGArithmetic is SolveSPPFromRINEXObsV2 with
 // the NeQuick-G arithmetic given by nequickGArithmetic. The choice applies
-// where the solve evaluates NeQuick-G: with GalileoIonosphere set to
-// GalileoNeQuickG and Ionosphere set. Otherwise NequickGArithmeticFast is
-// refused. An unknown value returns StatusInvalidArgument.
+// where Ionosphere corrects Galileo satellites with
+// GalileoNeQuickG or with the coefficients of the navigation product, which the default
+// GalileoBroadcast takes. Otherwise NequickGArithmeticFast is refused. An unknown value
+// returns StatusInvalidArgument.
 func SolveSPPFromRINEXObsV2WithNequickGArithmetic(broadcast *BroadcastEphemeris, obs *RINEXObservation, options *RINEXSPPOptionsV2, withGeodetic bool, policy *SPPSolvePolicy, nequickGArithmetic NequickGArithmetic) (*RINEXSPPSolutions, error) {
 	if err := checkModes(anyUse, options); err != nil {
 		return nil, err

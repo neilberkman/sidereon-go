@@ -75,6 +75,15 @@ func NTRIPConfigInit() (NTRIPDefaults, error) {
 	return NTRIPDefaults{Port: uint16(value.port), Version: uint32(value.version)}, nil
 }
 
+func NTRIPGGAPositionInit() (NTRIPGGAPosition, error) {
+	var value C.SidereonNtripGgaPosition
+	err := callStatus(func() uint32 { return uint32(C.sidereon_ntrip_gga_position_init(&value)) })
+	if err != nil {
+		return NTRIPGGAPosition{}, err
+	}
+	return NTRIPGGAPosition{LatitudeDeg: float64(value.lat_deg), LongitudeDeg: float64(value.lon_deg), HeightM: float64(value.height_m), FixQuality: uint8(value.fix_quality), Satellites: uint8(value.num_satellites), HDOP: float64(value.hdop)}, nil
+}
+
 func StationTideOptionsInit() (StationTideDefaults, error) {
 	var value C.SidereonStationTideOptions
 	err := callStatus(func() uint32 { return uint32(C.sidereon_station_tide_options_init(&value)) })

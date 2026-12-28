@@ -67,6 +67,8 @@ var caseAdapters = map[string]caseAdapter{
 	"elements.to_state":                 elementsToState,
 	"relative.state":                    relativeState,
 	"conjunction.collision_probability": collisionProbability,
+	"almanac.seasons":                   almanacSeasons,
+	"quality.check_solution":            nil,
 	"events.eclipse_status":             eclipseStatus,
 	"doppler.range_rate":                dopplerRangeRate,
 	"nmea.read":                         readNMEA,
@@ -124,6 +126,8 @@ func classify(err error) refusal {
 		switch quality.Kind {
 		case sidereon.QualityErrorMissingVariances, sidereon.QualityErrorInvalidVariance:
 			refused.field = "variances_m2"
+		case sidereon.QualityErrorInvalidWeight:
+			refused.field = "weights"
 		case sidereon.QualityErrorInvalidProbability:
 			refused.field = "p_fa"
 		case sidereon.QualityErrorInvalidSystemCount:
@@ -159,6 +163,9 @@ func naming(err error, names ...refusal) error {
 
 // duplicate is how a solve refuses two observations of a satellite.
 var duplicate = refusal{"invalid_input", "observations", "observed more than once"}
+
+// withoutSet is how a solve refuses rows for which nothing states a GPS set.
+var withoutSet = refusal{"invalid_input", "klobuchar", "klobuchar: missing"}
 
 // Times.
 
@@ -227,7 +234,7 @@ func robust(options *members, enabled *bool, config *sidereon.SPPRobustConfig) {
 	stated := options.object("robust")
 	*enabled = true
 	if stated.has("huber_k") {
-		config.HuberK = stated.float("huber_k")
+		config.HuberK, config.HasHuberK = stated.float("huber_k"), true
 	}
 	if stated.has("scale_floor_m") {
 		config.ScaleFloorM = stated.float("scale_floor_m")
@@ -290,7 +297,7 @@ func rinexOptions(options *members) *sidereon.RINEXSPPOptionsV3 {
 	if options.has("galileo_ionosphere") {
 		switch label := options.text("galileo_ionosphere"); label {
 		case "gps_klobuchar":
-			base.GalileoIonosphere = sidereon.GalileoGPSKlobuchar
+			base.GalileoIonosphere, base.HasGalileoIonosphere = sidereon.GalileoGPSKlobuchar, true
 		case "nequick_g":
 			base.GalileoIonosphere = sidereon.GalileoNeQuickG
 		default:
@@ -313,8 +320,28 @@ func solutionValues(in *members, handle *sidereon.SPPSolutionHandle) map[string]
 	return values
 }
 
+// ionosphereModels has the name of each model in CALLS.md.
+var ionosphereModels = map[sidereon.AppliedIonosphere]string{
+	sidereon.AppliedIonosphereGPSKlobuchar: "gps_klobuchar", sidereon.AppliedIonosphereBeiDouKlobuchar: "beidou_klobuchar",
+	sidereon.AppliedIonosphereNeQuickG: "nequick_g",
+}
+
+func letterOfSystem(system sidereon.GNSSSystem) string {
+	for letter, one := range systemOfLetter {
+		if one == system {
+			return letter
+		}
+	}
+	panic("unknown system")
+}
+
 func positionValues(solution sidereon.SPPSolution) map[string]any {
+	models := map[string]any{}
+	for _, row := range solution.IonosphereModels {
+		models[letterOfSystem(row.System)] = ionosphereModels[row.Model]
+	}
 	values := map[string]any{
+		"residual_rms_m": solution.ResidualRMSM, "ionosphere_models": models,
 		"position_m": solution.PositionM, "clock_s": solution.ReceiverClockS,
 		"used_satellites": solution.UsedSatelliteIDs, "residuals_m": solution.ResidualsM,
 		"gdop": nil, "pdop": nil,
@@ -390,7 +417,7 @@ func rowInputs(in *members, inputs sidereon.SPPInputsV3) sidereon.SPPInputsV3 {
 }
 
 func rowOptions(options *members) sidereon.SPPInputsV3 {
-	var config sidereon.SPPConfig
+	config := must(sidereon.DefaultSPPConfig())
 	if options.has("ionosphere") {
 		config.Ionosphere = options.on("ionosphere")
 	}
@@ -414,6 +441,13 @@ func rowOptions(options *members) sidereon.SPPInputsV3 {
 		inputs.GalileoNeQuickEnabled = true
 		inputs.GalileoNeQuick = sidereon.GalileoNeQuickCoeffs{AI0: set[0], AI1: set[1], AI2: set[2]}
 	}
+	if options.has("galileo_ionosphere") {
+		if label := options.text("galileo_ionosphere"); label != "gps_klobuchar" {
+			panic("unknown Galileo ionosphere " + label)
+		}
+		inputs.GalileoNeQuickEnabled = true
+		inputs.GalileoNeQuick = must(sidereon.GalileoUsesGPSKlobuchar())
+	}
 	if options.has("glonass_channels") {
 		for _, row := range options.objects("glonass_channels") {
 			inputs.Base.GLONASSChannels = append(inputs.Base.GLONASSChannels, sidereon.GLONASSChannel{Slot: uint8(row.integer("slot")), Channel: int8(row.integer("channel"))})
@@ -426,7 +460,7 @@ func solveRows(in, options *members) map[string]any {
 	inputs := rowInputs(in, rowOptions(options))
 	broadcast := navigation(in, in.content("navigation"))
 	solution, err := sidereon.SolveSPPV3(sidereon.EphemerisSourceFromBroadcast(broadcast), inputs)
-	return solutionValues(in, closing(in, solution, naming(err, duplicate)))
+	return solutionValues(in, closing(in, solution, naming(err, duplicate, withoutSet)))
 }
 
 func solveRowsWithExclusion(in, options *members) map[string]any {
@@ -530,6 +564,13 @@ func checkResiduals(in, options *members) map[string]any {
 			stated.WeightsMode = sidereon.FDEWeightsUnit
 		default:
 			panic("unknown weights " + label)
+		}
+	}
+	if options.has("satellite_weights") {
+		stated.WeightsMode, stated.Weights = sidereon.FDEWeightsBySatellite, map[string]float64{}
+		weights := options.object("satellite_weights")
+		for name := range weights.values {
+			stated.Weights[name] = weights.float(name)
 		}
 	}
 	if options.has("system_count") {
@@ -660,7 +701,7 @@ func mergeSP3(in, options *members) map[string]any {
 	}
 	combined, report, err := sidereon.MergeSP3(products, &stated)
 	closing(in, combined, naming(err, refusal{"", "systems", "SP3MergeOptions.Systems"}, refusal{"", "outlier_reject", "outlier"},
-		refusal{"", "precedence_scope", "precedence"}, refusal{"", "min_agree", "minimum agreement"}, refusal{"", "clock_min_common", "minimum common clock"},
+		refusal{"", "precedence_scope", "PrecedenceScope"}, refusal{"", "precedence_scope", "precedence"}, refusal{"", "min_agree", "minimum agreement"}, refusal{"", "clock_min_common", "minimum common clock"},
 		refusal{"", "position_tolerance_m", "position tolerance"}, refusal{"", "clock_tolerance_s", "clock tolerance"},
 		refusal{"", "target_epoch_interval_s", "target_epoch_interval_s"}))
 	closing(in, report, nil)
@@ -790,7 +831,9 @@ func klobucharDelay(in, _ *members) map[string]any {
 func galileoNequickDelay(in, _ *members) map[string]any {
 	set := in.triple("coefficients")
 	in.float("azimuth_deg") // The model does not depend on it.
-	second, day := secondAndDay(instant(in, "time"))
+	// The function takes the time in GST.
+	at := must(sidereon.InstantFromUTCUnixMicroseconds(sidereon.GST, must(instant(in, "time").UTCUnixMicroseconds())))
+	second, day := secondAndDay(at)
 	return map[string]any{"delay_m": must(sidereon.GalileoNequickGNative(set[0], set[1], set[2],
 		in.float("latitude_deg"), in.float("longitude_deg"), in.float("elevation_deg"), second, day, in.float("frequency_hz")))}
 }
@@ -847,7 +890,7 @@ func findPasses(in, options *members) map[string]any {
 		stated.ElevationMaskDeg = options.float("elevation_mask_deg")
 	}
 	if options.has("step_s") {
-		stated.StepSeconds = options.float("step_s")
+		stated.StepSeconds, stated.HasStepSeconds = options.float("step_s"), true
 	}
 	if options.has("time_tolerance_s") {
 		stated.TimeToleranceSeconds = options.float("time_tolerance_s")
@@ -928,4 +971,25 @@ func propagateCovariance(in, options *members) map[string]any {
 	all := must(nodes.Nodes())
 	last := all[len(all)-1]
 	return map[string]any{"last_covariance": last.Covariance.Values, "last_position_km": last.State.PositionKm}
+}
+
+// Almanac.
+
+func almanacSeasons(in, options *members) map[string]any {
+	search := must(sidereon.DefaultAlmanacSearch())
+	if options.has("step_s") {
+		search.StepSeconds = options.float("step_s")
+	}
+	if options.has("time_tolerance_s") {
+		search.TimeToleranceSeconds = options.float("time_tolerance_s")
+	}
+	names := map[sidereon.SeasonKind]string{
+		sidereon.MarchEquinox: "march_equinox", sidereon.JuneSolstice: "june_solstice",
+		sidereon.SeptemberEquinox: "september_equinox", sidereon.DecemberSolstice: "december_solstice",
+	}
+	kinds, times := []string{}, []int64{}
+	for _, event := range must(sidereon.AlmanacSeasons(nil, utcTime(in, "start"), utcTime(in, "end"), search.StepSeconds, search.TimeToleranceSeconds)) {
+		kinds, times = append(kinds, names[event.Kind]), append(times, event.Time.UnixMicro())
+	}
+	return map[string]any{"kinds": kinds, "times_unix_us": times}
 }

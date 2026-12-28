@@ -2,6 +2,113 @@
 
 All notable changes to this module are documented here.
 
+## [Unreleased]
+
+### Added
+
+- `DefaultSPPConfig` gives the engine's defaults of a position solve: the ionosphere and
+  the troposphere both on.
+- `KlobucharGPS20040101` gives the GPS coefficients that RTKLIB takes where it has no
+  set, to state them where that is wanted. `GalileoUsesGPSKlobuchar` gives the value for
+  `SPPInputsV3.GalileoNeQuick` that corrects Galileo with the GPS set.
+- `SPPSolution.IonosphereModels`: the ionosphere model that corrected each system of a
+  solution. `SPPSolution.ResidualRMSM`: the root mean square of its residuals.
+- `GalileoBroadcast` in `RINEXSPPOptions.GalileoIonosphere`, the new default, and
+  `HasGalileoIonosphere` to state `GalileoGPSKlobuchar`, whose value is zero.
+- `SSRCorrectionStore.StalenessS` and `SetStalenessS`: the longest age of a correction as
+  a property of the store. An `EphemerisSourceRef` without `SSRStalenessS` takes it;
+  `HasSSRStaleness` states an age of zero.
+- `DefaultAlmanacSearch`: the steps and the tolerance of the almanac searches.
+  `HasStepSeconds` and `HasTimeToleranceSeconds` of `MoonElevationOptions` and
+  `AlmanacJDWindow`, and `HasStepSeconds` of the pass searches, state a zero, which a search
+  refuses.
+- `AlmanacSeasons`, `AlmanacMoonPhases`, `AlmanacEclipses` and `AlmanacMeridianTransits`
+  take a nil `SPK` for the analytic series of the Sun and the Moon.
+- `SPPRobustConfig.HasHuberK` states a zero, which a solve refuses.
+- `PPPMeasurementWeightsFromSigmas`: the weights for code and phase noise in metres.
+- `SP3MergeOptions.Validate` checks the options of a merge without products, so before
+  the first download.
+- `DefaultCCSDSVersions`: the versions of new OEM, OPM and TDM messages.
+  `StandardMagnitudeRangeKm`: the range that standard magnitudes refer to.
+- `DefaultNTRIPGGAPosition`: a position message with the fix quality, the number of
+  satellites and the HDOP that the engine takes, for a caller who states the place alone.
+
+### Changed
+
+- The functions that return defaults or assemble inputs have the ionosphere and the
+  troposphere on, as the engine corrects by default: `SPPInputsV2Init`,
+  `SPPInputsV3Init`, `SBASCorrectionStore.DefaultSPPConfig` and those for batches, static
+  positions and `SolveRTKLIB`. Both were off, or on with a grid alone. The mean error of
+  single-frequency positions at three stations is 3.2 m, 3.2 m and 1.5 m with the
+  corrections, and 18.0 m, 18.4 m and 14.0 m without. To get the old result, set
+  `Ionosphere` and `Troposphere` to false. An `SPPConfig` written as a literal is not
+  changed: a correction that it does not name is off.
+- Eight zeros in `KlobucharAlpha` and `KlobucharBeta` state no GPS set. With the ionosphere
+  on, a solve takes the coefficients of the navigation product, and returns `StatusSolve`
+  naming `klobuchar` where the product has none and a satellite needs them. It took
+  RTKLIB's coefficients of 2004-01-01, also for files without a set and in `SolveRTKLIB`;
+  positions by day differ by 6 m on average. Eight zeros in `BeidouKlobucharAlpha` and
+  `BeidouKlobucharBeta` state no BeiDou set either, also with `BeidouKlobucharEnabled`; it
+  took the same coefficients of 2004. To get the old result, state the set of
+  `KlobucharGPS20040101`.
+- Galileo takes NeQuick-G where the navigation product has the coefficients, in solves of
+  rows and of files. It took the GPS Klobuchar delay. Positions of a GPS and Galileo
+  station move by 0.5 m on average at night, and an epoch with 7 Galileo satellites takes
+  about 4 ms, against 0.1 ms. To get the old result, state `GalileoGPSKlobuchar` with
+  `HasGalileoIonosphere` for files, and what `GalileoUsesGPSKlobuchar` gives with
+  `GalileoNeQuickEnabled` for rows.
+- Every solve except `SolveRTKLIB` puts the BeiDou coefficients into the model of
+  BDS-SIS-ICD-B1I-3.0, 5.2.4.7. It put them into the GPS form of the Klobuchar model, as
+  RTKLIB does. The BeiDou model has its own geometry and time, and its delay is on B1I;
+  the old delays were scaled from L1. With a broadcast set of 2020 the delays above 50
+  degrees change by 0.7 m (RMS) by day and 0.3 m at night, and below 20 degrees by 2.1 m
+  and 0.3 m, at most by 7.2 m. No option gives the old delays.
+- QZSS and NavIC satellites take their own Klobuchar coefficients from the navigation
+  product inside the area these are for. They took the GPS set. At noon in Tokyo the
+  delays of QZSS satellites change by 1.2 m to 1.7 m.
+- `SolveWithFallback` and its variants take the ionosphere coefficients of the broadcast
+  product for the precise solve where the inputs state none.
+- A solve with `PseudorangeCodeIonosphereFree` and `Ionosphere` on is refused with
+  `StatusInvalidArgument`. It subtracted a delay that the combination does not have. Set
+  `Ionosphere` to false.
+- `SPPConfig.InitialGuess` and `RINEXSPPOptions.InitialGuess` accept a clock without a
+  position. They refused it. A static solve without `InitialPositionM` starts at the guess
+  of its first epoch and no longer at the center of the Earth.
+- `SolveSPPV3` and the other solves with `GLONASSChannels` refuse a slot that is there
+  twice. The last one counted.
+- RAIM and fault exclusion with `FDEWeightsBySatellite` need a weight for every used
+  satellite and return a `QualityError` of the kind `QualityErrorInvalidWeight`
+  otherwise. A satellite without a weight had the weight 1; state it to get the old
+  result, or use `FDEWeightsUnit` for equal weights.
+- A ratio threshold for integer ambiguities is 0, which turns the test off, or at least 1,
+  for LAMBDA, fixed precise point positions and RTK. A value between them is refused; it
+  accepted every result, as 0 does. RTK refused 0 and accepts it now.
+- `BaseSatellitePositions` and `RoverSatellitePositions` of an RTK epoch refuse an empty
+  list that is not nil. It took the shared positions, as nil does.
+- Precise point positions refuse an epoch whose `Civil`, split Julian date and `TRxJ2000S`
+  state different instants, to within 1e-4 s. Each correction read one or the other, so a
+  contradiction gave corrections for another time. State the same instant three times.
+- `CoverageGrid.MaxElevationDeg`, `VisibleMask`, `AccessCounts` and their other forms refuse
+  a grid with a failed cell, with the error of the cell, and
+  `SatelliteConstellation.Visible` returns the error of a satellite that cannot be
+  computed. They gave the values without that satellite, as if it were below the mask.
+- An instant outside the UT1 table gives `StatusUT1OutsideCoverage` in the functions for the
+  Sun, the Moon, planets and time scales too. They gave `StatusInvalidArgument` or
+  `StatusSolve`.
+- A system in `RINEXSPPOptionsV3.SignalPolicy` with an empty list of codes is refused. It
+  left the satellites of the system out; name the satellites to use in `Satellites`.
+- The space-weather indices of drag have to be stated. `DragParameters.Weather` with three
+  zeros is refused with `StatusInvalidArgument` where a call has no `SpaceWeatherTable`; it
+  counted as a quiet Sun. To get the old result, state `DefaultSpaceWeather()`.
+- `DefaultAtmosphereInput` leaves `F107`, `F107A` and `Ap` as NaN, and `NRLMSISE00` refuses
+  an input that states none. They were 150, 150 and 4; `DefaultSpaceWeather` gives these.
+- A step or tolerance of zero in `AlmanacJDWindow` has the engine's default. The searches
+  refused it.
+- DGNSS corrections are matched by satellite and not by the text of its name. A rover row
+  `G5` takes the correction of base `G05`; it was dropped.
+- A reduced orbit is not fitted to, or compared with, a source that has no position for a
+  step of the window. The other steps were used. Choose a window that the source covers.
+
 ## [4.15.0] - 2026-12-28
 
 This release uses sidereon-c v4.15.0 and the Sidereon engine 4.15.0 (`sidereon`

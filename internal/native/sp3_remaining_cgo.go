@@ -659,6 +659,17 @@ func sp3ArtifactIdentityFromC(value C.SidereonSp3ArtifactIdentity) (NativeSp3Art
 	}, nil
 }
 
+// ValidateSP3MergeOptions refuses the options that a merge refuses.
+func ValidateSP3MergeOptions(options NativeSp3MergeOptions) error {
+	var arena sp3Arena
+	defer arena.close()
+	pointer, err := cSp3MergeOptions(&arena, options)
+	if err != nil {
+		return err
+	}
+	return callStatus(func() uint32 { return uint32(C.sidereon_sp3_merge_options_validate(pointer)) })
+}
+
 func MergeInputIdentity(contributors []NativeSp3ArtifactIdentity, options *NativeSp3MergeOptions) (*Sp3MergeInputIdentity, error) {
 	var arena sp3Arena
 	defer arena.close()

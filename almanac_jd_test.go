@@ -187,9 +187,9 @@ func TestAlmanacJDFixture(t *testing.T) {
 		win  AlmanacJDWindow
 	}{
 		{"Start>End", AlmanacJDWindow{Start: JulianDate{Whole: 2460400}, End: JulianDate{Whole: 2460300}, Scale: AlmanacTimeScaleTT, StepSeconds: 86400, TimeToleranceSeconds: 1}},
-		{"StepZero", AlmanacJDWindow{Start: JulianDate{Whole: 2460300}, End: JulianDate{Whole: 2460400}, Scale: AlmanacTimeScaleTT, StepSeconds: 0, TimeToleranceSeconds: 1}},
+		{"StepZero", AlmanacJDWindow{Start: JulianDate{Whole: 2460300}, End: JulianDate{Whole: 2460400}, Scale: AlmanacTimeScaleTT, HasStepSeconds: true, TimeToleranceSeconds: 1}},
 		{"StepNegative", AlmanacJDWindow{Start: JulianDate{Whole: 2460300}, End: JulianDate{Whole: 2460400}, Scale: AlmanacTimeScaleTT, StepSeconds: -60, TimeToleranceSeconds: 1}},
-		{"TolZero", AlmanacJDWindow{Start: JulianDate{Whole: 2460300}, End: JulianDate{Whole: 2460400}, Scale: AlmanacTimeScaleTT, StepSeconds: 86400, TimeToleranceSeconds: 0}},
+		{"TolZero", AlmanacJDWindow{Start: JulianDate{Whole: 2460300}, End: JulianDate{Whole: 2460400}, Scale: AlmanacTimeScaleTT, StepSeconds: 86400, HasTimeToleranceSeconds: true}},
 		{"NaNStep", AlmanacJDWindow{Start: JulianDate{Whole: 2460300}, End: JulianDate{Whole: 2460400}, Scale: AlmanacTimeScaleTT, StepSeconds: math.NaN(), TimeToleranceSeconds: 1}},
 	} {
 		if _, err := AlmanacSeasonsJD(nil, tc.win); err == nil {

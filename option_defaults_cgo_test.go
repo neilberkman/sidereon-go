@@ -52,7 +52,7 @@ func checkFlagsSet(t *testing.T, path string, value reflect.Value) {
 		}
 		flag := value.FieldByName("Has" + field.Name)
 		// WithGeodetic has no effect.
-		if field.Type.Kind() == reflect.Bool && value.Field(i).Bool() && !flag.IsValid() && !stateFlag(value, field.Name) && !ownFields[field.Name] && field.Name != "WithGeodetic" && !wholeTypes[value.Type()] && !groupedField(value, field.Name) {
+		if field.Type.Kind() == reflect.Bool && value.Field(i).Bool() && !flag.IsValid() && !stateFlag(value, field.Name) && !ownFields[field.Name] && !keptByLiteral[value.Type().Name()+"."+field.Name] && field.Name != "WithGeodetic" && !wholeTypes[value.Type()] && !groupedField(value, field.Name) {
 			t.Errorf("%s.%s is on by default and has no flag to turn it off", path, field.Name)
 		}
 		// The flags of drag, solar radiation pressure and the explicit method turn them on.
@@ -104,8 +104,24 @@ func compareDefaults(t *testing.T, path string, got, want reflect.Value) {
 		if !field.IsExported() || ownFields[field.Name] {
 			continue
 		}
+		if keptByLiteral[got.Type().Name()+"."+field.Name] {
+			// A struct that is switched on by a flag is completed as a whole.
+			if number := got.Field(i); !sameValue(number, want.Field(i)) && !number.IsZero() && !(number.CanFloat() && math.IsNaN(number.Float())) {
+				t.Errorf("%s.%s = %v in a literal that does not state it", path, field.Name, number)
+			}
+			continue
+		}
 		compareDefaults(t, path+"."+field.Name, got.Field(i), want.Field(i))
 	}
+}
+
+// keptByLiteral holds the fields that a literal does not take from the engine. The
+// corrections of a solve have no flag beside them, and space weather has to be
+// stated.
+var keptByLiteral = map[string]bool{
+	"SPPConfig.Ionosphere": true, "SPPConfig.Troposphere": true,
+	"SPPInputs.Ionosphere": true, "SPPInputs.Troposphere": true,
+	"SpaceWeather.F107": true, "SpaceWeather.F107A": true, "SpaceWeather.Ap": true,
 }
 
 // checkStatedFields states zero for each field that has a flag.
@@ -266,6 +282,9 @@ func TestSelectionNumbers(t *testing.T) {
 func TestOptionDefaults(t *testing.T) {
 	testDefault(t, "DefaultAcquisitionOptions", DefaultAcquisitionOptions)
 	testDefault(t, "DefaultAllanOptions", DefaultAllanOptions)
+	testDefault(t, "DefaultAlmanacSearch", DefaultAlmanacSearch)
+	testDefault(t, "DefaultCCSDSVersions", DefaultCCSDSVersions)
+	testDefault(t, "DefaultSPPConfig", DefaultSPPConfig)
 	testDefault(t, "DefaultAtmosphereInput", withoutError(DefaultAtmosphereInput))
 	testDefault(t, "DefaultBeiDouCNAVFields", DefaultBeiDouCNAVFields)
 	testDefault(t, "DefaultBodyObserveOptions", DefaultBodyObserveOptions)
@@ -400,6 +419,7 @@ func TestOptionDefaults(t *testing.T) {
 		"DefaultPowerLawNoiseOptions": "takes the interval and bandwidth",
 		"DefaultSP3ContinuityPolicy":  "takes the orbit class",
 		"DefaultTRLSProblem":          "takes the kind",
+		"DefaultNTRIPGGAPosition":     "has zeros for the place, see TestDefaultNTRIPGGAPosition",
 	}
 	files, err := parser.ParseDir(token.NewFileSet(), ".", nil, parser.SkipObjectResolution)
 	if err != nil {
@@ -630,4 +650,29 @@ func TestDefaultsThatDependOnTheOptions(t *testing.T) {
 			t.Errorf("stated cycle-slip policy %d = %d", policy, got.CycleSlipPolicy)
 		}
 	}
+}
+
+// A literal that does not state the corrections of a solve or space weather gets
+// neither from the engine.
+func TestLiteralsStateTheirCorrectionsAndWeather(t *testing.T) {
+	inputs, err := nativeSppV2(SPPInputsV2{})
+	if err != nil || inputs.Base.Ionosphere || inputs.Base.Troposphere {
+		t.Errorf("literal inputs = %+v, %v", inputs.Base, err)
+	}
+	if usual, err := DefaultSPPConfig(); err != nil || !usual.Ionosphere || !usual.Troposphere {
+		t.Errorf("DefaultSPPConfig = %+v, %v", usual, err)
+	}
+	state := CartesianState{PositionKm: [3]float64{6778, 0, 0}, VelocityKmPerS: [3]float64{0, 7.67, 0}}
+	_, err = DragForceAcceleration(DragParameters{BCFactorM2PerKg: 0.01}, state)
+	requireStatusCode(t, "drag without weather", err, StatusInvalidArgument)
+	quiet, err := DefaultSpaceWeather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DragForceAcceleration(DragParameters{BCFactorM2PerKg: 0.01, Weather: quiet}, state); err != nil {
+		t.Errorf("drag with the weather of a quiet Sun: %v", err)
+	}
+	config := PropagationConfig{PositionKm: state.PositionKm, VelocityKmPerS: state.VelocityKmPerS, HasDrag: true, Drag: DragParameters{BCFactorM2PerKg: 0.01}}
+	_, err = PropagateState(config, []float64{60})
+	requireStatusCode(t, "propagation with drag without weather", err, StatusInvalidArgument)
 }

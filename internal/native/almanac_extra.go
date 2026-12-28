@@ -620,9 +620,6 @@ func PositionAngle(fromLon, fromLat, toLon, toLat float64) (float64, error) {
 }
 
 func almanacEvents(spk *SPK, start, end time.Time, step, tolerance float64, kind string, body, planet, eventKind uint32) (interface{}, error) {
-	if spk == nil {
-		return nil, invalidArgument("almanac events require an SPK handle")
-	}
 	startUS, err := UnixMicroseconds(start)
 	if err != nil {
 		return nil, err
@@ -632,9 +629,8 @@ func almanacEvents(spk *SPK, start, end time.Time, step, tolerance float64, kind
 		return nil, err
 	}
 	var result interface{}
-	err = spk.handle.with(func(pointer unsafe.Pointer) error {
+	err = withOptionalSPK(spk, func(source *C.SidereonSpk) error {
 		invoke := func(ptr unsafe.Pointer, n C.size_t, w, r *C.size_t) uint32 {
-			source := (*C.SidereonSpk)(pointer)
 			switch kind {
 			case "seasons":
 				return C.sidereon_almanac_seasons(source, C.int64_t(startUS), C.int64_t(endUS), C.double(step), C.double(tolerance), (*C.SidereonSeasonEvent)(ptr), n, w, r)
@@ -739,9 +735,6 @@ func AlmanacMeridianTransits(spk *SPK, station AlmanacStation, body, planet uint
 	if body > TransitBodyPlanet || (body == TransitBodyPlanet && planet > 6) {
 		return nil, invalidArgument("transit enum is not defined by the C ABI")
 	}
-	if spk == nil {
-		return nil, invalidArgument("almanac events require an SPK handle")
-	}
 	startUS, err := UnixMicroseconds(start)
 	if err != nil {
 		return nil, err
@@ -752,9 +745,9 @@ func AlmanacMeridianTransits(spk *SPK, station AlmanacStation, body, planet uint
 	}
 	cStation := cAlmanacStation(station)
 	var result interface{}
-	err = spk.handle.with(func(pointer unsafe.Pointer) error {
+	err = withOptionalSPK(spk, func(source *C.SidereonSpk) error {
 		invoke := func(ptr unsafe.Pointer, n C.size_t, w, r *C.size_t) uint32 {
-			return C.sidereon_almanac_meridian_transits((*C.SidereonSpk)(pointer), C.uint32_t(body), C.uint32_t(planet), &cStation, C.int64_t(startUS), C.int64_t(endUS), C.double(step), C.double(tolerance), (*C.SidereonMeridianTransit)(ptr), n, w, r)
+			return C.sidereon_almanac_meridian_transits(source, C.uint32_t(body), C.uint32_t(planet), &cStation, C.int64_t(startUS), C.int64_t(endUS), C.double(step), C.double(tolerance), (*C.SidereonMeridianTransit)(ptr), n, w, r)
 		}
 		value, qErr := queryAlmanacOutput("meridian transits", unsafe.Sizeof(C.SidereonMeridianTransit{}), invoke, func(ptr unsafe.Pointer, n int) interface{} {
 			values := unsafe.Slice((*C.SidereonMeridianTransit)(ptr), n)

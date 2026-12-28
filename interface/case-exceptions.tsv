@@ -1,4 +1,5 @@
 case	what	reason
+ionosphere.nequick_utc	delay_m	Not available yet: a call that takes an instant with its time scale. The result differs in the last digits.
 nmea.write_gga_west	sentence	WriteNMEAGGA takes the ellipsoidal height, writes it as the altitude and states a geoid separation of zero.
 oem.read_states	covariance_count	Not available yet: the states, metadata and covariances of the message.
 oem.read_states	epochs	Not available yet: the states, metadata and covariances of the message.
@@ -19,29 +20,19 @@ passes.elements_decayed	call	Not available yet: passes of an element set without
 passes.elements_eccentricity_out_of_range	call	Not available yet: passes of an element set without a TLE.
 passes.elements_iss	call	Not available yet: passes of an element set without a TLE.
 passes.elements_reversed_window	call	Not available yet: passes of an element set without a TLE.
-passes.zero_step	error	A StepSeconds of zero counts as not stated, so the default step applies.
+quality.check_solution_default	call	Not available yet: a check of a finished solution.
+quality.check_solution_pdop	call	Not available yet: a check of a finished solution.
+quality.check_solution_without_dop	call	Not available yet: a check of a finished solution.
+rinex_obs.pseudoranges_malformed_signal	error	Not available yet: a stated choice of signals.
+rinex_obs.pseudoranges_malformed_signal	input	Not available yet: a stated choice of signals.
+rinex_obs.pseudoranges_repeated_signal	error	Not available yet: a stated choice of signals.
+rinex_obs.pseudoranges_repeated_signal	input	Not available yet: a stated choice of signals.
+rinex_obs.pseudoranges_signals_of_one_system	input	Not available yet: a stated choice of signals.
+rinex_obs.pseudoranges_signals_of_one_system	pseudoranges_m	Not available yet: a stated choice of signals.
 sp3.read_defaults	agency	Not available yet: the agency in the header.
 sp3.read_defaults	coordinate_system	Not available yet: the coordinate system in the header.
 sp3.read_defaults	epoch_interval_s	Not available yet: the epoch interval in the header. SP3.Coverage returns the interval of the epochs.
 sp3.read_defaults	skipped_records	Not available yet: the number of skipped records.
-spp.assembled_defaults	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
-spp.assembled_weather_robust	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
-spp.rinex_defaults	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
-spp.rinex_galileo_nequick	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
-spp.rinex_huber_constant_zero	error	A HuberK of zero counts as not stated, so the default applies.
-spp.rinex_rtklib_troposphere	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
-spp.rinex_weather_robust	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
-spp.rows_beidou_gps_coefficients	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
-spp.rows_beidou_own_coefficients	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
-spp.rows_beidou_set_of_product	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
-spp.rows_beidou_stated_over_product	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
-spp.rows_galileo_nequick	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
-spp.rows_gps	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
-spp.rows_not_finite	error	RejectedSatellites refuses a solution with a satellite rejected for its pseudorange; RejectedSatellitesV2 lists it.
-spp.rows_robust	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
-spp.rows_two_systems	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
-spp.rows_uncorrected	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
-spp.rows_weather	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
 velocity.range_rate_b1i	call	Not available yet: the range rate of a Doppler shift.
 velocity.range_rate_l1	call	Not available yet: the range rate of a Doppler shift.
 velocity.range_rate_zero_carrier	call	Not available yet: the range rate of a Doppler shift.

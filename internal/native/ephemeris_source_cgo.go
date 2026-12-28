@@ -216,6 +216,12 @@ func buildSourceRefFromResolved(src EphemerisSourceRef, resolved map[uintptr]uns
 		bcastPtr := (*C.SidereonBroadcastEphemeris)(resolved[uintptr(unsafe.Pointer(src.Broadcast.resource))])
 		storePtr := (*C.SidereonSsrCorrectionStore)(resolved[uintptr(unsafe.Pointer(src.SSRStore.resource))])
 		if err := callStatus(func() uint32 {
+			if !src.HasSSRStaleness {
+				return uint32(C.sidereon_ephemeris_source_ref_ssr_with_store_staleness(
+					bcastPtr, storePtr, C.uint32_t(src.SSRMissingAction), C.bool(src.SSRAllowRegionalProvider),
+					C.uint16_t(src.SSRRegionalProviderID), C.uint32_t(src.SSRSizePolicy), &ref,
+				))
+			}
 			return uint32(C.sidereon_ephemeris_source_ref_ssr(
 				bcastPtr, storePtr, C.double(src.SSRStalenessS),
 				C.uint32_t(src.SSRMissingAction), C.bool(src.SSRAllowRegionalProvider),

@@ -1,6 +1,10 @@
 package sidereon
 
-import "sidereon.dev/go/v4/internal/native"
+import (
+	"math"
+
+	"sidereon.dev/go/v4/internal/native"
+)
 
 // SolarRadiationPressure contains the coefficient and area-to-mass ratio used
 // by the C solar-radiation-pressure model. Use Equal to compare values.
@@ -103,7 +107,9 @@ func (value ForceModelComponents) Equal(other ForceModelComponents) bool {
 type DragParameters struct {
 	// BCFactorM2PerKg is the bc factor m2 per kg in square metres per kilogram.
 	BCFactorM2PerKg float64
-	// Weather is the space-weather table.
+	// Weather holds the space-weather indices, which have to be stated; all three
+	// zero state none. A call that takes a space-weather table reads them there
+	// instead. DefaultSpaceWeather gives those of a quiet Sun.
 	Weather SpaceWeather
 	// CutoffAltitudeKm is the cutoff altitude km in kilometres.
 	CutoffAltitudeKm float64
@@ -112,9 +118,36 @@ type DragParameters struct {
 	HasCutoffAltitudeKm bool
 }
 
+// nativeSpaceWeather gives NaN for indices that are not stated, which the engine
+// refuses: the drag depends on them by factors.
 func nativeSpaceWeather(value SpaceWeather) native.SpaceWeather {
-	value = spaceWeatherDefaults.complete(value)
+	if value == (SpaceWeather{}) {
+		return native.SpaceWeather{F107: math.NaN(), F107A: math.NaN(), Ap: math.NaN()}
+	}
 	return native.SpaceWeather{F107: value.F107, F107A: value.F107A, Ap: value.Ap}
+}
+
+// besideTable returns the drag for a call with a space-weather table, which reads
+// the indices of the table. The engine checks those of the drag all the same.
+func (drag DragParameters) besideTable(table *SpaceWeatherTable) DragParameters {
+	if table != nil && drag.Weather == (SpaceWeather{}) {
+		if usual, ok := spaceWeatherDefaults(); ok {
+			drag.Weather = usual
+		}
+	}
+	return drag
+}
+
+func (config DecayConfig) besideTable(table *SpaceWeatherTable) DecayConfig {
+	config.Drag = config.Drag.besideTable(table)
+	return config
+}
+
+func (config PropagationConfig) besideTable(table *SpaceWeatherTable) PropagationConfig {
+	if config.HasDrag || config.Drag != (DragParameters{}) {
+		config.Drag = config.Drag.besideTable(table)
+	}
+	return config
 }
 
 func nativeForceComponents(value ForceModelComponents) native.ForceModelComponents {
@@ -272,7 +305,7 @@ func EstimateDecayWithSpaceWeatherTable(initial CartesianState, config DecayConf
 	if table == nil || table.native == nil {
 		return DecayEstimate{}, ErrClosed
 	}
-	value, err := native.EstimateDecayWithSpaceWeatherTable(nativeCartesian(initial), nativeDecayConfig(config), table.native)
+	value, err := native.EstimateDecayWithSpaceWeatherTable(nativeCartesian(initial), nativeDecayConfig(config.besideTable(table)), table.native)
 	return DecayEstimate{TimeToDecayS: value.TimeToDecayS, ReentryState: publicCartesian(value.ReentryState), ReentryAltitudeKm: value.ReentryAltitudeKm}, publicError(err)
 }
 

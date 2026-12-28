@@ -605,7 +605,7 @@ func checkPPPReferenceKinematicState(t *testing.T, name string, state *PPPKinema
 func TestPPPKinematicMatchesEngineReference(t *testing.T) {
 	want := referenceField[pppReferenceKinematic](t, readReferenceFile(t, "precise_positioning.json"), "kinematic")
 	sp3, _, _, _ := pppFixture(t)
-	epoch := PPPEpoch{Civil: CivilDateTime{Year: 2020, Month: 6, Day: 24, Hour: 12}, TRxJ2000S: float64(want.TRxJ2000S)}
+	epoch := PPPEpoch{Civil: CivilDateTime{Year: 2020, Month: 6, Day: 24, Hour: 12}, JDWhole: 2459025, TRxJ2000S: float64(want.TRxJ2000S)}
 	for _, observation := range want.Observations {
 		epoch.Observations = append(epoch.Observations, PPPObservation{
 			SatelliteID: observation.SatelliteID, AmbiguityID: observation.SatelliteID,

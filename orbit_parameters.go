@@ -184,6 +184,10 @@ func DefaultOrbitParameterFitOptions() OrbitParameterFitOptions {
 
 func nativeOrbitParameterFitOptions(value OrbitParameterFitOptions) native.OrbitParameterFitOptions {
 	value = orbitParameterFitOptionsDefaults.complete(value)
+	if value.Drag != nil {
+		drag := value.Drag.besideTable(value.SpaceWeather)
+		value.Drag = &drag
+	}
 	return native.OrbitParameterFitOptions{
 		ForceModel: nativePropagationForceModel(value.ForceModel), ForceComponents: nativeForceComponents(value.ForceComponents),
 		GravityTideSystem:      uint32(value.GravityTideSystem),

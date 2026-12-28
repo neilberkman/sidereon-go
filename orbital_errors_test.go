@@ -431,7 +431,7 @@ func TestOrbitalParameterFitOrientationRefusals(t *testing.T) {
 	product := orbitalResource[*SP3](t)(LoadSP3(readPositioningFixture(t, "rtk/GBM0MGXRAP_20201770000_01D_05M_ORB_120epoch.sp3")))
 	orientation := orbitalResource[*IERS2010EarthOrientationProvider](t)(NewIERS2010EarthOrientationProvider([]IERS2010EopSample{{MJDUTC: 59020}, {MJDUTC: 59021}}))
 	_, err := FitSP3ECEFOrbitParameters(product, orientation, "G03", nil, options)
-	requireOrbitalError[*OrbitParameterFitError](t, err, StatusInvalidArgument, "fit",
+	requireOrbitalError[*OrbitParameterFitError](t, err, StatusUT1OutsideCoverage, "fit",
 		`{"cause":{"kind":"frame","fields":{"satellite":"G03","cause":{"kind":"ut1_outside_coverage","fields":{"reason":"after_coverage"}}}}}`)
 	permissive := orbitalResource[*IERS2010EarthOrientationProvider](t)(orientation.WithValidity(true))
 	_, err = FitSP3ECEFOrbitParameters(product, permissive, "G03", nil, options)

@@ -78,6 +78,8 @@ type SPPSolution struct {
 	UsedSatelliteIDs         []string
 	ExtrapolatedSatelliteIDs []string
 	ResidualsM               []float64
+	ResidualRMSM             float64
+	IonosphereModels         []SystemIonosphere
 	PseudorangeVariancesM2   []float64
 	Weights                  []float64
 	DOP                      *Dop

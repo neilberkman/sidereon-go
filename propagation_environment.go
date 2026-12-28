@@ -51,7 +51,7 @@ func PropagateStateWithForceModel(config PropagationConfig, epochs []float64, en
 	if err := checkModes(anyUse, config); err != nil {
 		return nil, err
 	}
-	value, err := native.PropagateStateWithForceModel(nativePropagationConfig(config), epochs, nativePropagationEnvironment(config.ForceComponents, environment), orbitMap(additionalForces, nativeForceHandle))
+	value, err := native.PropagateStateWithForceModel(nativePropagationConfig(config.besideTable(environment.SpaceWeather)), epochs, nativePropagationEnvironment(config.ForceComponents, environment), orbitMap(additionalForces, nativeForceHandle))
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -63,7 +63,7 @@ func PropagateCovarianceWithContext(config PropagationConfig, covariance Covaria
 	if err := checkModes(anyUse, config, noise); err != nil {
 		return nil, err
 	}
-	value, err := native.PropagateCovarianceWithContext(nativePropagationConfig(config), covariance.Values, epochs,
+	value, err := native.PropagateCovarianceWithContext(nativePropagationConfig(config.besideTable(environment.SpaceWeather)), covariance.Values, epochs,
 		uint32(inputFrame), uint32(outputFrame), nativeProcessNoise(noise), nativePropagationEnvironment(config.ForceComponents, environment))
 	if err != nil {
 		return nil, publicError(err)
@@ -85,7 +85,7 @@ func PropagateStateWithCovarianceWithContext(config PropagationConfig, covarianc
 	if err := checkModes(anyUse, config); err != nil {
 		return StateWithCovariance{}, err
 	}
-	value, err := native.PropagateStateWithCovarianceWithContext(nativePropagationConfig(config), covariance.Values, spanSeconds, nativePropagationEnvironment(config.ForceComponents, environment))
+	value, err := native.PropagateStateWithCovarianceWithContext(nativePropagationConfig(config.besideTable(environment.SpaceWeather)), covariance.Values, spanSeconds, nativePropagationEnvironment(config.ForceComponents, environment))
 	return StateWithCovariance{State: publicCartesian(value.State), Covariance: Covariance6{Values: value.Covariance}}, publicError(err)
 }
 
@@ -94,7 +94,7 @@ func StateTransitionMatrixToWithContext(config PropagationConfig, epochTDBSecond
 	if err := checkModes(anyUse, config); err != nil {
 		return [6][6]float64{}, err
 	}
-	value, err := native.StateTransitionMatrixToWithContext(nativePropagationConfig(config), epochTDBSeconds, nativePropagationEnvironment(config.ForceComponents, environment))
+	value, err := native.StateTransitionMatrixToWithContext(nativePropagationConfig(config.besideTable(environment.SpaceWeather)), epochTDBSeconds, nativePropagationEnvironment(config.ForceComponents, environment))
 	return value, publicError(err)
 }
 
@@ -112,7 +112,7 @@ func EstimateDecayWithSourceAndContext(initial CartesianState, config DecayConfi
 }
 
 func estimateDecayWithContext(initial CartesianState, config DecayConfig, table *SpaceWeatherTable, context *PropagationContext) (DecayEstimate, error) {
-	value, err := native.EstimateDecayWithContext(nativeCartesian(initial), nativeDecayConfig(config), nativeSpaceWeatherTableHandle(table), nativePropagationContext(context))
+	value, err := native.EstimateDecayWithContext(nativeCartesian(initial), nativeDecayConfig(config.besideTable(table)), nativeSpaceWeatherTableHandle(table), nativePropagationContext(context))
 	return DecayEstimate{TimeToDecayS: value.TimeToDecayS, ReentryState: publicCartesian(value.ReentryState), ReentryAltitudeKm: value.ReentryAltitudeKm}, publicError(err)
 }
 
@@ -127,7 +127,7 @@ func PropagateStateWithDenseOutput(config PropagationConfig, targetTDBSeconds fl
 	if err := checkModes(anyUse, config); err != nil {
 		return CartesianState{}, nil, err
 	}
-	state, dense, err := native.PropagateStateWithDenseOutput(nativePropagationConfig(config), targetTDBSeconds, nativePropagationEnvironment(config.ForceComponents, environment), orbitMap(additionalForces, nativeForceHandle))
+	state, dense, err := native.PropagateStateWithDenseOutput(nativePropagationConfig(config.besideTable(environment.SpaceWeather)), targetTDBSeconds, nativePropagationEnvironment(config.ForceComponents, environment), orbitMap(additionalForces, nativeForceHandle))
 	if err != nil || dense == nil {
 		return publicCartesian(state), nil, publicError(err)
 	}
@@ -139,7 +139,7 @@ func PropagateStateWithMethod(config PropagationConfig, method IntegrationMethod
 	if err := checkModes(anyUse, config); err != nil {
 		return nil, err
 	}
-	value, err := native.PropagateStateWithMethod(nativePropagationConfig(config), uint32(method), epochs,
+	value, err := native.PropagateStateWithMethod(nativePropagationConfig(config.besideTable(environment.SpaceWeather)), uint32(method), epochs,
 		nativePropagationEnvironment(config.ForceComponents, environment), orbitMap(additionalForces, nativeForceHandle))
 	if err != nil {
 		return nil, publicError(err)
@@ -155,7 +155,7 @@ func PropagateStateWithDenseOutputAndMethod(config PropagationConfig, method Int
 	if err := checkModes(anyUse, config); err != nil {
 		return CartesianState{}, nil, err
 	}
-	state, dense, err := native.PropagateStateWithDenseOutputAndMethod(nativePropagationConfig(config), uint32(method), targetTDBSeconds,
+	state, dense, err := native.PropagateStateWithDenseOutputAndMethod(nativePropagationConfig(config.besideTable(environment.SpaceWeather)), uint32(method), targetTDBSeconds,
 		nativePropagationEnvironment(config.ForceComponents, environment), orbitMap(additionalForces, nativeForceHandle))
 	if err != nil || dense == nil {
 		return publicCartesian(state), nil, publicError(err)

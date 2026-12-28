@@ -66,21 +66,29 @@ type SPPConfig struct {
 	// DayOfYear is the one-based fractional day of year used by atmospheric models.
 	DayOfYear float64
 	// InitialGuess is [ECEF x, y, z, receiver clock range bias], all in metres.
-	// A clock without a position is refused, because a solve without a position
-	// finds its own start; a static solve reads the clock alone.
+	// A solve without a position finds its own start; a clock beside it is accepted
+	// and changes nothing.
 	InitialGuess [4]float64
-	// Ionosphere requests the Klobuchar ionosphere correction.
+	// Ionosphere corrects the ionosphere. It is on in DefaultSPPConfig, and off in
+	// a literal that does not state it: single-frequency pseudoranges then keep an
+	// error of many metres. It has to be off with PseudorangeCodeIonosphereFree,
+	// which has no ionosphere delay left; the solve refuses both together.
 	Ionosphere bool
-	// Troposphere requests the configured troposphere correction.
+	// Troposphere corrects the troposphere. It is on in DefaultSPPConfig, and off
+	// in a literal that does not state it.
 	Troposphere bool
 	// WithGeodetic has no effect: the solution always has its latitude,
 	// longitude and height.
 	//
 	// Deprecated: the field is not read.
 	WithGeodetic bool
-	// KlobucharAlpha contains the four Klobuchar alpha coefficients [a0, a1, a2, a3].
+	// KlobucharAlpha contains the alpha coefficients [a0, a1, a2, a3] of the GPS
+	// Klobuchar set. Eight zeros in KlobucharAlpha and KlobucharBeta state no set:
+	// the solve takes that of the navigation product at reception, and is refused
+	// where the product has none and a satellite needs it. KlobucharGPS20040101
+	// gives a set to state then.
 	KlobucharAlpha [4]float64
-	// KlobucharBeta contains the four Klobuchar beta coefficients [b0, b1, b2, b3].
+	// KlobucharBeta contains the beta coefficients [b0, b1, b2, b3] of the GPS set.
 	KlobucharBeta [4]float64
 	// PressureHPA is the atmospheric pressure at the receiver in hectopascals.
 	// PressureHPA, TemperatureK and RelativeHumidity are stated together. All three
@@ -104,6 +112,61 @@ type SPPConfig struct {
 	// takes neither, and takes the combined group delay for a BeiDou broadcast
 	// clock. Any other value returns StatusInvalidArgument.
 	PseudorangeCode PseudorangeCode
+}
+
+// DefaultSPPConfig returns the engine's defaults of a position solve: both
+// corrections on, and no stated ionosphere coefficients and weather. Set the
+// observations, the epoch and what differs.
+func DefaultSPPConfig() (SPPConfig, error) {
+	inputs, err := SPPInputsV2Init()
+	return inputs.Base, err
+}
+
+// KlobucharGPS20040101 returns the GPS Klobuchar coefficients of 2004-01-01, which
+// RTKLIB takes where it has no set. They are an average ionosphere and not that of
+// the day; a solve takes them only where they are stated.
+func KlobucharGPS20040101() (alpha, beta [4]float64, err error) {
+	alpha, beta, err = native.KlobucharGPS20040101()
+	return alpha, beta, publicError(err)
+}
+
+// AppliedIonosphere is the model that corrected the ionosphere of a system.
+type AppliedIonosphere uint32
+
+const (
+	// AppliedIonosphereGPSKlobuchar is the Klobuchar model with the GPS set.
+	AppliedIonosphereGPSKlobuchar AppliedIonosphere = 0
+	// AppliedIonosphereBeiDouKlobuchar is the Klobuchar model with the BeiDou set.
+	AppliedIonosphereBeiDouKlobuchar AppliedIonosphere = 1
+	// AppliedIonosphereNeQuickG is NeQuick-G with the Galileo coefficients.
+	AppliedIonosphereNeQuickG AppliedIonosphere = 2
+	// AppliedIonosphereQZSSWideAreaKlobuchar is the Klobuchar model with the QZSS set for the wide area.
+	AppliedIonosphereQZSSWideAreaKlobuchar AppliedIonosphere = 3
+	// AppliedIonosphereQZSSJapanAreaKlobuchar is the Klobuchar model with the QZSS set for the area around Japan.
+	AppliedIonosphereQZSSJapanAreaKlobuchar AppliedIonosphere = 4
+	// AppliedIonosphereNavICKlobuchar is the Klobuchar model with the NavIC set.
+	AppliedIonosphereNavICKlobuchar AppliedIonosphere = 5
+	// AppliedIonosphereSBASGrid is the SBAS ionosphere grid.
+	AppliedIonosphereSBASGrid AppliedIonosphere = 6
+)
+
+// SystemIonosphere is the ionosphere model of one system in a position solution.
+type SystemIonosphere struct {
+	// System identifies the constellation.
+	System GNSSSystem
+	// Model is the model that corrected its satellites.
+	Model AppliedIonosphere
+}
+
+func systemIonospheres(values []native.SystemIonosphere) []SystemIonosphere {
+	if len(values) == 0 {
+		return nil
+	}
+	out := make([]SystemIonosphere, len(values))
+	for i, value := range values {
+		out[i] = SystemIonosphere{System: GNSSSystem(value.System), Model: AppliedIonosphere(value.Model)}
+	}
+	return out
 }
 
 // SPPGeometryQuality contains C's geometry diagnostics.
@@ -173,6 +236,12 @@ type SPPSolution struct {
 	ExtrapolatedSatelliteIDs []string
 	// ResidualsM is the residuals m in metres.
 	ResidualsM []float64
+	// ResidualRMSM is the root mean square of the residuals of the used satellites
+	// in metres, zero without residuals.
+	ResidualRMSM float64
+	// IonosphereModels has the ionosphere model of each used system, in the order of
+	// the used satellites; nil where the ionosphere was not corrected.
+	IonosphereModels []SystemIonosphere
 	// PseudorangeVariancesM2 contains the estimator variance for each used row.
 	PseudorangeVariancesM2 []float64
 	// Weights contains each used row's effective solve weight, including robust factors.
@@ -192,6 +261,8 @@ func publicSPPSolution(result native.SPPSolution) SPPSolution {
 		UsedSatelliteIDs:         append([]string(nil), result.UsedSatelliteIDs...),
 		ExtrapolatedSatelliteIDs: append([]string(nil), result.ExtrapolatedSatelliteIDs...),
 		ResidualsM:               append([]float64(nil), result.ResidualsM...),
+		ResidualRMSM:             result.ResidualRMSM,
+		IonosphereModels:         systemIonospheres(result.IonosphereModels),
 		PseudorangeVariancesM2:   append([]float64(nil), result.PseudorangeVariancesM2...),
 		Weights:                  append([]float64(nil), result.Weights...),
 		Metadata: SPPMetadata{
@@ -295,6 +366,8 @@ func fromNativeSPPSolution(result native.SPPSolution) SPPSolution {
 		UsedSatelliteIDs:         append([]string(nil), result.UsedSatelliteIDs...),
 		ExtrapolatedSatelliteIDs: append([]string(nil), result.ExtrapolatedSatelliteIDs...),
 		ResidualsM:               append([]float64(nil), result.ResidualsM...),
+		ResidualRMSM:             result.ResidualRMSM,
+		IonosphereModels:         systemIonospheres(result.IonosphereModels),
 		PseudorangeVariancesM2:   append([]float64(nil), result.PseudorangeVariancesM2...),
 		Weights:                  append([]float64(nil), result.Weights...),
 		Metadata: SPPMetadata{

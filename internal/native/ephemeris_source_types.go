@@ -31,6 +31,7 @@ type EphemerisSourceRef struct {
 	SBASGeoSat               string
 	SBASMode                 uint32
 	SSRStore                 *SSRCorrectionStore
+	HasSSRStaleness          bool
 	SSRStalenessS            float64
 	SSRMissingAction         uint32
 	SSRAllowRegionalProvider bool

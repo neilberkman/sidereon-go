@@ -224,7 +224,7 @@ func TestStaticPositionInvalidAndClose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if defaults != (StaticPositionOptions{WithGeodetic: true, Robust: SPPRobustConfig{HuberK: 1.345, ScaleFloorM: 1, MaxOuter: 100, OuterToleranceM: 0.0001}}) {
+	if defaults != (StaticPositionOptions{WithGeodetic: true, Robust: SPPRobustConfig{HuberK: 1.345, HasHuberK: true, ScaleFloorM: 1, MaxOuter: 100, OuterToleranceM: 0.0001}}) {
 		t.Fatalf("static defaults = %#v", defaults)
 	}
 	sp3, err := LoadSP3(readPositioningFixture(t, "trimmed.sp3"))

@@ -12,7 +12,8 @@ type SignalPolicyEntry struct {
 	// System identifies the GNSS constellation for Codes.
 	System GNSSSystem
 	// Codes lists RINEX observation codes in priority order, such as "C1W" or "C1C".
-	// An empty list leaves the satellites of System out.
+	// An empty list and a code that is there twice are refused. A system without an
+	// entry keeps its default codes.
 	Codes []string
 }
 
@@ -61,6 +62,7 @@ func RINEXSPPOptionsV3Init() (RINEXSPPOptionsV3, error) {
 				RobustEnabled:       v.Base.RobustEnabled,
 				Robust: SPPRobustConfig{
 					HuberK:          v.Base.Robust.HuberK,
+					HasHuberK:       true,
 					ScaleFloorM:     v.Base.Robust.ScaleFloorM,
 					MaxOuter:        maxOuter,
 					OuterToleranceM: v.Base.Robust.OuterToleranceM,
@@ -70,7 +72,7 @@ func RINEXSPPOptionsV3Init() (RINEXSPPOptionsV3, error) {
 					TroposphereModel: TroposphereModel(v.Base.Models.TroposphereModel),
 				},
 			},
-			GalileoIonosphere: GalileoIonosphereModel(v.GalileoIonosphere),
+			GalileoIonosphere: GalileoIonosphereModel(v.GalileoIonosphere), HasGalileoIonosphere: true,
 		},
 		ReplaceDefaultSignalPolicy: v.ReplaceDefaultSignalPolicy,
 		SatellitesEnabled:          v.SatellitesEnabled,
@@ -106,7 +108,7 @@ func nativeRinexSppOptionsV3(options *RINEXSPPOptionsV3) (*native.NativeRinexSPP
 	}
 	return &native.NativeRinexSPPOptionsV3{
 		Base:                       base,
-		GalileoIonosphere:          uint32(options.Base.GalileoIonosphere),
+		GalileoIonosphere:          uint32(options.Base.galileoModel()),
 		ReplaceDefaultSignalPolicy: options.ReplaceDefaultSignalPolicy,
 		SignalPolicy:               entries,
 		SatellitesEnabled:          options.SatellitesEnabled,
@@ -139,9 +141,10 @@ func SolveSPPFromRINEXObsV3(broadcast *BroadcastEphemeris, obs *RINEXObservation
 
 // SolveSPPFromRINEXObsV3WithNequickGArithmetic is SolveSPPFromRINEXObsV3 with
 // the NeQuick-G arithmetic given by nequickGArithmetic. The choice applies
-// where the solve evaluates NeQuick-G: with Base.GalileoIonosphere set to
-// GalileoNeQuickG and Base.Ionosphere set. Otherwise NequickGArithmeticFast is
-// refused. An unknown value returns StatusInvalidArgument.
+// where Base.Ionosphere corrects Galileo satellites with
+// GalileoNeQuickG or with the coefficients of the navigation product, which the default
+// GalileoBroadcast takes. Otherwise NequickGArithmeticFast is refused. An unknown value
+// returns StatusInvalidArgument.
 func SolveSPPFromRINEXObsV3WithNequickGArithmetic(broadcast *BroadcastEphemeris, obs *RINEXObservation, options *RINEXSPPOptionsV3, withGeodetic bool, policy *SPPSolvePolicy, nequickGArithmetic NequickGArithmetic) (*RINEXSPPSolutions, error) {
 	if broadcast == nil || broadcast.handle == nil || obs == nil || obs.handle == nil {
 		return nil, ErrClosed
@@ -196,10 +199,11 @@ func SolveSPPFromRINEXObsWithSourceV3(source EphemerisSourceRef, obs *RINEXObser
 
 // SolveSPPFromRINEXObsWithSourceV3WithNequickGArithmetic is
 // SolveSPPFromRINEXObsWithSourceV3 with the NeQuick-G arithmetic given by
-// nequickGArithmetic. The choice applies where the solve evaluates NeQuick-G:
-// with Base.GalileoIonosphere set to GalileoNeQuickG and Base.Ionosphere set.
-// Otherwise NequickGArithmeticFast is refused. An unknown value returns
-// StatusInvalidArgument.
+// nequickGArithmetic. The choice applies
+// where Base.Ionosphere corrects Galileo satellites with
+// GalileoNeQuickG or with the coefficients of the navigation product, which the default
+// GalileoBroadcast takes. Otherwise NequickGArithmeticFast is refused. An unknown value
+// returns StatusInvalidArgument.
 func SolveSPPFromRINEXObsWithSourceV3WithNequickGArithmetic(source EphemerisSourceRef, obs *RINEXObservation, options *RINEXSPPOptionsV3, withGeodetic bool, policy *SPPSolvePolicy, nequickGArithmetic NequickGArithmetic) (*RINEXSPPSolutions, error) {
 	if obs == nil || obs.handle == nil {
 		return nil, ErrClosed

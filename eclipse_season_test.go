@@ -134,6 +134,7 @@ func TestEclipseSeasonsTurnsGeometryAndConstellation(t *testing.T) {
 	optsNoPass := opts
 	optsNoPass.ShadowPasses = false
 	optsTurns := optsNoPass
+	optsTurns.HasShadowPasses = false
 	optsTurns.HasEarthModel, optsTurns.EarthModel = false, EarthShadowWGS84Oblate
 	turns, err := FindGNSSTurnSeasons(law1, traj1, start, end, &optsTurns)
 	if err != nil {

@@ -81,8 +81,8 @@ func nequickBatch(t *testing.T, batch *SPPBatch, err error) (SPPSolution, error)
 	return nequickSolution(t, handle, err)
 }
 
-// scipyStep states the step behind the expected static positions.
-var scipyStep = StaticPositionOptions{Subproblem: TrustRegionSubproblemSciPy}
+// scipyStep states the start and the step behind the expected static positions.
+var scipyStep = StaticPositionOptions{InitialPositionM: [3]float64{100, 0, 0}, Subproblem: TrustRegionSubproblemSciPy}
 
 func nequickStatic(t *testing.T, solution *StaticPositionSolution, err error) (SPPSolution, error) {
 	t.Helper()

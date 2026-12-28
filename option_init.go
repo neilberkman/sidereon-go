@@ -8,7 +8,7 @@ func DefaultSPPRobustConfig() (SPPRobustConfig, error) {
 	if err != nil {
 		return SPPRobustConfig{}, publicError(err)
 	}
-	return SPPRobustConfig{HuberK: value.HuberK, ScaleFloorM: value.ScaleFloorM, MaxOuter: value.MaxOuter, OuterToleranceM: value.OuterToleranceM}, nil
+	return SPPRobustConfig{HasHuberK: true, HuberK: value.HuberK, ScaleFloorM: value.ScaleFloorM, MaxOuter: value.MaxOuter, OuterToleranceM: value.OuterToleranceM}, nil
 }
 
 // DefaultAcquisitionOptions returns the engine's sample rate and Doppler grid
@@ -48,6 +48,17 @@ func DefaultNTRIPConfig() (NTRIPConfig, error) {
 		return NTRIPConfig{}, publicError(err)
 	}
 	return NTRIPConfig{Port: value.Port, Version: NTRIPVersion(value.Version)}, nil
+}
+
+// DefaultNTRIPGGAPosition returns the engine's fix quality, number of satellites
+// and HDOP of a position message. The latitude, longitude and height are zero; set
+// them.
+func DefaultNTRIPGGAPosition() (NTRIPGGAPosition, error) {
+	value, err := native.NTRIPGGAPositionInit()
+	if err != nil {
+		return NTRIPGGAPosition{}, publicError(err)
+	}
+	return NTRIPGGAPosition(value), nil
 }
 
 // DefaultStationTideOptions returns the engine's station tide terms and

@@ -43,8 +43,12 @@ type EphemerisSourceRef struct {
 	SBASMode SBASSolveMode
 	// SSRStore is the live SSR correction store when Kind is EphemerisSourceSSRCorrected.
 	SSRStore *SSRCorrectionStore
-	// SSRStalenessS is the maximum SSR correction age in seconds when Kind is EphemerisSourceSSRCorrected.
+	// SSRStalenessS is the largest age of an SSR correction in seconds when Kind is
+	// EphemerisSourceSSRCorrected. A zero without HasSSRStaleness takes the one of
+	// SSRStore, see SSRCorrectionStore.StalenessS.
 	SSRStalenessS float64
+	// HasSSRStaleness states SSRStalenessS when it is zero.
+	HasSSRStaleness bool
 	// SSRMissingAction controls missing SSR correction handling when Kind is EphemerisSourceSSRCorrected.
 	SSRMissingAction SSRMissingCorrectionAction
 	// SSRAllowRegionalProvider enables regional SSR fallback when Kind is EphemerisSourceSSRCorrected.
@@ -95,6 +99,7 @@ func EphemerisSourceFromSSR(broadcast *BroadcastEphemeris, store *SSRCorrectionS
 		Broadcast:                broadcast,
 		SSRStore:                 store,
 		SSRStalenessS:            stalenessS,
+		HasSSRStaleness:          true,
 		SSRMissingAction:         missing,
 		SSRAllowRegionalProvider: allowRegionalProvider,
 		SSRRegionalProviderID:    regionalProviderID,
@@ -118,6 +123,7 @@ func nativeEphemerisSourceRef(src EphemerisSourceRef) (native.EphemerisSourceRef
 		SBASGeoSat:               src.SBASGeoSatellite,
 		SBASMode:                 uint32(src.SBASMode),
 		SSRStalenessS:            src.SSRStalenessS,
+		HasSSRStaleness:          src.HasSSRStaleness || src.SSRStalenessS != 0,
 		SSRMissingAction:         uint32(src.SSRMissingAction),
 		SSRAllowRegionalProvider: src.SSRAllowRegionalProvider,
 		SSRRegionalProviderID:    src.SSRRegionalProviderID,
@@ -405,10 +411,13 @@ type SPPInputsV3 struct {
 	// Base.Base.PseudorangeCode applies; two different non-zero codes return
 	// StatusInvalidArgument.
 	PseudorangeCode PseudorangeCode
-	// GalileoNeQuickEnabled enables Galileo NeQuick-G using GalileoNeQuick.
+	// GalileoNeQuickEnabled states GalileoNeQuick. Without it Galileo takes the
+	// coefficients of the navigation product, and the GPS Klobuchar set where the
+	// product has none.
 	GalileoNeQuickEnabled bool
 	// GalileoNeQuick holds broadcast Galileo NeQuick-G coefficients;
-	// GalileoNeQuickEnabled states it when it is zero.
+	// GalileoNeQuickEnabled states it when it is zero. GalileoUsesGPSKlobuchar gives
+	// the value that takes the GPS Klobuchar set for Galileo.
 	GalileoNeQuick GalileoNeQuickCoeffs
 	// SBASIono optionally supplies an owned SBAS ionospheric grid for the solve.
 	// It corrects every satellite: with Ionosphere on, coefficients beside it are
@@ -1162,6 +1171,9 @@ func DefaultRTKWideLaneFixedArcConfig() (RTKWideLaneFixedArcConfig, error) {
 // dual-frequency epochs.
 func SolveWideLaneFixedRTKArc(epochs []RTKDualFrequencyArcEpoch, config RTKWideLaneFixedArcConfig) (*RTKWideLaneFixedArcSolution, error) {
 	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
+	}
+	if err := checkDualArcEpochs(epochs); err != nil {
 		return nil, err
 	}
 	nativeEpochs, useExactEpochs := nativeRTKDualEpochsWithExactEpochs(epochs)

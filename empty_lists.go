@@ -1,5 +1,7 @@
 package sidereon
 
+import "fmt"
+
 // refuseEmpty refuses a list that is empty but not nil. Nil leaves an optional
 // list out. An empty one is a list with nothing in it, such as a computed filter
 // that matched nothing, and must not be read as if it were left out.
@@ -25,4 +27,16 @@ func refuseEmptySelection(name, all string, list []string) error {
 		return nil
 	}
 	return refusedArgument(name + " selects no satellite; for every satellite " + all)
+}
+
+// refuseRepeatedSlots refuses a GLONASS slot that is stated twice.
+func refuseRepeatedSlots(channels []GLONASSChannel) error {
+	seen := map[uint8]bool{}
+	for _, channel := range channels {
+		if seen[channel.Slot] {
+			return refusedArgument(fmt.Sprintf("GLONASSChannels states slot %d twice", channel.Slot))
+		}
+		seen[channel.Slot] = true
+	}
+	return nil
 }

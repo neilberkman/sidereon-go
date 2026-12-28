@@ -100,7 +100,7 @@ func pppFixture(t *testing.T) (*SP3, PPPFloatConfig, PPPFixedConfig, PPPAutoInit
 		wavelengths[i] = PPPFloatMapEntry{ID: satellite, Value: 0.19029367279836487}
 		offsets[i] = PPPFloatMapEntry{ID: satellite}
 	}
-	epoch := PPPEpoch{Civil: CivilDateTime{Year: 2020, Month: 6, Day: 24, Hour: 12}, TRxJ2000S: 646272000, Observations: observations}
+	epoch := PPPEpoch{Civil: CivilDateTime{Year: 2020, Month: 6, Day: 24, Hour: 12}, JDWhole: 2459025, TRxJ2000S: 646272000, Observations: observations}
 	floatConfig := PPPFloatConfig{Epochs: []PPPEpoch{epoch}, InitialState: PPPFloatState{PositionM: receiver, ClocksM: []float64{0}, AmbiguitiesM: ambiguities}, Weights: weights, Troposphere: tropo, Options: floatOptions}
 	fixedConfig := PPPFixedConfig{Epochs: []PPPEpoch{epoch}, Weights: weights, Troposphere: tropo, Options: floatOptions, Ambiguity: PPPFixedAmbiguityOptions{WavelengthsM: wavelengths, OffsetsM: offsets, RatioThreshold: fixedOptions.RatioThreshold}}
 	return sp3, floatConfig, fixedConfig, auto

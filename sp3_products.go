@@ -929,6 +929,18 @@ func (r *SP3MergeReport) ContinuityVerdictJSON(merged *SP3, fromJ2000S, throughJ
 	return append([]byte(nil), v...), publicError(err)
 }
 
+// Validate refuses the options that MergeSP3 refuses, without the products. A
+// caller who downloads them can check the options first.
+func (options SP3MergeOptions) Validate() error {
+	if err := checkModes(anyUse, options); err != nil {
+		return err
+	}
+	if err := checkMergeSystems(&options); err != nil {
+		return err
+	}
+	return publicError(native.ValidateSP3MergeOptions(*nativeSP3MergeOptions(&options)))
+}
+
 // MergeSP3 combines loaded SP3 sources through the native consensus engine.
 func MergeSP3(sources []*SP3, options *SP3MergeOptions) (*SP3, *SP3MergeReport, error) {
 	if err := checkModes(anyUse, options); err != nil {

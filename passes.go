@@ -40,8 +40,10 @@ type SatellitePass struct {
 type PassFinderOptions struct {
 	// ElevationMaskDeg is the elevation mask deg in degrees.
 	ElevationMaskDeg float64
-	// StepSeconds is the step seconds in seconds.
+	// StepSeconds is the coarse sampling step in seconds.
 	StepSeconds float64
+	// HasStepSeconds states StepSeconds when it is zero, which a search refuses.
+	HasStepSeconds bool
 	// TimeToleranceSeconds selects the search. Zero, the default, finds dips below
 	// the mask between two maxima, and for satellites of at most six revolutions per
 	// day at apogee also dips and short passes between two samples. It can miss those
@@ -102,6 +104,7 @@ func DefaultPassFinderOptions() (PassFinderOptions, error) {
 	return PassFinderOptions{
 		ElevationMaskDeg:     value.ElevationMaskDeg,
 		StepSeconds:          value.StepSeconds,
+		HasStepSeconds:       true,
 		TimeToleranceSeconds: value.TimeToleranceSeconds,
 	}, publicError(err)
 }

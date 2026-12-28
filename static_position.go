@@ -268,7 +268,7 @@ func nativeStaticEpochs(values []StaticPositionEpoch, options *StaticPositionOpt
 		if err := refuseEmpty("StaticPositionEpoch.Weights", value.Weights); err != nil {
 			return nil, err
 		}
-		inputs, err := nativeSppV2For(staticSolve, value.Inputs)
+		inputs, err := nativeSppV2For(anyUse, value.Inputs)
 		if err != nil {
 			return nil, err
 		}
@@ -314,14 +314,14 @@ func DefaultStaticPositionOptions() (StaticPositionOptions, error) {
 	if err != nil {
 		return StaticPositionOptions{}, err
 	}
-	return StaticPositionOptions{InitialPositionM: value.InitialPositionM, WithGeodetic: value.WithGeodetic, RobustEnabled: value.RobustEnabled, Robust: SPPRobustConfig{HuberK: value.Robust.HuberK, ScaleFloorM: value.Robust.ScaleFloorM, MaxOuter: maxOuter, OuterToleranceM: value.Robust.OuterToleranceM}, Models: SPPModelOptions{QZSSClock: QZSSClock(value.Models.QZSSClock), TroposphereModel: TroposphereModel(value.Models.TroposphereModel)}}, nil
+	return StaticPositionOptions{InitialPositionM: value.InitialPositionM, WithGeodetic: value.WithGeodetic, RobustEnabled: value.RobustEnabled, Robust: SPPRobustConfig{HasHuberK: true, HuberK: value.Robust.HuberK, ScaleFloorM: value.Robust.ScaleFloorM, MaxOuter: maxOuter, OuterToleranceM: value.Robust.OuterToleranceM}, Models: SPPModelOptions{QZSSClock: QZSSClock(value.Models.QZSSClock), TroposphereModel: TroposphereModel(value.Models.TroposphereModel)}}, nil
 }
 
 func solveStaticPositionBroadcast(source *BroadcastEphemeris, epochs []StaticPositionEpoch, options *StaticPositionOptions) (*StaticPositionSolution, StaticPositionErrorKind, error) {
 	if source == nil || source.handle == nil {
 		return nil, 0, ErrClosed
 	}
-	if err := checkModes(staticSolve, epochs); err != nil {
+	if err := checkModes(anyUse, epochs); err != nil {
 		return nil, 0, err
 	}
 	cOptions, err := nativeStaticOptions(options)
@@ -355,7 +355,7 @@ func SolveStaticPositionSP3(source *SP3, epochs []StaticPositionEpoch, options *
 	if source == nil || source.handle == nil {
 		return nil, 0, ErrClosed
 	}
-	if err := checkModes(staticSolve, epochs); err != nil {
+	if err := checkModes(anyUse, epochs); err != nil {
 		return nil, 0, err
 	}
 	cOptions, err := nativeStaticOptions(options)

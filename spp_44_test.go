@@ -19,10 +19,8 @@ func TestGalileoIonosphereFixture(t *testing.T) {
 	defaults := rtklibTroposphere(t)
 	options := defaults.WithGalileoIonosphere(GalileoNeQuickG)
 	orbitalEqual(t, GalileoNeQuickG)(options.GalileoIonosphere, nil)
-	gps := orbitalResource[*RINEXSPPInputs](t)(SPPInputsFromRINEXObs(obs, broadcast, &defaults))
-	if _, ok, err := gps.GalileoNeQuick(0); ok || err != nil {
-		t.Fatalf("GPS coefficients present = %t, error = %v", ok, err)
-	}
+	// Without a choice Galileo takes the coefficients of the file.
+	usual := orbitalResource[*RINEXSPPInputs](t)(SPPInputsFromRINEXObs(obs, broadcast, &defaults))
 	checkSolution := func(name string, results *RINEXSPPSolutions) {
 		t.Helper()
 		handle := orbitalResource[*SPPSolutionHandle](t)(results.Solution(0))
@@ -31,8 +29,8 @@ func TestGalileoIonosphereFixture(t *testing.T) {
 		checkReferenceFloats(t, name+"_clock", []float64{fix.ReceiverClockS}, []referenceFloat{referenceField[referenceFloat](t, fx, name+"_clock")})
 	}
 	solutions := orbitalResource[*RINEXSPPSolutions](t)
-	checkSolution("klobuchar", solutions(gps.Solve(broadcast, false, nil)))
-	checkSolution("klobuchar", solutions(SolveSPPFromRINEXObs(broadcast, obs, &defaults, false, nil)))
+	checkSolution("galileo", solutions(usual.Solve(broadcast, false, nil)))
+	checkSolution("galileo", solutions(SolveSPPFromRINEXObs(broadcast, obs, &defaults, false, nil)))
 	klobuchar := defaults.WithGalileoIonosphere(GalileoGPSKlobuchar)
 	explicitGPS := orbitalResource[*RINEXSPPInputs](t)(SPPInputsFromRINEXObsV2(obs, broadcast, &klobuchar))
 	checkSolution("klobuchar", solutions(explicitGPS.Solve(broadcast, false, nil)))

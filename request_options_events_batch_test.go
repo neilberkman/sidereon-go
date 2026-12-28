@@ -554,6 +554,8 @@ func TestRINEXSPPEpochInputsV3BitExact(t *testing.T) {
 	checkSol("full", full, "full")
 	noNeQuick := v3
 	noNeQuick.GalileoNeQuickEnabled, noNeQuick.GalileoNeQuick = false, GalileoNeQuickCoeffs{}
+	checkSol("the coefficients of the file", solve("the coefficients of the file", noNeQuick), "full")
+	noNeQuick.GalileoNeQuickEnabled, noNeQuick.GalileoNeQuick = true, orbitalResult[GalileoNeQuickCoeffs](t)(GalileoUsesGPSKlobuchar())
 	checkSol("no NeQuick-G", solve("no NeQuick-G", noNeQuick), "no_nequick")
 	rtklib := v3
 	rtklib.Base.Models.TroposphereModel = TroposphereRTKLIB
@@ -581,16 +583,13 @@ func TestRINEXSPPEpochInputsV3BitExact(t *testing.T) {
 	qzssGPS.Base.Models.QZSSClock = QZSSClockGPS
 	checkSol("QZSS on the GPS clock", solve("QZSS on the GPS clock", qzssGPS), "full")
 	viewV2 := solve("V2 view", SPPInputsV3{Base: v2})
-	checkSol("V2 view", viewV2, "no_nequick")
+	// V2 has no Galileo set; the solve takes that of the file.
+	checkSol("V2 view", viewV2, "full")
 	rtklib = v3
 	rtklib.GalileoNeQuickEnabled, rtklib.GalileoNeQuick = false, GalileoNeQuickCoeffs{}
 	rtklib.Base.Models.TroposphereModel = TroposphereRTKLIB
 	rtklib.Base.Base.PressureHPA, rtklib.Base.Base.TemperatureK, rtklib.Base.Base.RelativeHumidity = 0, 0, 0
 	checkSol("RTKLIB models", solve("RTKLIB models", rtklib), "v2_view")
-	if viewV2.PositionM == full.PositionM {
-		t.Fatal("the V2 view solved to the V3 result")
-	}
-
 	if _, err := inputs.EpochInputsV3(count - 1); err != nil {
 		t.Fatalf("last epoch: %v", err)
 	}

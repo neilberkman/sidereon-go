@@ -69,7 +69,7 @@ func EstimateDecayWithSpaceWeatherTableAndPolicy(initial CartesianState, config 
 	if table == nil || table.native == nil {
 		return DecayEstimate{}, ErrClosed
 	}
-	value, err := native.EstimateDecayWithSpaceWeatherTableAndPolicy(nativeCartesian(initial), nativeDecayConfig(config), table.native, nativeSpaceWeatherPolicyPtr(policy))
+	value, err := native.EstimateDecayWithSpaceWeatherTableAndPolicy(nativeCartesian(initial), nativeDecayConfig(config.besideTable(table)), table.native, nativeSpaceWeatherPolicyPtr(policy))
 	return DecayEstimate{TimeToDecayS: value.TimeToDecayS, ReentryState: publicCartesian(value.ReentryState), ReentryAltitudeKm: value.ReentryAltitudeKm}, publicError(err)
 }
 
@@ -80,6 +80,6 @@ func EstimateDecayWithSourcePolicyAndContext(initial CartesianState, config Deca
 	if table == nil || table.native == nil {
 		return DecayEstimate{}, ErrClosed
 	}
-	value, err := native.EstimateDecayWithSourcePolicyAndContext(nativeCartesian(initial), nativeDecayConfig(config), table.native, nativeSpaceWeatherPolicyPtr(policy), nativePropagationContext(context))
+	value, err := native.EstimateDecayWithSourcePolicyAndContext(nativeCartesian(initial), nativeDecayConfig(config.besideTable(table)), table.native, nativeSpaceWeatherPolicyPtr(policy), nativePropagationContext(context))
 	return DecayEstimate{TimeToDecayS: value.TimeToDecayS, ReentryState: publicCartesian(value.ReentryState), ReentryAltitudeKm: value.ReentryAltitudeKm}, publicError(err)
 }

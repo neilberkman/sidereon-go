@@ -222,6 +222,14 @@ func TestRTKLIBSPPFixture(t *testing.T) {
 	_, err = SolveRTKLIB(source, config, epoch, &invalid)
 	requireReferenceStatus(t, err, StatusInvalidArgument, "sidereon_solve_rtklib: invalid fault_exclusion 99")
 
+	other := config
+	other.Ionosphere = true
+	// A period this long has no night, in which all coefficients give one delay.
+	other.KlobucharAlpha, other.KlobucharBeta = [4]float64{4e-8}, [4]float64{4e5}
+	if got := orbitalResult[RTKLIBSPPSolution](t)(SolveRTKLIB(source, other, epoch, nil)); got.PositionM == nominal.PositionM {
+		t.Error("stated coefficients do not change the position")
+	}
+
 	unsupported := config
 	unsupported.PseudorangeCode = PseudorangeCodeIonosphereFree
 	_, err = SolveRTKLIB(source, unsupported, epoch, nil)

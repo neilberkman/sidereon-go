@@ -19,7 +19,6 @@ const (
 	analyticBody         = "analytic body"
 	automaticFaultOrder  = "automatic fault order"
 	differentialSolve    = "differential solve"
-	staticSolve          = "static solve"
 	identityOfMerge      = "identity of a merge"
 	entriesWithCN0       = "entries with a carrier-to-noise density"
 	integrityTest        = "integrity test"
@@ -110,12 +109,10 @@ func newModeTable() map[reflect.Type]modeOptions {
 
 func addPositioningModes(add func(reflect.Type, modeOptions)) {
 	const ionosphere, troposphere = "applies only with Ionosphere", "applies only with Troposphere"
-	const clockOnly = "has a clock without a position"
 	add(reflect.TypeFor[SPPConfig](), withDefaults(sppConfigDefaults,
 		never(differentialSolve, "does not apply to a DGNSS solve, whose differential removes the common path delays", "Ionosphere", "Troposphere"),
 		when(func(v SPPConfig) bool { return v.Ionosphere }, ionosphere, "KlobucharAlpha", "KlobucharBeta"),
 		when(func(v SPPConfig) bool { return v.Troposphere }, troposphere, "PressureHPA", "TemperatureK", "RelativeHumidity", "Models.TroposphereModel"),
-		when(func(v SPPConfig) bool { return startsAtPosition(v.InitialGuess) }, clockOnly, "InitialGuess").exceptFor(staticSolve),
 	))
 	add(reflect.TypeFor[SPPInputsV2](), withSwitches(sppInputsV2Defaults,
 		when(func(v SPPInputsV2) bool { return v.Base.Ionosphere }, ionosphere, "BeidouKlobucharAlpha", "BeidouKlobucharBeta"),
@@ -125,9 +122,7 @@ func addPositioningModes(add func(reflect.Type, modeOptions)) {
 		when(func(v SPPInputsV3) bool { return v.Base.Base.Ionosphere }, ionosphere, "GalileoNeQuick", "SBASIono"),
 		when(func(v SPPInputsV3) bool { return v.Base.Base.Troposphere }, troposphere, "Models.TroposphereModel"),
 	))
-	add(reflect.TypeFor[RINEXSPPOptions](), withDefaults(rinexsppOptionsDefaults,
-		when(func(v RINEXSPPOptions) bool { return startsAtPosition(v.InitialGuess) }, clockOnly, "InitialGuess"),
-	))
+	add(reflect.TypeFor[RINEXSPPOptions](), withDefaults(rinexsppOptionsDefaults))
 	add(reflect.TypeFor[RTKLIBSPPInputs](), withoutDefaults[RTKLIBSPPInputs](
 		when(func(v RTKLIBSPPInputs) bool { return v.Ionosphere }, ionosphere, "KlobucharAlpha", "KlobucharBeta"),
 	))
@@ -169,7 +164,7 @@ func addPositioningModes(add func(reflect.Type, modeOptions)) {
 		when(is(EphemerisSourcePreciseInterpolant), "applies only with EphemerisSourcePreciseInterpolant", "PreciseInterpolant"),
 		when(is(EphemerisSourcePreciseArtifact), "applies only with EphemerisSourcePreciseArtifact", "PreciseArtifact"),
 		when(is(EphemerisSourceSBASCorrected), "applies only with EphemerisSourceSBASCorrected", "SBASStore", "SBASGeoSatellite", "SBASMode"),
-		when(is(EphemerisSourceSSRCorrected), "applies only with EphemerisSourceSSRCorrected", "SSRStore", "SSRStalenessS", "SSRMissingAction", "SSRAllowRegionalProvider", "SSRRegionalProviderID", "SSRSizePolicy"),
+		when(is(EphemerisSourceSSRCorrected), "applies only with EphemerisSourceSSRCorrected", "SSRStore", "HasSSRStaleness", "SSRStalenessS", "SSRMissingAction", "SSRAllowRegionalProvider", "SSRRegionalProviderID", "SSRSizePolicy"),
 	))
 }
 
@@ -195,10 +190,6 @@ func addPPPModes(add func(reflect.Type, modeOptions)) {
 		when(func(v PPPKinematicMotionModel) bool { return v.Kind != PPPKinematicMotionHold }, "applies only with PPPKinematicMotionConstantVelocity", "VelocityMS"),
 	))
 }
-
-// startsAtPosition reports an initial guess with a position. A solve that has
-// none finds its own start and does not read the clock.
-func startsAtPosition(guess [4]float64) bool { return [3]float64(guess[:3]) != [3]float64{} }
 
 // referenceModes returns the rules of the reference satellites of a type.
 func referenceModes[T any](mode func(T) RTKArcReferenceMode) []modeRule {

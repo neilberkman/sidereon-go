@@ -128,6 +128,9 @@ func TestDGNSSSolvesMatchTheEngine(t *testing.T) {
 	fromInit.Base.Observations, fromInit.Base.InitialGuess = observations, guess
 	fromInit.Base.TRxJ2000S, fromInit.Base.TRxSecondOfDayS, fromInit.Base.DayOfYear = f.config.TRxJ2000S, f.config.TRxSecondOfDayS, f.config.DayOfYear
 	fromInit.Base.WithGeodetic = true
+	_, err = solveV2(fromInit)
+	requireInvalidArgumentNaming(t, "v2 with the corrections of SPPInputsV2Init", err, "Base.Ionosphere")
+	fromInit.Base.Ionosphere, fromInit.Base.Troposphere = false, false
 	s, err = solveV2(fromInit)
 	requireDGNSSBits(t, "v2 from SPPInputsV2Init", s, err, single)
 	defaultValidation := initial.Policy.Validation
@@ -282,6 +285,11 @@ func TestPseudorangeCodeReachesSPPAndFDE(t *testing.T) {
 	for i, code := range []PseudorangeCode{PseudorangeCodeSingleFrequency, PseudorangeCodeIonosphereFree} {
 		config := f.config
 		config.PseudorangeCode = code
+		if code == PseudorangeCodeIonosphereFree {
+			_, err := SolveSPP(f.sp3, config)
+			requireInvalidArgumentNaming(t, "SolveSPP with the ionosphere", err, "onosphere")
+			config.Ionosphere, config.KlobucharAlpha, config.KlobucharBeta = false, [4]float64{}, [4]float64{}
+		}
 		label := jsonAt(t, f.golden, "spp", i, "name").(string)
 
 		s, err := SolveSPP(f.sp3, config)
@@ -331,6 +339,9 @@ func TestPseudorangeCodeReachesSPPAndFDE(t *testing.T) {
 	for i, code := range []PseudorangeCode{PseudorangeCodeSingleFrequency, PseudorangeCodeIonosphereFree} {
 		config := epoch.Base
 		config.PseudorangeCode = code
+		if code == PseudorangeCodeIonosphereFree {
+			config.Ionosphere, config.KlobucharAlpha, config.KlobucharBeta = false, [4]float64{}, [4]float64{}
+		}
 		config.Models.TroposphereModel = TroposphereRTKLIB
 		s, err := SolveBroadcast(nav, config)
 		if err != nil {
@@ -366,4 +377,12 @@ func TestFDEPassesKlobucharCoefficients(t *testing.T) {
 		t.Fatal(err)
 	}
 	requireSPPSolutionBits(t, "SolveFDE", s, jsonAt(t, f.golden, "fde", 0))
+}
+
+// withoutIonosphere returns inputs with the ionosphere switched off and without
+// the coefficients that only it applies.
+func withoutIonosphere(inputs SPPInputsV2) SPPInputsV2 {
+	inputs.Base.Ionosphere, inputs.Base.KlobucharAlpha, inputs.Base.KlobucharBeta = false, [4]float64{}, [4]float64{}
+	inputs.BeidouKlobucharEnabled, inputs.BeidouKlobucharAlpha, inputs.BeidouKlobucharBeta = false, [4]float64{}, [4]float64{}
+	return inputs
 }

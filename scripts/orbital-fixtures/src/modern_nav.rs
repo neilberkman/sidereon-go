@@ -3,7 +3,7 @@
 
 use serde_json::{json, Value};
 use sidereon_core::ephemeris::{BroadcastEphemeris as BroadcastStore, SatelliteState};
-use sidereon_core::positioning::{solve_broadcast, Observation, SolveInputs};
+use sidereon_core::positioning::{solve_broadcast, Corrections, Observation, SolveInputs};
 use sidereon_core::rinex::nav::{
     encode_nav_file, parse_nav_file, BeidouSppSignal, ModernBroadcastRecord, ModernNavMessage,
     ModernNavParameters, NavEntry, NavFile, NavHeader, NavMessagePreference, NavVersion,
@@ -203,6 +203,7 @@ fn station_section(fixtures: &Path) -> Value {
         inputs.t_rx_j2000_s = STATION_T_RX_J2000_S;
         inputs.t_rx_second_of_day_s = 0.0;
         inputs.day_of_year = 4.0;
+        inputs.corrections = Corrections { ionosphere: false, troposphere: false };
         match solve_broadcast(&store, &inputs, false) {
             Ok(solution) => json!({
                 "position": ([solution.position.x_m, solution.position.y_m, solution.position.z_m]).map(b),

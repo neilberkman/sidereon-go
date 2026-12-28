@@ -633,8 +633,8 @@ func (a *Antenna) PCV(frequency string, zenithDeg float64, azimuthDeg *float64) 
 
 // SpaceWeather contains the three native solar/geomagnetic indices.
 //
-// A zero in a field without a flag counts as not stated: the engine's default
-// applies.
+// All three zero state none. The density depends on them by factors, so a call that
+// needs them refuses that; DefaultSpaceWeather gives those of a quiet Sun.
 type SpaceWeather struct {
 	// F107 is the 10.7 cm solar radio flux.
 	F107 float64

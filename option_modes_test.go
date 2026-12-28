@@ -22,7 +22,7 @@ var fieldsOfEveryMode = map[string]string{
 	"PredictionQualityOptions":          "CarrierHz ChipRateHz ClockDatum ElevationMaskDeg Grid Triad UseCustomSISREWeights VelocityHalfStepS",
 	"RINEXRepairOptions":                "DropUnsupported HasFileStamp SortRecords",
 	"RTKArcPreprocessing":               "ElevationMaskDeg HasCycleSlip HasElevationMaskDeg HasHatchWindowCap HatchWindowCap NoCycleSlipSearch",
-	"RINEXSPPOptions":                   "HasIonosphere HasTroposphere InitialGuessEnabled Ionosphere Models PressureHPA RelativeHumidity Robust RobustEnabled TemperatureK Troposphere",
+	"RINEXSPPOptions":                   "HasIonosphere HasTroposphere InitialGuess InitialGuessEnabled Ionosphere Models PressureHPA RelativeHumidity Robust RobustEnabled TemperatureK Troposphere",
 	"ARAIMAllocation":                   "HasPEMT PEMT PFAHorizontal PFAVertical PHMIHorizontal PHMITotal PHMIVertical PThresholdUnmonitored",
 	"CCSDSCDSEpoch":                     "Kind",
 	"CCSDSCDSTime":                      "DayWidth Days Epoch MillisOfDay SubmillisResolution",
@@ -63,7 +63,7 @@ var fieldsOfEveryMode = map[string]string{
 	"SGP4FitConfig":                     "BStarSeed CatalogNumber Classification ElementSetNumber EpochKind FTol FitBStar GTol HasElementSetNumber HasFTol HasFitBStar HasGTol HasMaxNFEV HasUseVelocity HasVelocityWeightS HasXTol InternationalDesignator Loss MaxNFEV OMMHeader ObjectName OpsMode RevAtEpoch Subproblem UseVelocity VelocityWeightS Weights XScaleKind XTol",
 	"SP3ContinuityPolicy":               "GapThresholdFactor HasResidualToleranceEnabled HasResidualToleranceM OrbitClass ResidualToleranceEnabled SpeedBoundKind",
 	"SP3MergeOptions":                   "AssertedFrameLabelSets ClockMinCommon ClockToleranceS Combine HelmertFrameReconciliation MinAgree OutlierRejectClockTolerance OutlierRejectEnabled OutlierRejectPositionTolerance PositionToleranceM ProvenanceMode Systems TargetEpochIntervalEnabled TargetEpochIntervalS VerifyContinuity",
-	"SPPConfig":                         "DayOfYear Observations PseudorangeCode TRxJ2000S TRxSecondOfDayS Validation WithGeodetic",
+	"SPPConfig":                         "DayOfYear InitialGuess Observations PseudorangeCode TRxJ2000S TRxSecondOfDayS Validation WithGeodetic",
 	"SPPInputsV2":                       "Base BeidouKlobucharEnabled GLONASSChannels Policy Robust RobustEnabled",
 	"SPPInputsV3":                       "Base GalileoNeQuickEnabled PseudorangeCode",
 	"SatelliteSelection":                "Kind",
@@ -181,9 +181,6 @@ func TestModeTableRefusesEachField(t *testing.T) {
 		modes := append(modesOf(kind, "", 2), func(reflect.Value) {})
 		for _, rule := range options.rules {
 			for _, field := range rule.fields {
-				if field == "InitialGuess" { // see TestInitialClockNeedsAPosition
-					continue
-				}
 				refused, accepted, only := false, false, false
 				defaults, _ := options.defaults(reflect.New(kind).Elem().Interface())
 				try := func(choices ...func(reflect.Value)) {
@@ -232,9 +229,14 @@ func TestModeTableRefusesEachField(t *testing.T) {
 			}
 		}
 		// What the engine returned and an empty literal state nothing.
-		for _, use := range []string{anyUse, automaticStart, kinematicMeasurement, analyticBody, automaticFaultOrder, differentialSolve, staticSolve, identityOfMerge, entriesWithCN0, integrityTest, seasonGeometry, turnSeasons, clockSeries, seedAfterEvent, navigationRepair, rangePrediction, continuityOfOrbits, hermiteReference} {
+		for _, use := range []string{anyUse, automaticStart, kinematicMeasurement, analyticBody, automaticFaultOrder, differentialSolve, identityOfMerge, entriesWithCN0, integrityTest, seasonGeometry, turnSeasons, clockSeries, seedAfterEvent, navigationRepair, rangePrediction, continuityOfOrbits, hermiteReference} {
 			defaults, _ := options.defaults(reflect.New(kind).Elem().Interface())
 			for _, value := range []any{defaults, reflect.New(kind).Elem().Interface()} {
+				if use == differentialSolve && (kind == reflect.TypeFor[SPPInputsV2]() || kind == reflect.TypeFor[SPPInputsV3]()) && !reflect.ValueOf(value).IsZero() {
+					// The corrections are on in the defaults of a position solve.
+					requireInvalidArgumentNaming(t, kind.Name(), checkModes(use, value), "SPPConfig.Ionosphere")
+					continue
+				}
 				if err := checkModes(use, value); err != nil {
 					t.Errorf("%s unchanged: %v", kind.Name(), err)
 				}
@@ -243,17 +245,12 @@ func TestModeTableRefusesEachField(t *testing.T) {
 	}
 }
 
-func TestInitialClockNeedsAPosition(t *testing.T) {
-	clock, both := [4]float64{0, 0, 0, 30}, [4]float64{6378137, 0, 0, 30}
-	requireInvalidArgumentNaming(t, "clock", checkModes(anyUse, SPPConfig{InitialGuess: clock}), "SPPConfig.InitialGuess has a clock without a position")
-	requireInvalidArgumentNaming(t, "clock", checkModes(anyUse, RINEXSPPOptions{InitialGuess: clock}), "RINEXSPPOptions.InitialGuess has a clock without a position")
-	for _, err := range []error{
-		checkModes(anyUse, SPPConfig{InitialGuess: both}, RINEXSPPOptions{InitialGuess: both}),
-		checkModes(staticSolve, SPPConfig{InitialGuess: clock}),
-	} {
-		if err != nil {
-			t.Error(err)
-		}
+// A clock without a position is accepted, although a solve that finds its own
+// start does not read it.
+func TestInitialClockWithoutAPosition(t *testing.T) {
+	clock := [4]float64{0, 0, 0, 30}
+	if err := checkModes(anyUse, SPPConfig{InitialGuess: clock}, RINEXSPPOptions{InitialGuess: clock}); err != nil {
+		t.Error(err)
 	}
 }
 
@@ -430,6 +427,7 @@ var modesOfFields = map[string]string{
 	"EphemerisSourceRef.SSRAllowRegionalProvider":                                              "Kind 5,6",
 	"EphemerisSourceRef.SSRMissingAction":                                                      "Kind 5,6",
 	"EphemerisSourceRef.SSRRegionalProviderID":                                                 "Kind 5,6",
+	"EphemerisSourceRef.HasSSRStaleness":                                                       "Kind 5,6",
 	"EphemerisSourceRef.SSRSizePolicy":                                                         "Kind 5,6",
 	"EphemerisSourceRef.SSRStalenessS":                                                         "Kind 5,6",
 	"EphemerisSourceRef.SSRStore":                                                              "Kind 5,6",
@@ -742,8 +740,12 @@ func TestResultsArePassedOnUnchanged(t *testing.T) {
 	for i := range input.VariancesM2 {
 		input.VariancesM2[i] = 2
 	}
+	weights := map[string]float64{}
+	for i, satellite := range input.SatelliteIDs {
+		weights[satellite] = 0.5 + float64(i%2)
+	}
 	bare := RAIMInput{SatelliteIDs: input.SatelliteIDs, ResidualsM: input.ResidualsM}
-	for _, options := range []RAIMOptions{{WeightsMode: FDEWeightsUnit}, {WeightsMode: FDEWeightsBySatellite, Weights: map[string]float64{input.SatelliteIDs[0]: 0.5}}} {
+	for _, options := range []RAIMOptions{{WeightsMode: FDEWeightsUnit}, {WeightsMode: FDEWeightsBySatellite, Weights: weights}} {
 		want, _, err := RAIM(bare, options)
 		if err != nil {
 			t.Fatal(err)

@@ -277,6 +277,7 @@ func TestNRLMSISE00DomainLimitsAndApHistoryBitExact(t *testing.T) {
 
 	// Domain limits: doy outside 1..=366, lat outside [-90, 90], negative ap_array.
 	base := DefaultAtmosphereInput()
+	base.F107, base.F107A, base.Ap = 150, 150, 4
 	base.Year = 2024
 	base.DayOfYear = 100
 	base.Second = 3600.0
@@ -338,6 +339,7 @@ func TestNRLMSISE00DomainLimitsAndApHistoryBitExact(t *testing.T) {
 
 	// 3-hour Ap-history mode matches engine gtd7d(switches[9] = -1) by bits and differs from daily scalar Ap.
 	quiet := DefaultAtmosphereInput()
+	quiet.F107, quiet.F107A, quiet.Ap = 150, 150, 4
 	quiet.Year = 2020
 	quiet.DayOfYear = 175
 	quiet.Second = 43200.0
