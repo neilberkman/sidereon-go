@@ -226,3 +226,87 @@ func (g *TECGrid) VTECAtPiercePoint(epochUnixNanos int64, latitudeDeg, longitude
 	}
 	return TECGridVTEC{HasVTEC: v.HasVTEC, ValueTECU: v.ValueTECU, Degraded: IONEXNodeGap{HasGap: v.Degraded.HasGap, Earlier: v.Degraded.Earlier, Later: v.Degraded.Later}}, nil, nil
 }
+
+// ECEFToGeodeticFunc converts an Earth-fixed position in metres to the longitude and the
+// latitude in degrees and the altitude in metres.
+type ECEFToGeodeticFunc func(positionM [3]float64) (longitudeLatitudeAltitude [3]float64, err error)
+
+// TECGridSlantOptions are the options of the slant calls of a TEC grid.
+// DefaultTECGridSlantOptions gives the values of the engine.
+type TECGridSlantOptions struct {
+	// MinElevationRad is the smallest elevation of the mapping; a lower satellite takes it.
+	MinElevationRad float64
+	// EarthRadiusM is the radius of the Earth, and ShellHeightM the height of the shell
+	// above it.
+	EarthRadiusM, ShellHeightM float64
+	// NaNPiercePointHeightM is the altitude for the place of the receiver, which is taken
+	// where the point on the shell has no coordinates.
+	NaNPiercePointHeightM float64
+	// MissingNodes selects how a grid point without a value is treated.
+	MissingNodes IONEXMissingNodePolicy
+	// ToGeodetic takes the place of the WGS84 ellipsoid when it is not nil. After an answer
+	// with a NaN for the point on the shell it is called for the place of the receiver. An
+	// error ends the call and is returned as it is, and a panic is raised again. It may
+	// read the grid, and an attempt to close it returns an error with ErrHandleInUse. This
+	// is seen on the goroutine of the call only: a goroutine that the function starts and
+	// waits for must not use the grid, or both can wait without end.
+	ToGeodetic ECEFToGeodeticFunc
+}
+
+// DefaultTECGridSlantOptions returns the options that nil stands for.
+func DefaultTECGridSlantOptions() (TECGridSlantOptions, error) {
+	v, err := native.TecGridSlantOptionsInit()
+	return TECGridSlantOptions{MinElevationRad: v.MinElevationRad, EarthRadiusM: v.EarthRadiusM, ShellHeightM: v.ShellHeightM,
+		NaNPiercePointHeightM: v.NaNPiercePointHeightM, MissingNodes: IONEXMissingNodePolicy(v.MissingNodePolicy)}, publicError(err)
+}
+
+func nativeSlantOptions(v *TECGridSlantOptions) *native.TecGridSlantOptions {
+	if v == nil {
+		return nil
+	}
+	return &native.TecGridSlantOptions{MinElevationRad: v.MinElevationRad, EarthRadiusM: v.EarthRadiusM, ShellHeightM: v.ShellHeightM,
+		NaNPiercePointHeightM: v.NaNPiercePointHeightM, MissingNodePolicy: uint32(v.MissingNodes), ToGeodetic: v.ToGeodetic}
+}
+
+// TECGridSlantTEC is the electron content between a satellite and a receiver.
+type TECGridSlantTEC struct {
+	// VTECTECU is the vertical content where the ray meets the shell, and STECTECU the
+	// content along the ray, in TECU.
+	VTECTECU, STECTECU float64
+	// Degraded identifies missing nodes skipped by renormalizing interpolation.
+	Degraded IONEXNodeGap
+}
+
+// TECGridSlantDelay is the delay of a code between a satellite and a receiver.
+type TECGridSlantDelay struct {
+	DelayM   float64
+	Degraded IONEXNodeGap
+}
+
+// SlantTEC returns the vertical and the slant electron content between two Earth-fixed
+// positions in metres at a Unix-nanosecond epoch. The ray meets a thin shell, the grid is
+// read there, and the elevation at the receiver gives the mapping. Nil options take the
+// defaults. TECGridError tells what the grid refused.
+func (g *TECGrid) SlantTEC(epochUnixNanos int64, satelliteM, receiverM [3]float64, options *TECGridSlantOptions) (TECGridSlantTEC, *TECGridError, error) {
+	v, err := g.native().SlantTEC(epochUnixNanos, satelliteM, receiverM, nativeSlantOptions(options))
+	if failure, ok := err.(*native.NativeTecGridError); ok {
+		return TECGridSlantTEC{}, publicTECGridError(failure), nil
+	}
+	if err != nil {
+		return TECGridSlantTEC{}, nil, publicError(err)
+	}
+	return TECGridSlantTEC{VTECTECU: v.VTECTECU, STECTECU: v.STECTECU, Degraded: IONEXNodeGap(v.Degraded)}, nil, nil
+}
+
+// SlantDelay returns the delay in metres of a code at a frequency in hertz, from the
+// electron content of SlantTEC: 40.308193e16 times the TECU over the square of the frequency.
+func (g *TECGrid) SlantDelay(epochUnixNanos int64, frequencyHz float64, satelliteM, receiverM [3]float64, options *TECGridSlantOptions) (TECGridSlantDelay, *TECGridError, error) {
+	v, err := g.native().SlantDelay(epochUnixNanos, frequencyHz, satelliteM, receiverM, nativeSlantOptions(options))
+	if failure, ok := err.(*native.NativeTecGridError); ok {
+		return TECGridSlantDelay{}, publicTECGridError(failure), nil
+	}
+	if err != nil {
+		return TECGridSlantDelay{}, nil, publicError(err)
+	}
+	return TECGridSlantDelay{DelayM: v.DelayM, Degraded: IONEXNodeGap(v.Degraded)}, nil, nil
+}

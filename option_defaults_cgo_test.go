@@ -406,6 +406,7 @@ func TestOptionDefaults(t *testing.T) {
 	testDefault(t, "DefaultTCAPCOptionsV2", DefaultTCAPCOptionsV2)
 	testDefault(t, "DefaultTCAPropagatedCovariancePCOptionsV2", DefaultTCAPropagatedCovariancePCOptionsV2)
 	testDefault(t, "DefaultTDMPolicy", withoutError(DefaultTDMPolicy))
+	testDefault(t, "DefaultTECGridSlantOptions", DefaultTECGridSlantOptions)
 	testDefault(t, "DefaultTDMWritePolicy", withoutError(DefaultTDMWritePolicy))
 	testDefault(t, "DefaultTECConfig", DefaultTECConfig)
 	testDefault(t, "DefaultTRLSSolveOptions", DefaultTRLSSolveOptions)

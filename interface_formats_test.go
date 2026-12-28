@@ -172,10 +172,23 @@ func readTLE(in, _ *members) map[string]any {
 	}
 }
 
-func pseudoranges(in, _ *members) map[string]any {
+func pseudoranges(in, options *members) map[string]any {
 	epoch := in.integer("epoch_index")
-	rows, err := observationFile(in, in.content("observations")).Pseudoranges(epoch)
-	must(rows, naming(err, refusal{"not_found", "", "out of range"}))
+	file := observationFile(in, in.content("observations"))
+	policy := sidereon.RINEXPseudorangePolicy{KeepDefaults: true}
+	if options.has("signals") {
+		signals := options.object("signals")
+		for system, letter := range map[sidereon.GNSSSystem]string{
+			sidereon.GNSSSystemGPS: "G", sidereon.GNSSSystemGLONASS: "R", sidereon.GNSSSystemGalileo: "E", sidereon.GNSSSystemBeiDou: "C",
+			sidereon.GNSSSystemQZSS: "J", sidereon.GNSSSystemNavIC: "I", sidereon.GNSSSystemSBAS: "S",
+		} {
+			if signals.has(letter) {
+				policy.Selections = append(policy.Selections, sidereon.RINEXObservationCodeSelection{System: system, Codes: signals.texts(letter)})
+			}
+		}
+	}
+	rows, err := file.PseudorangesWithPolicy(epoch, policy)
+	must(rows, naming(err, refusal{"not_found", "", "out of range"}, refusal{"invalid_input", "signals", "signal policy"}))
 	satellites, ranges := []string{}, []float64{}
 	for _, row := range rows {
 		satellites, ranges = append(satellites, row.SatelliteID), append(ranges, row.PseudorangeM)

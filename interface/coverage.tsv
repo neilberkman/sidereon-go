@@ -123,7 +123,7 @@ coverage.look_angles	feb00255985c	partial	CoverageLookAngles CoverageGrid.LookAn
 coverage.visibility	47065ab9106b	full	CoverageGrid.AccessCounts CoverageGrid.VisibleMask CoverageGrid.MaxElevationDeg	
 crinex.decode	3aa14b28b125	full	DecodeCRINEX	
 crinex.encode	92eaf0cfbbcc	full	EncodeCRINEX	
-crinex.stream	8d8ce1c0df39	absent		Not available yet: a Hatanaka file as a sequence of typed records.
+crinex.stream	8d8ce1c0df39	full	ParseCRINEXStream NewCRINEXStream CRINEXStream.HeaderLines CRINEXStream.Epoch CRINEXStream.Epochs CRINEXStream.Append CRINEXStream.Encode	
 de.read	a4cb287ebb3c	full	DEEphemerisFromBytes LoadDEEphemeris DEEphemeris.Constants DEEphemeris.CoverageTDBSeconds	
 de.sun_moon	ac4cd82c1a13	full	DEEphemeris.SunMoonAtTDBSeconds DEEphemeris.SunMoonPositionsAtTDBSeconds	
 density.local_solar_time	95f05b2fab05	absent		Not available yet: the local solar time as a value; NRLMSISE00 derives it when none is stated.
@@ -215,7 +215,7 @@ frames.ut1_validity	5658f3eec301	partial	TimeScalesFromTTSplitValidated IERS2010
 frequencies.carrier	f26403e4a837	full	Frequency Wavelength GLONASSG1Frequency	
 frequencies.default_pair	8092d36809c3	full	DefaultIonosphereFreePair	
 frequencies.default_spp_carrier	3d971b291853	full	DefaultSPPFrequency	
-frequencies.rinex_code	50eb1301e7df	partial	RINEXObservationFrequency RINEXObservationWavelength	Not available yet: the frequency and wavelength of a RINEX band without an observation code.
+frequencies.rinex_code	50eb1301e7df	full	RINEXObservationFrequency RINEXObservationWavelength RINEXBandFrequency RINEXBandWavelength	
 fusion.adaptive_weighting	2efb9d45fb12	full	NewFusionFilter DefaultFusionFilterConfig	
 fusion.covariance_checks	6e1f05839dee	partial	CovarianceIsPositiveSemidefinite	Not available yet: the checks of another size than 6x6 and the nearest positive semidefinite covariance.
 fusion.ekf_update	3da49b955edb	absent		Not available yet: a single Kalman update apart from the filter.
@@ -327,9 +327,9 @@ observation.parallactic_angle	bc1ef3df8f19	full	ParallacticAngle
 observation.sub_observer_point	5e1ef944755a	full	SubObserverPoint	
 observation.sub_solar_point	3df409cddc38	full	SubSolarPoint TerminatorLatitude	
 observation.visual_magnitude	47c18f308a9d	full	SatelliteVisualMagnitude StandardMagnitudeRangeKm	
-observation_qc.clock_jumps	eb1bd2d570bf	partial	RINEXObservation.Quality ObservationQCReport.ClockJumps	Not available yet: the search as a call of its own with a stated threshold; the report of a file contains the jumps.
+observation_qc.clock_jumps	eb1bd2d570bf	full	RINEXObservation.Quality ObservationQCOptions.ClockJumpThresholdS ObservationQCReport.ClockJumps	
 observation_qc.cycle_slips	3dfb7df6f4fe	full	RINEXObservation.Quality ObservationQCReport.CycleSlips ObservationQCReport.CycleSlipSystems	
-observation_qc.multipath	4249f19a7514	partial	RINEXObservation.Quality ObservationQCReport.SatelliteMultipath ObservationQCReport.SystemMultipath	Not available yet: the combination and its statistics for observations of the caller; the report of a file contains them.
+observation_qc.multipath	4249f19a7514	full	RINEXObservation.Quality ObservationQCReport.SatelliteMultipath ObservationQCReport.SystemMultipath MultipathCombinationM MultipathArcRMSM	
 observation_qc.render	3a7094654239	full	ObservationQCReport.Text ObservationQCReport.HTML	
 observation_qc.report	198187ce3c1a	full	RINEXObservation.Quality ParseObservationQC ObservationQCReport.Summary	
 oem.read	8be92ac3c1a1	partial	ParseOEMKVN ParseOEMXML OEM.SegmentCount OEM.SkippedStates	Not available yet: the states, metadata and covariances of the message.
@@ -431,11 +431,11 @@ rinex_nav.read_records	c4a5e9efd64d	full	ParseRINEXNavRecords ParseRINEXNavLenie
 rinex_nav.time_and_earth_orientation	e797483cf7ff	full	RINEXNavFile.Entries RINEXNavFrameTransmissionTimes	
 rinex_nav.write_file	cef91f339104	full	NewRINEXNavFile RINEXNavFile.Append RINEXNavFile.AppendCopy RINEXNavFile.SetHeader RINEXNavFile.Encode EncodeRINEXNav EncodeRINEXNavV4Modern BroadcastEphemeris.RINEXText	
 rinex_obs.carrier_phases	8833c299d5b0	full	RINEXObservation.CarrierPhase	
-rinex_obs.pseudoranges	db5a2c6b9691	partial	RINEXObservation.Pseudoranges	Not available yet: a stated choice of signals.
-rinex_obs.read	f8baf1bc7e2e	partial	ParseRINEXObservation RINEXObservation.Header RINEXObservation.HeaderDetails RINEXObservation.Epochs RINEXObservation.SkippedRecords	Not available yet: the receiver clock offset, the picoseconds, the event records and the cycle slip records of an epoch.
-rinex_obs.values	8fa858ef5f39	partial	RINEXObservation.Values	Not available yet: a filter by system and code.
+rinex_obs.pseudoranges	56eb82e2f31f	full	RINEXObservation.Pseudoranges RINEXObservation.PseudorangesWithPolicy	
+rinex_obs.read	f8baf1bc7e2e	full	ParseRINEXObservation RINEXObservation.Header RINEXObservation.HeaderDetails RINEXObservation.Epochs RINEXObservation.SkippedRecords RINEXObservation.EpochDetails	
+rinex_obs.values	8fa858ef5f39	full	RINEXObservation.Values RINEXObservation.ValuesWithFilter	
 rinex_obs.write	4bba3bccc6e0	full	RINEXObservation.RINEXText RINEXObservation.RINEXTextWithOutcome RINEXObservation.DowngradeToRINEX2	
-rinex_qc.edit_header	b889edf971df	absent		Not available yet: a change of the marker, receiver, antenna or position in the header of an observation file.
+rinex_qc.edit_header	b889edf971df	full	RINEXObservation.EditHeader	
 rinex_qc.lint	cfc52b9385f0	full	LintRINEXObservation LintRINEXNav RINEXLintReport.Findings	
 rinex_qc.repair	4866c210c646	full	RepairRINEXObservation RepairRINEXNav RINEXRepair.Actions RINEXRepair.RINEXText	
 rtcm.antenna_descriptor	9c8d27e6523f	full	RTCMMessages.AntennaDescriptor BuildRTCMAntennaDescriptor	
@@ -600,7 +600,7 @@ tdm.read	692a801dee55	full	ParseTDMKVN ParseTDMKVNWithPolicy TDM.Header TDM.Segm
 tdm.write	cba131aaf34c	full	NewTDM TDM.ToKVN TDM.ToKVNWithPolicy DefaultCCSDSVersions	
 tec.conversions	8f4834ae6171	full	SlantTECFromCodeGeometryFreeM SlantTECFromPhaseGeometryFreeM VerticalTECFromSlantTEC TECCodeGeometryFreeM TECPhaseGeometryFreeM TECIonosphericPiercePoint	
 tec.estimate	2d32c712370f	full	EstimateTEC EstimateCodeSlantTEC EstimatePhaseSlantTEC LevelSlantTECArc	
-tec_grid.slant_delay	dbaa86319940	absent		Not available yet: the electron content and the delay between two positions; TECGrid.VTECAtPiercePoint gives the vertical content at a point.
+tec_grid.slant_delay	dbaa86319940	full	TECGrid.SlantTEC TECGrid.SlantDelay DefaultTECGridSlantOptions	
 tec_grid.vertical_tec	895b3001a860	full	NewTECGrid TECGrid.VTECAtPiercePoint	
 terrain.build_store	07046697e81a	full	DTEDTreeToMMapStore DTEDTileListToMMapStore WriteDTEDTreeToMMapStore WriteDTEDTileListToMMapStore	
 terrain.dted	d76aa3fa6f95	full	NewDTEDTerrain LoadDTEDTile DTEDTerrain.HeightM DTEDTerrain.HeightBatch DTEDTile.Elevation	

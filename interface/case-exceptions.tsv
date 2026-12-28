@@ -20,9 +20,3 @@ passes.elements_decayed	call	Not available yet: passes of an element set without
 passes.elements_eccentricity_out_of_range	call	Not available yet: passes of an element set without a TLE.
 passes.elements_iss	call	Not available yet: passes of an element set without a TLE.
 passes.elements_reversed_window	call	Not available yet: passes of an element set without a TLE.
-rinex_obs.pseudoranges_malformed_signal	error	Not available yet: a stated choice of signals.
-rinex_obs.pseudoranges_malformed_signal	input	Not available yet: a stated choice of signals.
-rinex_obs.pseudoranges_repeated_signal	error	Not available yet: a stated choice of signals.
-rinex_obs.pseudoranges_repeated_signal	input	Not available yet: a stated choice of signals.
-rinex_obs.pseudoranges_signals_of_one_system	input	Not available yet: a stated choice of signals.
-rinex_obs.pseudoranges_signals_of_one_system	pseudoranges_m	Not available yet: a stated choice of signals.

@@ -44,44 +44,6 @@ type NativeReplicaOptions struct {
 	CodePhaseChips, CodeDopplerHz float64
 }
 
-func RINEXBandFrequency(system uint32, band string, hasChannel bool, channel int8) (float64, error) {
-	if err := validateGNSSSystemValue(system); err != nil {
-		return 0, err
-	}
-	if err := validateRINEXBand(band); err != nil {
-		return 0, err
-	}
-	var out C.double
-	err := withString(band, func(value *C.char) uint32 {
-		return C.sidereon_rinex_band_frequency_hz(C.uint32_t(system), value, C.bool(hasChannel), C.int8_t(channel), &out)
-	})
-	return float64(out), err
-}
-
-func RINEXBandWavelength(system uint32, band string, hasChannel bool, channel int8) (float64, error) {
-	if err := validateGNSSSystemValue(system); err != nil {
-		return 0, err
-	}
-	if err := validateRINEXBand(band); err != nil {
-		return 0, err
-	}
-	var out C.double
-	err := withString(band, func(value *C.char) uint32 {
-		return C.sidereon_rinex_band_wavelength_m(C.uint32_t(system), value, C.bool(hasChannel), C.int8_t(channel), &out)
-	})
-	return float64(out), err
-}
-
-func validateRINEXBand(value string) error {
-	if err := rejectEmbeddedNUL(value, "RINEX band"); err != nil {
-		return err
-	}
-	if len(value) != 1 {
-		return errors.New("sidereon: RINEX band must contain exactly one byte")
-	}
-	return nil
-}
-
 func cModulation(v NativeSignalModulation) C.SidereonSignalAnalysisModulation {
 	return C.SidereonSignalAnalysisModulation{kind: C.uint32_t(v.Kind), order: C.double(v.Order), m: C.double(v.M), n: C.double(v.N)}
 }

@@ -44,6 +44,7 @@ var noSwitch = map[string]string{
 	"ForceModelComponents.HasTwoBody":                  "is a force; its parameter alone does not select it",
 	"AllanSample.Present":                              "marks a gap; the value of a gap is not read",
 	"BroadcastCNAV.Present":                            "marks a record with another message; its scale is set all the same",
+	"CRINEXValue.HasValue":                             "marks a missing value; the number of a missing value is not read",
 	"EarthRadiationPressureOptions.MoonEclipseEnabled": "is a model",
 	"EmissionMediaOptions.TroposphereEnabled":          "is a mode of modeTable",
 	"EOPConversionOptions.UsePoleRates":                "is a model",

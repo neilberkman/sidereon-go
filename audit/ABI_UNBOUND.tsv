@@ -11,8 +11,6 @@ sidereon_ppp_float_config_init	The Go calls complete the configuration from the 
 sidereon_ppp_float_config_v2_init	The Go calls complete the configuration from the functions for its weights, troposphere, options and ambiguities.
 sidereon_ppp_kinematic_motion_model_init	Every default is the zero value of the Go type PPPKinematicMotionModel.
 sidereon_reduced_orbit_trust_region_options_init	Every default is the zero value of the Go type ReducedOrbitTrustRegionOptions.
-sidereon_rinex_band_frequency_hz	Not available yet: the carrier frequency of a RINEX band.
-sidereon_rinex_band_wavelength_m	Not available yet: the wavelength of a RINEX band.
 sidereon_rtk_arc_config_init	DefaultRTKWideLaneFixedArcConfig returns the same values from sidereon_rtk_wide_lane_fixed_arc_config_init.
 sidereon_rtk_arc_preprocessing_init	Every default is the zero value of the Go type RTKArcPreprocessing.
 sidereon_rtk_dual_cycle_slip_config_init	DefaultRTKWideLaneFixedArcConfig returns the same values from sidereon_rtk_wide_lane_fixed_arc_config_init.

@@ -314,12 +314,6 @@ func (*RinexRepair) TextWithOutcome() (NativeRinexObsWriteOutcome, error) {
 func (*RinexRepair) CRINEXText() ([]byte, error) { return nil, protocolUnavailable() }
 func DecodeCRINEX([]byte) ([]byte, error)        { return nil, protocolUnavailable() }
 func EncodeCRINEX([]byte) ([]byte, error)        { return nil, protocolUnavailable() }
-func RINEXBandFrequency(uint32, string, bool, int8) (float64, error) {
-	return 0, protocolUnavailable()
-}
-func RINEXBandWavelength(uint32, string, bool, int8) (float64, error) {
-	return 0, protocolUnavailable()
-}
 
 type NativeIQSample struct{ I, Q float64 }
 type NativeAcquisitionOptions struct{ SampleRateHz, DopplerMinHz, DopplerMaxHz, DopplerStepHz float64 }
