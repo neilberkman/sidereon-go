@@ -32,6 +32,9 @@ All notable changes to this module are documented here.
   `StandardMagnitudeRangeKm`: the range that standard magnitudes refer to.
 - `DefaultNTRIPGGAPosition`: a position message with the fix quality, the number of
   satellites and the HDOP that the engine takes, for a caller who states the place alone.
+- `NTRIPClient.Reconnect`, an `NTRIPReconnectPolicy`: when `Run` connects again after a
+  lost connection, with `Disabled` for never. `NTRIPClient.HasTimeout` with a zero
+  `Timeout` sets no limit.
 
 ### Changed
 
@@ -108,6 +111,17 @@ All notable changes to this module are documented here.
   `G5` takes the correction of base `G05`; it was dropped.
 - A reduced orbit is not fitted to, or compared with, a source that has no position for a
   step of the window. The other steps were used. Choose a window that the source covers.
+- `NTRIPClient.Run` connects again when the connection cannot be made, is lost, falls
+  silent or carries a corrupted stream: after 1 s, then twice as long each time and at
+  most 60 s, without a limit of the number. It returned with the end of the first
+  connection. The callback gets a further `NTRIPEventConnected` each time. `Run` still ends
+  after a rejection, a sourcetable, an error of the callback and the end of the context. To
+  get the old behavior, set `Reconnect.Disabled`.
+- `NTRIPClient.Timeout` of zero is 30 s: a stream from which nothing arrives for this time
+  ends with a timeout. It set no limit. To get the old behavior, set `HasTimeout`.
+- `HTTPAcquirer` starts no attempt after `TotalTimeout`, over HTTP and FTP. A download whose
+  next attempt would be due later ends at once with the `HTTPTimeoutError` that has `Total`
+  set. It waited until then.
 
 ## [4.15.0] - 2026-12-28
 

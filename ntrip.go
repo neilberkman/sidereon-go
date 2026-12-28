@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"runtime"
 	"strings"
@@ -158,7 +159,9 @@ func validateNTRIPConfig(config NTRIPConfig) error {
 }
 
 // NTRIPGGAPosition contains decimal-degree coordinates, height in metres, and
-// the fix metadata forwarded to C's GGA formatter.
+// the fix metadata forwarded to C's GGA formatter. Every field is sent as it is:
+// a quality of 0 says that there is no fix, and a caster may then send nothing.
+// Start with DefaultNTRIPGGAPosition to state the place alone.
 type NTRIPGGAPosition struct {
 	// LatitudeDeg is the latitude deg in degrees.
 	LatitudeDeg float64
@@ -510,8 +513,8 @@ type NTRIPDialer func(context.Context, string, string) (net.Conn, error)
 
 // NTRIPClient owns socket/TLS setup and forwards all received bytes to C.
 // Dialer, TLSConfig, Timeout, and ReadSize are transport policy; protocol
-// bytes and state transitions remain in NTRIPMachine. Timeout may be zero for
-// no transport deadline but must not be negative. Negative ReadSize values and
+// bytes and state transitions remain in NTRIPMachine. Timeout must not be
+// negative. Negative ReadSize values and
 // values above maxNTRIPReadSize (16 MiB) are invalid; zero selects the safe
 // defaultNTRIPReadSize value, and positive values up to the maximum are accepted.
 type NTRIPClient struct {
@@ -524,10 +527,82 @@ type NTRIPClient struct {
 	TLSConfig *tls.Config
 	// Dialer is the optional network dial function; nil uses the standard dialer.
 	Dialer NTRIPDialer
-	// Timeout is the maximum duration for each transport dial and I/O deadline; zero disables deadlines.
+	// Timeout is the longest time for the connection and for each read and write:
+	// a stream from which nothing arrives for this time ends with a timeout. Zero
+	// selects 30 s unless HasTimeout is set.
 	Timeout time.Duration
+	// HasTimeout states Timeout when it is zero, for no limit.
+	HasTimeout bool
+	// Reconnect says how Run connects again after a lost connection. The zero
+	// value waits 1 s, then twice as long each time and at most 60 s, without a
+	// limit of the number of connections. Connect and Read do not connect again.
+	Reconnect NTRIPReconnectPolicy
 	// ReadSize is the network read-buffer size in bytes; zero uses the default.
 	ReadSize int
+}
+
+// NTRIPReconnectPolicy says when NTRIPClient.Run connects again. A field left at
+// zero has its default.
+type NTRIPReconnectPolicy struct {
+	// Disabled makes Run return with the end of its first connection.
+	Disabled bool
+	// Initial is the wait before the first further connection; zero selects 1 s.
+	Initial time.Duration
+	// Factor multiplies the wait after each further connection; zero selects 2.
+	// Values under 1 are refused.
+	Factor float64
+	// Max is the longest wait; zero selects 60 s, or Initial if that is longer. It must
+	// not be shorter than Initial.
+	Max time.Duration
+	// MaxReconnects is the largest number of further connections over the whole
+	// run; zero sets no limit. Disabled states that there is none.
+	MaxReconnects int
+}
+
+const (
+	defaultNTRIPTimeout          = 30 * time.Second
+	defaultNTRIPReconnectInitial = time.Second
+	defaultNTRIPReconnectFactor  = 2
+	defaultNTRIPReconnectMax     = 60 * time.Second
+)
+
+// completed returns the policy with its defaults.
+func (p NTRIPReconnectPolicy) completed() (NTRIPReconnectPolicy, error) {
+	if p.Disabled {
+		if p != (NTRIPReconnectPolicy{Disabled: true}) {
+			return p, refusedArgument("NTRIPReconnectPolicy.Disabled conflicts with the other fields")
+		}
+		return p, nil
+	}
+	if p.Initial == 0 {
+		p.Initial = defaultNTRIPReconnectInitial
+	}
+	if p.Factor == 0 {
+		p.Factor = defaultNTRIPReconnectFactor
+	}
+	if p.Max == 0 {
+		p.Max = max(defaultNTRIPReconnectMax, p.Initial)
+	}
+	switch {
+	case p.Initial < 0:
+		return p, refusedArgument("NTRIPReconnectPolicy.Initial must not be negative")
+	case !(p.Factor >= 1) || math.IsInf(p.Factor, 0):
+		return p, refusedArgument("NTRIPReconnectPolicy.Factor must be a finite number of at least 1")
+	case p.Max < p.Initial:
+		return p, refusedArgument("NTRIPReconnectPolicy.Max must not be shorter than Initial")
+	case p.MaxReconnects < 0:
+		return p, refusedArgument("NTRIPReconnectPolicy.MaxReconnects must not be negative")
+	}
+	return p, nil
+}
+
+// wait returns the time before a further connection; before is their number so far.
+func (p NTRIPReconnectPolicy) wait(before int) time.Duration {
+	wait := float64(p.Initial) * math.Pow(p.Factor, float64(before))
+	if !(wait < float64(p.Max)) {
+		return p.Max
+	}
+	return time.Duration(wait)
 }
 
 const (
@@ -624,7 +699,7 @@ func (c *NTRIPClient) Connect(ctx context.Context) (*NTRIPConnection, error) {
 	if err != nil {
 		return nil, err
 	}
-	connection := newNTRIPConnection(conn, machine, c.Timeout, readSize)
+	connection := newNTRIPConnection(conn, machine, c.limit(), readSize)
 	if c.Config.Version == NTRIPVersionAuto {
 		again := *c
 		again.Config.Version = NTRIPVersionRev1
@@ -642,6 +717,14 @@ func (c *NTRIPClient) Connect(ctx context.Context) (*NTRIPConnection, error) {
 	return connection, nil
 }
 
+// limit returns the timeout of the connection, zero for none.
+func (c *NTRIPClient) limit() time.Duration {
+	if c.Timeout == 0 && !c.HasTimeout {
+		return defaultNTRIPTimeout
+	}
+	return c.Timeout
+}
+
 func (c *NTRIPClient) open(ctx context.Context) (net.Conn, *NTRIPMachine, error) {
 	dialer := c.Dialer
 	if dialer == nil {
@@ -651,8 +734,9 @@ func (c *NTRIPClient) open(ctx context.Context) (net.Conn, *NTRIPMachine, error)
 	port := ntripConfigDefaults.complete(c.Config).Port
 	dialCtx := ctx
 	var cancel context.CancelFunc
-	if c.Timeout > 0 {
-		dialCtx, cancel = context.WithTimeout(ctx, c.Timeout)
+	timeout := c.limit()
+	if timeout > 0 {
+		dialCtx, cancel = context.WithTimeout(ctx, timeout)
 		defer cancel()
 	}
 	conn, err := dialer(dialCtx, "tcp", net.JoinHostPort(c.Config.Host, fmt.Sprint(port)))
@@ -696,7 +780,7 @@ func (c *NTRIPClient) open(ctx context.Context) (net.Conn, *NTRIPMachine, error)
 	if err != nil {
 		return nil, nil, errors.Join(err, machine.Close(), conn.Close())
 	}
-	if err := writeWithContext(ctx, conn, request, c.Timeout); err != nil {
+	if err := writeWithContext(ctx, conn, request, timeout); err != nil {
 		return nil, nil, errors.Join(err, machine.Close(), conn.Close())
 	}
 	return conn, machine, nil
@@ -1020,8 +1104,17 @@ func (c *ntripConnectionState) close() error {
 	return closeErr
 }
 
-// Run connects and delivers detached events until the context ends, the peer
-// closes, or callback returns an error.
+// Run connects and delivers detached events. When the connection cannot be made,
+// is lost, falls silent for Timeout, ends or carries a corrupted stream, Run
+// connects again as Reconnect states; the callback then gets another
+// NTRIPEventConnected. Run ends
+//
+//   - with the error of ctx or of the callback;
+//   - with nil after a rejection or a sourcetable, which the callback has received:
+//     the caster would answer a repeated request alike;
+//   - with an error for a configuration that cannot be used;
+//   - after the last connection that Reconnect allows, with its error, or with nil
+//     if the caster had ended the stream.
 func (c *NTRIPClient) Run(ctx context.Context, callback func(NTRIPEvent) error) (runErr error) {
 	if ctx == nil {
 		return errors.New("sidereon: nil context")
@@ -1029,30 +1122,70 @@ func (c *NTRIPClient) Run(ctx context.Context, callback func(NTRIPEvent) error) 
 	if callback == nil {
 		return errors.New("sidereon: nil NTRIP event callback")
 	}
-	connection, err := c.Connect(ctx)
+	if _, err := c.validate(); err != nil {
+		return err
+	}
+	policy, err := c.Reconnect.completed()
 	if err != nil {
 		return err
 	}
-	return c.runConnection(ctx, callback, connection)
+	// A configuration that gives no request fails in each connection.
+	if _, err := NTRIPRequestBytes(c.Config); err != nil {
+		return err
+	}
+	for reconnects := 0; ; reconnects++ {
+		connection, err := c.Connect(ctx)
+		if err == nil {
+			var final bool
+			final, err = c.runConnection(ctx, callback, connection)
+			if final {
+				return err
+			}
+		}
+		if ended := ctx.Err(); ended != nil {
+			if err == nil || errors.Is(err, ended) {
+				return ended
+			}
+			return errors.Join(ended, err)
+		}
+		if policy.Disabled || policy.MaxReconnects > 0 && reconnects >= policy.MaxReconnects {
+			return err
+		}
+		if err := waitContext(ctx, policy.wait(reconnects), 0); err != nil {
+			return err
+		}
+	}
 }
 
-func (c *NTRIPClient) runConnection(ctx context.Context, callback func(NTRIPEvent) error, connection *NTRIPConnection) (runErr error) {
+// runConnection delivers the events of one connection. final reports that no
+// further connection may follow.
+func (c *NTRIPClient) runConnection(ctx context.Context, callback func(NTRIPEvent) error, connection *NTRIPConnection) (final bool, runErr error) {
 	defer func() { runErr = errors.Join(runErr, connection.Close()) }()
 	for {
 		events, readErr := connection.Read(ctx)
+		corrupted := false
 		for index, event := range events {
+			answered := event.Kind == NTRIPEventRejected || event.Kind == NTRIPEventSourcetable
+			corrupted = corrupted || event.Kind == NTRIPEventStreamCorrupted
 			if callbackErr := callback(event); callbackErr != nil {
-				return errors.Join(callbackErr, closeUndeliveredNTRIPEvents(events, index+1))
+				return true, errors.Join(callbackErr, closeUndeliveredNTRIPEvents(events, index+1))
 			}
+			final = final || answered
 		}
 		if readErr != nil {
 			if readErr == io.EOF {
-				return nil
+				return final, nil
 			}
-			return readErr
+			return final, readErr
 		}
 		if err := ctx.Err(); err != nil {
-			return err
+			return true, err
+		}
+		if final {
+			return true, nil
+		}
+		if corrupted {
+			return false, errors.New("sidereon: the NTRIP stream is corrupted")
 		}
 	}
 }
@@ -1117,6 +1250,15 @@ func writeWithContext(ctx context.Context, conn net.Conn, data []byte, timeout t
 	return nil
 }
 
+// setDeadline sets the deadline of a connection. A pipe whose other end is closed
+// refuses it; what it still holds is read then, and the read reports the end.
+func setDeadline(set func(time.Time) error, deadline time.Time) error {
+	if err := set(deadline); !errors.Is(err, io.ErrClosedPipe) {
+		return err
+	}
+	return nil
+}
+
 func readWithContext(ctx context.Context, conn net.Conn, buffer []byte, timeout time.Duration) (n int, err error) {
 	if ctx == nil {
 		return 0, errors.New("sidereon: nil context")
@@ -1135,7 +1277,7 @@ func readWithContext(ctx context.Context, conn net.Conn, buffer []byte, timeout 
 		deadline = ctxDeadline
 	}
 	if !deadline.IsZero() {
-		if err := conn.SetReadDeadline(deadline); err != nil {
+		if err := setDeadline(conn.SetReadDeadline, deadline); err != nil {
 			return 0, err
 		}
 	}
@@ -1143,7 +1285,7 @@ func readWithContext(ctx context.Context, conn net.Conn, buffer []byte, timeout 
 	defer func() {
 		cleanupErr := stop()
 		if !deadline.IsZero() {
-			cleanupErr = errors.Join(cleanupErr, conn.SetReadDeadline(time.Time{}))
+			cleanupErr = errors.Join(cleanupErr, setDeadline(conn.SetReadDeadline, time.Time{}))
 		}
 		err = errors.Join(err, cleanupErr)
 	}()

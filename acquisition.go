@@ -112,7 +112,11 @@ type HTTPAcquirer struct {
 	HasTimeout bool
 	// TotalTimeout is the longest time for the download of one address, with all
 	// its attempts, redirects and waits, even if data still arrives; zero selects
-	// 15 minutes unless HasTotalTimeout is set.
+	// 15 minutes unless HasTotalTimeout is set. No attempt starts after this time:
+	// a download whose next attempt would be due then ends at once with an
+	// HTTPTimeoutError that has Total set. An archive can be slow enough to need
+	// more than two minutes for one file, so a short time can make a download fail
+	// that would have succeeded.
 	TotalTimeout time.Duration
 	// HasTotalTimeout states TotalTimeout when it is zero, for no limit.
 	HasTotalTimeout bool
@@ -457,21 +461,30 @@ func (a *HTTPAcquirer) acquireAt(ctx context.Context, source DistributionSource,
 // download with all its attempts ends after the total timeout.
 func (a *HTTPAcquirer) fetch(ctx context.Context, source DistributionSource, address string, listing bool) ([]byte, string, error) {
 	if a.TotalTimeout <= 0 {
-		return a.fetchAttempts(ctx, source, address, listing)
+		return a.fetchAttempts(ctx, source, address, listing, nil)
 	}
+	end := time.Now().Add(a.TotalTimeout)
 	timeout := &HTTPTimeoutError{URL: addressWithoutSecrets(address), Limit: a.TotalTimeout, Total: true}
 	whole, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	timer := time.AfterFunc(a.TotalTimeout, func() { cancel(timeout) })
 	defer timer.Stop()
-	body, finalURL, err := a.fetchAttempts(whole, source, address, listing)
+	body, finalURL, err := a.fetchAttempts(whole, source, address, listing, func(wait time.Duration) error {
+		if wait >= time.Until(end) {
+			return timeout
+		}
+		return nil
+	})
 	if err != nil && ctx.Err() == nil && context.Cause(whole) == error(timeout) {
 		return nil, "", timeout
 	}
 	return body, finalURL, err
 }
 
-func (a *HTTPAcquirer) fetchAttempts(ctx context.Context, source DistributionSource, address string, listing bool) ([]byte, string, error) {
+// fetchAttempts asks until an attempt succeeds or no further one may help. over
+// returns the error of the total timeout when a wait would reach its end; nil
+// stands for no total timeout.
+func (a *HTTPAcquirer) fetchAttempts(ctx context.Context, source DistributionSource, address string, listing bool, over func(wait time.Duration) error) ([]byte, string, error) {
 	target, err := catalogURL(address)
 	if err != nil {
 		return nil, "", err
@@ -510,8 +523,18 @@ func (a *HTTPAcquirer) fetchAttempts(ctx context.Context, source DistributionSou
 		if attempt+1 >= a.Retries || !anotherAttemptMayHelp(err) {
 			return nil, "", err
 		}
+		if over != nil {
+			if timeout := over(retryDelay(a.Backoff, attempt)); timeout != nil {
+				return nil, "", timeout
+			}
+		}
 		if waitErr := waitContext(ctx, a.Backoff, attempt); waitErr != nil {
 			return nil, "", errors.Join(err, waitErr)
+		}
+		if over != nil {
+			if timeout := over(0); timeout != nil {
+				return nil, "", timeout
+			}
 		}
 	}
 }
@@ -678,7 +701,7 @@ func waitContext(ctx context.Context, delay time.Duration, attempt int) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	case <-timer.C:
-		return nil
+		return ctx.Err()
 	}
 }
 
