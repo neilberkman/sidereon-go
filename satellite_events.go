@@ -112,8 +112,16 @@ type SatelliteSelection struct {
 	Kind SatelliteSelectionKind
 	// System identifies the constellation when Kind is SatelliteSelectionKindSystem.
 	System GNSSSystem
-	// Satellites holds explicit satellite IDs when Kind is SatelliteSelectionKindSatellites.
+	// Satellites holds explicit satellite IDs when Kind is
+	// SatelliteSelectionKindSatellites: at least one, an empty list is refused.
 	Satellites []string
+}
+
+func (s SatelliteSelection) check(name string) error {
+	if s.Kind != SatelliteSelectionKindSatellites {
+		return nil
+	}
+	return refuseEmptySelection(name+".Satellites", "set Kind to SatelliteSelectionKindAll", s.Satellites)
 }
 
 // ClockSample holds one sample of a satellite clock series.
@@ -632,6 +640,11 @@ func SP3OrbitEvents(products []*SP3, options *SP3OrbitEventOptions) (*SatelliteE
 		return nil, err
 	}
 	options = sp3OrbitEventOptionsDefaults.completePointer(options)
+	if options != nil {
+		if err := options.Satellites.check("SP3OrbitEventOptions.Satellites"); err != nil {
+			return nil, err
+		}
+	}
 	nativeProducts := make([]*native.SP3, len(products))
 	for i, sp3 := range products {
 		if sp3 == nil || sp3.handle == nil {
@@ -676,6 +689,11 @@ func SP3ClockEvents(products []*SP3, options *ClockJumpOptions) (*SatelliteEvent
 		return nil, err
 	}
 	options = clockJumpOptionsDefaults.completePointer(options)
+	if options != nil {
+		if err := options.Satellites.check("ClockJumpOptions.Satellites"); err != nil {
+			return nil, err
+		}
+	}
 	nativeProducts := make([]*native.SP3, len(products))
 	for i, sp3 := range products {
 		if sp3 == nil || sp3.handle == nil {
@@ -702,9 +720,9 @@ func SP3ClockEvents(products []*SP3, options *ClockJumpOptions) (*SatelliteEvent
 }
 
 // ClockSeriesJumps detects phase jumps in one satellite's clock sample series.
-// Passing nil for options uses native defaults.
+// Passing nil for options uses native defaults; stated Satellites are refused.
 func ClockSeriesJumps(satellite string, samples []ClockSample, options *ClockJumpOptions) (*SatelliteTimeline, error) {
-	if err := checkModes(anyUse, options); err != nil {
+	if err := checkModes(clockSeries, options); err != nil {
 		return nil, err
 	}
 	options = clockJumpOptionsDefaults.completePointer(options)
@@ -737,6 +755,11 @@ func BroadcastEvents(broadcast *BroadcastEphemeris, options *BroadcastEventOptio
 		return nil, err
 	}
 	options = broadcastEventOptionsDefaults.completePointer(options)
+	if options != nil {
+		if err := options.Satellites.check("BroadcastEventOptions.Satellites"); err != nil {
+			return nil, err
+		}
+	}
 	if broadcast == nil || broadcast.handle == nil {
 		return nil, ErrClosed
 	}
@@ -1072,9 +1095,10 @@ func (e *SatelliteEvent) SetBounds(startJ2000S float64, hasEndJ2000S bool, endJ2
 // PostEventBroadcastSeed seeds the post-event orbit and clock state of the
 // event's satellite from the first clean healthy broadcast data set transmitted
 // after event. Passing nil for epochJ2000S evaluates at the selected data set's
-// reference epoch toe; passing nil for options uses native defaults.
+// reference epoch toe; passing nil for options uses native defaults, and stated
+// Satellites are refused.
 func PostEventBroadcastSeed(broadcast *BroadcastEphemeris, event *SatelliteEvent, epochJ2000S *float64, options *BroadcastEventOptions) (PostEventSeed, error) {
-	if err := checkModes(anyUse, options); err != nil {
+	if err := checkModes(seedAfterEvent, options); err != nil {
 		return PostEventSeed{}, err
 	}
 	options = broadcastEventOptionsDefaults.completePointer(options)

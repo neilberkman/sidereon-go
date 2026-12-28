@@ -217,6 +217,7 @@ var (
 	normalizedQROptionsDefaults          = engineDefaults(withoutError(DefaultNormalizedQROptions))
 	observablesOptionsDefaults           = engineDefaults(NewObservablesOptions)
 	observeOptionsDefaults               = engineDefaults(DefaultObserveOptions)
+	orbitScoreOptionsDefaults            = engineDefaults(func() (OrbitScoreOptions, error) { return DefaultOrbitScoreOptions(nil), nil })
 	orbitFitOptionsDefaults              = engineDefaults(OrbitFitOptionsDefaults)
 	orbitFitOptionsV2Defaults            = engineDefaults(OrbitFitOptionsV2Defaults)
 	orbitParameterFitOptionsDefaults     = engineDefaults(withoutError(DefaultOrbitParameterFitOptions))

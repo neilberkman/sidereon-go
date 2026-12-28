@@ -2,6 +2,44 @@
 
 All notable changes to this module are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- An empty list that is not nil is refused with `StatusInvalidArgument` where nil leaves
+  the list out. It counted as left out, so a filter without a member kept everything:
+  `SP3MergeOptions.Systems` in `MergeSP3` and `BuildSP3MergeInputIdentity`, the systems of
+  `SP3.GeometryPasses`, `GeometryVisible` and `GeometryVisibilitySeries`,
+  `RINEXSPPOptionsV3.Satellites`, the `Weights` of `StaticPositionEpoch`,
+  `StaticPositionEpochV3` and `SGP4FitConfig`,
+  `PPPCorrectionsOptions.CodeBiasClockReference` without `HasCodeBiasClockReference`,
+  `TECGridInput.Presence` and the three presence lists of `TECGridSamples`. Pass nil to
+  leave a list out.
+- A selection of satellites that is switched on and names none is refused with
+  `StatusInvalidArgument`. The result was empty without an error, which looks like a search
+  that found nothing:
+  - `SatelliteSelectionKindSatellites` with an empty list in the options of
+    `SP3OrbitEvents`, `SP3ClockEvents` and `BroadcastEvents`. For every satellite set `Kind`
+    to `SatelliteSelectionKindAll`.
+  - `RINEXSPPOptionsV3.SatellitesEnabled` with an empty `Satellites`. For every satellite
+    leave `SatellitesEnabled` false.
+- Options that a call does not read are refused with `StatusInvalidArgument` when they are
+  stated with another value than the default. They had no effect. Leave them out:
+  - `FDEOptions.MaxExclusions`, `MaxExclusionRMSM` and `UseValidationOptions` in
+    `SPPSolutionHandle.RAIM`, `FDEResult.RAIM` and `RAIMForSolution`, which test a solution
+    and exclude nothing. `SolveFDE` and its variants read them.
+  - `SeasonOptions`: the limit and the steps in `EclipseSeasonGeometry`; the limit and
+    `EarthModel` in `FindGNSSTurnSeasons`.
+  - `ClockJumpOptions.Satellites` in `ClockSeriesJumps`, and
+    `BroadcastEventOptions.Satellites` in `PostEventBroadcastSeed`.
+  - `RINEXRepairOptions` in `RepairRINEXNav`: `Program`, `RunBy`, `Date`, `SetInterval`,
+    `SetTimeOfLastObs`, `SetObservationCounts` and `DropEmptyRecords`, which belong to
+    observation files.
+  - `ObservablesOptions.CarrierHz` in `PredictRanges` of `SP3` and
+    `PreciseEphemerisSamples`.
+  - `PredictionQualityOptions.SISREWeights` in `AssessPredictionContinuity`, and
+    `OrbitScoreOptions.VelocityHalfStepS` in `ScoreOrbitWithHermiteReference`.
+
 ## [4.14.0] - 2026-12-27
 
 This release uses sidereon-c v4.14.0 and the Sidereon engine 4.14.0 (`sidereon`

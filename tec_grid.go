@@ -17,7 +17,8 @@ type TECGridInput struct {
 	// ValuesTECU contains epoch-latitude-longitude values, with longitude
 	// varying fastest. Entries marked absent by Presence are ignored.
 	ValuesTECU []float64
-	// Presence is nil (all values present) or the same length as ValuesTECU.
+	// Presence is nil (all values present) or the same length as ValuesTECU; an
+	// empty list that is not nil is refused.
 	// False marks a missing node; an explicit zero remains present.
 	Presence []bool
 }
@@ -148,6 +149,9 @@ func (g *TECGrid) native() *native.TecGrid {
 // are returned as typed detail in TECGridError; marshalling failures are the
 // final error.
 func NewTECGrid(input TECGridInput) (*TECGrid, *TECGridError, error) {
+	if err := refuseEmpty("TECGridInput.Presence", input.Presence); err != nil {
+		return nil, nil, err
+	}
 	h, failure, err := native.NewTecGrid(native.TecGridInput{EpochsUnixNanos: input.EpochsUnixNanos, LatitudesDeg: input.LatitudesDeg, LongitudesDeg: input.LongitudesDeg, ValuesTECU: input.ValuesTECU, Presence: input.Presence})
 	if err != nil {
 		return nil, nil, publicError(err)

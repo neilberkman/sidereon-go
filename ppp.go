@@ -480,6 +480,7 @@ type PPPCorrectionsOptions struct {
 	// CodeBiasClockReference contains a detached copy; nil means this field is absent.
 	CodeBiasClockReference []PPPCodeBiasSystemPair
 	// HasCodeBiasClockReference reports whether CodeBiasClockReference selects a clock-reference observable pair.
+	// Without it an empty CodeBiasClockReference that is not nil is refused.
 	HasCodeBiasClockReference bool
 }
 
@@ -1008,6 +1009,12 @@ func nativePPPCodeBiasSystemPairs(values []PPPCodeBiasSystemPair) []native.PppCo
 	return out
 }
 
+// checkClockReference refuses an empty clock reference without its switch, which
+// would select the metadata of the product.
+func checkClockReference(options PPPCorrectionsOptions) error {
+	return refuseEmptyUnless(options.HasCodeBiasClockReference, "PPPCorrectionsOptions.CodeBiasClockReference", "HasCodeBiasClockReference", options.CodeBiasClockReference)
+}
+
 func nativePPPCorrectionsOptions(value PPPCorrectionsOptions) native.PppCorrectionsOptions {
 	value = stated(value)
 	out := native.PppCorrectionsOptions{SolidEarthTide: value.SolidEarthTide, PhaseWindup: value.PhaseWindup, CodeBiasSystemPairs: nativePPPCodeBiasSystemPairs(value.CodeBiasSystemPairs), CodeBiasSatellitePairs: make([]native.PppCodeBiasSatellitePair, len(value.CodeBiasSatellitePairs)), CodeBiasClockReference: nativePPPCodeBiasSystemPairs(value.CodeBiasClockReference), HasCodeBiasClockReference: value.HasCodeBiasClockReference}
@@ -1114,6 +1121,9 @@ func BuildPPPCorrections(sp3 *SP3, epochs []PPPCorrectionEpoch, receiverECEFM [3
 	if err := checkModes(anyUse, options); err != nil {
 		return nil, err
 	}
+	if err := checkClockReference(options); err != nil {
+		return nil, err
+	}
 	for _, pair := range options.CodeBiasSystemPairs {
 		if err := validateGNSSSystem(pair.System); err != nil {
 			return nil, err
@@ -1167,6 +1177,9 @@ func BuildPPPLookup(sp3 *SP3, epochs []PPPEpoch, receiverECEFM [3]float64, optio
 	if err := checkModes(anyUse, options); err != nil {
 		return nil, err
 	}
+	if err := checkClockReference(options); err != nil {
+		return nil, err
+	}
 	nativeEpochs := make([]native.PppEpoch, len(epochs))
 	for index, epoch := range epochs {
 		nativeEpochs[index] = nativePPPEpoch(epoch)
@@ -1184,6 +1197,9 @@ func BuildPPPLookupWithValidity(sp3 *SP3, epochs []PPPEpoch, receiverECEFM [3]fl
 		return nil, ErrClosed
 	}
 	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
+	if err := checkClockReference(options); err != nil {
 		return nil, err
 	}
 	if validity > PPPValidityPermissive {
@@ -1312,6 +1328,9 @@ func (lookup *PPPCorrectionLookup) SatellitePCOECEF() ([]PPPSatVectorCorrection,
 // BuildPPPCorrectionsWithValidityAndTideConstants selects UT1 validity and solid-Earth tide constants.
 func BuildPPPCorrectionsWithValidityAndTideConstants(sp3 *SP3, epochs []PPPCorrectionEpoch, receiverECEFM [3]float64, options PPPCorrectionsOptions, validity PPPValidityMode, constants StationTideConstants) (*PPPCorrections, error) {
 	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
+	if err := checkClockReference(options); err != nil {
 		return nil, err
 	}
 	if validity > PPPValidityPermissive || constants > StationTideIERSRoutine {

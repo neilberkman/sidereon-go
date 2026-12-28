@@ -15,6 +15,12 @@ import (
 // fieldsOfEveryMode lists the fields of each type in modeTable that apply in all
 // modes. A new field goes into a rule of the table or, if it does, in here.
 var fieldsOfEveryMode = map[string]string{
+	"BroadcastEventOptions":             "ClockStepBoundS HasMaxExtrapolationS MaxExtrapolationS OrbitStepBoundM",
+	"ClockJumpOptions":                  "GapFactor HasMinStepS MinDifferences MinStepS ThresholdSigmas",
+	"ObservablesOptions":                "HasLightTime HasSagnac LightTime Sagnac",
+	"OrbitScoreOptions":                 "ClockDatum Epochs FrameReconciliation Gaps HorizonBinEdgesS SISREWeights Triad",
+	"PredictionQualityOptions":          "CarrierHz ChipRateHz ClockDatum ElevationMaskDeg Grid Triad UseCustomSISREWeights VelocityHalfStepS",
+	"RINEXRepairOptions":                "DropUnsupported HasFileStamp SortRecords",
 	"RTKArcPreprocessing":               "ElevationMaskDeg HasCycleSlip HasElevationMaskDeg HasHatchWindowCap HatchWindowCap NoCycleSlipSearch",
 	"RINEXSPPOptions":                   "HasIonosphere HasTroposphere InitialGuessEnabled Ionosphere Models PressureHPA RelativeHumidity Robust RobustEnabled TemperatureK Troposphere",
 	"ARAIMAllocation":                   "HasPEMT PEMT PFAHorizontal PFAVertical PHMIHorizontal PHMITotal PHMIVertical PThresholdUnmonitored",
@@ -23,7 +29,7 @@ var fieldsOfEveryMode = map[string]string{
 	"CCSDSCUCEpoch":                     "Kind",
 	"EmissionMediaOptions":              "CarrierHz IonosphereKind MinElevationEnabled MinElevationRad TroposphereEnabled",
 	"EphemerisSourceRef":                "Kind RINEXBroadcastContext",
-	"FDEOptions":                        "HasPFA HasUseValidationOptions MaxExclusionRMSM MaxExclusions PFA Systems SystemsEnabled UseValidationOptions WeightsMode",
+	"FDEOptions":                        "HasPFA HasUseValidationOptions PFA Systems SystemsEnabled WeightsMode",
 	"GeodeticTrajectoryFitOptions":      "Loss MaxNFEV MaxNFEVPresent Subproblem",
 	"GeofenceUncertainty":               "Kind",
 	"GeoidQuery":                        "AllowGap CoordinateFrame Degrees Kind Latitude Longitude Method",
@@ -61,7 +67,7 @@ var fieldsOfEveryMode = map[string]string{
 	"SPPInputsV2":                       "Base BeidouKlobucharEnabled GLONASSChannels Policy Robust RobustEnabled",
 	"SPPInputsV3":                       "Base GalileoNeQuickEnabled PseudorangeCode",
 	"SatelliteSelection":                "Kind",
-	"SeasonOptions":                     "EarthModel GMM3S2 HasEarthModel HasScanStepS HasShadowPasses LimitKind ScanStepS ShadowPasses TimeToleranceS",
+	"SeasonOptions":                     "GMM3S2 HasEarthModel HasScanStepS HasShadowPasses ShadowPasses",
 	"SiderealFilterOptions":             "MinCoverage PriorPeriods SampleIntervalS TemplateMethod",
 	"SourceLocateOptions":               "FTOL GTOL HasFTOL HasGTOL HasMaxNFEV HasXTOL Loss MaxNFEV Mode Subproblem TimingSigmaS XTOL",
 	"StaticReferenceStationRinexConfig": "EnableCarrierRTK EnableCodeDGNSS HasEnableCarrierRTK HasEnableCodeDGNSS ReferencePositionM WithGeodetic",
@@ -208,7 +214,7 @@ func TestModeTableRefusesEachField(t *testing.T) {
 				for _, first := range modes {
 					try(first)
 				}
-				for i := 0; i < len(modes) && (!refused || !accepted); i++ {
+				for i := 0; i < len(modes) && (!refused || !accepted && !rule.never); i++ {
 					for _, second := range modes {
 						try(modes[i], second)
 					}
@@ -226,7 +232,7 @@ func TestModeTableRefusesEachField(t *testing.T) {
 			}
 		}
 		// What the engine returned and an empty literal state nothing.
-		for _, use := range []string{anyUse, automaticStart, kinematicMeasurement, analyticBody, automaticFaultOrder, differentialSolve, staticSolve, identityOfMerge} {
+		for _, use := range []string{anyUse, automaticStart, kinematicMeasurement, analyticBody, automaticFaultOrder, differentialSolve, staticSolve, identityOfMerge, entriesWithCN0, integrityTest, seasonGeometry, turnSeasons, clockSeries, seedAfterEvent, navigationRepair, rangePrediction, continuityOfOrbits, hermiteReference} {
 			defaults, _ := options.defaults(reflect.New(kind).Elem().Interface())
 			for _, value := range []any{defaults, reflect.New(kind).Elem().Interface()} {
 				if err := checkModes(use, value); err != nil {
