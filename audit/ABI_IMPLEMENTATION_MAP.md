@@ -1,6 +1,6 @@
 # Current C ABI implementation map
 
-This map records the disposition of each C declaration in `sidereon-c` `v4.14.0`. Run `./scripts/check-abi-coverage.sh` to verify the inventory.
+This map records the disposition of each C declaration in `sidereon-c` `v4.15.0`. Run `./scripts/check-abi-coverage.sh` to verify the inventory.
 
 Summary: **3731 total = 3620 direct + 78 composed + 33 excluded**. Direct rows name production cgo calls. Composed rows describe manually reviewed Go recipes and native replacements; this checker verifies declared entries and replacement call sites, not semantic equivalence. Private inline thread helpers are accounted for separately. This is C-symbol coverage; canonical Rust API coverage is a separate audit.
 
