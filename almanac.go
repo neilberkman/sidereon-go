@@ -592,7 +592,7 @@ func AlmanacPlanetaryEvents(spk *SPK, planet Planet, kind PlanetaryEventKind, st
 	return out, nil
 }
 
-// AlmanacEclipses returns eclipse events over the interval.
+// AlmanacEclipses returns eclipse events over the interval. Equal ends hold none.
 func AlmanacEclipses(spk *SPK, start, end time.Time, stepSeconds, toleranceSeconds float64) ([]EclipseEvent, error) {
 	if spk == nil || spk.handle == nil {
 		return nil, ErrClosed

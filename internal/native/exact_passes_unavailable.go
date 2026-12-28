@@ -37,7 +37,8 @@ func (*TLEBatchExactPasses) Values(int) ([]ExactSatellitePass, error) {
 func (*TLEBatchExactPasses) ToUTCPasses(int) ([]SatellitePass, error) {
 	return nil, unavailable()
 }
-func (*TLEBatchExactPasses) UT1Degraded(int) (uint32, error) { return 0, unavailable() }
+func (*TLEBatchExactPasses) UT1Degraded(int) (uint32, error)  { return 0, unavailable() }
+func (*TLEBatchExactPasses) ErrorPayload(int) ([]byte, error) { return nil, unavailable() }
 func (*SatelliteConstellation) ExactPasses(GroundStation, int64, int64, *ExactPassOptions) (*ConstellationExactPasses, error) {
 	return nil, unavailable()
 }

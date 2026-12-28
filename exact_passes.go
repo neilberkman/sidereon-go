@@ -159,7 +159,9 @@ func DefaultLookAngleOptions() (LookAngleOptions, error) {
 }
 
 // FindExactPasses returns a full-precision pass list for the half-open UTC
-// interval [start, end) under strict UT1 validity.
+// interval [start, end) under strict UT1 validity. An end before start returns
+// StatusInvalidArgument; equal ends hold no pass. Elements that SGP4 refuses, and
+// a satellite without an SGP4 state anywhere in the interval, are errors too.
 // A search of more than 1e8 sampling steps returns StatusInvalidArgument, for
 // instance because of a very long interval or a very small StepSeconds.
 func (t *TLE) FindExactPasses(station PassStation, start, end time.Time, options *PassFinderOptions) (*ExactPassList, error) {
@@ -195,8 +197,8 @@ func (t *TLE) FindExactPassesValues(station PassStation, start, end time.Time, o
 }
 
 // FindExactPassesWithValidity returns a full-precision pass list for [start, end)
-// under an explicit UT1 validity mode. The number of sampling steps is limited as
-// in FindExactPasses.
+// under an explicit UT1 validity mode. The interval, the elements and the number
+// of sampling steps are checked as in FindExactPasses.
 func (t *TLE) FindExactPassesWithValidity(station PassStation, start, end time.Time, options *ExactPassOptions) (*ExactPassList, error) {
 	if t == nil || t.handle == nil {
 		return nil, ErrClosed
@@ -270,8 +272,16 @@ func (p *ExactPassList) UT1Degraded() (UT1DegradeReason, error) {
 
 // BatchTLEFindExactPasses finds full-precision passes over [start, end) for a
 // fleet of TLE pairs. Passing nil options selects strict UT1 defaults.
-// The call returns StatusInvalidArgument if the search for one of the satellites
-// takes more than 1e8 sampling steps.
+// The call returns StatusInvalidArgument if end lies before start, or if the
+// search for one of the satellites takes more than 1e8 sampling steps. Equal
+// ends hold no pass. The interval is checked without satellites too.
+//
+// A satellite whose lines hold no valid TLE, whose elements SGP4 refuses, or that
+// has no SGP4 state anywhere in the interval does not stop the others. An empty
+// line, one longer than 128 bytes and one that is not UTF-8 are no valid TLE
+// either. PassCount, Values, ToUTCPasses and UT1Degraded return an error for the
+// satellite, and ErrorDetail gives the reason. Only a line with a NUL byte ends the
+// call: it cannot be passed to the C library.
 func BatchTLEFindExactPasses(pairs []TLEPair, station PassStation, start, end time.Time, mode OpsMode, parallel bool, options *ExactPassOptions) (*TLEBatchExactPasses, error) {
 	value, err := native.BatchTLEFindExactPasses(
 		nativeTLEPairs(append([]TLEPair(nil), pairs...)),
@@ -357,11 +367,43 @@ func (b *TLEBatchExactPasses) UT1Degraded(satelliteIndex int) (UT1DegradeReason,
 	return UT1DegradeReason(v), publicError(err)
 }
 
+// ErrorPayload copies the reason why satelliteIndex has no result, as JSON. A
+// satellite with a result returns StatusInvalidArgument.
+func (b *TLEBatchExactPasses) ErrorPayload(satelliteIndex int) ([]byte, error) {
+	if b == nil || b.handle == nil {
+		return nil, ErrClosed
+	}
+	v, err := b.handle.ErrorPayload(satelliteIndex)
+	return v, publicError(err)
+}
+
+// ErrorDetail decodes the payload of ErrorPayload and keeps its JSON.
+func (b *TLEBatchExactPasses) ErrorDetail(satelliteIndex int) (ConstellationPassErrorDetail, error) {
+	payload, err := b.ErrorPayload(satelliteIndex)
+	if err != nil {
+		return ConstellationPassErrorDetail{}, err
+	}
+	return decodePassErrorDetail(payload)
+}
+
+func decodePassErrorDetail(payload []byte) (ConstellationPassErrorDetail, error) {
+	var value ConstellationPassErrorDetail
+	if err := json.Unmarshal(payload, &value); err != nil {
+		return ConstellationPassErrorDetail{}, err
+	}
+	value.Raw = append(json.RawMessage(nil), payload...)
+	return value, nil
+}
+
 // ExactPasses finds full-precision passes over [start, end) for every satellite
 // in the constellation, flattened in fleet order. Passing nil options selects
-// strict UT1 defaults.
-// A satellite whose search takes more than 1e8 sampling steps fails with
-// StatusInvalidArgument, and the others keep their results.
+// strict UT1 defaults. An end before start returns StatusInvalidArgument; equal
+// ends hold no pass.
+//
+// The search of a satellite fails when it has no SGP4 state anywhere in the
+// interval, for instance because it has decayed, or when it takes more than 1e8
+// sampling steps. The others keep their results. Values gives no row and no
+// error for a failed satellite; ErrorDetail gives the reason.
 func (s *SatelliteConstellation) ExactPasses(station PassStation, start, end time.Time, options *ExactPassOptions) (*ConstellationExactPasses, error) {
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed
@@ -463,12 +505,7 @@ func (p *ConstellationExactPasses) ErrorDetail(satelliteIndex int) (Constellatio
 	if err != nil {
 		return ConstellationPassErrorDetail{}, err
 	}
-	var value ConstellationPassErrorDetail
-	if err := json.Unmarshal(payload, &value); err != nil {
-		return ConstellationPassErrorDetail{}, err
-	}
-	value.Raw = append(json.RawMessage(nil), payload...)
-	return value, nil
+	return decodePassErrorDetail(payload)
 }
 
 // LookAnglesAtInstants computes flattened topocentric look-angle arcs over a

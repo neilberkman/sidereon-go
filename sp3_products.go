@@ -487,7 +487,10 @@ type SP3MergeOptions struct {
 	Combine SP3MergeCombine
 	// PrecedenceScope selects whether precedence applies per cell or satellite arc.
 	PrecedenceScope SP3MergePrecedenceScope
-	// OutlierRejectEnabled reports whether position/clock outlier rejection is enabled.
+	// OutlierRejectEnabled leaves out a source whose position or clock is farther
+	// from the others than the two limits below. Only SP3MergeCombinePrecedence
+	// reads it; a merge by mean or median returns StatusInvalidArgument, because
+	// it leaves out outliers by PositionToleranceM and ClockToleranceS.
 	OutlierRejectEnabled bool
 	// OutlierRejectPositionTolerance is the position outlier threshold in metres.
 	OutlierRejectPositionTolerance float64
@@ -996,7 +999,8 @@ func geometrySystems(values []GNSSSystem) ([]uint32, error) {
 
 // GeometryPasses computes sampled visibility passes for an ECEF receiver in metres.
 // systems lists the constellations to keep. Nil keeps every one; an empty list
-// that is not nil is refused.
+// that is not nil is refused. A window that ends before it starts returns
+// StatusInvalidArgument; equal ends are one instant.
 func (s *SP3) GeometryPasses(receiver ECEF, windowStart, windowEnd float64, stepSeconds uint64, elevationMaskDeg float64, systems []GNSSSystem) ([]VisibilityPass, error) {
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed
@@ -1017,7 +1021,7 @@ func (s *SP3) GeometryPasses(receiver ECEF, windowStart, windowEnd float64, step
 }
 
 // GeometryVisibilitySeries counts visible satellites over sampled epochs. systems
-// is read as in GeometryPasses.
+// and the window are read as in GeometryPasses; equal ends give one epoch.
 func (s *SP3) GeometryVisibilitySeries(receiver ECEF, windowStart, windowEnd float64, stepSeconds uint64, elevationMaskDeg float64, systems []GNSSSystem) ([]VisibilitySeriesPoint, error) {
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed

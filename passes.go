@@ -107,7 +107,10 @@ func DefaultPassFinderOptions() (PassFinderOptions, error) {
 }
 
 // FindPasses returns a C-owned pass list for the half-open UTC interval
-// [start, end). C receives the input times as Unix microseconds.
+// [start, end). C receives the input times as Unix microseconds. An end before
+// start returns StatusInvalidArgument; equal ends hold no pass. Elements that SGP4
+// refuses, and a satellite without an SGP4 state anywhere in the interval, are
+// errors too.
 // A search of more than 1e8 sampling steps returns StatusInvalidArgument, for
 // instance because of a very long interval or a very small StepSeconds.
 func (t *TLE) FindPasses(station PassStation, start, end time.Time, options *PassFinderOptions) (*PassList, error) {

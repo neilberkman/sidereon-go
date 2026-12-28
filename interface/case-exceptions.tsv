@@ -15,7 +15,10 @@ opm.read_state	position_km	Not available yet: the state, metadata, spacecraft da
 opm.read_state	ref_frame	Not available yet: the state, metadata, spacecraft data and maneuvers of the message.
 opm.read_state	time_system	Not available yet: the state, metadata, spacecraft data and maneuvers of the message.
 opm.read_state	velocity_km_s	Not available yet: the state, metadata, spacecraft data and maneuvers of the message.
+passes.elements_decayed	call	Not available yet: passes of an element set without a TLE.
+passes.elements_eccentricity_out_of_range	call	Not available yet: passes of an element set without a TLE.
 passes.elements_iss	call	Not available yet: passes of an element set without a TLE.
+passes.elements_reversed_window	call	Not available yet: passes of an element set without a TLE.
 passes.zero_step	error	A StepSeconds of zero counts as not stated, so the default step applies.
 sp3.read_defaults	agency	Not available yet: the agency in the header.
 sp3.read_defaults	coordinate_system	Not available yet: the coordinate system in the header.
@@ -30,6 +33,8 @@ spp.rinex_rtklib_troposphere	residual_rms_m	Not available yet: the root mean squ
 spp.rinex_weather_robust	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
 spp.rows_beidou_gps_coefficients	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
 spp.rows_beidou_own_coefficients	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
+spp.rows_beidou_set_of_product	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
+spp.rows_beidou_stated_over_product	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
 spp.rows_galileo_nequick	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
 spp.rows_gps	residual_rms_m	Not available yet: the root mean square of the residuals of a solution.
 spp.rows_not_finite	error	RejectedSatellites refuses a solution with a satellite rejected for its pseudorange; RejectedSatellitesV2 lists it.

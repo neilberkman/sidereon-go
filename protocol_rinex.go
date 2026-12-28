@@ -403,7 +403,11 @@ func (parse *RINEXNavParse) Skipped() ([]SkippedNavBlock, error) {
 	return out, nil
 }
 
-// IONOCorrections contains optional NAV-header ionosphere parameters.
+// IONOCorrections contains the ionosphere coefficients of a navigation file: the
+// sets of the header, each replaced by the latest RINEX 4 ionosphere frame of its
+// system and model. A Klobuchar set of eight zeros counts as not transmitted: an
+// earlier frame or the header gives the set, and without one GPSPresent or
+// BeiDouPresent is false. Zeros for Galileo are kept.
 type IONOCorrections struct {
 	// GPSPresent, BeiDouPresent, and GalileoPresent control corresponding correction fields.
 	GPSPresent     bool
@@ -418,7 +422,8 @@ type IONOCorrections struct {
 	GalileoAI2     float64
 }
 
-// ParseRINEXIONOCorrections parses optional NAV-header ionosphere fields.
+// ParseRINEXIONOCorrections reads the ionosphere coefficients of a RINEX navigation
+// file. A file without any is valid.
 func ParseRINEXIONOCorrections(data []byte) (IONOCorrections, error) {
 	value, err := native.ParseRinexIonoCorrections(data)
 	return IONOCorrections{GPSPresent: value.GPSPresent, GPSAlpha: value.GPSAlpha, GPSBeta: value.GPSBeta, BeiDouPresent: value.BeiDouPresent, BeiDouAlpha: value.BeiDouAlpha, BeiDouBeta: value.BeiDouBeta, GalileoPresent: value.GalileoPresent, GalileoAI0: value.GalileoAI0, GalileoAI1: value.GalileoAI1, GalileoAI2: value.GalileoAI2}, publicError(err)

@@ -285,9 +285,13 @@ func (g *ConstellationGroundTracks) ErrorDetail(satelliteIndex int) (CoverageLoo
 	return decodeCoverageLookAngleError(payload)
 }
 
-// Passes finds native dense passes in the requested UTC interval.
-// A satellite whose search takes more than 1e8 sampling steps fails with
-// StatusInvalidArgument, and the others keep their results.
+// Passes finds native dense passes in the requested UTC interval. An end before
+// start returns StatusInvalidArgument; equal ends hold no pass.
+//
+// The search of a satellite fails when it has no SGP4 state anywhere in the
+// interval, for instance because it has decayed, or when it takes more than 1e8
+// sampling steps. The others keep their results. Values gives no row and no
+// error for a failed satellite; ErrorDetail gives the reason.
 func (s *SatelliteConstellation) Passes(station PassStation, start, end time.Time, options *PassFinderOptions) (*ConstellationPasses, error) {
 	options = passFinderOptionsDefaults.completePointer(options)
 	if s == nil || s.handle == nil {
@@ -381,6 +385,9 @@ type ConstellationPassErrorDetail struct {
 type ConstellationPassErrorFields struct {
 	Field  string `json:"field,omitempty"`
 	Reason string `json:"reason,omitempty"`
+	// SGP4Code is the error code of SGP4, such as 6 for a satellite that has
+	// decayed, or nil when SGP4 gave none.
+	SGP4Code *int32 `json:"sgp4_code,omitempty"`
 }
 
 // SatelliteVisualMagnitude evaluates the native diffuse-sphere phase law.
