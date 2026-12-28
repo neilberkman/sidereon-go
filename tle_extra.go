@@ -420,11 +420,11 @@ type VisibleList struct {
 
 // VisibleSatellites returns detached satellites whose look-angle intervals meet the visibility limits.
 func VisibleSatellites(tles []*TLE, catalogNumbers []string, station PassStation, epoch time.Time, minElevationDeg float64) (*VisibleList, error) {
+	if err := refuseClosed("tles", tles); err != nil {
+		return nil, err
+	}
 	nativeTLEs := make([]*native.TLE, len(tles))
 	for i, tle := range tles {
-		if tle == nil || tle.handle == nil {
-			return nil, ErrClosed
-		}
 		nativeTLEs[i] = tle.handle
 	}
 	value, err := native.VisibleFromSatellites(nativeTLEs, append([]string(nil), catalogNumbers...), native.GroundStation{LatitudeDeg: station.LatitudeDeg, LongitudeDeg: station.LongitudeDeg, AltitudeM: station.AltitudeM}, epoch, minElevationDeg)

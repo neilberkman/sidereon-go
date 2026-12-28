@@ -1493,11 +1493,11 @@ func ObserveFromBodySurfaceSPKKernels(observer BodySurfaceObserver, orientation 
 	if orientation == nil || orientation.handle == nil {
 		return BodySurfaceObservation{}, ErrClosed
 	}
+	if err := refuseClosed("kernels", kernels); err != nil {
+		return BodySurfaceObservation{}, err
+	}
 	handles := make([]*native.SPK, len(kernels))
 	for i, kernel := range kernels {
-		if kernel == nil || kernel.handle == nil {
-			return BodySurfaceObservation{}, ErrClosed
-		}
 		handles[i] = kernel.handle
 	}
 	v, err := native.ObserveFromBodySurfaceSPKKernels(nativeBodySurfaceObserver(observer), orientation.handle, handles, targetNAIFID, nativeObserveOptions(options))

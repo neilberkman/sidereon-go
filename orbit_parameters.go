@@ -227,6 +227,9 @@ func fitInertialOrbitParameters(samples []InertialPositionSample, satellite stri
 	if err := checkModes(anyUse, options); err != nil {
 		return nil, err
 	}
+	if err := refuseClosedForces("options.AdditionalForces", options.AdditionalForces); err != nil {
+		return nil, err
+	}
 	value, err := native.FitInertialOrbitParameters(orbitMap(samples, nativeInertialPositionSample), satellite,
 		orbitOptional(initialState, nativeCartesian), nativeOrbitParameterFitOptions(options), permissive)
 	if err != nil {
@@ -253,6 +256,9 @@ func FitSP3ECEFOrbitParametersWithValidity(product *SP3, provider *IERS2010Earth
 
 func fitSP3ECEFOrbitParameters(product *SP3, provider *IERS2010EarthOrientationProvider, satellite string, initialState *CartesianState, options OrbitParameterFitOptions, permissive *bool) (*OrbitParameterFit, error) {
 	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
+	if err := refuseClosedForces("options.AdditionalForces", options.AdditionalForces); err != nil {
 		return nil, err
 	}
 	value, err := native.FitSP3ECEFOrbitParameters(nativeSP3Handle(product), nativeIERS2010EarthOrientationProviderHandle(provider), satellite,
@@ -550,6 +556,9 @@ func fitInertialOrbitParametersWithFormalCovariance(samples []InertialPositionSa
 	if err := checkModes(anyUse, options); err != nil {
 		return nil, err
 	}
+	if err := refuseClosedForces("options.AdditionalForces", options.AdditionalForces); err != nil {
+		return nil, err
+	}
 	value, err := native.FitInertialOrbitParametersWithFormalCovariance(orbitMap(samples, nativeInertialPositionSample), satellite,
 		orbitOptional(initialState, nativeCartesian), nativeOrbitParameterFitOptions(options), permissive)
 	if err != nil {
@@ -576,6 +585,9 @@ func FitSP3ECEFOrbitParametersWithFormalCovarianceAndValidity(product *SP3, prov
 
 func fitSP3ECEFOrbitParametersWithFormalCovariance(product *SP3, provider *IERS2010EarthOrientationProvider, satellite string, initialState *CartesianState, options OrbitParameterFitOptions, permissive *bool) (*FormalOrbitParameterFit, error) {
 	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
+	if err := refuseClosedForces("options.AdditionalForces", options.AdditionalForces); err != nil {
 		return nil, err
 	}
 	value, err := native.FitSP3ECEFOrbitParametersWithFormalCovariance(nativeSP3Handle(product), nativeIERS2010EarthOrientationProviderHandle(provider), satellite,

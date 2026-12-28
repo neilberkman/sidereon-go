@@ -51,6 +51,9 @@ func PropagateStateWithForceModel(config PropagationConfig, epochs []float64, en
 	if err := checkModes(anyUse, config); err != nil {
 		return nil, err
 	}
+	if err := refuseClosedForces("additionalForces", additionalForces); err != nil {
+		return nil, err
+	}
 	value, err := native.PropagateStateWithForceModel(nativePropagationConfig(config.besideTable(environment.SpaceWeather)), epochs, nativePropagationEnvironment(config.ForceComponents, environment), orbitMap(additionalForces, nativeForceHandle))
 	if err != nil {
 		return nil, publicError(err)
@@ -127,6 +130,9 @@ func PropagateStateWithDenseOutput(config PropagationConfig, targetTDBSeconds fl
 	if err := checkModes(anyUse, config); err != nil {
 		return CartesianState{}, nil, err
 	}
+	if err := refuseClosedForces("additionalForces", additionalForces); err != nil {
+		return CartesianState{}, nil, err
+	}
 	state, dense, err := native.PropagateStateWithDenseOutput(nativePropagationConfig(config.besideTable(environment.SpaceWeather)), targetTDBSeconds, nativePropagationEnvironment(config.ForceComponents, environment), orbitMap(additionalForces, nativeForceHandle))
 	if err != nil || dense == nil {
 		return publicCartesian(state), nil, publicError(err)
@@ -137,6 +143,9 @@ func PropagateStateWithDenseOutput(config PropagationConfig, targetTDBSeconds fl
 // PropagateStateWithMethod computes a GCRF ephemeris at absolute TDB seconds past J2000 using the explicit integration method.
 func PropagateStateWithMethod(config PropagationConfig, method IntegrationMethod, epochs []float64, environment PropagationEnvironment, additionalForces []Force) (*Ephemeris, error) {
 	if err := checkModes(anyUse, config); err != nil {
+		return nil, err
+	}
+	if err := refuseClosedForces("additionalForces", additionalForces); err != nil {
 		return nil, err
 	}
 	value, err := native.PropagateStateWithMethod(nativePropagationConfig(config.besideTable(environment.SpaceWeather)), uint32(method), epochs,
@@ -153,6 +162,9 @@ func PropagateStateWithMethod(config PropagationConfig, method IntegrationMethod
 // Use PropagateStateWithMethod to sample their trajectory at selected epochs.
 func PropagateStateWithDenseOutputAndMethod(config PropagationConfig, method IntegrationMethod, targetTDBSeconds float64, environment PropagationEnvironment, additionalForces []Force) (CartesianState, *DenseOutput, error) {
 	if err := checkModes(anyUse, config); err != nil {
+		return CartesianState{}, nil, err
+	}
+	if err := refuseClosedForces("additionalForces", additionalForces); err != nil {
 		return CartesianState{}, nil, err
 	}
 	state, dense, err := native.PropagateStateWithDenseOutputAndMethod(nativePropagationConfig(config.besideTable(environment.SpaceWeather)), uint32(method), targetTDBSeconds,

@@ -355,6 +355,9 @@ func BroadcastSatelliteState(elements KeplerianElements, clock ClockPolynomial, 
 // SelectSP3 selects a product usable at one requested J2000 epoch.
 func SelectSP3(products []*SP3, requestedEpochJ2000S float64, policy StalenessPolicy) (*SP3, StalenessMetadata, error) {
 	policy = stalenessPolicyDefaults.complete(policy)
+	if err := refuseClosed("products", products); err != nil {
+		return nil, StalenessMetadata{}, err
+	}
 	nativeProducts := make([]*native.SP3, len(products))
 	for i, value := range products {
 		nativeProducts[i] = nativeSP3Handle(value)
@@ -369,6 +372,9 @@ func SelectSP3(products []*SP3, requestedEpochJ2000S float64, policy StalenessPo
 // SelectSP3OverRange selects a product usable across an epoch range.
 func SelectSP3OverRange(products []*SP3, startEpochJ2000S, endEpochJ2000S float64, policy StalenessPolicy) (*SP3, StalenessMetadata, error) {
 	policy = stalenessPolicyDefaults.complete(policy)
+	if err := refuseClosed("products", products); err != nil {
+		return nil, StalenessMetadata{}, err
+	}
 	nativeProducts := make([]*native.SP3, len(products))
 	for i, value := range products {
 		nativeProducts[i] = nativeSP3Handle(value)

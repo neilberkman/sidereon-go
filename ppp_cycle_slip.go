@@ -538,6 +538,9 @@ func (value PPPDualFrequencyEpoch) Equal(other PPPDualFrequencyEpoch) (bool, err
 // DetectPPPCycleSlips runs the dual-frequency detector over time-ordered
 // epochs. Close the returned detection after use.
 func DetectPPPCycleSlips(epochs []PPPDualFrequencyEpoch, config PPPCycleSlipConfig) (*PPPCycleSlipDetection, error) {
+	if err := refuseClosedField("epochs", ".GapEpoch", epochs, func(epoch *PPPDualFrequencyEpoch) *ExactEpoch { return epoch.GapEpoch }); err != nil {
+		return nil, err
+	}
 	values, err := nativePPPDualFrequencyEpochs(epochs)
 	if err != nil {
 		return nil, err
@@ -749,6 +752,9 @@ func (value PPPFloatCycleSlipEpoch) Equal(other PPPFloatCycleSlipEpoch) (bool, e
 // SplitPPPFloatCycleSlipEpochs assigns a new ambiguity identifier to each
 // arc that follows a detected cycle slip. Close the returned tags after use.
 func SplitPPPFloatCycleSlipEpochs(epochs []PPPFloatCycleSlipEpoch, options CycleSlipOptions) (*PPPFloatCycleSlipTags, error) {
+	if err := refuseClosedField("epochs", ".GapEpoch", epochs, func(epoch *PPPFloatCycleSlipEpoch) *ExactEpoch { return epoch.GapEpoch }); err != nil {
+		return nil, err
+	}
 	values := make([]native.PppFloatCycleSlipEpoch, len(epochs))
 	for index, epoch := range epochs {
 		value, err := nativePPPFloatCycleSlipEpoch(epoch)
@@ -812,6 +818,9 @@ func NewPPPWideLanePrepOptions(minEpochs int, toleranceCycles float64) (PPPWideL
 // of a fixed wide-lane and narrow-lane solve. Close the returned preparation
 // after use.
 func PreparePPPWideLaneFixedEpochs(epochs []PPPDualFrequencyEpoch, wideLane PPPWideLanePrepOptions, policy PPPPrepCycleSlipPolicy, cycleSlip CycleSlipOptions) (*PPPWideLanePrep, error) {
+	if err := refuseClosedField("epochs", ".GapEpoch", epochs, func(epoch *PPPDualFrequencyEpoch) *ExactEpoch { return epoch.GapEpoch }); err != nil {
+		return nil, err
+	}
 	values, err := nativePPPDualFrequencyEpochs(epochs)
 	if err != nil {
 		return nil, err

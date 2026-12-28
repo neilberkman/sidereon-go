@@ -22,6 +22,9 @@ func (model *ForceModel) Parameters() ([]ForceParameter, error) {
 // NewCompositeForceModel adds the supplied forces in evaluation order.
 // The composite retains each force independently of the input handles.
 func NewCompositeForceModel(models ...Force) (*CompositeForceModel, error) {
+	if err := refuseClosedForces("models", models); err != nil {
+		return nil, err
+	}
 	value, err := native.CompositeForceModelNew(orbitMap(models, nativeForceHandle))
 	if err != nil {
 		return nil, publicError(err)

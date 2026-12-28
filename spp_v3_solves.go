@@ -3,6 +3,9 @@ package sidereon
 import "sidereon.dev/go/v4/internal/native"
 
 func nativeSppV3s(inputs []SPPInputsV3) ([]native.SppInputsV3, error) {
+	if err := refuseClosedField("inputs", ".SBASIono", inputs, func(epoch *SPPInputsV3) *SBASIonoGrid { return epoch.SBASIono }); err != nil {
+		return nil, err
+	}
 	values := make([]native.SppInputsV3, len(inputs))
 	for i, x := range inputs {
 		value, err := nativeSppV3(x)
@@ -253,6 +256,9 @@ func StaticPositionEpochV3Init() (StaticPositionEpochV3, error) {
 
 func nativeStaticEpochsV3(values []StaticPositionEpochV3, options *StaticPositionOptions, arithmetic NequickGArithmetic) ([]native.StaticPositionEpochV3Input, error) {
 	if err := checkStaticModels(options, len(values), func(i int) bool { return values[i].Inputs.Base.Base.Troposphere }); err != nil {
+		return nil, err
+	}
+	if err := refuseClosedField("epochs", ".Inputs.SBASIono", values, func(epoch *StaticPositionEpochV3) *SBASIonoGrid { return epoch.Inputs.SBASIono }); err != nil {
 		return nil, err
 	}
 	inputs := make([]SPPInputsV3, len(values))

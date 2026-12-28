@@ -1,6 +1,7 @@
 package sidereon
 
 import (
+	"fmt"
 	"runtime"
 
 	"sidereon.dev/go/v4/internal/native"
@@ -64,8 +65,8 @@ func nativePPPSSRBiasOptions(value PPPSSRBiasOptions) (native.PppSsrBiasOptions,
 	value = pppSSRBiasOptionsDefaults.complete(value)
 	result := native.PppSsrBiasOptions{ApplyCodeBiases: value.ApplyCodeBiases, ApplyPhaseBiases: value.ApplyPhaseBiases, Continuity: make([]native.PppPhaseContinuity, len(value.Continuity))}
 	for i, arc := range value.Continuity {
-		if arc.Arc == nil || arc.Arc.handle == nil {
-			return native.PppSsrBiasOptions{}, ErrClosed
+		if arc.Arc.closed() {
+			return native.PppSsrBiasOptions{}, fmt.Errorf("options.Continuity[%d].Arc: %w", i, ErrClosed)
 		}
 		result.Continuity[i] = native.PppPhaseContinuity{AmbiguityID: arc.AmbiguityID, Signal: arc.Signal, Token: arc.Arc.handle}
 	}
