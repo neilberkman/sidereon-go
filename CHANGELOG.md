@@ -171,6 +171,18 @@ All notable changes to this module are documented here.
   instants outside the UT1 table.
 - `SingleFrequencyGroupDelayS`: the group delay that belongs to the clock of any source.
 - `SBASProtectionUT1OutsideCoverage`, a reason why protection levels are refused.
+- `RINEXObservation.EpochDetails`: the receiver clock offset, the picoseconds, the event
+  records and the cycle slips of an epoch.
+- `RINEXObservation.ValuesWithFilter` gives the observations of stated systems and codes, and
+  `PseudorangesWithPolicy` takes the pseudorange of a satellite from a stated list of codes.
+- `RINEXObservation.EditHeader` changes the marker, the receiver, the antenna or the position
+  in the header, and returns what is different.
+- `CRINEXStream`: a compact (Hatanaka) observation file as a sequence of records.
+  `ParseCRINEXStream` reads one, and `NewCRINEXStream`, `Append` and `Encode` make one.
+- `RINEXBandFrequency` and `RINEXBandWavelength`, from the digit of an observation code.
+- `MultipathCombinationM` and `MultipathArcRMSM` for observations of the caller.
+- `TECGrid.SlantTEC` and `SlantDelay`: the electron content and the delay between two
+  positions. `TECGridSlantOptions.ToGeodetic` can take the place of the ellipsoid.
 
 ### Changed
 
@@ -193,6 +205,11 @@ All notable changes to this module are documented here.
 - `ModernBroadcastRecord.ToRINEX` refuses a `Toc` or `Toe` that is not the instant the frame
   states by its clock epoch and time of week. It wrote the frame, which read back with other
   instants.
+- `RepairRINEXObservation` sorts and joins the epochs between two event or cycle slip records
+  too, and the records keep their place. A file with such records kept its order and its
+  epochs that are there twice. Without `SortRecords` the epochs keep the order of the file,
+  and an epoch that is there twice is joined where it is first; they were sorted all the
+  same. No option gives the old result for a file with events: use the product as parsed.
 - RINEX 4 `> ION`, `> STO` and `> EOP` markers that state the system and no satellite number
   are read. `ParseRINEXIONOCorrections` refused a file with such an `> ION` marker.
 - The functions that return defaults or assemble inputs have the ionosphere and the
@@ -228,6 +245,11 @@ All notable changes to this module are documented here.
   delays of QZSS satellites change by 1.2 m to 1.7 m.
 - `SolveWithFallback` and its variants take the ionosphere coefficients of the broadcast
   product for the precise solve where the inputs state none.
+- A position solve with `Ionosphere` on over an SBAS-corrected `EphemerisSourceRef` takes
+  the ionosphere grid of the GEO where the store has a usable one at the receive time. This
+  holds for single epochs, batches, fault exclusion, static positions, velocities and the
+  fallback. It took a grid only from `SBASIono`. To use other corrections, state
+  coefficients in the inputs or in `EphemerisSourceRef.Ionosphere`.
 - A solve with `PseudorangeCodeIonosphereFree` and `Ionosphere` on is refused with
   `StatusInvalidArgument`. It subtracted a delay that the combination does not have. Set
   `Ionosphere` to false.
@@ -237,11 +259,6 @@ All notable changes to this module are documented here.
 - `SolveSPPV3` and the other solves with `GLONASSChannels` refuse a slot that is there
   twice. The last one counted.
 - RAIM and fault exclusion with `FDEWeightsBySatellite` need a weight for every used
-- A position solve with `Ionosphere` on over an SBAS-corrected `EphemerisSourceRef` takes
-  the ionosphere grid of the GEO where the store has a usable one at the receive time. This
-  holds for single epochs, batches, fault exclusion, static positions, velocities and the
-  fallback. It took a grid only from `SBASIono`. To use other corrections, state
-  coefficients in the inputs or in `EphemerisSourceRef.Ionosphere`.
   satellite and return a `QualityError` of the kind `QualityErrorInvalidWeight`
   otherwise. A satellite without a weight had the weight 1; state it to get the old
   result, or use `FDEWeightsUnit` for equal weights.

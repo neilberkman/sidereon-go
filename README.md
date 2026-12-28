@@ -902,6 +902,9 @@ refuse a source with a function.
   `(*SBASCorrectionStore).ErrorModel` gives the error model for `SBASProtectionLevels`.
   `(*SSRCorrectionStore).QueryCodeBias` and `QueryPhaseBias` return a bias with the
   reason when it cannot be used.
+- **Observation files in detail**: `(*RINEXObservation).EpochDetails` gives event records and
+  cycle slips, `PseudorangesWithPolicy` takes stated codes, `EditHeader` changes the header,
+  and `CRINEXStream` reads and writes a compact file record by record.
 - **GPS broadcast ephemeris fitting and quantization**: `FitBroadcastEphemeris`,
   `BroadcastRecordFitAccuracy`, `QuantizeBroadcastRecord`,
   `DefaultBroadcastFitOptions`, `BroadcastFitOptionsForMessage`, and message
