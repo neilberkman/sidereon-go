@@ -183,6 +183,19 @@ All notable changes to this module are documented here.
 - `MultipathCombinationM` and `MultipathArcRMSM` for observations of the caller.
 - `TECGrid.SlantTEC` and `SlantDelay`: the electron content and the delay between two
   positions. `TECGridSlantOptions.ToGeodetic` can take the place of the ellipsoid.
+- `FusionFilter.UpdateTight`: the update with raw observations over any `EphemerisSource`.
+- `FusionFilterState`: a navigation state with the full covariance of its errors.
+  `FusionFilter.FilterState` gives that of a filter, `NewFusionFilterFromState` starts one
+  from it, and `CorrectEKF` and `CorrectUKF` apply one measurement without a filter.
+- `FusionFilter.LastCorrection`: the gain, the innovation covariance and the tests of the last
+  update, and whether it used the Earth rotation from outside the UT1 table.
+- `FusionFilter.StateJSON` and `RestoreStateJSON`: the state of a filter as JSON.
+- `FusionRTSHistory.PredictedState`, `UpdatedState` and their covariances, and
+  `SmoothedFusionTrajectory.State`: velocity, attitude and biases beside the position.
+- `FusionSystemMatrix`, `FusionTransitionMatrix`, `FusionProcessNoise`,
+  `PredictFusionCovariance`, `JosephCovarianceUpdate`, `ApplyFusionErrorState`,
+  `FusionCovarianceIsPSD` and `ReprojectFusionCovariance`: the steps of the filter as
+  functions.
 
 ### Changed
 
@@ -210,6 +223,8 @@ All notable changes to this module are documented here.
   epochs that are there twice. Without `SortRecords` the epochs keep the order of the file,
   and an epoch that is there twice is joined where it is first; they were sorted all the
   same. No option gives the old result for a file with events: use the product as parsed.
+- `FusionFilter.UpdateTightSP3` and `UpdateTightBroadcast` refuse a history in another mode
+  than `FusionTightRecorded`. It recorded nothing. Pass nil there.
 - RINEX 4 `> ION`, `> STO` and `> EOP` markers that state the system and no satellite number
   are read. `ParseRINEXIONOCorrections` refused a file with such an `> ION` marker.
 - The functions that return defaults or assemble inputs have the ionosphere and the

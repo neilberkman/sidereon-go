@@ -10,7 +10,6 @@ import "C"
 
 import (
 	"errors"
-	"runtime"
 	"unsafe"
 )
 
@@ -233,28 +232,18 @@ func FusionConfigDefault() (NativeFusionConfig, error) {
 	err := callStatus(func() uint32 { return uint32(C.sidereon_fusion_filter_config_init(&c)) })
 	return NativeFusionConfig{FilterKind: uint32(c.filter_kind), Layout: uint32(c.error_state_layout), IMUSpec: NativeFusionIMUSpec{float64(c.imu_spec.accel_vrw_mps_sqrt_s), float64(c.imu_spec.gyro_arw_rad_sqrt_s), float64(c.imu_spec.accel_bias_instab_mps2), float64(c.imu_spec.gyro_bias_instab_rps), float64(c.imu_spec.accel_bias_tau_s), float64(c.imu_spec.gyro_bias_tau_s), bool(c.imu_spec.has_accel_scale_instab_ppm), bool(c.imu_spec.has_gyro_scale_instab_ppm), float64(c.imu_spec.accel_scale_instab_ppm), float64(c.imu_spec.gyro_scale_instab_ppm)}, TimeSyncIMUCapacity: uint64(c.time_sync_imu_capacity), TimeSyncCheckpointCapacity: uint64(c.time_sync_checkpoint_capacity), HasLooseJointGate: bool(c.has_loose_joint_innovation_gate_probability), LooseJointGateProbability: float64(c.loose_joint_innovation_gate_probability), HasTightJointGate: bool(c.has_tight_joint_innovation_gate_probability), TightJointGateProbability: float64(c.tight_joint_innovation_gate_probability), HasUKFJointGate: bool(c.has_ukf_joint_innovation_gate_probability), UKFJointGateProbability: float64(c.ukf_joint_innovation_gate_probability)}, err
 }
-func NewFusionFilter(initial NativeFusionNavState, diagonal []float64, config NativeFusionConfig) (*FusionFilter, error) {
-	if len(diagonal) == 0 {
-		return nil, errors.New("sidereon: fusion covariance diagonal must not be empty")
-	}
+func cFusionConfig(config NativeFusionConfig) (C.SidereonFusionFilterConfig, error) {
+	var c C.SidereonFusionFilterConfig
 	imuCapacity, err := cSize64(config.TimeSyncIMUCapacity, "fusion IMU capacity")
 	if err != nil {
-		return nil, err
+		return c, err
 	}
 	checkpointCapacity, err := cSize64(config.TimeSyncCheckpointCapacity, "fusion checkpoint capacity")
 	if err != nil {
-		return nil, err
+		return c, err
 	}
-	p, diagonalLength, err := cFloats(diagonal, "fusion covariance diagonal")
-	if err != nil {
-		return nil, err
-	}
-	defer C.free(p)
-	var c C.SidereonFusionFilterConfig
-	var opErr error
-	withCThread(func() { opErr = statusErrorLocked(uint32(C.sidereon_fusion_filter_config_init(&c))) })
-	if opErr != nil {
-		return nil, opErr
+	if err := statusCall(func() C.enum_SidereonStatus { return C.sidereon_fusion_filter_config_init(&c) }); err != nil {
+		return c, err
 	}
 	gate := func(v *NativeFusionInnovationGate, has *C.bool, out *C.SidereonFusionInnovationGate) error {
 		if v == nil {
@@ -269,13 +258,13 @@ func NewFusionFilter(initial NativeFusionNavState, diagonal []float64, config Na
 		return nil
 	}
 	if err := gate(config.LooseGate, &c.has_loose_innovation_gate, &c.loose_innovation_gate); err != nil {
-		return nil, err
+		return c, err
 	}
 	if err := gate(config.TightGate, &c.has_tight_innovation_gate, &c.tight_innovation_gate); err != nil {
-		return nil, err
+		return c, err
 	}
 	if err := gate(config.UKFGate, &c.has_ukf_innovation_gate, &c.ukf_innovation_gate); err != nil {
-		return nil, err
+		return c, err
 	}
 	if config.Reweighting != nil {
 		c.has_loose_measurement_reweighting = true
@@ -325,7 +314,7 @@ func NewFusionFilter(initial NativeFusionNavState, diagonal []float64, config Na
 	if v := config.LooseStationaryUpdates; v != nil {
 		winLen, err := cSize64(v.WindowLen, "fusion stationary detector window")
 		if err != nil {
-			return nil, err
+			return c, err
 		}
 		c.has_loose_stationary_updates = true
 		c.loose_stationary_updates = C.SidereonFusionStationaryUpdateConfig{
@@ -363,6 +352,22 @@ func NewFusionFilter(initial NativeFusionNavState, diagonal []float64, config Na
 	c.imu_spec = cFusionSpec(config.IMUSpec)
 	c.time_sync_imu_capacity = imuCapacity
 	c.time_sync_checkpoint_capacity = checkpointCapacity
+	return c, nil
+}
+func NewFusionFilter(initial NativeFusionNavState, diagonal []float64, config NativeFusionConfig) (*FusionFilter, error) {
+	if len(diagonal) == 0 {
+		return nil, errors.New("sidereon: fusion covariance diagonal must not be empty")
+	}
+	p, diagonalLength, err := cFloats(diagonal, "fusion covariance diagonal")
+	if err != nil {
+		return nil, err
+	}
+	defer C.free(p)
+	c, err := cFusionConfig(config)
+	if err != nil {
+		return nil, err
+	}
+	var opErr error
 	nav := cFusionNav(initial)
 	var out *C.SidereonFusionFilter
 	withCThread(func() {
@@ -371,6 +376,10 @@ func NewFusionFilter(initial NativeFusionNavState, diagonal []float64, config Na
 	if opErr != nil {
 		return nil, opErr
 	}
+	return newFusionFilterHandle(out)
+}
+
+func newFusionFilterHandle(out *C.SidereonFusionFilter) (*FusionFilter, error) {
 	h, e := newSurfaceHandle(unsafe.Pointer(out), func(x unsafe.Pointer) { C.sidereon_fusion_filter_free((*C.SidereonFusionFilter)(x)) })
 	if e != nil {
 		return nil, e
@@ -798,69 +807,43 @@ func cFusionTight(v NativeFusionTightEpoch) (C.SidereonFusionTightEpoch, unsafe.
 	return C.SidereonFusionTightEpoch{t_j2000_s: C.double(v.Epoch), observations: pointer, observation_count: observationCount}, mem, ids, nil
 }
 
-func (f *FusionFilter) tightUpdate(epoch NativeFusionTightEpoch, sourceInput nativeHandleInput, sourceKind uint32, history *FusionRTSHistoryBuilder, mode uint32) (NativeFusionUpdate, NativeFusionTimeSyncUpdate, error) {
-	if sourceKind > 1 || mode > 2 {
-		return NativeFusionUpdate{}, NativeFusionTimeSyncUpdate{}, errors.New("sidereon: unknown tight-update route")
-	}
+// UpdateTight updates the filter with raw observations over any ephemeris source. Mode 1
+// records the update in history, and mode 2 goes back to an earlier epoch.
+func (f *FusionFilter) UpdateTight(src EphemerisSourceRef, epoch NativeFusionTightEpoch, history *FusionRTSHistoryBuilder, mode uint32) (NativeFusionUpdate, NativeFusionTimeSyncUpdate, error) {
 	e, mem, ids, err := cFusionTight(epoch)
 	if err != nil {
 		return NativeFusionUpdate{}, NativeFusionTimeSyncUpdate{}, err
 	}
 	defer C.free(mem)
 	defer freeCStrings(ids)
+	alloc := new(cRtkAlloc)
+	defer alloc.close()
+	rows, err := allocRows[C.SidereonFusionTightEpoch](alloc, 1, "tight epoch")
+	if err != nil {
+		return NativeFusionUpdate{}, NativeFusionTimeSyncUpdate{}, err
+	}
+	rows[0] = e
 	var update C.SidereonFusionUpdate
 	var syncUpdate C.SidereonFusionTimeSyncUpdate
-	call := func(source, fp, hp unsafe.Pointer) C.enum_SidereonStatus {
-		switch sourceKind*10 + mode {
-		case 0:
-			return C.sidereon_fusion_filter_update_tight_sp3((*C.SidereonFusionFilter)(fp), (*C.SidereonSp3)(source), &e, &update)
-		case 1:
-			return C.sidereon_fusion_filter_update_tight_sp3_recorded((*C.SidereonFusionFilter)(fp), (*C.SidereonSp3)(source), &e, (*C.SidereonFusionRtsHistoryBuilder)(hp), &update)
-		case 2:
-			return C.sidereon_fusion_filter_update_tight_sp3_time_sync((*C.SidereonFusionFilter)(fp), (*C.SidereonSp3)(source), &e, &syncUpdate)
-		case 10:
-			return C.sidereon_fusion_filter_update_tight_broadcast((*C.SidereonFusionFilter)(fp), (*C.SidereonBroadcastEphemeris)(source), &e, &update)
-		case 11:
-			return C.sidereon_fusion_filter_update_tight_broadcast_recorded((*C.SidereonFusionFilter)(fp), (*C.SidereonBroadcastEphemeris)(source), &e, (*C.SidereonFusionRtsHistoryBuilder)(hp), &update)
-		default:
-			return C.sidereon_fusion_filter_update_tight_broadcast_time_sync((*C.SidereonFusionFilter)(fp), (*C.SidereonBroadcastEphemeris)(source), &e, &syncUpdate)
-		}
-	}
-	inputs := []nativeHandleInput{sourceInput, {positioning: (*positioningHandle)(f.handle), exclusive: true}}
+	inputs := []nativeHandleInput{{positioning: (*positioningHandle)(f.handle), exclusive: true}}
 	if mode == 1 {
 		if history == nil {
 			return NativeFusionUpdate{}, NativeFusionTimeSyncUpdate{}, ErrClosed
 		}
 		inputs = append(inputs, nativeHandleInput{positioning: (*positioningHandle)(history.handle), exclusive: true})
 	}
-	err = withNativeHandles(inputs, func(pointers []unsafe.Pointer) error {
-		var historyPointer unsafe.Pointer
-		if mode == 1 {
-			historyPointer = pointers[2]
-		}
-		var callErr error
-		withCThread(func() { callErr = statusErrorLocked(uint32(call(pointers[0], pointers[1], historyPointer))) })
-		return callErr
+	err = withSourceAndHandles(src, inputs, func(ref *C.SidereonEphemerisSourceRef, pointers []unsafe.Pointer) error {
+		filter := (*C.SidereonFusionFilter)(pointers[0])
+		return statusCall(func() C.enum_SidereonStatus {
+			if mode == 2 {
+				return C.sidereon_fusion_filter_update_tight_time_sync_with_source(filter, ref, &rows[0], &syncUpdate)
+			}
+			var builder *C.SidereonFusionRtsHistoryBuilder
+			if mode == 1 {
+				builder = (*C.SidereonFusionRtsHistoryBuilder)(pointers[1])
+			}
+			return C.sidereon_fusion_filter_update_tight_with_source(filter, ref, &rows[0], builder, &update)
+		})
 	})
 	return fusionUpdate(update), fusionTimeSyncUpdate(syncUpdate), err
-}
-
-func (f *FusionFilter) UpdateTightSP3(epoch NativeFusionTightEpoch, sp3 *SP3, history *FusionRTSHistoryBuilder, mode uint32) (NativeFusionUpdate, NativeFusionTimeSyncUpdate, error) {
-	if sp3 == nil {
-		return NativeFusionUpdate{}, NativeFusionTimeSyncUpdate{}, ErrClosed
-	}
-	update, syncUpdate, err := f.tightUpdate(epoch, nativeHandleInput{positioning: sp3.handle}, 0, history, mode)
-	if err != nil {
-		return NativeFusionUpdate{}, NativeFusionTimeSyncUpdate{}, err
-	}
-	return update, syncUpdate, err
-}
-
-func (f *FusionFilter) UpdateTightBroadcast(epoch NativeFusionTightEpoch, b *BroadcastEphemeris, history *FusionRTSHistoryBuilder, mode uint32) (NativeFusionUpdate, NativeFusionTimeSyncUpdate, error) {
-	if b == nil {
-		return NativeFusionUpdate{}, NativeFusionTimeSyncUpdate{}, ErrClosed
-	}
-	update, syncUpdate, err := f.tightUpdate(epoch, nativeHandleInput{resource: b.resource}, 1, history, mode)
-	runtime.KeepAlive(b)
-	return update, syncUpdate, err
 }

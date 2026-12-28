@@ -412,7 +412,7 @@ func DefaultFusionFilterConfig() (FusionFilterConfig, error) {
 	return FusionFilterConfig{FilterKind: FusionFilterKind(v.FilterKind), Layout: FusionErrorStateLayout(v.Layout), IMUSpec: FusionIMUSpec{v.IMUSpec.AccelVRW, v.IMUSpec.GyroARW, v.IMUSpec.AccelBiasInstability, v.IMUSpec.GyroBiasInstability, v.IMUSpec.AccelBiasTau, v.IMUSpec.GyroBiasTau, v.IMUSpec.HasAccelScale, v.IMUSpec.HasGyroScale, v.IMUSpec.AccelScalePPM, v.IMUSpec.GyroScalePPM}, TimeSyncIMUCapacity: imuCapacity, TimeSyncCheckpointCapacity: checkpointCapacity, HasLooseJointInnovationGateProbability: v.HasLooseJointGate, LooseJointInnovationGateProbability: v.LooseJointGateProbability, HasTightJointInnovationGateProbability: v.HasTightJointGate, TightJointInnovationGateProbability: v.TightJointGateProbability, HasUKFJointInnovationGateProbability: v.HasUKFJointGate, UKFJointInnovationGateProbability: v.UKFJointGateProbability}, publicError(e)
 }
 func nativeFusionConfig(v FusionFilterConfig) (native.NativeFusionConfig, error) {
-	out := native.NativeFusionConfig{HasLooseJointGate: v.HasLooseJointInnovationGateProbability, LooseJointGateProbability: v.LooseJointInnovationGateProbability, HasTightJointGate: v.HasTightJointInnovationGateProbability, TightJointGateProbability: v.TightJointInnovationGateProbability, HasUKFJointGate: v.HasUKFJointInnovationGateProbability, UKFJointGateProbability: v.UKFJointInnovationGateProbability, FilterKind: uint32(v.FilterKind), Layout: uint32(v.Layout), IMUSpec: native.NativeFusionIMUSpec{AccelVRW: v.IMUSpec.AccelVRWMPerSqrtS, GyroARW: v.IMUSpec.GyroARRadPerSqrtS, AccelBiasInstability: v.IMUSpec.AccelBiasInstabilityMPerS2, GyroBiasInstability: v.IMUSpec.GyroBiasInstabilityRadPerS, AccelBiasTau: v.IMUSpec.AccelBiasTauS, GyroBiasTau: v.IMUSpec.GyroBiasTauS, HasAccelScale: v.IMUSpec.HasAccelScaleInstability, HasGyroScale: v.IMUSpec.HasGyroScaleInstability, AccelScalePPM: v.IMUSpec.AccelScaleInstabilityPPM, GyroScalePPM: v.IMUSpec.GyroScaleInstabilityPPM}, TimeSyncIMUCapacity: uint64(v.TimeSyncIMUCapacity), TimeSyncCheckpointCapacity: uint64(v.TimeSyncCheckpointCapacity), LooseLeverArmBodyM: v.LooseLeverArmBodyM, TightLeverArmBodyM: v.TightLeverArmBodyM}
+	out := native.NativeFusionConfig{HasLooseJointGate: v.HasLooseJointInnovationGateProbability, LooseJointGateProbability: v.LooseJointInnovationGateProbability, HasTightJointGate: v.HasTightJointInnovationGateProbability, TightJointGateProbability: v.TightJointInnovationGateProbability, HasUKFJointGate: v.HasUKFJointInnovationGateProbability, UKFJointGateProbability: v.UKFJointInnovationGateProbability, FilterKind: uint32(v.FilterKind), Layout: uint32(v.Layout), IMUSpec: nativeFusionSpec(v.IMUSpec), TimeSyncIMUCapacity: uint64(v.TimeSyncIMUCapacity), TimeSyncCheckpointCapacity: uint64(v.TimeSyncCheckpointCapacity), LooseLeverArmBodyM: v.LooseLeverArmBodyM, TightLeverArmBodyM: v.TightLeverArmBodyM}
 	gate := func(v *FusionInnovationGate) *native.NativeFusionInnovationGate {
 		if v == nil {
 			return nil
@@ -473,6 +473,9 @@ func nativeFusionConfig(v FusionFilterConfig) (native.NativeFusionConfig, error)
 		out.UKFTransform = &native.NativeFusionUKFTransform{Alpha: t.Alpha, Beta: t.Beta, Kappa: t.Kappa}
 	}
 	return out, nil
+}
+func nativeFusionSpec(v FusionIMUSpec) native.NativeFusionIMUSpec {
+	return native.NativeFusionIMUSpec{AccelVRW: v.AccelVRWMPerSqrtS, GyroARW: v.GyroARRadPerSqrtS, AccelBiasInstability: v.AccelBiasInstabilityMPerS2, GyroBiasInstability: v.GyroBiasInstabilityRadPerS, AccelBiasTau: v.AccelBiasTauS, GyroBiasTau: v.GyroBiasTauS, HasAccelScale: v.HasAccelScaleInstability, HasGyroScale: v.HasGyroScaleInstability, AccelScalePPM: v.AccelScaleInstabilityPPM, GyroScalePPM: v.GyroScaleInstabilityPPM}
 }
 func nativeFusionNav(v FusionNavState) native.NativeFusionNavState {
 	return native.NativeFusionNavState{Epoch: v.EpochJ2000S, Position: v.PositionECEFM, Velocity: v.VelocityECEFMPerS, Attitude: v.AttitudeBodyToECEF, AccelBias: v.AccelBiasMPerS2, GyroBias: v.GyroBiasRadPerS, AccelScale: v.AccelScaleFactor, GyroScale: v.GyroScaleFactor}
@@ -653,7 +656,8 @@ func (f *FusionFilter) Encode() ([]byte, error) {
 	return append([]byte(nil), v...), publicError(e)
 }
 
-// Restore loads a previously encoded native filter state.
+// Restore loads a previously encoded native filter state. Data that is refused leaves the
+// filter as it was.
 func (f *FusionFilter) Restore(data []byte) error {
 	if f == nil || f.handle == nil {
 		return ErrClosed
@@ -807,64 +811,57 @@ func (f *FusionFilter) UpdateNonHolonomicRecorded(history *FusionRTSHistoryBuild
 	return update, propagated, conversionErr
 }
 
-// UpdateTightSP3 applies a tight update using precise SP3 ephemeris.
-func (f *FusionFilter) UpdateTightSP3(epoch FusionTightEpoch, sp3 *SP3, history *FusionRTSHistoryBuilder, mode FusionTightUpdateMode) (FusionUpdate, FusionTimeSyncUpdate, error) {
-	if f == nil || f.handle == nil || sp3 == nil || sp3.handle == nil {
+// UpdateTight updates the filter with the raw observations of an epoch, over any ephemeris
+// source. The mode says whether history records the update for the smoother, or whether the
+// epoch may lie before that of the filter; the result is then in the FusionTimeSyncUpdate.
+// A history in another mode than FusionTightRecorded is refused. A call that fails leaves
+// the filter as it was. A function of EphemerisFunctions cannot use the filter during the
+// call; take the state before it. It waits for a call on another goroutine that changes
+// another filter which it reads, so the functions of two updates must not read each
+// other's filters: both would wait without end.
+func (f *FusionFilter) UpdateTight(epoch FusionTightEpoch, source EphemerisSource, history *FusionRTSHistoryBuilder, mode FusionTightUpdateMode) (FusionUpdate, FusionTimeSyncUpdate, error) {
+	if f == nil || f.handle == nil {
 		return FusionUpdate{}, FusionTimeSyncUpdate{}, ErrClosed
+	}
+	src, err := nativeSource(source)
+	if err != nil {
+		return FusionUpdate{}, FusionTimeSyncUpdate{}, err
 	}
 	if mode > FusionTightTimeSync {
 		return FusionUpdate{}, FusionTimeSyncUpdate{}, errors.New("sidereon: unknown tight-update mode")
 	}
-	if mode == FusionTightRecorded && (history == nil || history.handle == nil) {
-		return FusionUpdate{}, FusionTimeSyncUpdate{}, ErrClosed
-	}
 	var nativeHistory *native.FusionRTSHistoryBuilder
-	if history != nil {
+	if mode == FusionTightRecorded {
+		if history == nil || history.handle == nil {
+			return FusionUpdate{}, FusionTimeSyncUpdate{}, ErrClosed
+		}
 		nativeHistory = history.handle
+	} else if history != nil {
+		return FusionUpdate{}, FusionTimeSyncUpdate{}, refusedArgument("a history records an update only with FusionTightRecorded")
 	}
-	update, syncUpdate, err := f.handle.UpdateTightSP3(nativeFusionTight(epoch), sp3.handle, nativeHistory, uint32(mode))
-	convertedUpdate, conversionErr := checkedFusionUpdate(update)
+	update, syncUpdate, err := f.handle.UpdateTight(src, nativeFusionTight(epoch), nativeHistory, uint32(mode))
 	if err != nil {
 		return FusionUpdate{}, FusionTimeSyncUpdate{}, publicError(err)
 	}
-	if conversionErr != nil {
-		return FusionUpdate{}, FusionTimeSyncUpdate{}, conversionErr
+	convertedUpdate, err := checkedFusionUpdate(update)
+	if err != nil {
+		return FusionUpdate{}, FusionTimeSyncUpdate{}, err
 	}
-	convertedSync, conversionErr := checkedFusionTimeSyncUpdate(syncUpdate)
-	if conversionErr != nil {
-		return FusionUpdate{}, FusionTimeSyncUpdate{}, conversionErr
+	convertedSync, err := checkedFusionTimeSyncUpdate(syncUpdate)
+	if err != nil {
+		return FusionUpdate{}, FusionTimeSyncUpdate{}, err
 	}
 	return convertedUpdate, convertedSync, nil
 }
 
-// UpdateTightBroadcast applies a tight update using broadcast ephemeris.
+// UpdateTightSP3 is UpdateTight over an SP3 product.
+func (f *FusionFilter) UpdateTightSP3(epoch FusionTightEpoch, sp3 *SP3, history *FusionRTSHistoryBuilder, mode FusionTightUpdateMode) (FusionUpdate, FusionTimeSyncUpdate, error) {
+	return f.UpdateTight(epoch, sp3, history, mode)
+}
+
+// UpdateTightBroadcast is UpdateTight over broadcast ephemerides.
 func (f *FusionFilter) UpdateTightBroadcast(epoch FusionTightEpoch, broadcast *BroadcastEphemeris, history *FusionRTSHistoryBuilder, mode FusionTightUpdateMode) (FusionUpdate, FusionTimeSyncUpdate, error) {
-	if f == nil || f.handle == nil || broadcast == nil || broadcast.handle == nil {
-		return FusionUpdate{}, FusionTimeSyncUpdate{}, ErrClosed
-	}
-	if mode > FusionTightTimeSync {
-		return FusionUpdate{}, FusionTimeSyncUpdate{}, errors.New("sidereon: unknown tight-update mode")
-	}
-	if mode == FusionTightRecorded && (history == nil || history.handle == nil) {
-		return FusionUpdate{}, FusionTimeSyncUpdate{}, ErrClosed
-	}
-	var nativeHistory *native.FusionRTSHistoryBuilder
-	if history != nil {
-		nativeHistory = history.handle
-	}
-	update, syncUpdate, err := f.handle.UpdateTightBroadcast(nativeFusionTight(epoch), broadcast.handle, nativeHistory, uint32(mode))
-	convertedUpdate, conversionErr := checkedFusionUpdate(update)
-	if err != nil {
-		return FusionUpdate{}, FusionTimeSyncUpdate{}, publicError(err)
-	}
-	if conversionErr != nil {
-		return FusionUpdate{}, FusionTimeSyncUpdate{}, conversionErr
-	}
-	convertedSync, conversionErr := checkedFusionTimeSyncUpdate(syncUpdate)
-	if conversionErr != nil {
-		return FusionUpdate{}, FusionTimeSyncUpdate{}, conversionErr
-	}
-	return convertedUpdate, convertedSync, nil
+	return f.UpdateTight(epoch, broadcast, history, mode)
 }
 
 // NewFusionRTSHistoryBuilder creates an empty native RTS history builder.

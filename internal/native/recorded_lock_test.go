@@ -109,15 +109,15 @@ func TestFusionTightRecordedRequestsExclusiveBuilderLock(t *testing.T) {
 	history.handle.mu.RLock()
 	done := make(chan error, 1)
 	go func() {
-		_, _, err := filter.UpdateTightSP3(NativeFusionTightEpoch{}, sp3, history, 1)
+		_, _, err := filter.UpdateTight(EphemerisSourceRef{SP3: sp3}, NativeFusionTightEpoch{}, history, 1)
 		done <- err
 	}()
 	callErr, completed := recordedCallResult(done)
 	history.handle.mu.RUnlock()
 	if completed {
-		t.Fatalf("UpdateTightSP3 recorded entered while a builder reader was active: %v", callErr)
+		t.Fatalf("UpdateTight recorded entered while a builder reader was active: %v", callErr)
 	}
-	awaitRecordedCall(t, "UpdateTightSP3 recorded", done)
+	awaitRecordedCall(t, "UpdateTight recorded", done)
 }
 
 func TestRecordedMutationExcludesFinishAndSecondMutation(t *testing.T) {

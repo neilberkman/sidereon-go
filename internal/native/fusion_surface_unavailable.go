@@ -230,12 +230,6 @@ func (*FusionFilter) UpdateStationary() (NativeFusionUpdate, bool, error) {
 func (*FusionFilter) UpdateStationaryRecorded(*FusionRTSHistoryBuilder) (NativeFusionUpdate, bool, error) {
 	return NativeFusionUpdate{}, false, unavailable()
 }
-func (*FusionFilter) UpdateTightBroadcast(NativeFusionTightEpoch, *BroadcastEphemeris, *FusionRTSHistoryBuilder, uint32) (NativeFusionUpdate, NativeFusionTimeSyncUpdate, error) {
-	return NativeFusionUpdate{}, NativeFusionTimeSyncUpdate{}, unavailable()
-}
-func (*FusionFilter) UpdateTightSP3(NativeFusionTightEpoch, *SP3, *FusionRTSHistoryBuilder, uint32) (NativeFusionUpdate, NativeFusionTimeSyncUpdate, error) {
-	return NativeFusionUpdate{}, NativeFusionTimeSyncUpdate{}, unavailable()
-}
 func (*FusionRTSHistory) Close() error {
 	return nil
 }
@@ -253,4 +247,8 @@ func (*FusionRTSHistoryBuilder) Close() error {
 }
 func (*FusionRTSHistoryBuilder) Finish() (*FusionRTSHistory, error) {
 	return nil, unavailable()
+}
+
+func (*FusionFilter) UpdateTight(EphemerisSourceRef, NativeFusionTightEpoch, *FusionRTSHistoryBuilder, uint32) (NativeFusionUpdate, NativeFusionTimeSyncUpdate, error) {
+	return NativeFusionUpdate{}, NativeFusionTimeSyncUpdate{}, ErrUnavailable
 }
