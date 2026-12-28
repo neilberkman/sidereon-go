@@ -144,6 +144,8 @@ func (a *DGNSSApplied) Dropped(index int) (string, error) {
 // satellite (including distinct spellings such as "G05" and "G5") fail with
 // StatusInvalidArgument and EngineErrorFamilyDgnss regardless of input order.
 //
+// The solve reads the observations of base and rover, not config.Observations.
+//
 // The DGNSS solve applies no atmospheric correction: the differential removes
 // the common path delays, and the corrected rover is solved with the
 // ionosphere and troposphere off. config.Ionosphere, Troposphere and stated
