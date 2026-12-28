@@ -229,6 +229,20 @@ func TestSP3VerdictHoldsTheReportOfItsCheck(t *testing.T) {
 		checked := fields(orbitalResult[[]byte](t)(report.ContinuityJSON()))
 		verdict = fields(orbitalResult[[]byte](t)(report.ContinuityVerdictJSON(product, from, through)))
 		same("report of a merge verdict", verdict["report"], checked)
+		list := func(data []byte) (value []any) {
+			if err := json.Unmarshal(data, &value); err != nil {
+				t.Fatalf("list of a merge: %v", err)
+			}
+			return value
+		}
+		same("changes of source that influence the window", list(orbitalResult[[]byte](t)(report.SplicesInfluencingJSON(from, through))), verdict["influencing_splices"])
+		same("violations that influence the window", list(orbitalResult[[]byte](t)(report.ViolationsInfluencingJSON(from, through))), checked["violations"])
+		if _, err := report.SplicesInfluencingJSON(through, from); err == nil {
+			t.Error("a window that ends before it starts is accepted")
+		}
+		if _, err := report.ViolationsInfluencingJSON(through, from); err == nil {
+			t.Error("violations in a window that ends before it starts are given")
+		}
 		for name, value := range alone {
 			same("check inside the merge, "+name, checked[name], value)
 		}

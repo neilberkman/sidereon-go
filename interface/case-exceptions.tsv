@@ -26,7 +26,3 @@ rinex_obs.pseudoranges_repeated_signal	error	Not available yet: a stated choice 
 rinex_obs.pseudoranges_repeated_signal	input	Not available yet: a stated choice of signals.
 rinex_obs.pseudoranges_signals_of_one_system	input	Not available yet: a stated choice of signals.
 rinex_obs.pseudoranges_signals_of_one_system	pseudoranges_m	Not available yet: a stated choice of signals.
-sp3.read_defaults	agency	Not available yet: the agency in the header.
-sp3.read_defaults	coordinate_system	Not available yet: the coordinate system in the header.
-sp3.read_defaults	epoch_interval_s	Not available yet: the epoch interval in the header. SP3.Coverage returns the interval of the epochs.
-sp3.read_defaults	skipped_records	Not available yet: the number of skipped records.

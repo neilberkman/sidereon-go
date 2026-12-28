@@ -87,6 +87,34 @@ All notable changes to this module are documented here.
 - `ResidualDiagnosticsOf` judges the residuals of a solve, and `ValidateSolutionValues`
   checks a finished solution against limits.
 - `DopplerToRangeRate` and `RangeRateToDoppler`.
+- `ProductCatalog` and `CenterCatalog` list the centers with their products, spans and
+  sample intervals, and `OpenMirror` checks whether an open mirror has a product.
+- `UltraIssueCandidates`, `LatestUltraSP3` and `UltraSP3Locations`: the issues of
+  ultra-rapid orbits to look for at an instant, the latest published one, and its
+  addresses. `GIMDateCandidates` and `PredictedDayOffset` do so for ionosphere maps.
+- `ParseArchiveListing`, `ResolveFirstPublished` and `PublishedIssueAgeMinutes` read the
+  listing of an archive and find the first of several products in it.
+- `SpaceWeatherLocationFor` and `StationObservationsFor`: the names and addresses of the
+  space weather files and of the daily observations of a station.
+- `TerrainTileAt`, `ParseTerrainTileID`, `TerrainTileIndex.Tile` and `HGTToDTED`: the SRTM
+  tile at a place, its names and address, and its conversion to DTED.
+- `ProductIdentity.SHA256`, `BuildExactCacheCommitRecord` and
+  `VerifyExactCacheCommitRecord`: the record that ties the bytes of a cache entry to the
+  product they are.
+- `SP3.Header`, `Comments` and `SkippedRecords`: the agency, the coordinate system, the
+  epoch interval and the other fields of the header, the comments, and the number of
+  records that were not read.
+- `SP3.ClockRecord` and `ClockRecordsAt`: the clocks of a product, also of satellites
+  without a position. `SP3.StateSamples` gives positions with velocities, and
+  `PositioningAccuracySamples` the accuracies that a position solve takes.
+- `OrientedPreciseEphemerisStateSample.ToECI`: a state sample in inertial axes.
+- `BuildPreciseEphemerisSamplesCubicClock`: a sample source with cubic clocks.
+- `ComparePositionSeries` compares any `EphemerisSource` with a reference series, and
+  `SampleEphemeris` samples any source.
+- `SP3MergeReport.SplicesInfluencingJSON` and `ViolationsInfluencingJSON`: the changes of
+  center, and the breaks of continuity, that reach a time span through the interpolation.
+  `CheckSampleContinuityJSON` checks samples that are in no SP3 product.
+- `PreciseInterpolantArtifact.ProductEpochs`, `ProductRecords` and `IsMemoryMapped`.
 
 ### Changed
 
