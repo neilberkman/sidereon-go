@@ -69,6 +69,7 @@ type CodeDCBOptions struct {
 	Year              int32
 	Month             uint8
 	TimeScale         uint32
+	HasTimeScale      bool
 	HasReceiverSystem bool
 	ReceiverSystem    uint32
 }
@@ -159,16 +160,23 @@ func codeDCBOptions(value *CodeDCBOptions) (*C.SidereonCodeDcbOptions, func(), e
 		return nil, nil, errors.New("sidereon: unable to allocate DCB options")
 	}
 	options := (*C.SidereonCodeDcbOptions)(allocation)
-	*options = C.SidereonCodeDcbOptions{
-		obs1: obs1, obs2: obs2, year: C.int32_t(value.Year), month: C.uint8_t(value.Month),
-		time_scale: C.uint32_t(value.TimeScale), has_receiver_system: C.bool(value.HasReceiverSystem),
-		receiver_system: C.uint32_t(value.ReceiverSystem),
-	}
-	return options, func() {
+	release := func() {
 		C.free(unsafe.Pointer(options))
 		C.free(unsafe.Pointer(obs1))
 		C.free(unsafe.Pointer(obs2))
-	}, nil
+	}
+	if err := callStatus(func() uint32 { return uint32(C.sidereon_code_dcb_options_init(options)) }); err != nil {
+		release()
+		return nil, nil, err
+	}
+	options.obs1, options.obs2 = obs1, obs2
+	options.year, options.month = C.int32_t(value.Year), C.uint8_t(value.Month)
+	if value.HasTimeScale {
+		options.time_scale = C.uint32_t(value.TimeScale)
+	}
+	options.has_receiver_system = C.bool(value.HasReceiverSystem)
+	options.receiver_system = C.uint32_t(value.ReceiverSystem)
+	return options, release, nil
 }
 
 func parseCodeDCB(data []byte, options *CodeDCBOptions, lossy bool) (*BiasSet, error) {
@@ -404,7 +412,8 @@ func biasLookupAll(s *BiasSet, call biasLookupCall) (NativeBiasLookup, error) {
 	return result, err
 }
 
-func biasLookup(s *BiasSet, sat, obs string, epoch BiasEpoch, phase, hasCarrier bool, carrierHz float64) (NativeBiasLookup, error) {
+// biasLookup reads the epoch on the scale of the product when scale is nil.
+func biasLookup(s *BiasSet, sat, obs string, epoch BiasEpoch, scale *uint32, phase, hasCarrier bool, carrierHz float64) (NativeBiasLookup, error) {
 	if err := validateNativeCString(sat, "satellite identifier"); err != nil {
 		return NativeBiasLookup{}, err
 	}
@@ -425,36 +434,41 @@ func biasLookup(s *BiasSet, sat, obs string, epoch BiasEpoch, phase, hasCarrier 
 	defer C.free(unsafe.Pointer(cobs))
 	return biasLookupAll(s, func(pointer unsafe.Pointer, lookup *C.SidereonBiasLookup, records *C.size_t, recordsLen C.size_t, overridden *C.size_t, overriddenLen C.size_t) C.enum_SidereonStatus {
 		epochC := C.SidereonBiasEpoch{year: C.int32_t(epoch.Year), day_of_year: C.uint16_t(epoch.DayOfYear), second_of_day: C.uint32_t(epoch.SecondOfDay)}
-		if phase {
+		switch {
+		case phase && scale != nil:
+			return C.sidereon_bias_set_phase_osb_cycles_in_time_scale((*C.SidereonBiasSet)(pointer), csat, cobs, epochC, C.uint32_t(*scale), C.bool(hasCarrier), C.double(carrierHz), lookup, records, recordsLen, overridden, overriddenLen)
+		case phase:
 			return C.sidereon_bias_set_phase_osb_cycles((*C.SidereonBiasSet)(pointer), csat, cobs, epochC, C.bool(hasCarrier), C.double(carrierHz), lookup, records, recordsLen, overridden, overriddenLen)
+		case scale != nil:
+			return C.sidereon_bias_set_code_osb_seconds_in_time_scale((*C.SidereonBiasSet)(pointer), csat, cobs, epochC, C.uint32_t(*scale), lookup, records, recordsLen, overridden, overriddenLen)
 		}
 		return C.sidereon_bias_set_code_osb_seconds((*C.SidereonBiasSet)(pointer), csat, cobs, epochC, lookup, records, recordsLen, overridden, overriddenLen)
 	})
 }
 
 func (s *BiasSet) CodeOSBSeconds(sat, obs string, epoch BiasEpoch) (float64, bool, error) {
-	value, err := biasLookup(s, sat, obs, epoch, false, false, 0)
+	value, err := biasLookup(s, sat, obs, epoch, nil, false, false, 0)
 	return value.Value, err == nil && value.Status == uint32(C.SIDEREON_BIAS_LOOKUP_STATUS_AVAILABLE), err
 }
 func (s *BiasSet) PhaseOSBCycles(sat, obs string, epoch BiasEpoch) (float64, bool, error) {
-	value, err := biasLookup(s, sat, obs, epoch, true, false, 0)
+	value, err := biasLookup(s, sat, obs, epoch, nil, true, false, 0)
 	return value.Value, err == nil && value.Status == uint32(C.SIDEREON_BIAS_LOOKUP_STATUS_AVAILABLE), err
 }
 
-func (s *BiasSet) CodeOSBLookup(sat, obs string, epoch BiasEpoch) (NativeBiasLookup, error) {
-	return biasLookup(s, sat, obs, epoch, false, false, 0)
+func (s *BiasSet) CodeOSBLookup(sat, obs string, epoch BiasEpoch, scale *uint32) (NativeBiasLookup, error) {
+	return biasLookup(s, sat, obs, epoch, scale, false, false, 0)
 }
 
-func (s *BiasSet) PhaseOSBLookup(sat, obs string, epoch BiasEpoch, hasCarrier bool, carrierHz float64) (NativeBiasLookup, error) {
-	return biasLookup(s, sat, obs, epoch, true, hasCarrier, carrierHz)
+func (s *BiasSet) PhaseOSBLookup(sat, obs string, epoch BiasEpoch, scale *uint32, hasCarrier bool, carrierHz float64) (NativeBiasLookup, error) {
+	return biasLookup(s, sat, obs, epoch, scale, true, hasCarrier, carrierHz)
 }
 
 func (s *BiasSet) CodeDSBSeconds(sat, obs1, obs2 string, epoch BiasEpoch) (float64, bool, error) {
-	value, err := s.CodeDSBLookup(sat, obs1, obs2, epoch)
+	value, err := s.CodeDSBLookup(sat, obs1, obs2, epoch, nil)
 	return value.Value, err == nil && value.Status == uint32(C.SIDEREON_BIAS_LOOKUP_STATUS_AVAILABLE), err
 }
 
-func (s *BiasSet) CodeDSBLookup(sat, obs1, obs2 string, epoch BiasEpoch) (NativeBiasLookup, error) {
+func (s *BiasSet) CodeDSBLookup(sat, obs1, obs2 string, epoch BiasEpoch, scale *uint32) (NativeBiasLookup, error) {
 	for name, value := range map[string]string{"satellite identifier": sat, "bias observation 1": obs1, "bias observation 2": obs2} {
 		if err := validateNativeCString(value, name); err != nil {
 			return NativeBiasLookup{}, err
@@ -478,6 +492,9 @@ func (s *BiasSet) CodeDSBLookup(sat, obs1, obs2 string, epoch BiasEpoch) (Native
 	defer C.free(unsafe.Pointer(cobs2))
 	return biasLookupAll(s, func(pointer unsafe.Pointer, lookup *C.SidereonBiasLookup, records *C.size_t, recordsLen C.size_t, overridden *C.size_t, overriddenLen C.size_t) C.enum_SidereonStatus {
 		epochC := C.SidereonBiasEpoch{year: C.int32_t(epoch.Year), day_of_year: C.uint16_t(epoch.DayOfYear), second_of_day: C.uint32_t(epoch.SecondOfDay)}
+		if scale != nil {
+			return C.sidereon_bias_set_code_dsb_seconds_in_time_scale((*C.SidereonBiasSet)(pointer), csat, cobs1, cobs2, epochC, C.uint32_t(*scale), lookup, records, recordsLen, overridden, overriddenLen)
+		}
 		return C.sidereon_bias_set_code_dsb_seconds((*C.SidereonBiasSet)(pointer), csat, cobs1, cobs2, epochC, lookup, records, recordsLen, overridden, overriddenLen)
 	})
 }
