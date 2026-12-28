@@ -56,7 +56,11 @@ while IFS= read -r helper; do
     fi
 done <"$work/private-calls"
 awk -F '\t' 'NR==FNR {header[$1]=1; next} header[$1] && !seen[$1]++ {print $1 "\t`" $2 "` contains the production cgo call."}' \
-    "$work/header" "$work/direct-all" >"$work/direct-proof"
+    "$work/header" "$work/direct-all" >"$work/called-proof"
+# A call that no exported function of the package reaches does not count.
+CGO_ENABLED=0 go run ./internal/checkbindings >"$work/unreached"
+awk -F '\t' 'FILENAME == ARGV[1] { unreached[$1]=1; next } !unreached[$1]' \
+    "$work/unreached" "$work/called-proof" >"$work/direct-proof"
 cut -f1 "$work/direct-proof" >"$work/direct"
 
 # Every composition is a reviewed operation recipe, with a concrete public
