@@ -12,6 +12,8 @@ All notable changes to this module are documented here.
   another scale than that of the product the result has the status
   `BiasLookupUnsupportedScale`. `CodeOSBLookup`, `PhaseOSBLookup` and `CodeDSBLookup`
   read the epoch in the scale of the product, as before.
+- `interface/coverage.tsv` lists the features of the engine with the functions that give
+  them here, and what is not available yet.
 
 ### Changed
 
