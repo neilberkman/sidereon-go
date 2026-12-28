@@ -461,6 +461,7 @@ func TestNRLMSISE00BranchesBitExact(t *testing.T) {
 	for _, row := range jsonAt(t, loadEngineFixture(t, "orbit_models.json"), "atmosphere").([]any) {
 		name := jsonAt(t, row, "name").(string)
 		input := DefaultAtmosphereInput()
+		input.F107, input.F107A = 150, 150
 		input.Year, input.DayOfYear, input.LatitudeDeg = 2020, 175, 55
 		input.AltitudeKm = jsonFloat(t, jsonAt(t, row, "altitude_km"))
 		input.Second = jsonFloat(t, jsonAt(t, row, "second"))

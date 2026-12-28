@@ -408,6 +408,11 @@ func readSPPSolutionLocked(solution *C.SidereonSppSolution) (SPPSolution, error)
 		return SPPSolution{}, err
 	}
 
+	result.ResidualRMSM, result.IonosphereModels, err = readSPPDiagnosticsLocked(solution)
+	if err != nil {
+		return SPPSolution{}, err
+	}
+
 	var metadata C.SidereonSppMetadata
 	if err := statusErrorLocked(C.sidereon_spp_solution_metadata(solution, &metadata)); err != nil {
 		return SPPSolution{}, err

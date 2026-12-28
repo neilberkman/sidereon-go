@@ -327,12 +327,16 @@ func TestSBASIonoGridSPPV3FDEV2AndRAIMForSolution(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantPRSF := [3]uint64{0x414b544bf22a6934, 0x412040db9e50714a, 0x4153f61cc7d31913}
-	wantPRIF := [3]uint64{0x414b544a80ddaf44, 0x412040da8559f661, 0x4153f61ee2479767}
+	wantPRSF := [3]uint64{0x414b544c13d2fb64, 0x412040dbd3833268, 0x4153f61cd54b3c76}
+	wantPRIF := [3]uint64{0x414b544b5fa4c1b4, 0x412040db12831afe, 0x4153f61f7edfe642}
 	assertPosBits("SolveSPPV3(SingleFrequency)", sfSol.PositionM, wantPRSF)
 
+	// The combination has no ionosphere delay left.
 	v3IF := v3SF
 	v3IF.PseudorangeCode = PseudorangeCodeIonosphereFree
+	_, err = SolveSPPV3(EphemerisSourceFromBroadcast(nav), v3IF)
+	requireStatusCode(t, "ionosphere-free code with the ionosphere", err, StatusInvalidArgument)
+	v3IF.Base = withoutIonosphere(v3IF.Base)
 	ifSPPH, err := SolveSPPV3(EphemerisSourceFromBroadcast(nav), v3IF)
 	if err != nil {
 		t.Fatal(err)
@@ -372,6 +376,7 @@ func TestSBASIonoGridSPPV3FDEV2AndRAIMForSolution(t *testing.T) {
 	// Base.Base.PseudorangeCode applies when PseudorangeCode is single-frequency;
 	// two different non-zero codes are refused.
 	v3InnerIF := v3SF
+	v3InnerIF.Base = withoutIonosphere(v3InnerIF.Base)
 	v3InnerIF.Base.Base.PseudorangeCode = PseudorangeCodeIonosphereFree
 	innerIFH, err := SolveSPPV3(EphemerisSourceFromBroadcast(nav), v3InnerIF)
 	if err != nil {
@@ -418,10 +423,10 @@ func TestSBASIonoGridSPPV3FDEV2AndRAIMForSolution(t *testing.T) {
 	}
 
 	// The engine values of the same solve, with the default troposphere model.
-	var noNequick [3]uint64
-	for i := range noNequick {
-		text := jsonAt(t, loadEngineFixture(t, "request_options.json"), "rinex_epoch_inputs_v3", "no_nequick", "position", i).(string)
-		noNequick[i] = orbitalResult[uint64](t)(strconv.ParseUint(text, 16, 64))
+	var withFile [3]uint64
+	for i := range withFile {
+		text := jsonAt(t, loadEngineFixture(t, "request_options.json"), "rinex_epoch_inputs_v3", "full", "position", i).(string)
+		withFile[i] = orbitalResult[uint64](t)(strconv.ParseUint(text, 16, 64))
 	}
 
 	// Pin SPPInputsV3.Models overriding non-zero Base.Models back to zero-value defaults.
@@ -438,7 +443,7 @@ func TestSBASIonoGridSPPV3FDEV2AndRAIMForSolution(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantModelSN := noNequick
+	wantModelSN := withFile
 	assertPosBits("SolveSPPV3(Base.Models=SaastamoinenNiell, Models=nil)", snSol.PositionM, wantModelSN)
 
 	defaultModels := SPPModelOptions{QZSSClock: QZSSClockGPS, TroposphereModel: TroposphereRTKLIB}

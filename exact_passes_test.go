@@ -626,8 +626,8 @@ func TestBatchTLELookAnglesAtInstantsErrorPaths(t *testing.T) {
 		if !errors.As(err, &statusErr) {
 			t.Fatalf("BatchTLELookAnglesAtInstants(parallel=%v) error type = %T, want *StatusError", parallel, err)
 		}
-		if statusErr.Code != StatusSolve {
-			t.Fatalf("BatchTLELookAnglesAtInstants(parallel=%v) status = %v, want StatusSolve", parallel, statusErr.Code)
+		if statusErr.Code != StatusUT1OutsideCoverage {
+			t.Fatalf("BatchTLELookAnglesAtInstants(parallel=%v) status = %v, want StatusUT1OutsideCoverage", parallel, statusErr.Code)
 		}
 		if statusErr.Engine == nil {
 			t.Fatalf("BatchTLELookAnglesAtInstants(parallel=%v) missing EngineError: %v", parallel, statusErr)
@@ -677,8 +677,8 @@ func TestBatchTLELookAnglesAtInstantsErrorPaths(t *testing.T) {
 		t.Fatal("strict BatchTLELookAnglesAtInstantsWithValidity accepted out-of-coverage 2100 instant")
 	} else {
 		var statusErr *StatusError
-		if !errors.As(err, &statusErr) || statusErr.Code != StatusSolve || statusErr.Engine == nil {
-			t.Fatalf("strict BatchTLELookAnglesAtInstantsWithValidity err = %v, want StatusSolve with EngineError", err)
+		if !errors.As(err, &statusErr) || statusErr.Code != StatusUT1OutsideCoverage || statusErr.Engine == nil {
+			t.Fatalf("strict BatchTLELookAnglesAtInstantsWithValidity err = %v, want StatusUT1OutsideCoverage with EngineError", err)
 		}
 		if statusErr.Engine.Family != EngineErrorFamilyLookAngle {
 			t.Fatalf("with_validity family = %v, want EngineErrorFamilyLookAngle", statusErr.Engine.Family)

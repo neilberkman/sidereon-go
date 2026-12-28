@@ -134,7 +134,9 @@ type RTKLIBSPPSolution struct {
 }
 
 // SolveRTKLIB estimates a receiver state from single-frequency broadcast pseudoranges at the split GPS receive epoch.
-// Pass nil options to use DefaultRTKLIBSPPOptions.
+// Pass nil options to use DefaultRTKLIBSPPOptions. The solve takes no SBAS grid: for the
+// observations of an epoch over an SBAS-corrected source it takes the GPS set of the
+// navigation product.
 func SolveRTKLIB(source *BroadcastEphemeris, inputs RTKLIBSPPInputs, receiveEpoch RTKLIBEpoch, options *RTKLIBSPPOptions) (RTKLIBSPPSolution, error) {
 	if err := checkModes(anyUse, inputs); err != nil {
 		return RTKLIBSPPSolution{}, err

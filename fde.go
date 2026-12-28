@@ -89,8 +89,14 @@ type FDEDiagnostics struct {
 // A zero in a field without a flag counts as not stated: the engine's default
 // applies.
 type SPPRobustConfig struct {
-	HuberK, ScaleFloorM float64
-	MaxOuter            int
+	// HuberK is the Huber tuning constant.
+	HuberK float64
+	// HasHuberK states HuberK when it is zero, which a solve refuses.
+	HasHuberK bool
+	// ScaleFloorM is the smallest scale of the residuals in metres.
+	ScaleFloorM float64
+	// MaxOuter is the largest number of reweighting iterations.
+	MaxOuter int
 	// OuterToleranceM contains metres.
 	OuterToleranceM float64
 }

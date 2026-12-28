@@ -455,7 +455,7 @@ fn kinematic_section(fixtures: &Path) -> Value {
             minute: 0,
             second: 0.0,
         },
-        jd_whole: 0.0,
+        jd_whole: 2_459_025.0,
         jd_fraction: 0.0,
         t_rx_j2000_s: 646_272_000.0,
         observations,

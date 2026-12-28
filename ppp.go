@@ -151,9 +151,10 @@ type PPPFloatState struct {
 // A zero in a field without a flag counts as not stated: the engine's default
 // applies.
 type PPPMeasurementWeights struct {
-	// Code is the observable code.
+	// Code is the weight of the code in 1/m, the inverse of its standard deviation;
+	// see PPPMeasurementWeightsFromSigmas.
 	Code float64
-	// Phase is the phase observable.
+	// Phase is the weight of the carrier phase in 1/m.
 	Phase float64
 	// ElevationWeighting enables native elevation-dependent measurement weighting.
 	ElevationWeighting bool
@@ -1094,6 +1095,14 @@ func DefaultPPPFixAmbiguityOptions() (PPPFixedAmbiguityOptions, error) {
 // defaults.
 func DefaultPPPMeasurementWeights() (PPPMeasurementWeights, error) {
 	value, err := native.PppMeasurementWeightsInit()
+	return PPPMeasurementWeights{Code: value.Code, Phase: value.Phase, ElevationWeighting: value.ElevationWeighting}, publicError(err)
+}
+
+// PPPMeasurementWeightsFromSigmas returns the weights for code and phase noise
+// stated as standard deviations in metres. A weight is the inverse of the standard
+// deviation; one that is not finite and positive is refused.
+func PPPMeasurementWeightsFromSigmas(codeSigmaM, phaseSigmaM float64, elevationWeighting bool) (PPPMeasurementWeights, error) {
+	value, err := native.PPPWeightsFromSigmas(codeSigmaM, phaseSigmaM, elevationWeighting)
 	return PPPMeasurementWeights{Code: value.Code, Phase: value.Phase, ElevationWeighting: value.ElevationWeighting}, publicError(err)
 }
 

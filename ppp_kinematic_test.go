@@ -24,7 +24,7 @@ func pppKinematicSP3(t *testing.T) *SP3 {
 }
 
 func pppKinematicEpoch(observations ...PPPObservation) PPPEpoch {
-	return PPPEpoch{Civil: CivilDateTime{Year: 2026, Month: 4, Day: 30, Hour: 9, Minute: 45}, JDWhole: 2461160, JDFraction: -0.09375, TRxJ2000S: 830000000, Observations: observations}
+	return PPPEpoch{Civil: CivilDateTime{Year: 2026, Month: 4, Day: 30, Hour: 9, Minute: 45}, JDWhole: 2461161, JDFraction: -0.09375, TRxJ2000S: 830814300, Observations: observations}
 }
 
 func pppDiagonal(dimension int, value float64) []float64 {

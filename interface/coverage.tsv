@@ -1,11 +1,11 @@
 feature	digest	status	names	reason
 almanac.eclipses	577f28bf37b6	full	AlmanacEclipses AlmanacLunarSolarEclipsesJD	
 almanac.ecliptic_position	e6574a2672ea	absent		Not available yet: the ecliptic longitude and latitude of date of an apparent position.
-almanac.meridian_transits	6185769e5901	partial	AlmanacMeridianTransits	Not available yet: a stated rule for instants outside the UT1 table.
+almanac.meridian_transits	dbf8de4a9bd0	partial	AlmanacMeridianTransits DefaultAlmanacSearch	Not available yet: a stated rule for instants outside the UT1 table.
 almanac.moon_phase_angle	7023c9d6c739	partial	AlmanacMoonPhaseDegJD	Not available yet: the angle at a UTC instant; it is given at a Julian date in a stated time scale.
 almanac.moon_phases	767db3e2e239	full	AlmanacMoonPhases AlmanacMoonPhasesJD	
 almanac.planetary_events	b0555ed72fac	full	AlmanacPlanetaryEvents	
-almanac.seasons	ccdb3df11497	full	AlmanacSeasons AlmanacSeasonsJD	
+almanac.seasons	e3b7f2b6ec42	full	AlmanacSeasons AlmanacSeasonsJD DefaultAlmanacSearch	
 ambiguity.bounded_search	ad8107e92f13	full	BoundedILS	
 ambiguity.lambda_search	4be1e0b39b3f	full	LambdaILS LambdaILSWithOptions	
 antex.find_antenna	36a1e2e0c9a3	full	ANTEX.AntennaAt ANTEX.SatelliteAntenna ANTEX.Antenna	
@@ -326,20 +326,20 @@ observables.transmit_state	bd9c1593f755	partial	SP3.PredictObservables Broadcast
 observation.parallactic_angle	bc1ef3df8f19	full	ParallacticAngle	
 observation.sub_observer_point	5e1ef944755a	full	SubObserverPoint	
 observation.sub_solar_point	3df409cddc38	full	SubSolarPoint TerminatorLatitude	
-observation.visual_magnitude	1f9a23002531	full	SatelliteVisualMagnitude	
+observation.visual_magnitude	47c18f308a9d	full	SatelliteVisualMagnitude StandardMagnitudeRangeKm	
 observation_qc.clock_jumps	eb1bd2d570bf	partial	RINEXObservation.Quality ObservationQCReport.ClockJumps	Not available yet: the search as a call of its own with a stated threshold; the report of a file contains the jumps.
 observation_qc.cycle_slips	3dfb7df6f4fe	full	RINEXObservation.Quality ObservationQCReport.CycleSlips ObservationQCReport.CycleSlipSystems	
 observation_qc.multipath	4249f19a7514	partial	RINEXObservation.Quality ObservationQCReport.SatelliteMultipath ObservationQCReport.SystemMultipath	Not available yet: the combination and its statistics for observations of the caller; the report of a file contains them.
 observation_qc.render	3a7094654239	full	ObservationQCReport.Text ObservationQCReport.HTML	
 observation_qc.report	198187ce3c1a	full	RINEXObservation.Quality ParseObservationQC ObservationQCReport.Summary	
 oem.read	8be92ac3c1a1	partial	ParseOEMKVN ParseOEMXML OEM.SegmentCount OEM.SkippedStates	Not available yet: the states, metadata and covariances of the message.
-oem.write	2b98a30e7f05	partial	OEM.ToKVN OEM.ToXML	Not available yet: a message from values; only a message that was read can be written.
+oem.write	850b1d53ae60	partial	OEM.ToKVN OEM.ToXML DefaultCCSDSVersions	Not available yet: a message from values; only a message that was read can be written.
 omm.read	eeb379c64821	full	ParseOMM ParseOMMKVN ParseOMMXML ParseOMMJSON ParseOMMCSV	
 omm.read_array	5ca02ec2c023	full	ParseOMMJSONArray ParseOMMCSVArray ParseOMMXMLAll	
 omm.write	1ea87c649ae5	full	OMM.ToKVN OMM.ToXML OMM.ToJSON	
 omm.write_array	2d68cea06f56	full	NewOMMArray OMMArray.JSON OMMArray.CSV	
 opm.read	bc5627b50537	partial	ParseOPMKVN ParseOPMXML	Not available yet: the state, elements, maneuvers and covariance of the message.
-opm.write	776c633d697f	partial	OPM.ToKVN OPM.ToXML	Not available yet: a message from values; only a message that was read can be written.
+opm.write	7ecc98b48ff6	partial	OPM.ToKVN OPM.ToXML DefaultCCSDSVersions	Not available yet: a message from values; only a message that was read can be written.
 orbit_determination.fit_parameters	914735c7a179	full	FitInertialOrbitParameters FitInertialOrbitParametersWithFormalCovariance FitSP3ECEFOrbitParameters FitSP3ECEFOrbitParametersWithFormalCovariance	
 orbit_determination.fit_samples	8b5f313396c7	full	FitPreciseEphemerisSamples FitPreciseEphemerisSampleOrbits FitPreciseEphemerisStateSampleOrbit FitPreciseEphemerisStateSampleOrbits	
 orbit_determination.fit_sp3	f05a1f733105	full	FitSP3PreciseOrbit FitSP3PreciseOrbits FitAllSP3PreciseOrbits FitSP3ECEFPreciseOrbit FitAllSP3ECEFPreciseOrbits	
@@ -437,7 +437,7 @@ rinex_obs.values	8fa858ef5f39	partial	RINEXObservation.Values	Not available yet:
 rinex_obs.write	4bba3bccc6e0	full	RINEXObservation.RINEXText RINEXObservation.RINEXTextWithOutcome RINEXObservation.DowngradeToRINEX2	
 rinex_qc.edit_header	b889edf971df	absent		Not available yet: a change of the marker, receiver, antenna or position in the header of an observation file.
 rinex_qc.lint	cfc52b9385f0	full	LintRINEXObservation LintRINEXNav RINEXLintReport.Findings	
-rinex_qc.repair	bc441ac07f05	full	RepairRINEXObservation RepairRINEXNav RINEXRepair.Actions RINEXRepair.RINEXText	
+rinex_qc.repair	4866c210c646	full	RepairRINEXObservation RepairRINEXNav RINEXRepair.Actions RINEXRepair.RINEXText	
 rtcm.antenna_descriptor	9c8d27e6523f	full	RTCMMessages.AntennaDescriptor BuildRTCMAntennaDescriptor	
 rtcm.beidou_ephemeris	a7bd460cd01b	partial	RTCMMessages.BeiDouEphemeris BuildRTCMBeiDouEphemeris	Not available yet: the conversion of the message to a broadcast record.
 rtcm.decode_chunks	2c892dd5eb42	absent		Not available yet: a decoder that takes a stream in parts.
@@ -530,7 +530,7 @@ sp3.coverage	90e2172f8ab4	full	SP3.Coverage
 sp3.exact	067005bbc883	full	LoadExactSP3 LoadExactSP3WithOptions NewExactSP3Request SP3.ValidateExact	
 sp3.interpolant	f6b81787af84	full	BuildPreciseEphemerisInterpolantFromSP3 BuildPreciseEphemerisInterpolantFromSamples PreciseEphemerisInterpolant.StateAt	
 sp3.interpolant_store	82c0fb3efc06	partial	SP3.ArtifactBytes OpenPreciseInterpolantArtifact OpenPreciseInterpolantArtifactFile OpenPreciseInterpolantArtifactAttestedFile PreciseInterpolantArtifact.State	Not available yet: the epochs and the records of the product in a store, and whether the store is mapped from a file.
-sp3.merge	3fad95ad2cd1	full	MergeSP3 NewSP3MergeOptions	
+sp3.merge	032942fb20a2	full	MergeSP3 NewSP3MergeOptions SP3MergeOptions.Validate	
 sp3.merge_continuity	581dec7bd39a	partial	SP3MergeReport.ContinuityJSON SP3MergeReport.ContinuityVerdictJSON SP3MergeReport.ContinuitySelectedNodes	Not available yet: the changes of source that influence a stated instant.
 sp3.merge_identity	b3f71fa71718	full	BuildSP3MergeInputIdentity	
 sp3.merge_report	8739a44813a6	full	SP3MergeReport.Flag SP3MergeReport.DroppedInputEpochs SP3MergeReport.ClockOmissions SP3MergeReport.ProvenanceCells SP3MergeReport.ProvenanceTransitions	
@@ -555,7 +555,7 @@ spk.segments	01508d668b59	absent		Not available yet: the evaluation of one segme
 spk.state	8001a9cba985	partial	SPK.State SPK.StateInFrame	Not available yet: a state from several kernels.
 spp.ephemeris_source	d92f75184bcf	partial	EphemerisSourceFromSP3 EphemerisSourceFromSBAS EphemerisSourceFromSSR EphemerisSourceFromPreciseInterpolant	Not available yet: a source of the caller.
 spp.from_rtcm	74c0d23adf5d	partial	SPPInputsFromRTCMMSM SPPInputsFromRTCMMSMV2	Not available yet: other ephemeris sources than broadcast ephemeris.
-spp.models	e493fdb3879e	full	SolveSPP SolveBroadcast SPPInputsV3Init	
+spp.models	975c692bbf01	full	SolveSPP SolveBroadcast SPPInputsV3Init KlobucharGPS20040101 GalileoUsesGPSKlobuchar	
 spp.robust	1f5f03f1baf1	full	SolveSPP SolveBroadcast SolveRobustFDE	
 spp.solve_assembled	0337fdf6ca79	partial	SPPInputsFromRINEXObs SPPInputsFromRINEXObsWithSource RINEXSPPInputs.EpochInputsV3 RINEXSPPInputs.Solve	Not available yet: the root mean square of the residuals of a solution.
 spp.solve_batch	8370f22b36b8	partial	SolveSPPBatchSerial SolveSPPBatchParallel SolveSPPBatchSerialV3 SolveSPPBatchParallelV3	Not available yet: other ephemeris sources than an SP3 product.
@@ -597,7 +597,7 @@ tca.screen_conjunctions	cdd293d0bab8	partial	ScreenTCAConjunctionsFromTLECatalog
 tca.screen_conjunctions_propagated	64412eccb421	absent		Not available yet: the screening of a catalog with propagated covariances.
 tca.screen_states	5e1baa3cf158	absent		Not available yet: the screening of state vectors at one epoch.
 tdm.read	692a801dee55	full	ParseTDMKVN ParseTDMKVNWithPolicy TDM.Header TDM.Segments TDM.Records	
-tdm.write	aec432f88009	full	NewTDM TDM.ToKVN TDM.ToKVNWithPolicy	
+tdm.write	cba131aaf34c	full	NewTDM TDM.ToKVN TDM.ToKVNWithPolicy DefaultCCSDSVersions	
 tec.conversions	8f4834ae6171	full	SlantTECFromCodeGeometryFreeM SlantTECFromPhaseGeometryFreeM VerticalTECFromSlantTEC TECCodeGeometryFreeM TECPhaseGeometryFreeM TECIonosphericPiercePoint	
 tec.estimate	2d32c712370f	full	EstimateTEC EstimateCodeSlantTEC EstimatePhaseSlantTEC LevelSlantTECArc	
 tec_grid.slant_delay	dbaa86319940	absent		Not available yet: the electron content and the delay between two positions; TECGrid.VTECAtPiercePoint gives the vertical content at a point.

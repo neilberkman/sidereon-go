@@ -228,3 +228,16 @@ func (c *CDM) ToXML() ([]byte, error) {
 	value, err := c.handle.ToXML()
 	return value, publicError(err)
 }
+
+// CCSDSVersions holds the versions that a new message of each kind states.
+type CCSDSVersions struct {
+	// OEM, OPM and TDM are the versions, such as "2.0".
+	OEM, OPM, TDM string
+}
+
+// DefaultCCSDSVersions returns the versions that the engine writes in new messages.
+// A message with a keyword that only a later version has states that version.
+func DefaultCCSDSVersions() (CCSDSVersions, error) {
+	oem, opm, tdm, err := native.CCSDSDefaultVersions()
+	return CCSDSVersions{OEM: oem, OPM: opm, TDM: tdm}, publicError(err)
+}

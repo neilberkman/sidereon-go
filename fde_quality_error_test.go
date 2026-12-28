@@ -29,8 +29,19 @@ func TestRAIMPreservesQualityErrorKinds(t *testing.T) {
 	if _, _, err := RAIM(RAIMInput{SatelliteIDs: ids, ResidualsM: residuals, VariancesM2: invalidVariances}, RAIMOptions{WeightsMode: FDEWeightsUnit}); err != nil {
 		t.Fatalf("unit-weight RAIM with variances: %v", err)
 	}
-	if _, _, err := RAIM(RAIMInput{SatelliteIDs: ids, ResidualsM: residuals, VariancesM2: invalidVariances}, RAIMOptions{WeightsMode: FDEWeightsBySatellite, Weights: map[string]float64{"G01": 1}}); err != nil {
+	weights := map[string]float64{}
+	for _, satellite := range ids {
+		weights[satellite] = 1
+	}
+	if _, _, err := RAIM(RAIMInput{SatelliteIDs: ids, ResidualsM: residuals, VariancesM2: invalidVariances}, RAIMOptions{WeightsMode: FDEWeightsBySatellite, Weights: weights}); err != nil {
 		t.Fatalf("by-satellite RAIM with variances: %v", err)
+	}
+	delete(weights, ids[2])
+	for _, stated := range []map[string]float64{weights, nil} {
+		_, _, err = RAIM(RAIMInput{SatelliteIDs: ids, ResidualsM: residuals}, RAIMOptions{WeightsMode: FDEWeightsBySatellite, Weights: stated})
+		if !errors.As(err, &quality) || quality.Kind != QualityErrorInvalidWeight {
+			t.Fatalf("a satellite without a weight = %T %v", err, err)
+		}
 	}
 	_, _, err = RAIM(RAIMInput{SatelliteIDs: ids, ResidualsM: residuals, VariancesM2: invalidVariances}, RAIMOptions{WeightsMode: FDEWeightsSolution})
 	if !errors.As(err, &quality) || quality.Kind != QualityErrorInvalidVariance {

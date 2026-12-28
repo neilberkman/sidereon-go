@@ -486,20 +486,42 @@ func TestAstrodynamicsSurfaceInvalidBounds(t *testing.T) {
 	}
 	start := time.Unix(1530619200, 0).UTC()
 	end := start.Add(time.Hour)
-	if _, err := AlmanacSeasons(nil, start, end, 300, 1); err == nil {
-		t.Fatal("almanac seasons accepted a nil SPK")
-	}
-	if _, err := AlmanacMoonPhases(nil, start, end, 300, 1); err == nil {
-		t.Fatal("almanac moon phases accepted a nil SPK")
-	}
+	// The analytic series has no planets.
 	if _, err := AlmanacPlanetaryEvents(nil, Mercury, PlanetaryConjunction, start, end, 300, 1); err == nil {
 		t.Fatal("almanac planetary events accepted a nil SPK")
 	}
-	if _, err := AlmanacEclipses(nil, start, end, 300, 1); err == nil {
-		t.Fatal("almanac eclipses accepted a nil SPK")
+	if _, err := AlmanacMeridianTransits(nil, AlmanacStation{}, TransitBodyPlanet, Mercury, start, end, 300, 1); err == nil {
+		t.Fatal("almanac transits of a planet accepted a nil SPK")
 	}
-	if _, err := AlmanacMeridianTransits(nil, AlmanacStation{}, TransitBodySun, Mercury, start, end, 300, 1); err == nil {
-		t.Fatal("almanac meridian transits accepted a nil SPK")
+	closed := &SPK{}
+	if _, err := AlmanacSeasons(closed, start, end, 300, 1); !errors.Is(err, ErrClosed) {
+		t.Fatalf("closed SPK = %v", err)
+	}
+}
+
+// Without a kernel the searches take the analytic series, at the times of the
+// searches over Julian dates.
+func TestAlmanacSearchesWithoutAKernel(t *testing.T) {
+	start, end := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	usual, err := DefaultAlmanacSearch()
+	if err != nil {
+		t.Fatal(err)
+	}
+	seasons, err := AlmanacSeasons(nil, start, end, usual.StepSeconds, usual.TimeToleranceSeconds)
+	if err != nil || len(seasons) != 4 {
+		t.Fatalf("seasons = %+v, %v", seasons, err)
+	}
+	phases, err := AlmanacMoonPhases(nil, start, end, usual.StepSeconds, usual.TimeToleranceSeconds)
+	if err != nil || len(phases) < 48 || len(phases) > 50 {
+		t.Errorf("%d moon phases, %v", len(phases), err)
+	}
+	eclipses, err := AlmanacEclipses(nil, start, end, usual.StepSeconds, usual.TimeToleranceSeconds)
+	if err != nil || len(eclipses) != 4 {
+		t.Errorf("eclipses = %+v, %v", eclipses, err)
+	}
+	transits, err := AlmanacMeridianTransits(nil, AlmanacStation{LatitudeDeg: 48}, TransitBodySun, Mercury, start, start.AddDate(0, 0, 2), usual.TransitStepSeconds, usual.TimeToleranceSeconds)
+	if err != nil || len(transits) != 4 {
+		t.Errorf("transits = %+v, %v", transits, err)
 	}
 }
 

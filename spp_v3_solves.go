@@ -287,7 +287,7 @@ func nativeStaticEpochsV3(values []StaticPositionEpochV3, options *StaticPositio
 		if err := refuseEmpty("StaticPositionEpochV3.Weights", value.Weights); err != nil {
 			return nil, err
 		}
-		inputs, err := nativeSppV3For(staticSolve, value.Inputs)
+		inputs, err := nativeSppV3For(anyUse, value.Inputs)
 		if err != nil {
 			return nil, publicError(err)
 		}
@@ -312,7 +312,7 @@ func SolveStaticPositionSP3V3WithNequickGArithmetic(source *SP3, epochs []Static
 	if source == nil || source.handle == nil {
 		return nil, 0, ErrClosed
 	}
-	if err := checkModes(staticSolve, epochs); err != nil {
+	if err := checkModes(anyUse, epochs); err != nil {
 		return nil, 0, err
 	}
 	cOptions, err := nativeStaticOptions(options)
@@ -346,7 +346,7 @@ func SolveStaticPositionBroadcastV3WithNequickGArithmetic(source *BroadcastEphem
 	if source == nil || source.handle == nil {
 		return nil, 0, ErrClosed
 	}
-	if err := checkModes(staticSolve, epochs); err != nil {
+	if err := checkModes(anyUse, epochs); err != nil {
 		return nil, 0, err
 	}
 	cOptions, err := nativeStaticOptions(options)

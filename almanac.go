@@ -45,10 +45,14 @@ type MoonElevationOptions struct {
 	// HasElevationThresholdDeg reports that ElevationThresholdDeg is stated, also when it is zero.
 	// Otherwise the engine's default applies to a zero ElevationThresholdDeg.
 	HasElevationThresholdDeg bool
-	// StepSeconds is the step seconds in seconds.
+	// StepSeconds is the sampling step in seconds.
 	StepSeconds float64
-	// TimeToleranceSeconds is the time tolerance seconds in seconds.
+	// HasStepSeconds states StepSeconds when it is zero, which a search refuses.
+	HasStepSeconds bool
+	// TimeToleranceSeconds is the tolerance of the time of a crossing in seconds.
 	TimeToleranceSeconds float64
+	// HasTimeToleranceSeconds states TimeToleranceSeconds when it is zero.
+	HasTimeToleranceSeconds bool
 }
 
 // MoonElevationCrossing records a Moon elevation threshold crossing and its timestamp.
@@ -459,7 +463,7 @@ func MoonIlluminationAt(station AlmanacStation, epoch time.Time) (MoonIlluminati
 // DefaultMoonElevationOptions returns the default Moon-elevation search options.
 func DefaultMoonElevationOptions() (MoonElevationOptions, error) {
 	value, err := native.MoonElevationOptionsDefaults()
-	return MoonElevationOptions{HasElevationThresholdDeg: true, ElevationThresholdDeg: value.ElevationThresholdDeg, StepSeconds: value.StepSeconds, TimeToleranceSeconds: value.TimeToleranceSeconds}, publicError(err)
+	return MoonElevationOptions{HasElevationThresholdDeg: true, ElevationThresholdDeg: value.ElevationThresholdDeg, HasStepSeconds: true, StepSeconds: value.StepSeconds, HasTimeToleranceSeconds: true, TimeToleranceSeconds: value.TimeToleranceSeconds}, publicError(err)
 }
 
 // FindMoonElevationCrossings returns Moon elevation threshold crossings over the interval.
@@ -544,12 +548,33 @@ func ObserveSPKBody(station AlmanacStation, epoch time.Time, spk *SPK, naifID in
 	return publicObservation(value), publicError(err)
 }
 
-// AlmanacSeasons returns seasonal events over the interval.
+// AlmanacSearch holds the engine's steps and tolerance of the almanac searches, for
+// the arguments of AlmanacSeasons, AlmanacMoonPhases, AlmanacPlanetaryEvents,
+// AlmanacEclipses and AlmanacMeridianTransits.
+type AlmanacSearch struct {
+	// StepSeconds is the step of the searches for seasons, moon phases, eclipses
+	// and planetary events in seconds.
+	StepSeconds float64
+	// TransitStepSeconds is the step of the search for meridian transits in seconds.
+	TransitStepSeconds float64
+	// TimeToleranceSeconds is the tolerance of the time of an event in seconds.
+	TimeToleranceSeconds float64
+}
+
+// DefaultAlmanacSearch returns the engine's steps and tolerance.
+func DefaultAlmanacSearch() (AlmanacSearch, error) {
+	value, err := native.AlmanacSearchDefaultValues()
+	return AlmanacSearch(value), publicError(err)
+}
+
+// AlmanacSeasons returns the equinoxes and solstices of the interval. A nil spk
+// takes the analytic series of the Sun, two centuries around 2000.
 func AlmanacSeasons(spk *SPK, start, end time.Time, stepSeconds, toleranceSeconds float64) ([]SeasonEvent, error) {
-	if spk == nil || spk.handle == nil {
-		return nil, ErrClosed
+	handle, err := nativeOptionalSPK(spk)
+	if err != nil {
+		return nil, err
 	}
-	values, err := native.AlmanacSeasons(spk.handle, start, end, stepSeconds, toleranceSeconds)
+	values, err := native.AlmanacSeasons(handle, start, end, stepSeconds, toleranceSeconds)
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -560,12 +585,14 @@ func AlmanacSeasons(spk *SPK, start, end time.Time, stepSeconds, toleranceSecond
 	return out, nil
 }
 
-// AlmanacMoonPhases returns lunar phase events over the interval.
+// AlmanacMoonPhases returns the phases of the Moon of the interval. A nil spk takes
+// the analytic series, as in AlmanacSeasons.
 func AlmanacMoonPhases(spk *SPK, start, end time.Time, stepSeconds, toleranceSeconds float64) ([]MoonPhaseEvent, error) {
-	if spk == nil || spk.handle == nil {
-		return nil, ErrClosed
+	handle, err := nativeOptionalSPK(spk)
+	if err != nil {
+		return nil, err
 	}
-	values, err := native.AlmanacMoonPhases(spk.handle, start, end, stepSeconds, toleranceSeconds)
+	values, err := native.AlmanacMoonPhases(handle, start, end, stepSeconds, toleranceSeconds)
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -576,12 +603,14 @@ func AlmanacMoonPhases(spk *SPK, start, end time.Time, stepSeconds, toleranceSec
 	return out, nil
 }
 
-// AlmanacPlanetaryEvents returns planetary events over the interval.
+// AlmanacPlanetaryEvents returns planetary events over the interval. The analytic
+// series has no planets, so spk is required.
 func AlmanacPlanetaryEvents(spk *SPK, planet Planet, kind PlanetaryEventKind, start, end time.Time, stepSeconds, toleranceSeconds float64) ([]PlanetaryEvent, error) {
-	if spk == nil || spk.handle == nil {
-		return nil, ErrClosed
+	handle, err := nativeOptionalSPK(spk)
+	if err != nil {
+		return nil, err
 	}
-	values, err := native.AlmanacPlanetaryEvents(spk.handle, uint32(planet), uint32(kind), start, end, stepSeconds, toleranceSeconds)
+	values, err := native.AlmanacPlanetaryEvents(handle, uint32(planet), uint32(kind), start, end, stepSeconds, toleranceSeconds)
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -592,12 +621,14 @@ func AlmanacPlanetaryEvents(spk *SPK, planet Planet, kind PlanetaryEventKind, st
 	return out, nil
 }
 
-// AlmanacEclipses returns eclipse events over the interval. Equal ends hold none.
+// AlmanacEclipses returns eclipse events over the interval. Equal ends hold none. A
+// nil spk takes the analytic series, as in AlmanacSeasons.
 func AlmanacEclipses(spk *SPK, start, end time.Time, stepSeconds, toleranceSeconds float64) ([]EclipseEvent, error) {
-	if spk == nil || spk.handle == nil {
-		return nil, ErrClosed
+	handle, err := nativeOptionalSPK(spk)
+	if err != nil {
+		return nil, err
 	}
-	values, err := native.AlmanacEclipses(spk.handle, start, end, stepSeconds, toleranceSeconds)
+	values, err := native.AlmanacEclipses(handle, start, end, stepSeconds, toleranceSeconds)
 	if err != nil {
 		return nil, publicError(err)
 	}
@@ -608,12 +639,14 @@ func AlmanacEclipses(spk *SPK, start, end time.Time, stepSeconds, toleranceSecon
 	return out, nil
 }
 
-// AlmanacMeridianTransits returns meridian-transit events over the interval.
+// AlmanacMeridianTransits returns meridian-transit events over the interval. A nil
+// spk takes the analytic series, which has the Sun and the Moon.
 func AlmanacMeridianTransits(spk *SPK, station AlmanacStation, body TransitBodyKind, planet Planet, start, end time.Time, stepSeconds, toleranceSeconds float64) ([]MeridianTransit, error) {
-	if spk == nil || spk.handle == nil {
-		return nil, ErrClosed
+	handle, err := nativeOptionalSPK(spk)
+	if err != nil {
+		return nil, err
 	}
-	values, err := native.AlmanacMeridianTransits(spk.handle, nativeAlmanacStation(station), uint32(body), uint32(planet), start, end, stepSeconds, toleranceSeconds)
+	values, err := native.AlmanacMeridianTransits(handle, nativeAlmanacStation(station), uint32(body), uint32(planet), start, end, stepSeconds, toleranceSeconds)
 	if err != nil {
 		return nil, publicError(err)
 	}

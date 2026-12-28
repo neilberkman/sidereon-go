@@ -362,9 +362,11 @@ func (s *SBASCorrectionStore) HasUsableIonosphereGrid(geo string, tJ2000S float6
 
 // DefaultSPPConfig returns the engine's defaults for a solve with the
 // corrections of the GEO at an epoch in seconds after J2000. TRxJ2000S is that
-// epoch. Ionosphere is on where the store has a usable grid of the GEO then,
-// which is part of the corrections the GEO broadcasts; a value set afterwards
-// applies as it is. The caller sets the observations and the time of day.
+// epoch. Both corrections are on: the ionosphere with the grid of the GEO where the
+// inputs of the solve state it, see IonoGrid, otherwise with the coefficients of the
+// navigation product. HasUsableIonosphereGrid tells whether the store has a usable
+// grid at that epoch. A value set afterwards applies as it is. The caller sets the
+// observations and the time of day.
 func (s *SBASCorrectionStore) DefaultSPPConfig(geo string, tJ2000S float64) (SPPConfig, error) {
 	if s == nil || s.handle == nil {
 		return SPPConfig{}, ErrClosed
@@ -460,6 +462,25 @@ func (s *SBASCorrectionStore) IonosphereSlantDelay(geo string, receiver Geodetic
 	}
 	v, p, e := s.handle.SlantDelay(geo, native.Geodetic{LatitudeRad: receiver.LatitudeRad, LongitudeRad: receiver.LongitudeRad, HeightM: receiver.HeightM}, elevationRad, azimuthRad, frequencyHz)
 	return v, p, publicError(e)
+}
+
+// StalenessS returns the largest age of a correction in seconds that the store
+// takes. It is infinite for a store that takes corrections of any age.
+func (s *SSRCorrectionStore) StalenessS() (float64, error) {
+	if s == nil || s.handle == nil {
+		return 0, ErrClosed
+	}
+	value, err := s.handle.StalenessS()
+	return value, publicError(err)
+}
+
+// SetStalenessS sets the largest age of a correction in seconds that the store
+// takes, also for its VTEC models. A value that is negative or no number is refused.
+func (s *SSRCorrectionStore) SetStalenessS(value float64) error {
+	if s == nil || s.handle == nil {
+		return ErrClosed
+	}
+	return publicError(s.handle.SetStalenessS(value))
 }
 
 // CorrectedState returns the SBAS-corrected ECEF position in metres and clock

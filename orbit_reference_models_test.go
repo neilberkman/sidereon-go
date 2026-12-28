@@ -118,7 +118,7 @@ func TestHermiteAndEarthOrientationScoringFixture(t *testing.T) {
 	checkScoringBin(t, defaultReport, referenceField[referenceFields](t, fx, "default_inertial_bin"))
 	short := orbitalResource[*IERS2010EarthOrientationProvider](t)(NewIERS2010EarthOrientationProvider([]IERS2010EopSample{{MJDUTC: 59024}, {MJDUTC: 59025}}))
 	_, err := ScoreOrbitWithEarthOrientation(source, reference, satellites, options, short)
-	requireOrbitalError[*OrbitScoreError](t, err, StatusInvalidArgument, "earth_orientation",
+	requireOrbitalError[*OrbitScoreError](t, err, StatusUT1OutsideCoverage, "earth_orientation",
 		`{"cause":{"kind":"ut1_outside_coverage","fields":{"reason":"after_coverage"}}}`)
 	_, err = ScoreOrbitWithHermiteReference(source, reference, satellites, options)
 	requireOrbitalError[*OrbitScoreError](t, err, StatusInvalidArgument, "invalid_input",

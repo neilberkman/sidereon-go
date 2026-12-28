@@ -1253,9 +1253,10 @@ func atmosphereInputToNative(value AtmosphereInput) native.AtmosphereInput {
 	return native.AtmosphereInput{Year: value.Year, DayOfYear: value.DayOfYear, Second: value.Second, AltitudeKm: value.AltitudeKm, LatitudeDeg: value.LatitudeDeg, LongitudeDeg: value.LongitudeDeg, HasLST: value.HasLST, LST: value.LST, F107: value.F107, F107A: value.F107A, Ap: value.Ap, HasApArray: value.HasApArray, ApArray: value.ApArray}
 }
 
-// DefaultAtmosphereInput returns the quiet-Sun defaults for F107, F107A, and
-// Ap with epoch and location fields zeroed; set DayOfYear in 1..=366 before
-// calling NRLMSISE00.
+// DefaultAtmosphereInput returns an input with zeros for the epoch and the
+// location. F107, F107A and Ap are NaN: the density depends on them by factors, so
+// NRLMSISE00 refuses an input that leaves them out. DefaultSpaceWeather gives the
+// values for a quiet Sun. Set DayOfYear in 1..=366 too.
 func DefaultAtmosphereInput() AtmosphereInput {
 	value := native.AtmosphereInputDefault()
 	return AtmosphereInput{Year: value.Year, DayOfYear: value.DayOfYear, Second: value.Second, AltitudeKm: value.AltitudeKm, LatitudeDeg: value.LatitudeDeg, LongitudeDeg: value.LongitudeDeg, HasLST: value.HasLST, LST: value.LST, F107: value.F107, F107A: value.F107A, Ap: value.Ap, HasApArray: value.HasApArray, ApArray: value.ApArray}
@@ -1269,7 +1270,8 @@ func DefaultAtmosphereInput() AtmosphereInput {
 //
 // Domain limits: DayOfYear in 1..=366, AltitudeKm in [0, 1000] km,
 // LatitudeDeg in [-90, 90] degrees, and F107, F107A, Ap, and ApArray entries
-// (when HasApArray is true) finite and nonnegative. Violations, non-finite
+// (when HasApArray is true) finite and nonnegative. F107, F107A and Ap have to be
+// stated; an input with all three zero states none and is refused. Violations, non-finite
 // inputs, and evaluations with a result that is not finite return
 // StatusInvalidArgument with EngineErrorFamilyAtmosphere (kind
 // "out_of_domain" or "non_finite_input"). The "missing_ap_array" error

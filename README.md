@@ -392,9 +392,12 @@ is off, as in `RINEXSPPOptions{HasIonosphere: true}`.
 
 A few values count as not stated: a zero in a field that takes only positive
 values and has no flag, and a value equal to the one that the `Default...`
-function returns beside a switch that is off. An empty list counts as left out,
-also one of satellites or systems. The exception is `SignalPolicyEntry`: a system
-with an empty list of codes is left out of the solve.
+function returns beside a switch that is off. The two corrections of an
+`SPPConfig` have no flag: a literal that does not name `Ionosphere` or
+`Troposphere` states them off, and `DefaultSPPConfig` has both on. The GPS
+Klobuchar set of a solve and the space-weather indices of drag and of the density
+model have no default either: a call that needs them is refused. Nil leaves a list
+out; a list that is empty and not nil is refused.
 
 ## Time conversions
 
@@ -520,9 +523,10 @@ without contraction. Static solves take SciPy's step with
 `StaticPositionOptions.Subproblem` set to `TrustRegionSubproblemSciPy`;
 single-epoch solves have no option for it. Doppler velocity
 solves (`SolveSPPWithDopplerVelocity` and `SolveBroadcastWithDopplerVelocity`)
-use RTKLIB demo5 `estvel`. For Galileo, RINEX and RTCM MSM assembly default
-to GPS Klobuchar. To select NeQuick-G, enable ionosphere correction and pass
-the `RINEXSPPOptionsV2` from `options.WithGalileoIonosphere(GalileoNeQuickG)`
+use RTKLIB demo5 `estvel`. Galileo takes NeQuick-G where the navigation product has its coefficients, and
+the GPS Klobuchar set elsewhere. To refuse an epoch without the coefficients, pass
+the `RINEXSPPOptionsV2` from `options.WithGalileoIonosphere(GalileoNeQuickG)`; to
+take the GPS set in any case, `GalileoGPSKlobuchar`. They go
 to `SolveSPPFromRINEXObsV2`, `SPPInputsFromRINEXObsV2` or
 `SPPInputsFromRTCMMSM`. RINEX assembly converts receive epochs from the
 observation file's declared time system to GPS time for broadcast and model
@@ -542,7 +546,6 @@ with `VelocitySelectedAtEpochQuery` and
 
 ```go
 // base is the RINEXSPPOptions used with SolveSPPFromRINEXObs.
-base.Ionosphere = true
 options := base.WithGalileoIonosphere(sidereon.GalileoNeQuickG)
 
 solutions, err := sidereon.SolveSPPFromRINEXObsV2(broadcast, obs, &options, true, nil)

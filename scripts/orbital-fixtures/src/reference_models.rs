@@ -111,6 +111,7 @@ fn rtklib_section(fixtures: &Path) -> Value {
     )
     .unwrap();
     let first = &obs_doc.epochs[0];
+    use sidereon_core::atmosphere::ionosphere::GalileoNequickCoeffs;
     use sidereon_core::positioning::{
         spp_inputs_from_rinex_obs, GalileoIonosphereModel,
     };
@@ -127,8 +128,9 @@ fn rtklib_section(fixtures: &Path) -> Value {
         (inputs.galileo_nequick, solution)
     };
     let defaults = crate::rtklib_options(&obs_doc);
-    let (coeffs, default_solution) = solve(defaults.clone());
-    assert!(coeffs.is_none());
+    let (coeffs, default_solution) =
+        solve(defaults.clone().with_galileo_ionosphere(GalileoIonosphereModel::GpsKlobuchar));
+    assert_eq!(coeffs, Some(GalileoNequickCoeffs::USE_GPS_KLOBUCHAR));
     let (gal, gal_solution) =
         solve(defaults.with_galileo_ionosphere(GalileoIonosphereModel::NequickG));
     let gal = gal.unwrap();

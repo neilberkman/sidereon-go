@@ -8,7 +8,7 @@ import (
 
 func galileoModelCode(model *GalileoIonosphereModel) uint32 {
 	if model == nil {
-		return uint32(GalileoGPSKlobuchar)
+		return uint32(GalileoBroadcast)
 	}
 	return uint32(*model)
 }
@@ -60,6 +60,15 @@ func SPPInputsFromRTCMMSM(messages *RTCMMessages, broadcast *BroadcastEphemeris,
 type GalileoNeQuickCoeffs struct {
 	// AI0, AI1 and AI2 are the constant, linear and quadratic terms.
 	AI0, AI1, AI2 float64
+}
+
+// GalileoUsesGPSKlobuchar returns the value for SPPInputsV3.GalileoNeQuick that
+// states the GPS Klobuchar set for Galileo, whatever the navigation product has. It is
+// a mark and no set of coefficients: set GalileoNeQuickEnabled beside it and pass it
+// on as it is.
+func GalileoUsesGPSKlobuchar() (GalileoNeQuickCoeffs, error) {
+	ai0, ai1, ai2, err := native.GalileoUsesGPSKlobuchar()
+	return GalileoNeQuickCoeffs{AI0: ai0, AI1: ai1, AI2: ai2}, publicError(err)
 }
 
 // GalileoNeQuick returns the coefficients retained for a zero-based epoch

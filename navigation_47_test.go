@@ -415,7 +415,7 @@ func TestNavigation47Fixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantSF := [3]uint64{0x414b544bf22a6934, 0x412040db9e50714a, 0x4153f61cc7d31913}
+	wantSF := [3]uint64{0x414b544c13d2fb64, 0x412040dbd3833268, 0x4153f61cd54b3c76}
 	for i := 0; i < 3; i++ {
 		if bits := math.Float64bits(pSol.PositionM[i]); bits != wantSF[i] {
 			t.Fatalf("SolveSPPWithPlacementPseudoranges(identical) pos[%d] = 0x%016x, want 0x%016x", i, bits, wantSF[i])
@@ -435,14 +435,14 @@ func TestNavigation47Fixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantShiftedSF := [3]uint64{0x414b544bf22aa383, 0x412040db9e47683a, 0x4153f61cc7d2575e}
+	wantShiftedSF := [3]uint64{0x414b544c13d348e4, 0x412040dbd37a44c9, 0x4153f61cd54a7d7a}
 	for i := 0; i < 3; i++ {
 		if bits := math.Float64bits(pShiftedSF.PositionM[i]); bits != wantShiftedSF[i] {
-			t.Fatalf("placement(SF,+50) pos[%d] = 0x%016x, want 0x%016x", i, bits, wantShiftedSF[i])
+			t.Errorf("placement(SF,+50) pos[%d] = 0x%016x, want 0x%016x", i, bits, wantShiftedSF[i])
 		}
 	}
-	if math.Float64bits(pShiftedSF.ReceiverClockS) != 0x3f3f849d3aea560b {
-		t.Fatalf("placement(SF,+50) clk = 0x%016x, want 0x3f3f849d3aea560b", math.Float64bits(pShiftedSF.ReceiverClockS))
+	if math.Float64bits(pShiftedSF.ReceiverClockS) != 0x3f3f849ff7c1a4fb {
+		t.Errorf("placement(SF,+50) clk = 0x%016x, want 0x3f3f849ff7c1a4fb", math.Float64bits(pShiftedSF.ReceiverClockS))
 	}
 
 	// BeiDouIFBiasCorrected=true is refused on single-frequency inputs.
@@ -565,9 +565,9 @@ func TestNavigation47Fixture(t *testing.T) {
 		vel   [3]uint64
 		drift uint64
 	}{
-		{"bcDefault", bcDefault, [3]uint64{0x4040300dc543f5dd, 0x40809ac33991bd36, 0x4082378d681f0cee}, 0x3ec19d5c4e1e900c},
-		{"bcResdop", bcResdop, [3]uint64{0x40402fe39d10bad3, 0x40809ac3843691ec, 0x4082379300d2dca1}, 0x3ec19d603ba4e5a4},
-		{"bcRangeDeriv", bcRangeDeriv, [3]uint64{0x4040300dc543f5dd, 0x40809ac33991bd36, 0x4082378d681f0cee}, 0x3ec19d5c4e1e900c},
+		{"bcDefault", bcDefault, [3]uint64{0x4040300d7a2bb45b, 0x40809ac3493e6aaa, 0x4082378d78e6e5f7}, 0x3ec19d5c554af7f9},
+		{"bcResdop", bcResdop, [3]uint64{0x40402fe351f87c07, 0x40809ac393e33d29, 0x40823793119abde8}, 0x3ec19d6042d15283},
+		{"bcRangeDeriv", bcRangeDeriv, [3]uint64{0x4040300d7a2bb45b, 0x40809ac3493e6aaa, 0x4082378d78e6e5f7}, 0x3ec19d5c554af7f9},
 		{"sp3Resdop", sp3Resdop, [3]uint64{0x40402fdc82bfa371, 0x40809ac39115a29b, 0x40823792a980dc36}, 0x3ec19d5ffcd17de8},
 		{"sp3RangeDeriv", sp3RangeDeriv, [3]uint64{0x40403006aafb07fb, 0x40809ac34670ff3b, 0x4082378d10cd2bac}, 0x3ec19d5c0f4b3da4},
 	} {
@@ -576,11 +576,11 @@ func TestNavigation47Fixture(t *testing.T) {
 		}
 		for i := 0; i < 3; i++ {
 			if bits := math.Float64bits(tc.got.Velocity.VelocityMPerS[i]); bits != tc.vel[i] {
-				t.Fatalf("%s vel[%d] = 0x%016x, want 0x%016x", tc.name, i, bits, tc.vel[i])
+				t.Errorf("%s vel[%d] = 0x%016x, want 0x%016x", tc.name, i, bits, tc.vel[i])
 			}
 		}
 		if bits := math.Float64bits(tc.got.Velocity.ClockDriftSPerS); bits != tc.drift {
-			t.Fatalf("%s drift = 0x%016x, want 0x%016x", tc.name, bits, tc.drift)
+			t.Errorf("%s drift = 0x%016x, want 0x%016x", tc.name, bits, tc.drift)
 		}
 	}
 	if _, err := SolveSPPWithDopplerVelocityV2(sp3, v2, dopplerRows, &DopplerVelocityOptions{EarthRotation: DopplerEarthRotation(99)}); err == nil {

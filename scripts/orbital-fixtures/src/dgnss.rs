@@ -33,7 +33,8 @@ fn b(value: f64) -> String {
 
 /// Solve inputs over `observations`. With `atmosphere`, the ionosphere and
 /// troposphere corrections are on with the Klobuchar coefficients above and a
-/// non-standard surface meteorology; without it they are the defaults.
+/// non-standard surface meteorology; without it they are off. The ionosphere-free
+/// combination has no ionosphere delay left, so that correction stays off.
 fn inputs(
     observations: &[CodeObservation],
     atmosphere: bool,
@@ -49,8 +50,8 @@ fn inputs(
     inputs.t_rx_second_of_day_s = 43_200.0;
     inputs.day_of_year = 176.5;
     inputs.initial_guess = [4.5e6, 0.5e6, 4.5e6, 0.0];
+    inputs.corrections = Corrections { ionosphere: atmosphere && code != PseudorangeCode::IonosphereFree, troposphere: atmosphere };
     if atmosphere {
-        inputs.corrections = Corrections { ionosphere: true, troposphere: true };
         inputs.troposphere_model = TroposphereModel::Rtklib;
         inputs.klobuchar = KlobucharCoeffs { alpha: KLOBUCHAR_ALPHA, beta: KLOBUCHAR_BETA };
         inputs.met = SurfaceMet { pressure_hpa: 950.0, temperature_k: 280.0, relative_humidity: 0.3 };
@@ -130,9 +131,9 @@ pub fn section() -> Value {
     }
 
     // The first ESBC epoch as RINEX assembly with its defaults gives it, solved
-    // with the fields the legacy broadcast entry point passes: no BeiDou
-    // Klobuchar, Galileo NeQuick-G, augmentation grid, or GLONASS channels, the
-    // GPS QZSS clock and the RTKLIB troposphere.
+    // with the fields the legacy broadcast entry point passes: no augmentation
+    // grid or GLONASS channels, the BeiDou and Galileo sets of the file, the GPS
+    // QZSS clock and the RTKLIB troposphere.
     let nav = crate::rtklib_selection(BroadcastEphemeris::from_nav(include_str!("../../../testdata/nav/ESBC00DNK_R_20201770000_01D_MN.rnx")).unwrap());
     let obs = RinexObs::parse(include_str!("../../../testdata/obs/ESBC00DNK_R_20201770000_01D_30S_MO_trim.rnx")).unwrap();
     let assembled = spp_inputs_from_rinex_obs(&obs, &nav, &crate::rtklib_options(&obs)).unwrap();
@@ -141,6 +142,7 @@ pub fn section() -> Value {
         let mut solve_inputs = assembled[0].inputs.clone();
         solve_inputs.beidou_klobuchar = None;
         solve_inputs.galileo_nequick = None;
+        solve_inputs.corrections.ionosphere = code != PseudorangeCode::IonosphereFree;
         solve_inputs.sbas_iono = None;
         solve_inputs.glonass_channels.clear();
         solve_inputs.qzss_clock = QzssClock::Gps;

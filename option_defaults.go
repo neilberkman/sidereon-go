@@ -85,6 +85,9 @@ func (defaults optionDefaults[T]) completePointer(value *T) *T {
 
 func completeOptions(value, defaults reflect.Value) {
 	kind := value.Type()
+	if kind == reflect.TypeFor[SpaceWeather]() { // has to be stated
+		return
+	}
 	if wholeTypes[kind] || kind == reflect.TypeFor[ForceModelComponents]() && value.IsZero() {
 		if value.IsZero() {
 			value.Set(defaults)
@@ -175,6 +178,7 @@ func withoutError[T any](load func() T) func() (T, error) {
 
 var (
 	allanOptionsDefaults          = engineDefaults(DefaultAllanOptions)
+	almanacSearchDefaults         = engineDefaults(DefaultAlmanacSearch)
 	atmosphereInputDefaults       = engineDefaults(withoutError(DefaultAtmosphereInput))
 	bodyObserveOptionsDefaults    = engineDefaults(DefaultBodyObserveOptions)
 	broadcastEventOptionsDefaults = engineDefaults(DefaultBroadcastEventOptions)
@@ -269,6 +273,8 @@ var (
 	spaceWeatherPolicyDefaults           = engineDefaults(DefaultSpaceWeatherPolicy)
 	sppConfigDefaults                    = engineDefaults(func() (SPPConfig, error) {
 		inputs, err := SPPInputsV2Init()
+		// The corrections have no flag, so false in a literal states them off.
+		inputs.Base.Ionosphere, inputs.Base.Troposphere = false, false
 		return inputs.Base, err
 	})
 	sppRobustConfigDefaults                   = engineDefaults(DefaultSPPRobustConfig)

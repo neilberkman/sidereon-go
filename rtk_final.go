@@ -204,6 +204,9 @@ func SolveStaticRTKArc(epochs []RTKArcEpoch, config RTKStaticArcConfig) (*RTKSta
 	if err := checkModes(anyUse, config); err != nil {
 		return nil, err
 	}
+	if err := checkArcEpochs(epochs); err != nil {
+		return nil, err
+	}
 	values := make([]native.RtkArcEpochInput, len(epochs))
 	for i, epoch := range epochs {
 		values[i] = nativeRTKArcEpoch(epoch)

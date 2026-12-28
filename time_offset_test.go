@@ -1212,6 +1212,10 @@ func TestRequestOptionTimeFunctionsIgnoreLocalZone(t *testing.T) {
 	v3Def.Base.Base.TRxSecondOfDayS = 43_200.0
 	v3Def.Base.Base.DayOfYear = 176.5
 	v3Def.Base.Base.InitialGuess = [4]float64{rx[0] + 10, rx[1] - 10, rx[2] + 5, 0}
+	// SP3 has no coefficients.
+	if v3Def.Base.Base.KlobucharAlpha, v3Def.Base.Base.KlobucharBeta, err = KlobucharGPS20040101(); err != nil {
+		t.Fatal(err)
+	}
 
 	epochIn := int64(646232400)
 	epochHold := int64(646243200)

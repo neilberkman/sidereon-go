@@ -20,10 +20,16 @@ type AlmanacJDWindow struct {
 	End JulianDate
 	// Scale selects TT or TDB for both inputs and returned event timestamps.
 	Scale AlmanacTimeScale
-	// StepSeconds is the coarse bracketing step size in seconds.
+	// StepSeconds is the coarse bracketing step size in seconds. A zero without
+	// HasStepSeconds has the default of DefaultAlmanacSearch.
 	StepSeconds float64
-	// TimeToleranceSeconds is the root-refinement tolerance in seconds.
+	// HasStepSeconds states StepSeconds when it is zero, which a search refuses.
+	HasStepSeconds bool
+	// TimeToleranceSeconds is the root-refinement tolerance in seconds. A zero
+	// without HasTimeToleranceSeconds has the default of DefaultAlmanacSearch.
 	TimeToleranceSeconds float64
+	// HasTimeToleranceSeconds states TimeToleranceSeconds when it is zero.
+	HasTimeToleranceSeconds bool
 }
 
 // SeasonEventJD records an equinox or solstice at a split TT or TDB Julian date.
@@ -59,6 +65,14 @@ type EclipseEventJD struct {
 }
 
 func nativeAlmanacJDWindow(window AlmanacJDWindow) native.AlmanacJDWindow {
+	if defaults, ok := almanacSearchDefaults(); ok {
+		if window.StepSeconds == 0 && !window.HasStepSeconds {
+			window.StepSeconds = defaults.StepSeconds
+		}
+		if window.TimeToleranceSeconds == 0 && !window.HasTimeToleranceSeconds {
+			window.TimeToleranceSeconds = defaults.TimeToleranceSeconds
+		}
+	}
 	return native.AlmanacJDWindow{
 		Start:                native.JulianDate{Whole: window.Start.Whole, Fraction: window.Start.Fraction},
 		End:                  native.JulianDate{Whole: window.End.Whole, Fraction: window.End.Fraction},

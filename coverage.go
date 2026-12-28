@@ -184,8 +184,9 @@ func (g *CoverageGrid) AccessCounts(minElevationDeg float64) ([]int, error) {
 	return CoverageGridAccessCounts(g, minElevationDeg)
 }
 
-// CoverageGridMaxElevationDeg returns each station's maximum successful
-// elevation in degrees. Stations without a successful cell contain NaN.
+// CoverageGridMaxElevationDeg returns each station's largest elevation in degrees.
+// A grid with a failed cell returns the error of the cell; LookAngle reads the
+// others.
 func CoverageGridMaxElevationDeg(g *CoverageGrid) ([]float64, error) {
 	if g == nil || g.handle == nil {
 		return nil, ErrClosed
@@ -218,7 +219,8 @@ func (g *CoverageGrid) VisibleMask(minElevationDeg float64) ([]bool, error) {
 	return CoverageGridVisibleMask(g, minElevationDeg)
 }
 
-// CoverageGridTryAccessCounts returns checked per-station access counts.
+// CoverageGridTryAccessCounts returns the number of visible satellites of each
+// station. A grid with a failed cell returns the error of the cell.
 func CoverageGridTryAccessCounts(g *CoverageGrid, minElevationDeg float64) ([]int, error) {
 	if g == nil || g.handle == nil {
 		return nil, ErrClosed
@@ -232,7 +234,8 @@ func (g *CoverageGrid) TryAccessCounts(minElevationDeg float64) ([]int, error) {
 	return CoverageGridTryAccessCounts(g, minElevationDeg)
 }
 
-// CoverageGridTryVisibleMask returns the checked satellite-major visibility mask.
+// CoverageGridTryVisibleMask returns the satellite-major visibility mask. A grid with
+// a failed cell returns the error of the cell.
 func CoverageGridTryVisibleMask(g *CoverageGrid, minElevationDeg float64) ([]bool, error) {
 	if g == nil || g.handle == nil {
 		return nil, ErrClosed

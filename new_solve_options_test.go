@@ -180,8 +180,9 @@ func TestSBASDefaultsFollowTheGrid(t *testing.T) {
 		t.Helper()
 		orbitalEqual(t, want)(store.HasUsableIonosphereGrid("S20", at))
 		config := orbitalResult[SPPConfig](t)(store.DefaultSPPConfig("S20", at))
-		if config.Ionosphere != want || config.TRxJ2000S != at || config.Troposphere {
-			t.Errorf("defaults %+v, want the ionosphere %t", config, want)
+		// The corrections are on with a grid of the GEO and without.
+		if !config.Ionosphere || !config.Troposphere || config.TRxJ2000S != at {
+			t.Errorf("defaults %+v", config)
 		}
 	}
 	usable(false)
@@ -503,7 +504,7 @@ func movingPPPArc(t *testing.T) (*SP3, PPPFloatConfig, map[string]float64) {
 	delays := map[string]float64{}
 	for step := 2; step <= 20; step++ {
 		at := 646315200 + 300*float64(step)
-		epoch := PPPEpoch{Civil: CivilDateTime{Year: 2020, Month: 6, Day: 25, Hour: step / 12, Minute: step % 12 * 5}, TRxJ2000S: at}
+		epoch := PPPEpoch{Civil: CivilDateTime{Year: 2020, Month: 6, Day: 25, Hour: step / 12, Minute: step % 12 * 5}, JDWhole: 2459025.5, JDFraction: 300 * float64(step) / 86400, TRxJ2000S: at}
 		for number := 1; number <= 32; number++ {
 			satellite := fmt.Sprintf("G%02d", number)
 			rows, err := EphemerisSourceFromSP3(sp3).PredictObservablesBatch([]PredictRequest{{

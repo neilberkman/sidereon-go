@@ -32,6 +32,8 @@ type ExactPassOptions struct {
 	ElevationMaskDeg float64
 	// StepSeconds is the coarse sampling step in seconds.
 	StepSeconds float64
+	// HasStepSeconds states StepSeconds when it is zero, which a search refuses.
+	HasStepSeconds bool
 	// TimeToleranceSeconds selects the search. Zero, the default, finds dips below
 	// the mask between two maxima, and for satellites of at most six revolutions per
 	// day at apogee also dips and short passes between two samples. It can miss those
@@ -146,6 +148,7 @@ func DefaultExactPassOptions() (ExactPassOptions, error) {
 	return ExactPassOptions{
 		ElevationMaskDeg:     v.ElevationMaskDeg,
 		StepSeconds:          v.StepSeconds,
+		HasStepSeconds:       true,
 		TimeToleranceSeconds: v.TimeToleranceSeconds,
 		PermissiveUT1:        v.PermissiveUT1,
 	}, publicError(err)

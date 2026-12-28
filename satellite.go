@@ -117,7 +117,8 @@ func (s *SatelliteConstellation) Propagate(epochs []time.Time, parallel bool) (*
 	return &TLEBatchPropagation{handle: v}, nil
 }
 
-// Visible returns satellites above the elevation mask at one epoch.
+// Visible returns satellites above the elevation mask at one epoch. It returns the
+// error of a satellite that cannot be computed.
 func (s *SatelliteConstellation) Visible(station PassStation, epoch time.Time, minElevationDeg float64) (*VisibleList, error) {
 	if s == nil || s.handle == nil {
 		return nil, ErrClosed
@@ -388,6 +389,14 @@ type ConstellationPassErrorFields struct {
 	// SGP4Code is the error code of SGP4, such as 6 for a satellite that has
 	// decayed, or nil when SGP4 gave none.
 	SGP4Code *int32 `json:"sgp4_code,omitempty"`
+}
+
+// StandardMagnitudeRangeKm returns the range in kilometres that standard
+// magnitudes of satellites refer to, the usual referenceRangeKm of
+// SatelliteVisualMagnitude.
+func StandardMagnitudeRangeKm() (float64, error) {
+	value, err := native.StandardMagnitudeRangeKm()
+	return value, publicError(err)
 }
 
 // SatelliteVisualMagnitude evaluates the native diffuse-sphere phase law.

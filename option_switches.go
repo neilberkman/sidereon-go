@@ -23,6 +23,7 @@ var switchedFields = map[reflect.Type]map[string][]string{
 	reflect.TypeFor[CCSDSCUCDecodeOptions]():   {"HasAgencyEpoch": {"AgencyScale", "AgencyEpochMJD"}},
 	reflect.TypeFor[DecayConfig]():             {"MuKm3PerS2Enabled": {"MuKm3PerS2"}},
 	reflect.TypeFor[EmissionMediaOptions]():    {"MinElevationEnabled": {"MinElevationRad"}, "IONEXPolicyEnabled": {"IONEXPolicy"}},
+	reflect.TypeFor[EphemerisSourceRef]():      {"HasSSRStaleness": {"SSRStalenessS"}},
 	reflect.TypeFor[FDEOptions]():              {"SystemsEnabled": {"Systems"}},
 	reflect.TypeFor[ForceModelComponents](): {
 		"TwoBodyMuKm3PerS2Enabled": {"TwoBodyMuKm3PerS2"},

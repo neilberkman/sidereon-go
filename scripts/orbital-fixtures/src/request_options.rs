@@ -1620,7 +1620,7 @@ fn rinex_epoch_inputs_v3_section(fixtures: &Path) -> Value {
     let solve = |i: &SolveInputs| solve_with_policy(&nav, i, false, SolvePolicy::default()).unwrap();
     let full = solve(inputs);
     let mut no_nequick = inputs.clone();
-    no_nequick.galileo_nequick = None;
+    no_nequick.galileo_nequick = Some(GalileoNequickCoeffs::USE_GPS_KLOBUCHAR);
     let mut qzss_gps = inputs.clone();
     qzss_gps.qzss_clock = QzssClock::Gps;
     let mut rtklib_tropo = inputs.clone();
