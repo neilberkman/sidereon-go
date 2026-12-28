@@ -402,7 +402,10 @@ All notable changes to this module are documented here.
   `SBASCorrectionStore` took the grid already and put it before stated coefficients, as
   before. `NequickGArithmeticFast` is refused where the grid is taken.
 - `RINEXSPPInputs.EpochInputsV3` gives that grid in `SBASIono` for the epochs assembled with
-  it, without the coefficients of the product. `EpochInputs` gives these and no grid.
+  it, without the coefficients of the product. `EpochInputs` gives these and no grid. The
+  precise solve of `SolveWithFallbackV2` takes a stated grid too. To solve on the precise
+  product without it, give a copy of the inputs with a nil `SBASIono`, and the inputs
+  themselves as `FallbackOptions.BroadcastInputs`.
 - A solve with `PseudorangeCodeIonosphereFree` and `Ionosphere` on is refused with
   `StatusInvalidArgument`. It subtracted a delay that the combination does not have. Set
   `Ionosphere` to false.
@@ -436,7 +439,36 @@ All notable changes to this module are documented here.
   they gave `StatusSolve`.
 - The refusal of one epoch of a batch or of a static solve names that epoch in every case,
   counted from 0: `epoch 1` is the second one.
-- An ambiguity that an RTK epoch, a list or a state names twice is refused with its name.
+- What is named twice is refused, where each satellite, ambiguity or row counts once. Name
+  each one once:
+  - An ambiguity that an RTK epoch, a list or a state names twice is refused with its name.
+  - Precise point positions refuse an epoch with an ambiguity id or a satellite that is
+    there twice. Both observations were taken, and the satellite counted twice. Two signals
+    of one satellite are solved as before: state an `AmbiguityID` of its own for each, and
+    different signals or carrier frequencies. The float and fixed solves and the fault
+    exclusion return `StatusSolve` with the ambiguity id of the later observation, and
+    `SolvePPPKinematic`, `CorrectPPPKinematicState` and `SolvePPPVelocityLeastSquares`
+    return `StatusInvalidArgument`.
+  - `SolveRTKArc`, `SolveStaticRTKArc`, `FixWideLaneRTKArc` and
+    `PrepareIonosphereFreeRTKArc` refuse a satellite that the base or the rover names twice
+    in one epoch, with `StatusInvalidArgument` and its name. The arc solves took the last of
+    the two observations.
+  - `RunRangeFDE` and `ReliabilityFromDesign` refuse two rows with one id, with
+    `StatusInvalidArgument`. `ReliabilityFromARAIM` and `SBASProtectionLevels` refuse a
+    satellite that is there twice as insufficient geometry. The protection level of such a
+    geometry came out too small.
+- `SolvePPPVelocityLeastSquares` returns `StatusInvalidArgument` for every input value that
+  it refuses, such as a sigma that is not positive. It returned `StatusSolve`, which stays
+  the status for too few observations and a singular geometry.
+- `FusionFilter.Restore` leaves the filter as it was when it refuses the data. A state with
+  a refused receiver clock had already replaced the navigation state.
+- SBAS records of a RINEX 2.10 navigation file are ordered by their message frame time as a
+  second of the GPS day, as that version defines it. It was taken for a second of the week,
+  so around midnight another record could be used. `SolveRTKLIB` keeps the old order, which
+  is that of RTKLIB.
+- The refusal to write a CODE DCB product with receivers as Bias-SINEX names the DOMES
+  number, for which the format has no place. To write such a product, read it from a text
+  that names the receivers by their four-character codes alone.
 - SBAS protection levels take the Earth radius of the SBAS standard, 6378.1363 km, for the
   slant of the ionosphere error. It was 6371 km. The factor at an elevation of 0.7 rad is
   1.45203; it was 1.45194.
