@@ -107,7 +107,6 @@ func DefaultTCACatalogScreeningOptions() (TCACatalogScreeningOptions, error) {
 // for close approaches at or below missDistanceThresholdKm. Invalid TLE or SGP4 records are
 // reported in the report's Errors without aborting the screen. Passing nil options uses engine defaults.
 func ScreenTCACatalog(catalog []TCACatalogEntry, start, end JulianDate, missDistanceThresholdKm float64, options *TCACatalogScreeningOptions) (*TCACatalogScreeningReport, error) {
-	options = tcaCatalogScreeningOptionsDefaults.completePointer(options)
 	entries := make([]native.TCACatalogEntry, len(catalog))
 	for i, e := range catalog {
 		entries[i] = native.TCACatalogEntry{
@@ -117,22 +116,21 @@ func ScreenTCACatalog(catalog []TCACatalogEntry, start, end JulianDate, missDist
 			OpsMode: nativeOpsMode(e.OpsMode),
 		}
 	}
-	var nOpts *native.TCACatalogScreeningOptions
-	if options != nil {
-		nOpts = &native.TCACatalogScreeningOptions{
-			Finder: native.TCAFinderOptions{
-				CoarseStepSeconds:    options.Finder.CoarseStepSeconds,
-				TimeToleranceSeconds: options.Finder.TimeToleranceSeconds,
-			},
-			MaxGridMemoryBytes: options.MaxGridMemoryBytes,
-			Parallel:           options.Parallel,
-		}
-	}
-	handle, err := native.ScreenTCACatalog(entries, start.Whole, start.Fraction, end.Whole, end.Fraction, missDistanceThresholdKm, nOpts)
+	handle, err := native.ScreenTCACatalog(entries, start.Whole, start.Fraction, end.Whole, end.Fraction, missDistanceThresholdKm, nativeTCACatalogOptions(options))
 	if err != nil {
 		return nil, publicError(err)
 	}
 	return &TCACatalogScreeningReport{native: handle}, nil
+}
+
+func nativeTCACatalogOptions(options *TCACatalogScreeningOptions) *native.TCACatalogScreeningOptions {
+	return orbitOptional(tcaCatalogScreeningOptionsDefaults.completePointer(options), func(value TCACatalogScreeningOptions) native.TCACatalogScreeningOptions {
+		return native.TCACatalogScreeningOptions{
+			Finder:             native.TCAFinderOptions(value.Finder),
+			MaxGridMemoryBytes: value.MaxGridMemoryBytes,
+			Parallel:           value.Parallel,
+		}
+	})
 }
 
 // Close releases the native catalog screening report and is idempotent.

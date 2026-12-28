@@ -259,6 +259,8 @@ func ReducedOrbitDrift(elements ReducedOrbitElements, truth []ECEFSample, scale 
 // ReducedOrbitDriftSP3Source evaluates a fitted model against samples from one
 // SP3 satellite. Sampling and drift calculations are performed in C.
 // ReducedOrbitDriftSP3Source compares fitted reduced-orbit positions with an SP3 satellite source.
+// The elements state no time scale, so an orbit in another scale than that of the source
+// is not noticed; ReducedOrbitDriftSource takes the scale and refuses it.
 func ReducedOrbitDriftSP3Source(elements ReducedOrbitElements, sp3 *SP3, satelliteID string, options ReducedOrbitSourceDriftOptions) (*ReducedOrbitDriftReport, error) {
 	if sp3 == nil || sp3.handle == nil {
 		return nil, ErrClosed
@@ -279,6 +281,8 @@ func ReducedOrbitDriftSP3Source(elements ReducedOrbitElements, sp3 *SP3, satelli
 // ReducedOrbitDriftTLESource evaluates a fitted model against samples from a
 // TLE/SGP4 source in UTC. Sampling and drift calculations are performed in C.
 // ReducedOrbitDriftTLESource compares fitted reduced-orbit positions with a TLE source.
+// The elements state no time scale, so an orbit in another scale than that of the source
+// is not noticed; ReducedOrbitDriftSource takes the scale and refuses it.
 func ReducedOrbitDriftTLESource(elements ReducedOrbitElements, tle *TLE, options ReducedOrbitSourceDriftOptions) (*ReducedOrbitDriftReport, error) {
 	if tle == nil || tle.handle == nil {
 		return nil, ErrClosed

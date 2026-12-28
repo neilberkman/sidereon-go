@@ -100,6 +100,11 @@ func TestUnavailableBuildReturnsUnavailable(t *testing.T) {
 			_, err := AlmanacMoonPhaseDegJD(nil, JulianDate{Whole: 2460409}, AlmanacTimeScaleTT)
 			return err
 		}},
+		{"catalog screening options", func() error { _, err := DefaultCatalogScreeningOptions(); return err }},
+		{"TLE catalog number", func() error { _, err := EncodeTLECatalogNumber(5); return err }},
+		{"catalog pairs", func() error { _, err := ScreenCatalogPairs([][3]float64{{1}}, 1); return err }},
+		{"orbit message of data", func() error { _, err := NewOEMFromData(OEMData{}); return err }},
+		{"UT1 of a propagation", func() error { _, err := PropagationUT1Degraded(func() error { return nil }); return err }},
 		{"TCA catalog screening options", func() error { _, err := DefaultTCACatalogScreeningOptions(); return err }},
 		{"broadcast options default", func() error { _, err := DefaultBroadcastOptions(); return err }},
 		{"LAMBDA search options default", func() error { _, err := DefaultLambdaSearchOptions(); return err }},

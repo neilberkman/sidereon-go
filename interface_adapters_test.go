@@ -60,7 +60,7 @@ var caseAdapters = map[string]caseAdapter{
 	"sgp4.propagate_minutes":            propagateTLEMinutes,
 	"passes.look_angle":                 lookAngle,
 	"passes.find":                       findPasses,
-	"passes.find_elements":              nil,
+	"passes.find_elements":              findElementPasses,
 	"propagation.state":                 propagateState,
 	"propagation.covariance":            propagateCovariance,
 	"elements.from_state":               elementsFromState,
@@ -875,12 +875,16 @@ func elementsTLE(in, options *members) *sidereon.TLE {
 		parsed, err := sidereon.ParseTLE(lines[0], lines[1])
 		return closing(in, parsed, reading(err))
 	}
+	parsed, err := sidereon.ParseTLEWithOpsMode(lines[0], lines[1], opsMode(options))
+	return closing(in, parsed, reading(err))
+}
+
+func opsMode(options *members) sidereon.OpsMode {
 	mode, known := map[string]sidereon.OpsMode{"improved": sidereon.OpsModeImproved, "afspc": sidereon.OpsModeAFSPC}[options.text("mode")]
 	if !known {
 		panic("unknown mode")
 	}
-	parsed, err := sidereon.ParseTLEWithOpsMode(lines[0], lines[1], mode)
-	return closing(in, parsed, reading(err))
+	return mode
 }
 
 func temeValues(state sidereon.TEMEState) map[string]any {
@@ -914,6 +918,28 @@ func lookAngle(in, options *members) map[string]any {
 }
 
 func findPasses(in, options *members) map[string]any {
+	return passesOf(elementsTLE(in, options), in, options)
+}
+
+func findElementPasses(in, options *members) map[string]any {
+	stated, mode := in.object("elements"), sidereon.OpsModeImproved
+	// The elements are refused before the rest is used.
+	_, _, _ = station(in), utcTime(in, "start"), utcTime(in, "end")
+	if options.has("mode") {
+		mode = opsMode(options)
+	}
+	satellite, err := sidereon.NewSGP4SatelliteFromElements(sidereon.OMMElementSet{
+		Epoch: must(instant(stated, "epoch").JulianDate()), BStar: stated.float("bstar"), Eccentricity: stated.float("eccentricity"),
+		InclinationDeg: stated.float("inclination_deg"), RightAscensionDeg: stated.float("right_ascension_deg"),
+		ArgumentOfPerigeeDeg: stated.float("argument_of_perigee_deg"), MeanAnomalyDeg: stated.float("mean_anomaly_deg"),
+		MeanMotionRevPerDay: stated.float("mean_motion_rev_per_day"),
+	}, mode)
+	closing(in, satellite, naming(err, refusal{"", "eccentricity", "element.eccentricity"}))
+	elements, err := satellite.TLE("elements")
+	return passesOf(closing(in, elements, err), in, options)
+}
+
+func passesOf(satellite *sidereon.TLE, in, options *members) map[string]any {
 	var stated sidereon.PassFinderOptions
 	if options.has("elevation_mask_deg") {
 		stated.ElevationMaskDeg = options.float("elevation_mask_deg")
@@ -925,7 +951,7 @@ func findPasses(in, options *members) map[string]any {
 		stated.TimeToleranceSeconds = options.float("time_tolerance_s")
 	}
 	from, start, end := station(in), utcTime(in, "start"), utcTime(in, "end")
-	found, err := elementsTLE(in, options).FindExactPasses(from, start, end, &stated)
+	found, err := satellite.FindExactPasses(from, start, end, &stated)
 	closing(in, found, naming(err, refusal{"", "step_s", "step"}, refusal{"", "time_tolerance_s", "time_tolerance"},
 		refusal{"", "end", "end_time"}, refusal{"", "start", "start_time"}))
 	rise, culmination, set, elevation := []int64{}, []int64{}, []int64{}, []float64{}
