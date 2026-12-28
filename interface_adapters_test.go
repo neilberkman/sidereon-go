@@ -859,12 +859,8 @@ func klobucharDelay(in, _ *members) map[string]any {
 
 func galileoNequickDelay(in, _ *members) map[string]any {
 	set := in.triple("coefficients")
-	in.float("azimuth_deg") // The model does not depend on it.
-	// The function takes the time in GST.
-	at := must(sidereon.InstantFromUTCUnixMicroseconds(sidereon.GST, must(instant(in, "time").UTCUnixMicroseconds())))
-	second, day := secondAndDay(at)
-	return map[string]any{"delay_m": must(sidereon.GalileoNequickGNative(set[0], set[1], set[2],
-		in.float("latitude_deg"), in.float("longitude_deg"), in.float("elevation_deg"), second, day, in.float("frequency_hz")))}
+	return map[string]any{"delay_m": must(sidereon.BroadcastIonosphereDelayM(receiver(in, 0), in.float("elevation_deg")*degree, in.float("azimuth_deg")*degree,
+		instant(in, "time"), in.float("frequency_hz"), sidereon.BroadcastIonosphereModel{Galileo: &sidereon.GalileoNeQuickCoeffs{AI0: set[0], AI1: set[1], AI2: set[2]}}))}
 }
 
 // SGP4 and passes.

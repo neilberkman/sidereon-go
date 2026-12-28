@@ -42,6 +42,10 @@ All notable changes to this module are documented here.
   an SP3 product alone takes any of them: positions, batches, fault exclusion, DGNSS,
   precise point positions, velocities, static positions, RTK from RINEX files, reference
   stations, inputs from RTCM messages, and the fallback of `SolveWithFallback`.
+- `ErrHandleInUse`: a function of the caller, such as `EphemerisFunctions.State`, that uses
+  a handle which its call changes, or changes or closes one which its call uses, gets an
+  error that names the handle and both calls. The function may read what the call reads, also
+  while another goroutine waits to close it.
 - `EphemerisSourceFromFunctions` and `IonosphereSetsAt`, which gives the ionosphere
   coefficients of a source at an instant.
 - `BroadcastIonosphere.NavICL1`: the coefficients of the NavIC L1 message with the area they
@@ -246,9 +250,69 @@ All notable changes to this module are documented here.
 - `(*SPK).FileRecord` and `Segments` describe a kernel, `SPKSegmentState` evaluates one
   segment, `SPKKernels` joins several kernels, and `SPKInertialFrameName` and
   `SPKInertialFrameRotation` describe the inertial frames.
+- `FindEventCrossings`, `FindEventExtrema` and `FindEventStateChanges` search a time window
+  for the events of your own function, and `BisectEvent`, `BisectEventIterations` and
+  `EventSignChangeBracketed` refine one sign change. An error of the function ends the call
+  and is returned as it is.
+- `AccelerationDifferenceQuotientPartials` and `(*ForceModel).DifferenceQuotientPartials`
+  give the partials of an acceleration by difference quotients, also for your own function.
+- `SphericalHarmonicGravityFromCoefficients` makes a gravity field from coefficients, and
+  `(*SphericalHarmonicGravity).Info` has its constants, degree, order and tide system.
+- `SolidEarthTideOptions` state the constants and the corrections by frequency of
+  `NewSolidEarthTideGravityWithOptions`, `SolidEarthTideCoefficientCorrections` and
+  `SolidEarthTideCoefficientCorrectionsForBodies`; those of a field come from
+  `(*SphericalHarmonicGravity).SolidEarthTideOptions`.
+- `SolidEarthPoleTideCoefficientCorrection` gives what the solid Earth pole tide adds to the
+  coefficients of a gravity field, and `NewSolidEarthPoleTideGravityWithConstants` its force
+  with the constants of your field.
+- `NRLMSISE00Detailed` gives the density of each species and the exospheric temperature and
+  takes the switches of the model. `AtmosphereLocalSolarTime` is the local time that the
+  model derives.
+- `GeodesicEllipsoidPropertiesOf`, `NewGRS80GeodesicEllipsoid`, `(*Geofence).Crossings`,
+  `Vertices`, `EdgeCount`, `PlanarFastPathApplies` and `DistancePlanarFast`,
+  `(*GeoidGrid).Info` and `Sample`, `CoarseOrthometricHeight` and `CoarseEllipsoidalHeight`.
+- `GNSSAlmanacRecord.DecodedHealth` and `TOAInstant`.
+- `BroadcastIonosphereDelayM` gives the delay of the Klobuchar or the Galileo model for an
+  instant with its time scale: one instant has one delay in every scale.
+  `GalileoEffectiveIonisationLevel` is the level that the Galileo coefficients give.
+- `SiderealPeriodicityStrengthWithSampleInterval`, `SignalReplicaWithLimit`, and
+  `WeightedPSDHz`, `WeightedCodeRateHz` and `WeightedAutocorrelation` for a signal of several
+  modulations.
+- `WriteNMEAGGAFields` writes a GGA sentence with the altitude above mean sea level, the
+  geoid separation and the differential corrections; `WriteNMEAGNS`, `WriteNMEAHDT`,
+  `WriteNMEATHS`, `WriteNMEAROT` and `WriteNMEAProprietary` write the other sentences.
+  `NewNMEAAccumulatorWithOptions` takes a start date and a limit of sentences for an epoch.
+- `FormatNTRIPGGA` gives the position message of a client without a connection, and
+  `(*NTRIPSourcetable).Casters`, `Networks` and `Records` every record of a sourcetable.
+- `ScenarioSimulateJSONWithSource` runs a scenario over any ephemeris source, and
+  `ScenarioSourceFingerprint` and `(*IONEX).ContentFingerprint` give the digests that a
+  scenario declares. `ScenarioValidateJSON`, `ScenarioEpochsFromJSON` and
+  `ScenarioSatellitesFromJSON` read a scenario without a simulation.
+  `(*ScenarioSimulation).SPPObservations` and `RINEXObservation` give the simulated
+  observations as input of a position solve and as a RINEX file.
 
 ### Changed
 
+- **A position solve without stated corrections gives another position than 4.15.0.** The
+  inputs that the package fills in have the ionosphere and the troposphere on. With the
+  ionosphere on and no stated coefficients, a solve takes those of the navigation product
+  for each system, Galileo takes NeQuick-G, and over an SBAS-corrected source the grid of
+  the GEO corrects every satellite. The entries below say by how much each of these moves a
+  position. To get the old result:
+  - For inputs of `SPPInputsV2Init` and the other functions that return defaults, set
+    `Ionosphere` and `Troposphere` to false.
+  - For inputs with `Ionosphere` on and no coefficients, state the GPS set of RTKLIB for
+    every system in the source:
+
+    ```go
+    alpha, beta, err := sidereon.KlobucharGPS20040101()
+    source := sidereon.EphemerisSourceFromBroadcast(navigation)
+    source.Ionosphere = &sidereon.BroadcastIonosphere{GPS: &sidereon.KlobucharCoeffs{Alpha: alpha, Beta: beta}}
+    ```
+
+  - For observation files, do the same with the GPS set of the navigation file, which
+    `BroadcastEphemeris.IonosphereCorrections` gives. A file without one took the set of
+    `KlobucharGPS20040101`.
 - Functions that took `*SP3` or `EphemerisSourceRef` take the interface `EphemerisSource`.
   A call compiles as before. A variable of a function type, such as
   `func(*SP3, SPPConfig) (SPPSolution, error)`, has to be declared with `EphemerisSource`.
@@ -258,8 +322,14 @@ All notable changes to this module are documented here.
   former error is in its `TypedFields["cause"]`. Read the kind there.
 - `CompareBroadcastWindow` without a satellite returns `StatusInvalidArgument`. It returned
   a comparison without rows. Name the satellites to compare.
-- A composite literal of `IONOCorrections` without field names no longer compiles, as the
-  type has new fields. Write the field names.
+- `EphemerisSourceRef` can no longer be compared with `==` or be the key of a map, as it
+  holds a list, `SSRRegionalProviders`. Such code does not compile. Two `EphemerisSource`
+  values that both hold an `EphemerisSourceRef` compile with `==` and panic. Compare the
+  fields you need, such as `Kind` and the pointer to the product, or use a key of your own.
+- A composite literal without field names no longer compiles for the types with new fields:
+  `AlmanacJDWindow`, `CompareWindow`, `EphemerisSourceRef`, `ExactPassOptions`,
+  `IONOCorrections`, `MoonElevationOptions`, `NTRIPClient`, `PPPObservation`,
+  `PassFinderOptions`, `SPPRobustConfig` and `SPPSolution`. Write the field names.
 - `EncodeRINEXNav` and `EncodeRINEXNavV4Modern` refuse a record that states a value the
   format has no place for, or would state differently, and name the field. They left the
   value out or changed it: a Galileo group delay on a GPS record, a `Toc` with a fraction of
@@ -304,17 +374,31 @@ All notable changes to this module are documented here.
   RTKLIB does. The BeiDou model has its own geometry and time, and its delay is on B1I;
   the old delays were scaled from L1. With a broadcast set of 2020 the delays above 50
   degrees change by 0.7 m (RMS) by day and 0.3 m at night, and below 20 degrees by 2.1 m
-  and 0.3 m, at most by 7.2 m. No option gives the old delays.
+  and 0.3 m, at most by 7.2 m. No option puts a BeiDou set into the old form. A GPS set
+  stated as the BeiDou set goes into the BeiDou model too; to correct BeiDou with the GPS
+  set, leave BeiDou out of `EphemerisSourceRef.Ionosphere`.
 - QZSS and NavIC satellites take their own Klobuchar coefficients from the navigation
   product inside the area these are for. They took the GPS set. At noon in Tokyo the
-  delays of QZSS satellites change by 1.2 m to 1.7 m.
+  delays of QZSS satellites change by 1.2 m to 1.7 m. To get the old result, state the sets
+  of the solve in `EphemerisSourceRef.Ionosphere` without these two. Inside their area these
+  satellites no longer need a GPS set.
 - `SolveWithFallback` and its variants take the ionosphere coefficients of the broadcast
-  product for the precise solve where the inputs state none.
+  product for the precise solve where the inputs state none. They took the GPS set for
+  BeiDou and Galileo. To get the old result, solve over the precise product with
+  `SolveSPPV3` and state the coefficients.
 - A position solve with `Ionosphere` on over an SBAS-corrected `EphemerisSourceRef` takes
-  the ionosphere grid of the GEO where the store has a usable one at the receive time. This
-  holds for single epochs, batches, fault exclusion, static positions, velocities and the
-  fallback. It took a grid only from `SBASIono`. To use other corrections, state
-  coefficients in the inputs or in `EphemerisSourceRef.Ionosphere`.
+  the ionosphere grid of the GEO for every satellite, where the inputs state no grid and no
+  coefficients and the store has a usable grid at the receive time. It took the Klobuchar
+  delay. This holds for single epochs, batches, fault exclusion, static positions,
+  velocities, the epochs of `SolveSPPFromRINEXObsWithSource` and of RTCM messages, and the
+  solve over the source in a fallback. A satellite outside of the grid is left out with
+  `SPPRejectionSBASIONOUncovered`, so a solution can have fewer satellites, or fail with too
+  few; `SPPSolution.IonosphereModels` tells what it took. To get the old result, state
+  coefficients in the inputs or in `EphemerisSourceRef.Ionosphere`. The methods of
+  `SBASCorrectionStore` took the grid already and put it before stated coefficients, as
+  before. `NequickGArithmeticFast` is refused where the grid is taken.
+- `RINEXSPPInputs.EpochInputsV3` gives that grid in `SBASIono` for the epochs assembled with
+  it, without the coefficients of the product. `EpochInputs` gives these and no grid.
 - A solve with `PseudorangeCodeIonosphereFree` and `Ionosphere` on is refused with
   `StatusInvalidArgument`. It subtracted a delay that the combination does not have. Set
   `Ionosphere` to false.
@@ -339,9 +423,25 @@ All notable changes to this module are documented here.
   a grid with a failed cell, with the error of the cell, and
   `SatelliteConstellation.Visible` returns the error of a satellite that cannot be
   computed. They gave the values without that satellite, as if it were below the mask.
-- An instant outside the UT1 table gives `StatusUT1OutsideCoverage` in the functions for the
-  Sun, the Moon, planets and time scales too. They gave `StatusInvalidArgument` or
-  `StatusSolve`.
+- An instant outside the UT1 table gives `StatusUT1OutsideCoverage` in every function that
+  reads UT1: for the Sun, the Moon, planets and time scales, ground tracks and look angles,
+  Doppler, position solves, precise point positions and DGNSS, orbit fits, propagation,
+  decay, reduced orbits, close approaches, eclipse seasons and broadcast comparisons. They
+  gave `StatusInvalidArgument` or `StatusSolve`. Look angles and ground tracks of a batch
+  give `StatusInvalidArgument` for an epoch out of range, as those of one satellite do;
+  they gave `StatusSolve`.
+- The refusal of one epoch of a batch or of a static solve names that epoch in every case,
+  counted from 0: `epoch 1` is the second one.
+- An ambiguity that an RTK epoch, a list or a state names twice is refused with its name.
+- SBAS protection levels take the Earth radius of the SBAS standard, 6378.1363 km, for the
+  slant of the ionosphere error. It was 6371 km. The factor at an elevation of 0.7 rad is
+  1.45203; it was 1.45194.
+- The navigation writers convert what another version of RINEX states in another way: the
+  frame time of GLONASS and SBAS, and the area of a QZSS ionosphere frame. A GLONASS record
+  of a Wednesday with the time 300600 s of the week has 41400 s of the day in RINEX 2.11.
+  RINEX 4.00 and 4.01 refuse frames of the messages L1NV, L1OC, L3OC and LXOC and the CNAV
+  flags, which came with 4.02; clear the flags to write the record. A file that has them in
+  another version is still read, with an entry in `Departures`, and comes back unchanged.
 - A system in `RINEXSPPOptionsV3.SignalPolicy` with an empty list of codes is refused. It
   left the satellites of the system out; name the satellites to use in `Satellites`.
 - The space-weather indices of drag have to be stated. `DragParameters.Weather` with three
