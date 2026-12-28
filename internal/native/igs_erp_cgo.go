@@ -57,22 +57,29 @@ func (e *IGSERP) EvaluateAtUTCMJD(mjdUTC float64, options *IGSERPEvalOptions) (I
 	}
 	var out C.SidereonIgsErpValue
 	err := e.handle.with(func(pointer unsafe.Pointer) error {
-		var cOptsPtr *C.SidereonIgsErpEvalOptionsV1
-		var cOpts C.SidereonIgsErpEvalOptionsV1
-		if options != nil {
-			if options.RestoreZonalTides {
-				cOpts.restore_zonal_tides = 1
-			}
-			if options.Extrapolate {
-				cOpts.extrapolate = 1
-			}
-			cOptsPtr = &cOpts
-		}
 		return callStatus(func() uint32 {
-			return uint32(C.sidereon_igs_erp_evaluate_at_utc_mjd((*C.SidereonIgsErp)(pointer), C.double(mjdUTC), cOptsPtr, &out))
+			return uint32(C.sidereon_igs_erp_evaluate_at_utc_mjd((*C.SidereonIgsErp)(pointer), C.double(mjdUTC), igsERPEvalOptionsC(options), &out))
 		})
 	})
 	runtime.KeepAlive(e)
+	return igsERPValueFromC(out), err
+}
+
+func igsERPEvalOptionsC(options *IGSERPEvalOptions) *C.SidereonIgsErpEvalOptionsV1 {
+	if options == nil {
+		return nil
+	}
+	out := new(C.SidereonIgsErpEvalOptionsV1)
+	if options.RestoreZonalTides {
+		out.restore_zonal_tides = 1
+	}
+	if options.Extrapolate {
+		out.extrapolate = 1
+	}
+	return out
+}
+
+func igsERPValueFromC(out C.SidereonIgsErpValue) IGSERPValue {
 	return IGSERPValue{
 		MJDUTC:             float64(out.mjd_utc),
 		XpRad:              float64(out.xp_rad),
@@ -86,7 +93,7 @@ func (e *IGSERP) EvaluateAtUTCMJD(mjdUTC float64, options *IGSERPEvalOptions) (I
 		HasYpr:             out.has_ypr != 0,
 		Extrapolated:       out.extrapolated != 0,
 		ZonalTidesRestored: out.zonal_tides_restored != 0,
-	}, err
+	}
 }
 
 func (e *IGSERP) RecordsJSON() ([]byte, error) {

@@ -24,16 +24,17 @@ import (
 // allowedTimeSource gives the reason for each line that may hold such a form.
 // An entry whose line is gone is an error.
 var allowedTimeSource = map[[2]string]string{
-	{"catalog.go", "if when.Nanosecond() != 0 {"}:                                                                                            "rounds up to a whole second of the same clock",
-	{"catalog.go", "when = when.Add(time.Second - time.Duration(when.Nanosecond()))"}:                                                        "rounds up to a whole second of the same clock",
-	{"time_convert.go", "v, err := native.InstantFromUTCUnixTime(uint32(target), value.Unix(), uint32(value.Nanosecond()))"}:                 "both fields of the Go time go to the library as they are",
-	{"time_convert.go", "v, err := native.TimeScalesFromUTCUnixTime(value.Unix(), uint32(value.Nanosecond()))"}:                              "both fields of the Go time go to the library as they are",
-	{"omm_satellite.go", "value.EpochJ2000S = epochS + minutes*60.0"}:                                                                        "the library returns the state at a count of minutes without its epoch",
-	{"internal/native/time_convert_cgo.go", "C.SIDEREON_TIME_SCALE_UTC, C.int64_t(value.Unix()), C.uint32_t(value.Nanosecond()), &instant,"}: "both fields of the Go time go to the library as they are",
-	{"internal/native/time_formats_types.go", "GPSEpochJDValue  float64 = 2444244.5"}:                                                        "public constant of the C header",
-	{"internal/native/time_formats_types.go", "GPSEpochMJDValue int64   = 44244"}:                                                            "public constant of the C header",
-	{"internal/native/time_formats_types.go", "GPSEpochJDNValue int64   = 2444245"}:                                                          "public constant of the C header",
-	{"internal/native/time_formats_types.go", "CCSDSEpochJDValue            float64 = 2436204.5"}:                                            "public constant of the C header",
+	{"catalog.go", "if when.Nanosecond() != 0 {"}:                                                                                                            "rounds up to a whole second of the same clock",
+	{"catalog.go", "when = when.Add(time.Second - time.Duration(when.Nanosecond()))"}:                                                                        "rounds up to a whole second of the same clock",
+	{"time_convert.go", "v, err := native.InstantFromUTCUnixTime(uint32(target), value.Unix(), uint32(value.Nanosecond()))"}:                                 "both fields of the Go time go to the library as they are",
+	{"time_convert.go", "v, err := native.TimeScalesFromUTCUnixTime(value.Unix(), uint32(value.Nanosecond()))"}:                                              "both fields of the Go time go to the library as they are",
+	{"time_tables.go", "scales, reason, err := native.TimeScalesFromUTCUnixTimeWithTables(value.Unix(), uint32(value.Nanosecond()), handle, permissiveUT1)"}: "both fields of the Go time go to the library as they are",
+	{"omm_satellite.go", "value.EpochJ2000S = epochS + minutes*60.0"}:                                                                                        "the library returns the state at a count of minutes without its epoch",
+	{"internal/native/time_convert_cgo.go", "C.SIDEREON_TIME_SCALE_UTC, C.int64_t(value.Unix()), C.uint32_t(value.Nanosecond()), &instant,"}:                 "both fields of the Go time go to the library as they are",
+	{"internal/native/time_formats_types.go", "GPSEpochJDValue  float64 = 2444244.5"}:                                                                        "public constant of the C header",
+	{"internal/native/time_formats_types.go", "GPSEpochMJDValue int64   = 44244"}:                                                                            "public constant of the C header",
+	{"internal/native/time_formats_types.go", "GPSEpochJDNValue int64   = 2444245"}:                                                                          "public constant of the C header",
+	{"internal/native/time_formats_types.go", "CCSDSEpochJDValue            float64 = 2436204.5"}:                                                            "public constant of the C header",
 }
 
 // timeConstants are numbers that a conversion needs and nothing else does.

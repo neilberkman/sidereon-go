@@ -217,6 +217,7 @@ var (
 	ecksteinHechlerOptionsDefaults       = engineDefaults(withoutError(DefaultMeanConversionOptionsEcksteinHechler))
 	metDefaults                          = engineDefaults(DefaultMet)
 	midasOptionsDefaults                 = engineDefaults(DefaultMIDASOptions)
+	sunElevationOptionsDefaults          = engineDefaults(DefaultSunElevationOptions)
 	moonElevationOptionsDefaults         = engineDefaults(DefaultMoonElevationOptions)
 	nmeaggaOptionsDefaults               = engineDefaults(ggaDefaults)
 	normalizedQROptionsDefaults          = engineDefaults(withoutError(DefaultNormalizedQROptions))

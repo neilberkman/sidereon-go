@@ -912,6 +912,9 @@ refuse a source with a function.
   and `(*SGP4Satellite).TLE` give an OMM the passes, look angles and close approaches of a
   TLE. `NewOEMFromData`, `NewOPMFromData` and `NewCDMFromData` write a message from its
   fields, and `(*DenseOutput).Segments` gives the steps of a propagation.
+- **Time tables, Earth orientation and bodies**: `NewTimeTables` and `(*EOPFile).TimeTables`
+  give time scales with your own leap seconds and UT1, `FindSunElevationCrossings` finds
+  sunrise, sunset and twilight, and `NewSPKKernels` joins several SPK kernels.
 - **GPS broadcast ephemeris fitting and quantization**: `FitBroadcastEphemeris`,
   `BroadcastRecordFitAccuracy`, `QuantizeBroadcastRecord`,
   `DefaultBroadcastFitOptions`, `BroadcastFitOptionsForMessage`, and message

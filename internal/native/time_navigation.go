@@ -326,6 +326,10 @@ func LeapSecondTableInfo() (NativeLeapSecondTableInfo, error) {
 	if err != nil {
 		return NativeLeapSecondTableInfo{}, err
 	}
+	return leapSecondTableInfoFromC(output)
+}
+
+func leapSecondTableInfoFromC(output C.SidereonLeapSecondTableInfo) (NativeLeapSecondTableInfo, error) {
 	entries, err := sizeTToInt(output.entries, "leap-second table entries")
 	if err != nil {
 		return NativeLeapSecondTableInfo{}, err
@@ -361,6 +365,10 @@ func UT1CoverageInfo() (NativeUT1CoverageInfo, error) {
 	if err != nil {
 		return NativeUT1CoverageInfo{}, err
 	}
+	return ut1CoverageInfoFromC(output)
+}
+
+func ut1CoverageInfoFromC(output C.SidereonUt1CoverageInfo) (NativeUT1CoverageInfo, error) {
 	entries, err := sizeTToInt(output.entries, "UT1 coverage entries")
 	if err != nil {
 		return NativeUT1CoverageInfo{}, err

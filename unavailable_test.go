@@ -105,6 +105,14 @@ func TestUnavailableBuildReturnsUnavailable(t *testing.T) {
 		{"catalog pairs", func() error { _, err := ScreenCatalogPairs([][3]float64{{1}}, 1); return err }},
 		{"orbit message of data", func() error { _, err := NewOEMFromData(OEMData{}); return err }},
 		{"UT1 of a propagation", func() error { _, err := PropagationUT1Degraded(func() error { return nil }); return err }},
+		{"time tables", func() error { _, err := NewTimeTables(nil, nil); return err }},
+		{"UT1 validity", func() error {
+			_, err := WithUT1Validity(TimeScales{}, false, func(TimeScales) error { return nil })
+			return err
+		}},
+		{"zonal tides", func() error { _, err := ZonalTideUT1SCorrection(0); return err }},
+		{"sun elevation options", func() error { _, err := DefaultSunElevationOptions(); return err }},
+		{"kernels", func() error { _, err := NewSPKKernels(); return err }},
 		{"TCA catalog screening options", func() error { _, err := DefaultTCACatalogScreeningOptions(); return err }},
 		{"broadcast options default", func() error { _, err := DefaultBroadcastOptions(); return err }},
 		{"LAMBDA search options default", func() error { _, err := DefaultLambdaSearchOptions(); return err }},

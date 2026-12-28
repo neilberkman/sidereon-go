@@ -40,6 +40,26 @@ func copyRowsLocked[T any](label string, call func(*T, C.size_t, *C.size_t, *C.s
 	return rows[:got], nil
 }
 
+// searchedRowsLocked reads a list for which every call of C computes all rows. The first
+// call has room for 64; a second one follows only for more.
+func searchedRowsLocked[T any](label string, call func(*T, C.size_t, *C.size_t, *C.size_t) C.enum_SidereonStatus) ([]T, error) {
+	const room = 64
+	rows := make([]T, room)
+	var written, required C.size_t
+	err := statusErrorLocked(uint32(call(&rows[0], room, &written, &required)))
+	if required > room {
+		return copyRowsLocked(label, call)
+	}
+	if err != nil {
+		return nil, err
+	}
+	got, err := validateTwoPassCounts(label, room, int(required), uint64(written), uint64(required))
+	if err != nil {
+		return nil, err
+	}
+	return rows[:got], nil
+}
+
 // allocRows returns C memory for the rows of a list, all bytes zero. No rows give nil.
 func allocRows[T any](alloc *cRtkAlloc, count int, label string) ([]T, error) {
 	var zero T

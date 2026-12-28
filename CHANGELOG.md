@@ -225,6 +225,27 @@ All notable changes to this module are documented here.
   `NewCDMFromData`, `NewOEMFromData` and `NewOPMFromData` make a message from fields.
   `OEM.SegmentStates`, `OEM.SegmentCovariances`, `OPM.State`, `OPM.Covariance` and
   `CDM.RelativeState` give the numbers alone.
+- `TimeTables` hold leap seconds and UT1-UTC of your own, of an Earth-orientation file
+  (`(*EOPFile).TimeTables`) or of the library. `TimeScalesFromScaleWithTables`,
+  `TimeScalesFromInstantWithTables` and `TimeScalesFromTimeWithTables` take them, and
+  `WithUT1Validity` runs a computation with a stated rule for instants outside UT1.
+- `(TimeScales).CoordinateTimes` and conversions between TT and TCG and between TDB and TCB.
+  `LabelStatesTime` tells whether an epoch label and a count of seconds state one instant.
+- `(*EOPFile).UT1Entries`, `PolarMotionSamples`, `IERS2010Samples` and
+  `LeapSecondExpiration`, `(*IGSERP).Evaluate`, `PolarMotionSamples`, `IERS2010Samples` and
+  `RestoreZonalTides`, `NewEOPPolarMotionProvider`,
+  `NewIERS2010EarthOrientationProviderWithTables`, `ZonalTideUT1RCorrection`,
+  `ZonalTideUT1SCorrection` and `LunisolarFundamentalArguments`.
+- `EarthOrientationFromTimeScales` and conversions of a state with its velocity between
+  ITRF and GCRF; `FrameGCRSToTEME`, `GCRSToTrueOfDateMatrix` and `FrameCatalogParametersAt`.
+- `FindSunElevationCrossings` finds sunrise, sunset and twilight. `ApparentGeocentric`,
+  `ApparentTopocentric`, `AlmanacGeocentricEcliptic`, `AlmanacMoonPhaseDeg`,
+  `SunMoonECEFWithPolarMotion` and `ObserveBodyAtTimeScales` are new, and the look angles,
+  observations and searches of the Sun, the Moon and the planets have a `…WithValidity`
+  form with a stated rule for instants outside the UT1 table.
+- `(*SPK).FileRecord` and `Segments` describe a kernel, `SPKSegmentState` evaluates one
+  segment, `SPKKernels` joins several kernels, and `SPKInertialFrameName` and
+  `SPKInertialFrameRotation` describe the inertial frames.
 
 ### Changed
 

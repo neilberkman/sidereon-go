@@ -639,21 +639,7 @@ func (k *BinaryPCK) FileRecord() (DAFFileRecord, error) {
 	err := k.withPointer(func(p *C.SidereonBinaryPck) error {
 		return callStatus(func() uint32 { return uint32(C.sidereon_binary_pck_file_record(p, &out)) })
 	})
-	if err != nil {
-		return DAFFileRecord{}, err
-	}
-	return DAFFileRecord{
-		IDWord:            cCharsToString(out.id_word[:]),
-		FileType:          cCharsToString(out.file_type[:]),
-		DoubleComponents:  int32(out.double_components),
-		IntegerComponents: int32(out.integer_components),
-		InternalName:      cCharsToString(out.internal_name[:]),
-		ForwardRecord:     int32(out.forward_record),
-		BackwardRecord:    int32(out.backward_record),
-		FreeAddress:       int32(out.free_address),
-		ByteOrder:         uint32(out.byte_order),
-		BinaryFormat:      cCharsToString(out.binary_format[:]),
-	}, nil
+	return dafFileRecordFromC(out), err
 }
 
 func (k *BinaryPCK) Segments() ([]PCKSegmentDescriptor, error) {
