@@ -19,19 +19,19 @@ attitude.dyb_axes	d8dcbda7293e	full	ComputeDYBAxes
 attitude.gnss	e6d57dced576	full	NewGNSSAttitudeProvider GNSSAttitudeProvider.Attitude GNSSAttitudeProvider.AttitudeBatch GNSSAttitudeLawForBlock OrbitAttitudeTrajectoryFromSP3 OrbitAttitudeTrajectoryFromBroadcast	
 attitude.gps_iia_yaw_rate	6e2fdebe4d87	full	GPSIIADefaultYawRateRadS	
 attitude.nominal_yaw	cb49de7c96aa	full	ComputeNominalYaw	
-bias.clock_reference	a6c8fbe4eda4	absent		Not available yet: the observables that the satellite clocks of a bias product refer to.
-bias.code_bias_model	8be93fa604dd	absent		Not available yet: the code bias that a pseudorange takes from a product.
+bias.clock_reference	a6c8fbe4eda4	full	BiasSet.ClockReferences	
+bias.code_bias_model	8be93fa604dd	full	BiasSet.CodeBiasModelM	
 bias.code_dcb	a3774d15d126	full	BiasSet.CodeDSBLookup BiasSet.CodeDSBLookupInTimeScale BiasSet.CodeDSBSeconds	
 bias.code_osb	6a3f38ed3728	full	BiasSet.CodeOSBLookup BiasSet.CodeOSBLookupInTimeScale BiasSet.CodeOSBSeconds	
-bias.edit_header	b027d2ce9579	absent		Not available yet: a change of the header of a bias product.
-bias.header	fc980dc8d956	partial	BiasSet.Mode BiasSet.ModeInfo	Not available yet: the entries, the description and the creation epoch of the header.
-bias.ionosphere_free_coefficients	7a0b3aabf4f3	absent		Not available yet: the two coefficients of the ionosphere-free combination.
+bias.edit_header	b027d2ce9579	full	BiasSet.SetSINEXHeader BiasSet.SetDCBMeta	
+bias.header	fc980dc8d956	full	BiasSet.Mode BiasSet.ModeInfo BiasSet.Header BiasSet.DCBMeta	
+bias.ionosphere_free_coefficients	7a0b3aabf4f3	full	BiasIonosphereFreeCoefficients	
 bias.phase_osb	01f70619692b	full	BiasSet.PhaseOSBLookup BiasSet.PhaseOSBLookupInTimeScale BiasSet.PhaseOSBCycles	
 bias.read_dcb	23451481c0da	full	ParseCodeDCB ParseCodeDCBLossy ParseCodeDCBWithPolicy	
 bias.read_sinex	0546a1f2a64e	full	ParseBiasSINEX ParseBiasSINEXLossy ParseBiasSINEXWithPolicy	
-bias.receiver_code_bias	83029ec90fcd	absent		Not available yet: a lookup of the code bias of a receiver.
-bias.report	4faaa3dd2325	partial	BiasSet.Notice BiasSet.NoticeCount BiasSet.SkippedRecordCount BiasSet.WarningCount	Not available yet: the skipped lines with their reasons and the line counts.
-bias.set	d28cadb1e89a	partial	BiasSet.Records BiasSet.Record BiasSet.Mode BiasSet.TimeScale	Not available yet: the header of the product and the reference epoch of a slope.
+bias.receiver_code_bias	83029ec90fcd	full	BiasSet.ReceiverCodeOSBLookup BiasSet.ReceiverCodeDSBLookup	
+bias.report	4faaa3dd2325	full	BiasSet.Notice BiasSet.NoticeCount BiasSet.SkippedRecordCount BiasSet.WarningCount BiasSet.SkippedLines BiasSet.SourceLines BiasSet.LineCounts	
+bias.set	d28cadb1e89a	full	BiasSet.Records BiasSet.Record BiasSet.Mode BiasSet.TimeScale BiasSet.Header BiasSet.RecordSlopeReference	
 bias.write_dcb	4f193cd1408b	full	BiasSet.CodeDCBText BiasSet.CodeDCBBytes	
 bias.write_sinex	61b9ecb9a259	full	BiasSet.BiasSINEXText BiasSet.BiasSINEXBytes	
 bodies.apparent_geocentric	1f65775bfb17	absent		Not available yet: the apparent geocentric position of a body.
@@ -439,22 +439,22 @@ rinex_qc.edit_header	b889edf971df	absent		Not available yet: a change of the mar
 rinex_qc.lint	cfc52b9385f0	full	LintRINEXObservation LintRINEXNav RINEXLintReport.Findings	
 rinex_qc.repair	4866c210c646	full	RepairRINEXObservation RepairRINEXNav RINEXRepair.Actions RINEXRepair.RINEXText	
 rtcm.antenna_descriptor	9c8d27e6523f	full	RTCMMessages.AntennaDescriptor BuildRTCMAntennaDescriptor	
-rtcm.beidou_ephemeris	a7bd460cd01b	partial	RTCMMessages.BeiDouEphemeris BuildRTCMBeiDouEphemeris	Not available yet: the conversion of the message to a broadcast record.
-rtcm.decode_chunks	2c892dd5eb42	absent		Not available yet: a decoder that takes a stream in parts.
+rtcm.beidou_ephemeris	a7bd460cd01b	full	RTCMMessages.BeiDouEphemeris BuildRTCMBeiDouEphemeris RTCMMessages.BroadcastRecord	
+rtcm.decode_chunks	2c892dd5eb42	full	NewRTCMStreamAssembler RTCMStreamAssembler.Push RTCMStreamAssembler.Finish RTCMStreamAssembler.RetainedLength RTCMStreamAssembler.Diagnostics	
 rtcm.decode_message	f3e7da2110b2	full	DecodeRTCM RTCMMessages.Message RTCMMessages.Encode RTCMMessages.EncodeWithPolicy DecodeRTCMStreamWithPolicy	
 rtcm.decode_stream	a96892d5050d	full	DecodeRTCMStream DecodeRTCMStreamWithPolicy	
-rtcm.frame	2210ddc5b0fe	partial	DecodeRTCMFrame EncodeRTCMFrame ScanRTCMFrames	Not available yet: writing the reserved bits of a frame.
-rtcm.galileo_ephemeris	899bb8e3acfb	partial	RTCMMessages.GalileoFNavEphemeris RTCMMessages.GalileoINavEphemeris BuildRTCMGalileoFNavEphemeris BuildRTCMGalileoINavEphemeris	Not available yet: the conversion of the message to a broadcast record.
-rtcm.glonass_code_phase_biases	a0cf44a63457	partial	RTCMMessages.GLONASSCodePhaseBiases BuildRTCMGLONASSCodePhaseBiases	Not available yet: the bias of one signal; only the raw table is given.
+rtcm.frame	2210ddc5b0fe	full	DecodeRTCMFrame EncodeRTCMFrame ScanRTCMFrames EncodeRTCMFrameWithReserved RTCMFrames.Reserved	
+rtcm.galileo_ephemeris	899bb8e3acfb	full	RTCMMessages.GalileoFNavEphemeris RTCMMessages.GalileoINavEphemeris BuildRTCMGalileoFNavEphemeris BuildRTCMGalileoINavEphemeris RTCMMessages.BroadcastRecord	
+rtcm.glonass_code_phase_biases	a0cf44a63457	full	RTCMMessages.GLONASSCodePhaseBiases BuildRTCMGLONASSCodePhaseBiases RTCMGLONASSCodePhaseBiases.BiasesM	
 rtcm.glonass_ephemeris	dc9164dcd71a	full	RTCMMessages.GLONASSEphemeris RTCMMessages.GLONASSBroadcastRecord RTCMGLONASSEphemeris.ToBroadcastRecord BuildRTCMGLONASSEphemeris	
-rtcm.gps_ephemeris	f5d0cc90e0af	partial	RTCMMessages.GPSEphemeris RTCMMessages.QZSSEphemeris BuildRTCMGPSEphemeris BuildRTCMQZSSEphemeris	Not available yet: the conversion of the message to a broadcast record.
+rtcm.gps_ephemeris	f5d0cc90e0af	full	RTCMMessages.GPSEphemeris RTCMMessages.QZSSEphemeris BuildRTCMGPSEphemeris BuildRTCMQZSSEphemeris RTCMMessages.BroadcastRecord	
 rtcm.legacy_observations	e2eb5175a98a	full	RTCMMessages.LegacyObservations BuildRTCMLegacyObservations	
 rtcm.lock_time	91886003b528	full	MinimumLockTimeMS NewRTCMLockTimeTracker RTCMLockTimeTracker.Observe DeriveRTCMILLI	
 rtcm.msm	96d61ba1c2be	full	RTCMMessages.MSMInfo RTCMMessages.MSMSatellites RTCMMessages.MSMSignals BuildRTCMMSM MSMSignalRINEXCode	
-rtcm.navic_ephemeris	f7d5fdaee8f3	partial	RTCMMessages.NavICEphemeris BuildRTCMNavICEphemeris	Not available yet: the conversion of the message to a broadcast record.
+rtcm.navic_ephemeris	f7d5fdaee8f3	full	RTCMMessages.NavICEphemeris BuildRTCMNavICEphemeris RTCMMessages.BroadcastRecord	
 rtcm.network_rtk	82f6808ade4d	full	RTCMMessages.NetworkAuxiliaryStation RTCMMessages.NetworkDifferences RTCMMessages.FKPGradients RTCMMessages.NetworkResiduals BuildRTCMNetworkDifferences	
 rtcm.ssr	d2889b849175	full	DecodeSSRMessage SSRMessage.Encode SSRMessage.Orbits SSRMessage.Clocks SSRMessage.CodeBiases SSRMessage.PhaseBiases SSRMessage.URA	
-rtcm.ssr_vtec	1fa92518ff48	partial	RTCMMessages.SSRVTEC BuildRTCMSSRVTEC SSRCorrectionStore.EvaluateVTEC	Not available yet: the evaluation of a message without an SSR store.
+rtcm.ssr_vtec	1fa92518ff48	full	RTCMMessages.SSRVTEC BuildRTCMSSRVTEC SSRCorrectionStore.EvaluateVTEC RTCMMessages.EvaluateSSRVTEC	
 rtcm.station	238048078c9a	full	RTCMMessages.StationCoordinates RTCMMessages.PhysicalReferenceStation BuildRTCMStationCoordinates BuildRTCMPhysicalReferenceStation	
 rtcm.stream_report	5e21adcb6bc8	full	RTCMStreamDiagnostics.Skipped RTCMStreamDiagnostics.CRCFailures RTCMStreamDiagnostics.ResyncBytes RTCMStreamDiagnostics.Departure	
 rtcm.system_parameters	d7253d5ca7f5	full	RTCMMessages.SystemParameters BuildRTCMSystemParameters	
@@ -486,16 +486,16 @@ satellite_events.broadcast	395140d16611	full	BroadcastEvents SatelliteEventRepor
 satellite_events.clock_jumps	00493102402a	full	ClockSeriesJumps SP3ClockEvents	
 satellite_events.orbit	03a7dd1e9d02	full	SP3OrbitEvents	
 satellite_events.recovery_seed	2989974a1874	full	PostEventBroadcastSeed	
-sbas.corrected_source	732b6ecc57d1	partial	EphemerisSourceFromSBAS SBASCorrectionStore.CorrectedState SBASCorrectionStore.SourceStateAtEpochQueries SBASCorrectionStore.SolveBroadcast	Not available yet: the group delay that a single-frequency pseudorange takes from the source.
-sbas.error_budget	fa93278aec66	partial	NewSBASDegradationParams SBASSigmaFLTMForUDREI SBASSigmaTropoM SBASSISErrorSigmaM AirborneSigma	Not available yet: the variances that belong to a UDRE and a GIVE index, and the airborne multipath as a value.
-sbas.ionosphere_grid	b3bba533e81d	partial	NewSBASIonoGrid SBASIonoGrid.IGPs SBASIonoGrid.SlantDelayM SBASIonoGrid.SlantVarianceM2WithModel SBASIonoGrid.SetVarianceModel	Not available yet: the grid points that are marked as not available and the variance at a pierce point.
-sbas.message	a6cebcf48320	partial	DecodeSBASBlock SBASBlock.Encode SBASBlock.Info	Not available yet: a stated leniency in reading, and the state of a geostationary satellite from its navigation message.
-sbas.partial_corrections	1b6101c7d9f2	absent		Not available yet: satellites with only a part of their corrections.
+sbas.corrected_source	732b6ecc57d1	full	EphemerisSourceFromSBAS SBASCorrectionStore.CorrectedState SBASCorrectionStore.SourceStateAtEpochQueries SBASCorrectionStore.SolveBroadcast SingleFrequencyGroupDelayS	
+sbas.error_budget	fa93278aec66	full	NewSBASDegradationParams SBASSigmaFLTMForUDREI SBASSigmaTropoM SBASSISErrorSigmaM AirborneSigma SBASUDREVarianceM2 SBASGIVEVarianceM2 SBASSigmaAirMultipathM SBASObliquityFactor SBASSISErrorVarianceM2	
+sbas.ionosphere_grid	b3bba533e81d	full	NewSBASIonoGrid SBASIonoGrid.IGPs SBASIonoGrid.SlantDelayM SBASIonoGrid.SlantVarianceM2WithModel SBASIonoGrid.SetVarianceModel SBASIonoGrid.UnavailableIGPs SBASIonoGrid.VarianceAtIPPM2	
+sbas.message	a6cebcf48320	full	DecodeSBASBlock SBASBlock.Encode SBASBlock.Info DecodeSBASBlockWithPolicy SBASBlock.Departures SBASBlock.EncodeWithPolicy SBASGeoState.At	
+sbas.partial_corrections	1b6101c7d9f2	full	NewSBASCorrectionStoreWithOptions	
 sbas.prn	1dfa6cfbb328	full	SatelliteIDToSBASPRN SBASPRNToSatelliteID	
-sbas.protection_levels	5ff6cab357a8	partial	SBASProtectionLevels NewSBASKMultipliersPrecisionApproach NewSBASKMultipliersEnRouteNPA	Not available yet: the error model taken from a correction store.
-sbas.read_ems	e83f5527f1a0	partial	ParseSBASEMSLines SBASLogBlocks.Items	Not available yet: a log with a stated leniency and a list of the refused lines.
-sbas.read_rtklib_log	eeed3e620596	partial	ParseSBASRTKLIBLines SBASLogBlocks.Items	Not available yet: a log with a stated leniency and a list of the refused lines.
-sbas.store	02daba86e40e	partial	NewSBASCorrectionStore SBASCorrectionStore.Ingest SBASCorrectionStore.FastCorrection SBASCorrectionStore.LongTermCorrection SBASCorrectionStore.IonosphereGrid	Not available yet: a stated limit of the age of the corrections.
+sbas.protection_levels	5ff6cab357a8	full	SBASProtectionLevels NewSBASKMultipliersPrecisionApproach NewSBASKMultipliersEnRouteNPA SBASCorrectionStore.ErrorModel	
+sbas.read_ems	e83f5527f1a0	full	ReadSBASEMSLog ParseSBASEMSLines SBASLogBlocks.Items SBASLogBlocks.SkippedLines SBASLogBlocks.RefusedLines SBASLogBlocks.Departures	
+sbas.read_rtklib_log	eeed3e620596	full	ReadSBASRTKLIBLog ParseSBASRTKLIBLines SBASLogBlocks.Items SBASLogBlocks.SkippedLines SBASLogBlocks.RefusedLines SBASLogBlocks.Departures	
+sbas.store	02daba86e40e	full	NewSBASCorrectionStore SBASCorrectionStore.Ingest SBASCorrectionStore.FastCorrection SBASCorrectionStore.LongTermCorrection SBASCorrectionStore.IonosphereGrid NewSBASCorrectionStoreWithOptions	
 scenario.declared_products	d642033137af	partial	ScenarioSimulateJSONWithSP3 ScenarioSimulateJSONWithBroadcast ScenarioSimulateJSONWithIonex ScenarioSimulateJSONWithSP3AndIonex ScenarioSimulateJSONWithBroadcastAndIonex	Not available yet: other ephemeris sources than an SP3 product and broadcast ephemeris.
 scenario.describe	fc61cc6a5bf1	partial	ScenarioSimulateJSON	Not available yet: checking a scenario without simulating it, and its epochs and satellites.
 scenario.fingerprint	0ea01faaedf8	partial	ScenarioSimulationSummary	Not available yet: the digest of an SP3, broadcast or IONEX product that a scenario has to declare.
@@ -567,18 +567,18 @@ spp.solve_with_fallback	902fa7d32baf	full	SolveWithFallback SolveWithFallbackV2 
 spp.solve_with_placement	ec0a3cea92b0	full	SolveSPPWithPlacementPseudoranges	
 spp.solve_with_solver	7fb87369a5ea	full	SolveSPPWithSolver	
 spp.solve_with_velocity	c3d522cb4a35	full	SolveSPPWithDopplerVelocity SolveBroadcastWithDopplerVelocity SolveSPPWithDopplerVelocityV3 SolveBroadcastWithDopplerVelocityV3	
-ssr.bias_lookup	6faf031981f3	partial	SSRCorrectionStore.CodeBias SSRCorrectionStore.PhaseBias	Not available yet: the age, the discontinuity counter and the reason when a bias cannot be used.
-ssr.corrected_source	50c74555abd8	partial	EphemerisSourceFromSSR SSRCorrectionStore.CorrectedState SSRCorrectionStore.CorrectedStateAtEpochQueriesChecked SSRCorrectionStore.VelocitySelectedAtEpochQuery	Not available yet: the group delay that a single-frequency pseudorange takes from the source.
+ssr.bias_lookup	6faf031981f3	full	SSRCorrectionStore.CodeBias SSRCorrectionStore.PhaseBias SSRCorrectionStore.QueryCodeBias SSRCorrectionStore.QueryPhaseBias	
+ssr.corrected_source	50c74555abd8	full	EphemerisSourceFromSSR SSRCorrectionStore.CorrectedState SSRCorrectionStore.CorrectedStateAtEpochQueriesChecked SSRCorrectionStore.VelocitySelectedAtEpochQuery SingleFrequencyGroupDelayS	
 ssr.correction_limits	091ee93d9406	full	SSRCorrectionStore.CorrectedStateAtEpochQueriesChecked EphemerisSourceFromSSR	
 ssr.fallback	daa847a9cc78	full	SSRCorrectionStore.CorrectedState EphemerisSourceFromSSR	
 ssr.ingest_has	9234ac083556	full	SSRCorrectionStore.IngestHASMT1 SSRCorrectionStore.IngestHASMT1WithReport HASIngestionReport.HasRefusals	
 ssr.orbit_clock_lookup	62cf56537245	full	SSRCorrectionStore.Orbit SSRCorrectionStore.Clock SSRCorrectionStore.URAIndex	
-ssr.phase_continuity	55a5b495f1e1	partial	HASIngestionReport.PhaseRecords	Not available yet: a comparison of the phase biases of two epochs outside the ingestion of a HAS message.
-ssr.regional_providers	f668b468624a	partial	SSRCorrectionStore.CorrectedState EphemerisSourceFromSSR	Not available yet: more than one regional provider in a source.
-ssr.satellite_antennas	499b58c83aa4	absent		Not available yet: the shift of an SSR orbit from the antenna to the center of mass.
-ssr.signals	0e82bd487bdd	absent		Not available yet: the physical signal that belongs to the number of a bias.
+ssr.phase_continuity	55a5b495f1e1	full	SSRCorrectionStore.QueryPhaseBias SSRPhaseContinuity.Info HASIngestionReport.PhaseRecords	
+ssr.regional_providers	f668b468624a	full	SSRCorrectionStore.CorrectedState EphemerisSourceFromSSR EphemerisSourceRef.SSRRegionalProviders	
+ssr.satellite_antennas	499b58c83aa4	full	EphemerisSourceRef.SSRSatelliteAntennas EphemerisSourceRef.SSRSatelliteAttitude	
+ssr.signals	0e82bd487bdd	full	SSRSignalOfIndex	
 ssr.store	2b17302a066b	full	NewSSRCorrectionStore NewSSRCorrectionStoreFromRTCM SSRCorrectionStore.Ingest	
-ssr.ut1_validity	48ed03c9675e	absent		Not available yet: a stated rule for instants outside the UT1 table in an SSR source.
+ssr.ut1_validity	48ed03c9675e	full	EphemerisSourceRef.SSRPermissiveUT1 EphemerisSourceRef.SSRUT1Departure	
 ssr.vtec	064bd592bdd8	full	SSRCorrectionStore.EvaluateVTEC SSRCorrectionStore.SetVTECMaxAge	
 staleness.select_ionex	e0db3629ea80	full	SelectIONEX SelectIONEXAtInstant SelectIONEXOverRange SelectIONEXOverInstantRange	
 staleness.select_sp3	61a0ed2c4eac	full	SelectSP3 SelectSP3OverRange	

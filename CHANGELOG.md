@@ -137,6 +137,40 @@ All notable changes to this module are documented here.
   of Galileo.
 - `CompareWindow.Epochs` lists the epochs of a comparison, and `CompareWindow.MaxEpochs`
   sets how many a window may have. `DefaultCompareWindowMaxEpochs` is the limit without it.
+- `BiasSet.ReceiverCodeOSBLookup` and `ReceiverCodeDSBLookup`: the code biases of a
+  receiver, alone or with a satellite.
+- `BiasSet.CodeBiasModelM`: the code bias of an ionosphere-free pair against the pair that
+  the satellite clocks refer to, which `ClockReferences` gives.
+  `BiasIonosphereFreeCoefficients` returns the factors of the combination.
+- `BiasSet.Header`, `DCBMeta` and `RecordSlopeReference`. `SourceLines`, `SkippedLines` and
+  `LineCounts` account for every line of the file, with the reason why a line was skipped.
+- `BiasSet.SetSINEXHeader` and `SetDCBMeta` give a set what the writer of the other format
+  needs, so a CODE DCB file can be written as Bias-SINEX.
+- `RTCMStreamAssembler` decodes an RTCM stream that arrives in pieces.
+- `RTCMMessages.BroadcastRecord`: the broadcast record of a GPS, QZSS, Galileo, BeiDou or
+  NavIC ephemeris message. `EvaluateSSRVTEC` evaluates one ionosphere message without a
+  store, and `RTCMGLONASSCodePhaseBiases.BiasesM` gives the biases in metres.
+- `EncodeRTCMFrameWithReserved` and `RTCMFrames.Reserved`: the reserved bits of a frame.
+- `ReadSBASEMSLog` and `ReadSBASRTKLIBLog` read an SBAS log under a stated policy and
+  account for every line: `SBASLogBlocks.SkippedLines`, `RefusedLines` and `Departures`.
+  `DecodeSBASBlockWithPolicy`, `SBASBlock.Departures` and `EncodeWithPolicy` do so for one
+  message.
+- `NewSBASCorrectionStoreWithOptions`: a store with a stated age limit, or one that corrects
+  satellites of which only the fast or only the long-term correction is there.
+- `SBASCorrectionStore.ErrorModel`: the error model for `SBASProtectionLevels` from the
+  corrections of a store. Its parts are `SBASUDREVarianceM2`, `SBASGIVEVarianceM2`,
+  `SBASSigmaAirMultipathM`, `SBASObliquityFactor` and `SBASSISErrorVarianceM2`.
+- `SBASIonoGrid.UnavailableIGPs` and `VarianceAtIPPM2`, and `SBASGeoState.At`.
+- `SSRCorrectionStore.QueryCodeBias` and `QueryPhaseBias`: a bias with its age, its solution
+  and the reason when it cannot be used. `QueryPhaseBias` follows the arc of a phase bias
+  with `SSRPhaseContinuity`, whose `Info` tells what the arc is.
+- `SSRSignalOfIndex`: the signal behind the index of a bias.
+- New fields of `EphemerisSourceRef` for SSR corrections: `SSRRegionalProviders` for more
+  than one regional provider, `SSRSatelliteAntennas` with `SSRSatelliteAttitude` for orbits
+  that refer to the centre of mass, and `SSRPermissiveUT1` with `SSRUT1Departure` for
+  instants outside the UT1 table.
+- `SingleFrequencyGroupDelayS`: the group delay that belongs to the clock of any source.
+- `SBASProtectionUT1OutsideCoverage`, a reason why protection levels are refused.
 
 ### Changed
 

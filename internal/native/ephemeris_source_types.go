@@ -41,6 +41,7 @@ type EphemerisSourceRef struct {
 	RINEXBroadcastContext    *BroadcastEphemeris
 	Functions                *EphemerisFunctions
 	Ionosphere               *BroadcastIonosphere
+	SSROptions               *SSRSourceOptions
 }
 
 // EphemerisFunctions is a source whose states a Go function gives.

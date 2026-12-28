@@ -77,6 +77,9 @@ const (
 	SBASProtectionNumericalFailure SBASProtectionError = SBASProtectionError(native.SBASPLNumericalFailureValue)
 	// SBASProtectionInvalidErrorModel identifies the sbas protection invalid error model case.
 	SBASProtectionInvalidErrorModel SBASProtectionError = SBASProtectionError(native.SBASPLInvalidErrorModelValue)
+	// SBASProtectionUT1OutsideCoverage means that the geometry read UT1 outside the UT1
+	// table and the UT1 policy refused it.
+	SBASProtectionUT1OutsideCoverage SBASProtectionError = 4
 )
 
 // NewAirborneModelAADA returns the native AADA airborne model.
@@ -131,23 +134,13 @@ func SBASSISErrorSigmaM(value SBASSISError) (float64, error) {
 // SBASProtectionLevels computes ECEF-to-local protection levels from rows,
 // receiver geodetic coordinates, and the selected system error model.
 func SBASProtectionLevels(rows []SBASProtectionRow, receiver Geodetic, clockSystems []GNSSSystem, model []SBASSISError, multipliers SBASKMultipliers) (SBASProtection, SBASProtectionError, error) {
-	nativeRows := make([]native.NativeSbasProtectionRow, len(rows))
-	for i, value := range rows {
-		if err := validateGNSSSystem(value.System); err != nil {
-			return SBASProtection{}, 0, err
-		}
-		nativeRows[i] = native.NativeSbasProtectionRow{SatelliteID: value.SatelliteID, LineOfSight: [3]float64{value.LineOfSight.EX, value.LineOfSight.EY, value.LineOfSight.EZ}, System: uint32(value.System), ElevationRad: value.ElevationRad}
+	nativeRows, nativeSystems, err := nativeSBASProtectionRows(rows, clockSystems)
+	if err != nil {
+		return SBASProtection{}, 0, err
 	}
 	nativeModel := make([]native.NativeSbasSISError, len(model))
 	for i, value := range model {
 		nativeModel[i] = native.NativeSbasSISError{SatelliteID: value.SatelliteID, SigmaFLTM: value.SigmaFLTM, SigmaUIREM: value.SigmaUIREM, SigmaAirM: value.SigmaAirM, SigmaTropoM: value.SigmaTropoM}
-	}
-	nativeSystems := make([]uint32, len(clockSystems))
-	for i, value := range clockSystems {
-		if err := validateGNSSSystem(value); err != nil {
-			return SBASProtection{}, 0, err
-		}
-		nativeSystems[i] = uint32(value)
 	}
 	v, outcome, err := native.SbasProtectionLevels(nativeRows, [3]float64{receiver.LatitudeRad, receiver.LongitudeRad, receiver.HeightM}, nativeSystems, nativeModel, native.NativeSbasKMultipliers{KH: multipliers.KH, KV: multipliers.KV})
 	return SBASProtection{HPLM: v.HPLM, VPLM: v.VPLM, DMajorM: v.DMajorM, SigmaUM: v.SigmaUM, DEastM: v.DEastM, DNorthM: v.DNorthM, DENM2: v.DENM2}, SBASProtectionError(outcome), publicError(err)

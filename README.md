@@ -897,6 +897,11 @@ refuse a source with a function.
   `RINEXNavFile` can be changed and written with `Encode`. `ParseBroadcastEphemeris`
   makes the product for positions, whose `ReadReport` lists what the file has and the
   product has not.
+- **RTCM streams, SBAS logs, and SSR biases**: `RTCMStreamAssembler` decodes a stream in
+  pieces. `ReadSBASEMSLog` and `ReadSBASRTKLIBLog` account for every line of a log, and
+  `(*SBASCorrectionStore).ErrorModel` gives the error model for `SBASProtectionLevels`.
+  `(*SSRCorrectionStore).QueryCodeBias` and `QueryPhaseBias` return a bias with the
+  reason when it cannot be used.
 - **GPS broadcast ephemeris fitting and quantization**: `FitBroadcastEphemeris`,
   `BroadcastRecordFitAccuracy`, `QuantizeBroadcastRecord`,
   `DefaultBroadcastFitOptions`, `BroadcastFitOptionsForMessage`, and message
