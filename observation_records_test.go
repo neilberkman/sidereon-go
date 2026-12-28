@@ -93,14 +93,14 @@ func TestObservationsOfStatedCodes(t *testing.T) {
 		t.Errorf("%d values, want %d", len(got), len(want))
 	}
 
-	second := []RINEXObservationCodeSelection{{System: GNSSSystemGPS, Codes: []string{"C5Q", "C2W"}}}
+	ownCodes := []RINEXObservationCodeSelection{{System: GNSSSystemGPS, Codes: []string{"C5Q", "C2W"}}}
 	values := map[string]float64{}
 	for _, row := range all {
 		if row.HasValue {
 			values[row.SatelliteID+row.Code] = row.Value
 		}
 	}
-	ranges := orbitalResult[[]RINEXPseudorange](t)(obs.PseudorangesWithPolicy(0, RINEXPseudorangePolicy{Selections: second}))
+	ranges := orbitalResult[[]RINEXPseudorange](t)(obs.PseudorangesWithPolicy(0, RINEXPseudorangePolicy{Selections: ownCodes}))
 	first := 0
 	for _, row := range ranges {
 		value, ok := values[row.SatelliteID+"C5Q"]
@@ -120,25 +120,23 @@ func TestObservationsOfStatedCodes(t *testing.T) {
 	if got := orbitalResult[[]RINEXPseudorange](t)(obs.PseudorangesWithPolicy(0, RINEXPseudorangePolicy{KeepDefaults: true})); !reflect.DeepEqual(got, usual) {
 		t.Error("the default codes give other pseudoranges")
 	}
-	mixed := orbitalResult[[]RINEXPseudorange](t)(obs.PseudorangesWithPolicy(0, RINEXPseudorangePolicy{Selections: second, KeepDefaults: true}))
+	mixed := orbitalResult[[]RINEXPseudorange](t)(obs.PseudorangesWithPolicy(0, RINEXPseudorangePolicy{Selections: ownCodes, KeepDefaults: true}))
 	if len(mixed) <= len(ranges) {
 		t.Errorf("%d pseudoranges with the other systems, %d without", len(mixed), len(ranges))
 	}
 
 	for name, err := range map[string]error{
-		"no selection":       secondOf(obs.PseudorangesWithPolicy(0, RINEXPseudorangePolicy{})),
-		"empty selections":   secondOf(obs.ValuesWithFilter(0, []RINEXObservationCodeSelection{})),
-		"empty codes":        secondOf(obs.ValuesWithFilter(0, []RINEXObservationCodeSelection{{Codes: []string{}}})),
-		"codes of a system":  secondOf(obs.PseudorangesWithPolicy(0, RINEXPseudorangePolicy{Selections: []RINEXObservationCodeSelection{{System: GNSSSystemGPS}}})),
-		"a phase":            secondOf(obs.PseudorangesWithPolicy(0, RINEXPseudorangePolicy{Selections: []RINEXObservationCodeSelection{{Codes: []string{"L1C"}}}})),
-		"a code twice":       secondOf(obs.PseudorangesWithPolicy(0, RINEXPseudorangePolicy{Selections: []RINEXObservationCodeSelection{{Codes: []string{"C1C", "C1C"}}}})),
-		"a system without a": secondOf(obs.ValuesWithFilter(0, []RINEXObservationCodeSelection{{System: 99}})),
+		"no selection":       second(obs.PseudorangesWithPolicy(0, RINEXPseudorangePolicy{})),
+		"empty selections":   second(obs.ValuesWithFilter(0, []RINEXObservationCodeSelection{})),
+		"empty codes":        second(obs.ValuesWithFilter(0, []RINEXObservationCodeSelection{{Codes: []string{}}})),
+		"codes of a system":  second(obs.PseudorangesWithPolicy(0, RINEXPseudorangePolicy{Selections: []RINEXObservationCodeSelection{{System: GNSSSystemGPS}}})),
+		"a phase":            second(obs.PseudorangesWithPolicy(0, RINEXPseudorangePolicy{Selections: []RINEXObservationCodeSelection{{Codes: []string{"L1C"}}}})),
+		"a code twice":       second(obs.PseudorangesWithPolicy(0, RINEXPseudorangePolicy{Selections: []RINEXObservationCodeSelection{{Codes: []string{"C1C", "C1C"}}}})),
+		"a system without a": second(obs.ValuesWithFilter(0, []RINEXObservationCodeSelection{{System: 99}})),
 	} {
 		requireStatusCode(t, name, err, StatusInvalidArgument)
 	}
 }
-
-func secondOf[T any](_ T, err error) error { return err }
 
 func TestEditObservationHeader(t *testing.T) {
 	obs := parseObservations(t, "obs/ESBC00DNK_R_20201770000_01D_30S_MO_trim.rnx")
@@ -176,7 +174,7 @@ func TestEditObservationHeader(t *testing.T) {
 		"no change": {}, "long name": {Observer: &observer, MarkerName: &long}, "number and its removal": {MarkerNumber: &number, ClearMarkerNumber: true},
 		"receiver number alone": {ReceiverNumber: &number}, "antenna number alone": {AntennaNumber: &number}, "an offset that is no number": {AntennaEccentricityENM: &nan},
 	} {
-		requireStatusCode(t, name, secondOf(obs.EditHeader(edit)), StatusInvalidArgument)
+		requireStatusCode(t, name, second(obs.EditHeader(edit)), StatusInvalidArgument)
 	}
 	if !bytes.Equal(orbitalResult[[]byte](t)(obs.RINEXText()), after) {
 		t.Error("a refused change has an effect")
@@ -200,7 +198,7 @@ func TestBandFrequencies(t *testing.T) {
 			t.Errorf("wavelength of band %s: %v, %v", c.band, got, err)
 		}
 	}
-	for _, err := range []error{secondOf(RINEXBandFrequency(GNSSSystemGLONASS, "1", nil)), secondOf(RINEXBandFrequency(GNSSSystemGPS, "9", nil)), secondOf(RINEXBandWavelength(GNSSSystemGPS, "12", nil))} {
+	for _, err := range []error{second(RINEXBandFrequency(GNSSSystemGLONASS, "1", nil)), second(RINEXBandFrequency(GNSSSystemGPS, "9", nil)), second(RINEXBandWavelength(GNSSSystemGPS, "12", nil))} {
 		if err == nil {
 			t.Error("a band without a frequency has one")
 		}
@@ -218,7 +216,7 @@ func TestMultipathOfOwnObservations(t *testing.T) {
 	if got, err := MultipathArcRMSM([]float64{4, 6, 4, 6}); err != nil || got != 1 {
 		t.Errorf("RMS of an arc %v, %v", got, err)
 	}
-	for name, err := range map[string]error{"equal frequencies": secondOf(MultipathCombinationM(p, l1, l2, f1, f1)), "no number": secondOf(MultipathCombinationM(math.NaN(), l1, l2, f1, f2)), "no values": secondOf(MultipathArcRMSM(nil))} {
+	for name, err := range map[string]error{"equal frequencies": second(MultipathCombinationM(p, l1, l2, f1, f1)), "no number": second(MultipathCombinationM(math.NaN(), l1, l2, f1, f2)), "no values": second(MultipathArcRMSM(nil))} {
 		requireStatusCode(t, name, err, StatusInvalidArgument)
 	}
 }
@@ -280,8 +278,8 @@ func TestRecordsOfACRINEXStream(t *testing.T) {
 		t.Error("a refused record changes the file")
 	}
 	for name, err := range map[string]error{
-		"no file": secondOf(ParseCRINEXStream([]byte("no file"))), "empty file": secondOf(ParseCRINEXStream(nil)),
-		"version 2": secondOf(NewCRINEXStream(2, []byte("END OF HEADER\n"))), "after the last": secondOf(stream.Epoch(len(epochs))),
+		"no file": second(ParseCRINEXStream([]byte("no file"))), "empty file": second(ParseCRINEXStream(nil)),
+		"version 2": second(NewCRINEXStream(2, []byte("END OF HEADER\n"))), "after the last": second(stream.Epoch(len(epochs))),
 	} {
 		if err == nil {
 			t.Errorf("%s: no error", name)
@@ -290,7 +288,7 @@ func TestRecordsOfACRINEXStream(t *testing.T) {
 	if err := stream.Close(); err != nil {
 		t.Fatal(err)
 	}
-	for _, err := range []error{stream.Append(last), secondOf(stream.Epochs()), secondOf((*CRINEXStream)(nil).Version())} {
+	for _, err := range []error{stream.Append(last), second(stream.Epochs()), second((*CRINEXStream)(nil).Version())} {
 		if !errors.Is(err, ErrClosed) {
 			t.Errorf("closed file: %v", err)
 		}

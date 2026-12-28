@@ -217,17 +217,17 @@ frequencies.default_pair	8092d36809c3	full	DefaultIonosphereFreePair
 frequencies.default_spp_carrier	3d971b291853	full	DefaultSPPFrequency	
 frequencies.rinex_code	50eb1301e7df	full	RINEXObservationFrequency RINEXObservationWavelength RINEXBandFrequency RINEXBandWavelength	
 fusion.adaptive_weighting	2efb9d45fb12	full	NewFusionFilter DefaultFusionFilterConfig	
-fusion.covariance_checks	6e1f05839dee	partial	CovarianceIsPositiveSemidefinite	Not available yet: the checks of another size than 6x6 and the nearest positive semidefinite covariance.
-fusion.ekf_update	3da49b955edb	absent		Not available yet: a single Kalman update apart from the filter.
-fusion.error_state	87ad16b99822	partial	FusionLayoutDimension FusionLabels	Not available yet: the system, transition and noise matrices as values.
-fusion.filter	9bbfff10a2ac	partial	NewFusionFilter FusionFilter.Propagate FusionFilter.State FusionFilter.Covariance	Not available yet: a start covariance that is not diagonal.
-fusion.loose_update	a6fd60122661	partial	FusionFilter.UpdateLoose FusionFilter.UpdateLooseRecorded	Not available yet: whether an update used an Earth rotation from outside the UT1 table.
+fusion.covariance_checks	6e1f05839dee	full	CovarianceIsPositiveSemidefinite CovarianceIsSymmetric FusionCovarianceIsPSD ReprojectFusionCovariance	
+fusion.ekf_update	3da49b955edb	full	FusionFilterState.CorrectEKF FusionFilterState.CorrectUKF JosephCovarianceUpdate	
+fusion.error_state	87ad16b99822	full	FusionLayoutDimension FusionLabels FusionSystemMatrix FusionTransitionMatrix FusionProcessNoise PredictFusionCovariance ApplyFusionErrorState	
+fusion.filter	9bbfff10a2ac	full	NewFusionFilter FusionFilter.Propagate FusionFilter.State FusionFilter.Covariance NewFusionFilterFromState FusionFilter.FilterState	
+fusion.loose_update	a6fd60122661	full	FusionFilter.UpdateLoose FusionFilter.UpdateLooseRecorded FusionFilter.LastCorrection	
 fusion.motion_constraints	8a4363ca85a1	full	FusionFilter.UpdateNonHolonomic FusionFilter.UpdateStationary	
 fusion.outage	159c5c96a6c3	full	FusionVelocityMatchOutage	
-fusion.smooth	2835519eb510	partial	NewFusionRTSHistoryBuilder FusionRTSHistoryBuilder.Finish FusionRTSHistory.Smooth SmoothedFusionTrajectory.PositionECEF	Not available yet: the velocity, the attitude and the biases of the recorded and the smoothed epochs.
-fusion.snapshot	ad26235a1ad8	partial	FusionFilter.Encode FusionFilter.Restore	Not available yet: the snapshot as JSON and its fields as values.
-fusion.tight_update	8fe370b5fe7f	partial	FusionFilter.UpdateTightSP3 FusionFilter.UpdateTightBroadcast	Not available yet: the update from other ephemeris sources than an SP3 product and a broadcast store.
-fusion.time_sync	f79a549a2020	partial	FusionFilter.ConfigureTimeSync FusionFilter.UpdateLooseTimeSync FusionFilter.UpdateTightSP3 FusionFilter.UpdateTightBroadcast FusionFilter.TimeSyncStatus	Not available yet: late updates with raw observations over other ephemeris sources than an SP3 product and a broadcast store.
+fusion.smooth	2835519eb510	full	NewFusionRTSHistoryBuilder FusionRTSHistoryBuilder.Finish FusionRTSHistory.Smooth SmoothedFusionTrajectory.PositionECEF FusionRTSHistory.PredictedState FusionRTSHistory.UpdatedState FusionRTSHistory.PredictedCovariance FusionRTSHistory.UpdatedCovariance SmoothedFusionTrajectory.State	
+fusion.snapshot	ad26235a1ad8	full	FusionFilter.Encode FusionFilter.Restore FusionFilter.StateJSON FusionFilter.RestoreStateJSON	
+fusion.tight_update	8fe370b5fe7f	full	FusionFilter.UpdateTight FusionFilter.LastCorrection	
+fusion.time_sync	f79a549a2020	full	FusionFilter.ConfigureTimeSync FusionFilter.UpdateLooseTimeSync FusionFilter.UpdateTight FusionFilter.TimeSyncStatus	
 geodesic.direct	5eb487bab1b5	full	GeodesicDirect GeodesicDirectDetailed GeodesicEllipsoid.Direct	
 geodesic.ellipsoid	f1e29a79f0a5	partial	NewGeodesicEllipsoid	Not available yet: the polar radius and the surface area of the ellipsoid.
 geodesic.inverse	1b9410e52796	full	GeodesicInverse GeodesicInverseDetailed GeodesicEllipsoid.Inverse	

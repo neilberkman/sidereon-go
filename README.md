@@ -905,6 +905,9 @@ refuse a source with a function.
 - **Observation files in detail**: `(*RINEXObservation).EpochDetails` gives event records and
   cycle slips, `PseudorangesWithPolicy` takes stated codes, `EditHeader` changes the header,
   and `CRINEXStream` reads and writes a compact file record by record.
+- **The inertial filter step by step**: `(*FusionFilter).UpdateTight` takes any ephemeris
+  source, `LastCorrection` gives the gain of an update, and `FusionFilterState` corrects a
+  state without a filter.
 - **GPS broadcast ephemeris fitting and quantization**: `FitBroadcastEphemeris`,
   `BroadcastRecordFitAccuracy`, `QuantizeBroadcastRecord`,
   `DefaultBroadcastFitOptions`, `BroadcastFitOptionsForMessage`, and message
