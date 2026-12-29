@@ -7,6 +7,18 @@ All notable changes to this module are documented here.
 This release uses sidereon-c v4.16.0 and the Sidereon engine 4.16.0 (`sidereon`
 4.16.0, `sidereon-core` 4.16.0 and `trust-region-least-squares` 0.15.0).
 
+<!-- The version after 4.16.0 -->
+
+### Fixed
+
+- `StationTideDisplace` and `StationTideDisplaceBatch` return an error for a month, day,
+  hour or minute below 0 or above 255. Such a number was cut to its low 8 bits, so that
+  month 257 gave the displacement of January and hour 256 that of midnight. Numbers from 0
+  to 255 give the same results and errors as before: a month 13 is refused as an invalid
+  date.
+
+<!-- 4.16.0 -->
+
 ### Added
 
 - `DefaultSPPConfig` gives the engine's defaults of a position solve: the ionosphere and

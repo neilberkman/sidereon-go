@@ -19,10 +19,11 @@ const (
 )
 
 type NativeStationTideEpoch struct {
-	Year, Month, Day, Hour, Minute int32
-	Second                         float64
-	HasPolarMotion                 bool
-	XPArcsec, YPArcsec             float64
+	Year                     int32
+	Month, Day, Hour, Minute uint8
+	Second                   float64
+	HasPolarMotion           bool
+	XPArcsec, YPArcsec       float64
 }
 
 type NativeStationTideOptions struct {
