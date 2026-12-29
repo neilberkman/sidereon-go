@@ -101,36 +101,30 @@ func checkedStationTideInt32(value int, label string) (int32, error) {
 	return int32(value), nil
 }
 
-func checkedStationTideUint8(value int, label string) (uint8, error) {
-	if value < 0 || value > math.MaxUint8 {
-		return 0, fmt.Errorf("sidereon: %s %d does not fit in C uint8", label, value)
+// refusedStationTideField is the error of a date or time field that the engine cannot
+// take, in the form of the engine's error for one that is out of range.
+func refusedStationTideField(field string, value, minimum, maximum int64) *StationTideError {
+	reason := fmt.Sprintf("%d is not from %d to %d", value, minimum, maximum)
+	return &StationTideError{
+		Kind: 1, InputKind: 5, HasField: true, HasReason: true, Field: field, Reason: reason,
+		Cause: refusedArgument(field + " " + reason),
 	}
-	return uint8(value), nil
 }
 
-func nativeStationTideEpoch(value StationTideEpoch) (native.NativeStationTideEpoch, error) {
+func nativeStationTideEpoch(value StationTideEpoch) (native.NativeStationTideEpoch, *StationTideError) {
 	value = stated(value)
-	year, err := checkedStationTideInt32(value.Year, "station tide year")
-	if err != nil {
-		return native.NativeStationTideEpoch{}, err
+	if int64(value.Year) < math.MinInt32 || int64(value.Year) > math.MaxInt32 {
+		return native.NativeStationTideEpoch{}, refusedStationTideField("year", int64(value.Year), math.MinInt32, math.MaxInt32)
 	}
-	month, err := checkedStationTideUint8(value.Month, "station tide month")
-	if err != nil {
-		return native.NativeStationTideEpoch{}, err
+	for _, field := range []struct {
+		name  string
+		value int
+	}{{"month", value.Month}, {"day", value.Day}, {"hour", value.Hour}, {"minute", value.Minute}} {
+		if field.value < 0 || field.value > math.MaxUint8 {
+			return native.NativeStationTideEpoch{}, refusedStationTideField(field.name, int64(field.value), 0, math.MaxUint8)
+		}
 	}
-	day, err := checkedStationTideUint8(value.Day, "station tide day")
-	if err != nil {
-		return native.NativeStationTideEpoch{}, err
-	}
-	hour, err := checkedStationTideUint8(value.Hour, "station tide hour")
-	if err != nil {
-		return native.NativeStationTideEpoch{}, err
-	}
-	minute, err := checkedStationTideUint8(value.Minute, "station tide minute")
-	if err != nil {
-		return native.NativeStationTideEpoch{}, err
-	}
-	return native.NativeStationTideEpoch{Year: year, Month: month, Day: day, Hour: hour, Minute: minute, Second: value.Second, HasPolarMotion: value.HasPolarMotion, XPArcsec: value.XPArcsec, YPArcsec: value.YPArcsec}, nil
+	return native.NativeStationTideEpoch{Year: int32(value.Year), Month: uint8(value.Month), Day: uint8(value.Day), Hour: uint8(value.Hour), Minute: uint8(value.Minute), Second: value.Second, HasPolarMotion: value.HasPolarMotion, XPArcsec: value.XPArcsec, YPArcsec: value.YPArcsec}, nil
 }
 
 func nativeStationTideOptions(value StationTideOptions) native.NativeStationTideOptions {
@@ -160,9 +154,9 @@ func StationTideConstantsDefault() StationTideConstants {
 
 // StationTideDisplace calculates solid Earth tide displacement for one station and epoch.
 func StationTideDisplace(positionECEFM [3]float64, epoch StationTideEpoch, options StationTideOptions) (StationTideDisplacement, error) {
-	nativeEpoch, err := nativeStationTideEpoch(epoch)
-	if err != nil {
-		return StationTideDisplacement{}, err
+	nativeEpoch, refused := nativeStationTideEpoch(epoch)
+	if refused != nil {
+		return StationTideDisplacement{}, refused
 	}
 	value, typed, operationErr := native.StationTideDisplacement(positionECEFM, nativeEpoch, nativeStationTideOptions(options))
 	return publicStationTideDisplacement(value), stationTideError(typed, publicError(operationErr))
@@ -176,21 +170,26 @@ type StationTideBatchRow struct {
 }
 
 // StationTideDisplaceBatch evaluates station displacement for a batch of requested epochs.
+// An epoch that is refused has the error in its row, and the other rows are computed.
 func StationTideDisplaceBatch(positionECEFM [3]float64, epochs []StationTideEpoch, options StationTideOptions) ([]StationTideBatchRow, error) {
-	nativeEpochs := make([]native.NativeStationTideEpoch, len(epochs))
+	rows := make([]StationTideBatchRow, len(epochs))
+	nativeEpochs := make([]native.NativeStationTideEpoch, 0, len(epochs))
+	places := make([]int, 0, len(epochs))
 	for index, epoch := range epochs {
-		value, err := nativeStationTideEpoch(epoch)
-		if err != nil {
-			return nil, err
+		value, refused := nativeStationTideEpoch(epoch)
+		if refused != nil {
+			rows[index] = StationTideBatchRow{Status: uint32(StatusInvalidArgument), Error: refused}
+			continue
 		}
-		nativeEpochs[index] = value
+		nativeEpochs = append(nativeEpochs, value)
+		places = append(places, index)
 	}
 	values, err := native.StationTideDisplacementBatch(positionECEFM, nativeEpochs, nativeStationTideOptions(options))
 	if err != nil {
 		return nil, publicError(err)
 	}
-	rows := make([]StationTideBatchRow, len(values))
-	for index, value := range values {
+	for i, value := range values {
+		index := places[i]
 		rows[index] = StationTideBatchRow{Status: value.Status, Displacement: publicStationTideDisplacement(value.Displacement)}
 		if value.Error.Kind != 0 {
 			rows[index].Error = &StationTideError{Kind: value.Error.Kind, NestedKind: value.Error.NestedKind, SunMoonCause: value.Error.SunMoonCause, InputKind: value.Error.InputKind, DegradeReason: StationTideDegradeReason(value.Error.DegradeReason), HasField: value.Error.HasField, HasReason: value.Error.HasReason, Field: value.Error.Field, Reason: value.Error.Reason}
