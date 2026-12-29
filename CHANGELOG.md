@@ -2,22 +2,24 @@
 
 All notable changes to this module are documented here.
 
+## [Unreleased]
+
+### Fixed
+
+- `StationTideDisplace` and `StationTideDisplaceBatch` refuse a month, day, hour or minute
+  below 0 or above 255. Such a number was cut to its low 8 bits, so that month 257 gave
+  the displacement of January and hour 256 that of midnight. Numbers from 0 to 255 give the
+  same results and errors as before: a month 13 is refused as an invalid date.
+- The refusal is a `*StationTideError` with the name of the field and the text
+  `month 256 is not from 0 to 255`. In a batch it is the `Error` of its row, and the other
+  rows are computed. A year beyond 32 bits is refused in the same way; it was an error
+  without a type and ended the whole batch without a row. Look at the `Error` of each row,
+  as for a month 13.
+
 ## [4.16.0] - 2026-12-29
 
 This release uses sidereon-c v4.16.0 and the Sidereon engine 4.16.0 (`sidereon`
 4.16.0, `sidereon-core` 4.16.0 and `trust-region-least-squares` 0.15.0).
-
-<!-- The version after 4.16.0 -->
-
-### Fixed
-
-- `StationTideDisplace` and `StationTideDisplaceBatch` return an error for a month, day,
-  hour or minute below 0 or above 255. Such a number was cut to its low 8 bits, so that
-  month 257 gave the displacement of January and hour 256 that of midnight. Numbers from 0
-  to 255 give the same results and errors as before: a month 13 is refused as an invalid
-  date.
-
-<!-- 4.16.0 -->
 
 ### Added
 
