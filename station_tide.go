@@ -2,6 +2,7 @@ package sidereon
 
 import (
 	"fmt"
+	"math"
 
 	"sidereon.dev/go/v4/internal/native"
 )
@@ -100,25 +101,32 @@ func checkedStationTideInt32(value int, label string) (int32, error) {
 	return int32(value), nil
 }
 
+func checkedStationTideUint8(value int, label string) (uint8, error) {
+	if value < 0 || value > math.MaxUint8 {
+		return 0, fmt.Errorf("sidereon: %s %d does not fit in C uint8", label, value)
+	}
+	return uint8(value), nil
+}
+
 func nativeStationTideEpoch(value StationTideEpoch) (native.NativeStationTideEpoch, error) {
 	value = stated(value)
 	year, err := checkedStationTideInt32(value.Year, "station tide year")
 	if err != nil {
 		return native.NativeStationTideEpoch{}, err
 	}
-	month, err := checkedStationTideInt32(value.Month, "station tide month")
+	month, err := checkedStationTideUint8(value.Month, "station tide month")
 	if err != nil {
 		return native.NativeStationTideEpoch{}, err
 	}
-	day, err := checkedStationTideInt32(value.Day, "station tide day")
+	day, err := checkedStationTideUint8(value.Day, "station tide day")
 	if err != nil {
 		return native.NativeStationTideEpoch{}, err
 	}
-	hour, err := checkedStationTideInt32(value.Hour, "station tide hour")
+	hour, err := checkedStationTideUint8(value.Hour, "station tide hour")
 	if err != nil {
 		return native.NativeStationTideEpoch{}, err
 	}
-	minute, err := checkedStationTideInt32(value.Minute, "station tide minute")
+	minute, err := checkedStationTideUint8(value.Minute, "station tide minute")
 	if err != nil {
 		return native.NativeStationTideEpoch{}, err
 	}
