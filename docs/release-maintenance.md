@@ -18,12 +18,12 @@ The archive set uses the C release named in that file and its exact
 `bindings/c/include/sidereon.h` as `internal/native/include/sidereon.h`.
 `internal/native/lib/manifest.sha256` records the release target, the header
 version and checksum, the C ref and its resolved commit, `codegen_units=1` and
-`function_sections=no`.
-Its seven rows record each archive's checksum, byte count, Rust target, libc, C
-ref and C commit. Archives are compiled with one codegen unit per crate
-(`CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`) and without a section for each function
-(`-Z function-sections=no`, which shrinks the Linux archives) to keep the module within the size limit below. The release check requires the header and archive provenance to
-agree.
+`function_sections=no`. Its seven rows record each archive's checksum, byte
+count, Rust target, libc, C ref and C commit. Archives are compiled with one
+codegen unit per crate (`CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`) and without a
+section for each function (`-Z function-sections=no`, which shrinks the Linux
+archives) to keep the module within the size limit below. The release check
+requires the header and archive provenance to agree.
 
 ## Moving to a new C release
 

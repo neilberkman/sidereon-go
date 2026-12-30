@@ -9,13 +9,16 @@ All notable changes to this module are documented here.
 - `LocateSourceBatch` locates many events with one array of sensors, on several threads if
   asked. `SourceBatch.Solution` gives for each event what `LocateSourceWith` gives, bit for
   bit. An event that cannot be solved does not fail the call: its error is that of the
-  single call, with the same `StatusError` and `EngineError`. `SourceBatch.Count` gives the
-  number of rows, and `Close` releases them.
+  single call, with the same `StatusError` and `EngineError`. An event with another number
+  of times than sensors has `StatusInvalidArgument` in both; only the batch adds an
+  `EngineError`. `SourceBatch.Count` gives the number of rows, and `Close` releases them.
 
 ### Changed
 
-- The four Linux archives are a fifth smaller, with the same machine instructions: the
-  module takes about 434 MB instead of 501 MB. A linked program keeps its size.
+- The four Linux archives are a fifth smaller, with the same functions and calculations:
+  the module takes about 434 MB instead of 501 MB. A program linked with the default flags
+  keeps its size. One linked with `-extldflags=-Wl,--gc-sections` grows, by about 12 MB on
+  Linux arm64, because the linker can no longer drop single functions.
 
 ### Fixed
 
