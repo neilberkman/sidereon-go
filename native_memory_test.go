@@ -66,9 +66,9 @@ func TestCallsReleaseTheirNativeInput(t *testing.T) {
 		return err
 	}
 
-	times := [][]float64{make([]float64, 4000)}
+	arrivalsS := [][]float64{make([]float64, 4000)}
 	locate := func(options *SourceLocateOptions) error {
-		batch, err := LocateSourceBatch(batchSensors(), times, 343, options, true, false)
+		batch, err := LocateSourceBatch(batchSensors(), arrivalsS, 343, options, true, false)
 		if err != nil {
 			return err
 		}
