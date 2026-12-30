@@ -15,6 +15,8 @@ All notable changes to this module are documented here.
 
 ### Changed
 
+- `LocateSource`, `LocateSourceWith`, `SourceDOP` and `SourceCRLB` take less time, with the
+  same results to the last bit.
 - The four Linux archives are a fifth smaller, with the same functions and calculations:
   the module takes about 434 MB instead of 501 MB. A program linked with the default flags
   keeps its size. One linked with `-extldflags=-Wl,--gc-sections` grows, by about 12 MB on
