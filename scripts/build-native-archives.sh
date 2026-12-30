@@ -508,7 +508,9 @@ build_one() {
     # One codegen unit per crate: each unit otherwise carries its own copies of generic code, and the
     # seven archives must fit the Go module proxy's 500 MiB limit. Float semantics do not depend on it.
     export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
-    export RUSTFLAGS="$RUSTFLAGS -C embed-bitcode=no -C lto=off --remap-path-prefix=$STD_SYSROOT=__rust_sysroot__"
+    # No section of its own for each function: their headers, names and relocations were a fifth of a
+    # Linux archive. The instructions stay the same, and so do the macOS and Windows archives.
+    export RUSTFLAGS="$RUSTFLAGS -Z function-sections=no -C embed-bitcode=no -C lto=off --remap-path-prefix=$STD_SYSROOT=__rust_sysroot__"
     if [[ "$mode" == "zig" ]]; then
       "$STD_SYSROOT/bin/cargo" zigbuild -Z build-std=std,panic_unwind \
         --manifest-path "$SOURCE_DIR/bindings/c/Cargo.toml" --package sidereon-c --locked --release --target "$zig_target"
@@ -555,6 +557,7 @@ render_manifest() {
     printf '# embed_bitcode=no\n'
     printf '# lto=off\n'
     printf '# codegen_units=1\n'
+    printf '# function_sections=no\n'
     printf '# cargo=%s\n' "$cargo_version"
     printf '# rustc=%s\n' "$rustc_version"
     printf '# cargo_zigbuild=%s\n' "$cargo_zigbuild_version"
