@@ -110,6 +110,7 @@ func TestUnavailableBuildReturnsUnavailable(t *testing.T) {
 		{"catalog pairs", func() error { _, err := ScreenCatalogPairs([][3]float64{{1}}, 1); return err }},
 		{"orbit message of data", func() error { _, err := NewOEMFromData(OEMData{}); return err }},
 		{"UT1 of a propagation", func() error { _, err := PropagationUT1Degraded(func() error { return nil }); return err }},
+		{"source batch", func() error { _, err := LocateSourceBatch(nil, nil, 1, nil, true, true); return err }},
 		{"time tables", func() error { _, err := NewTimeTables(nil, nil); return err }},
 		{"UT1 validity", func() error {
 			_, err := WithUT1Validity(TimeScales{}, false, func(TimeScales) error { return nil })

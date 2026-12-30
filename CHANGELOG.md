@@ -4,6 +4,14 @@ All notable changes to this module are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- `LocateSourceBatch` locates many events with one array of sensors, on several threads if
+  asked. `SourceBatch.Solution` gives for each event what `LocateSourceWith` gives, bit for
+  bit. An event that cannot be solved does not fail the call: its error is that of the
+  single call, with the same `StatusError` and `EngineError`. `SourceBatch.Count` gives the
+  number of rows, and `Close` releases them.
+
 ### Fixed
 
 - `StationTideDisplace` and `StationTideDisplaceBatch` refuse a month, day, hour or minute

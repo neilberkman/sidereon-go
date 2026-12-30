@@ -108,6 +108,18 @@ func nativeSourceLocateOptions(value SourceLocateOptions) native.NativeSourceLoc
 	return native.NativeSourceLocateOptions{Subproblem: nativeTrustRegionSubproblem(value.Subproblem), Mode: int(value.Mode), ReferenceSensor: value.ReferenceSensor, TimingSigmaS: value.TimingSigmaS, FScaleS: value.FScaleS, Loss: uint32(value.Loss), HasFTOL: value.HasFTOL, FTOL: value.FTOL, HasXTOL: value.HasXTOL, XTOL: value.XTOL, HasGTOL: value.HasGTOL, GTOL: value.GTOL, HasMaxNFEV: value.HasMaxNFEV, MaxNFEV: value.MaxNFEV}
 }
 
+// statedSourceLocateOptions checks the options of a solve; nil stays nil.
+func statedSourceLocateOptions(options *SourceLocateOptions) (*native.NativeSourceLocateOptions, error) {
+	if err := checkModes(anyUse, options); err != nil {
+		return nil, err
+	}
+	if options == nil {
+		return nil, nil
+	}
+	value := nativeSourceLocateOptions(*options)
+	return &value, nil
+}
+
 func sourceLocateOptions(value native.NativeSourceLocateOptions) SourceLocateOptions {
 	return SourceLocateOptions{Mode: SourceSolveMode(value.Mode), ReferenceSensor: value.ReferenceSensor, TimingSigmaS: value.TimingSigmaS, FScaleS: value.FScaleS, Loss: SourceLoss(value.Loss), HasFTOL: value.HasFTOL, FTOL: value.FTOL, HasXTOL: value.HasXTOL, XTOL: value.XTOL, HasGTOL: value.HasGTOL, GTOL: value.GTOL, HasMaxNFEV: value.HasMaxNFEV, MaxNFEV: value.MaxNFEV}
 }
@@ -239,13 +251,9 @@ type SourceSolution struct {
 // StatusInvalidArgument. Residuals above about 1e154 s have squares beyond that
 // range; the solver itself mostly refuses them, with StatusSolve.
 func LocateSource(sensors []SourceSensor, arrivalsS []float64, speedMS float64, options *SourceLocateOptions) (*SourceSolution, error) {
-	if err := checkModes(anyUse, options); err != nil {
+	nativeOptions, err := statedSourceLocateOptions(options)
+	if err != nil {
 		return nil, err
-	}
-	var nativeOptions *native.NativeSourceLocateOptions
-	if options != nil {
-		value := nativeSourceLocateOptions(*options)
-		nativeOptions = &value
 	}
 	value, err := native.LocateSource(nativeSourceSensors(sensors), append([]float64(nil), arrivalsS...), speedMS, nativeOptions)
 	if err != nil {
@@ -257,15 +265,74 @@ func LocateSource(sensors []SourceSensor, arrivalsS []float64, speedMS float64, 
 // LocateSourceWith solves a source position and controls influence diagnostics.
 // It refuses the same solutions as LocateSource.
 func LocateSourceWith(sensors []SourceSensor, arrivalsS []float64, speedMS float64, options *SourceLocateOptions, includeInfluence bool) (*SourceSolution, error) {
-	if err := checkModes(anyUse, options); err != nil {
+	nativeOptions, err := statedSourceLocateOptions(options)
+	if err != nil {
 		return nil, err
 	}
-	var nativeOptions *native.NativeSourceLocateOptions
-	if options != nil {
-		value := nativeSourceLocateOptions(*options)
-		nativeOptions = &value
-	}
 	value, err := native.LocateSourceWith(nativeSourceSensors(sensors), append([]float64(nil), arrivalsS...), speedMS, nativeOptions, includeInfluence)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return &SourceSolution{handle: value}, nil
+}
+
+// SourceBatch owns the rows of LocateSourceBatch, one for each event in input order.
+type SourceBatch struct {
+	_      noCopy
+	handle *native.SourceBatch
+}
+
+// LocateSourceBatch locates one source for each event with one array of sensors.
+// An event holds the arrival times of all sensors, in their order. The other
+// arguments are those of LocateSourceWith and apply to every event. With parallel
+// the events are solved on several threads; the rows are the same.
+//
+// Row i is what LocateSourceWith gives for events[i], bit for bit. An event that
+// cannot be solved fails in its own row and leaves the others as they are. A fault
+// that the solver finds in the sensors, the speed or the options is the error of
+// every row. A mode that does not exist, an option that the mode does not use, a
+// negative ReferenceSensor or MaxNFEV and a sensor dimension other than 2 or 3 fail
+// the call. Without events the batch is empty.
+func LocateSourceBatch(sensors []SourceSensor, events [][]float64, speedMS float64, options *SourceLocateOptions, includeInfluence, parallel bool) (*SourceBatch, error) {
+	nativeOptions, err := statedSourceLocateOptions(options)
+	if err != nil {
+		return nil, err
+	}
+	value, err := native.LocateSourceBatch(nativeSourceSensors(sensors), events, speedMS, nativeOptions, includeInfluence, parallel)
+	if err != nil {
+		return nil, publicError(err)
+	}
+	return &SourceBatch{handle: value}, nil
+}
+
+// Close releases the rows and is idempotent. Solutions taken from the batch stay open.
+func (b *SourceBatch) Close() error {
+	if b == nil || b.handle == nil {
+		return nil
+	}
+	return publicError(b.handle.Close())
+}
+
+// Count returns the number of rows, equal to the number of events.
+func (b *SourceBatch) Count() (int, error) {
+	if b == nil || b.handle == nil {
+		return 0, ErrClosed
+	}
+	value, err := b.handle.Count()
+	return value, publicError(err)
+}
+
+// Solution returns an owning handle for the solution of event i. For an event that
+// was not solved it returns the error of LocateSourceWith, a *StatusError with its
+// *EngineError; only the C function that the text names differs. An event with
+// another number of arrival times than sensors has StatusInvalidArgument in both.
+// Here the engine refuses it and there is an *EngineError as well. An index out of
+// range is refused.
+func (b *SourceBatch) Solution(i int) (*SourceSolution, error) {
+	if b == nil || b.handle == nil {
+		return nil, ErrClosed
+	}
+	value, err := b.handle.Solution(i)
 	if err != nil {
 		return nil, publicError(err)
 	}

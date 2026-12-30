@@ -108,6 +108,7 @@ type NativePseudorangeVarianceOptions struct {
 }
 
 type SourceSolution struct{}
+type SourceBatch struct{}
 type SourcedSolution struct{}
 
 type NativeCnavParameters struct {
@@ -137,7 +138,13 @@ func LocateSource([]NativeSourceSensor, []float64, float64, *NativeSourceLocateO
 func LocateSourceWith([]NativeSourceSensor, []float64, float64, *NativeSourceLocateOptions, bool) (*SourceSolution, error) {
 	return nil, unavailable()
 }
-func (*SourceSolution) Close() error { return nil }
+func LocateSourceBatch([]NativeSourceSensor, [][]float64, float64, *NativeSourceLocateOptions, bool, bool) (*SourceBatch, error) {
+	return nil, unavailable()
+}
+func (*SourceBatch) Close() error                          { return nil }
+func (*SourceBatch) Count() (int, error)                   { return 0, unavailable() }
+func (*SourceBatch) Solution(int) (*SourceSolution, error) { return nil, unavailable() }
+func (*SourceSolution) Close() error                       { return nil }
 func (*SourceSolution) Covariance() (NativeSourceCovariance, bool, error) {
 	return NativeSourceCovariance{}, false, unavailable()
 }

@@ -66,6 +66,15 @@ func TestCallsReleaseTheirNativeInput(t *testing.T) {
 		return err
 	}
 
+	times := [][]float64{make([]float64, 4000)}
+	locate := func(options *SourceLocateOptions) error {
+		batch, err := LocateSourceBatch(batchSensors(), times, 343, options, true, false)
+		if err != nil {
+			return err
+		}
+		return batch.Close()
+	}
+
 	const either = -1
 	for _, tc := range []struct {
 		name    string
@@ -119,6 +128,8 @@ func TestCallsReleaseTheirNativeInput(t *testing.T) {
 		{"SolveSPPWithPlacementPseudoranges", 32000, either, func() error { return solve(NequickGArithmeticExact, placement) }},
 		{"SolveSPPWithPlacementPseudorangesWithNequickGArithmetic", 32000, either, func() error { return solve(NequickGArithmeticFast, placement) }},
 		{"SolveSPPWithPlacementPseudoranges refused", 32000, 1, func() error { return solve(NequickGArithmeticExact, badPlacement) }},
+		{"LocateSourceBatch", 32000, 0, func() error { return locate(nil) }},
+		{"LocateSourceBatch refused", 32000, 1, func() error { return locate(&SourceLocateOptions{Mode: SourceSolveTDOA, ReferenceSensor: -1}) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			run := func(count int) uint64 {

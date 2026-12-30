@@ -11,6 +11,7 @@ import "C"
 
 import (
 	"errors"
+	"slices"
 	"unsafe"
 )
 
@@ -109,6 +110,11 @@ type SourceSolution struct {
 	handle *positioningHandle
 }
 
+type SourceBatch struct {
+	_      noCopy
+	handle *positioningHandle
+}
+
 type NativeStalenessMetadata struct {
 	Kind                                                               uint32
 	RequestedEpochJ2000S, SourceEpochJ2000S, StalenessS, StalenessDays float64
@@ -151,6 +157,26 @@ func cSourceLocateOptions(value NativeSourceLocateOptions) (C.SidereonSourceLoca
 		return C.SidereonSourceLocateOptions{}, err
 	}
 	return C.SidereonSourceLocateOptions{mode: mode, reference_sensor: referenceSensor, timing_sigma_s: C.double(value.TimingSigmaS), loss: loss, f_scale_s: C.double(value.FScaleS), has_ftol: C.bool(value.HasFTOL), ftol: C.double(value.FTOL), has_xtol: C.bool(value.HasXTOL), xtol: C.double(value.XTOL), has_gtol: C.bool(value.HasGTOL), gtol: C.double(value.GTOL), has_max_nfev: C.bool(value.HasMaxNFEV), max_nfev: maxNFEV}, nil
+}
+
+// cOptionalSourceLocateOptions gives NULL for options that are not stated.
+func cOptionalSourceLocateOptions(value *NativeSourceLocateOptions) (*C.SidereonSourceLocateOptions, error) {
+	if value == nil {
+		return nil, nil
+	}
+	options, err := cSourceLocateOptions(*value)
+	if err != nil {
+		return nil, err
+	}
+	return &options, nil
+}
+
+// sourceSubproblemLocked gives the step of the options, or the default of the engine.
+func sourceSubproblemLocked(options *NativeSourceLocateOptions) C.uint32_t {
+	if options == nil {
+		return C.uint32_t(C.sidereon_trust_region_subproblem_default())
+	}
+	return C.uint32_t(options.Subproblem)
 }
 
 func cSourceSensors(values []NativeSourceSensor) (unsafe.Pointer, C.size_t, error) {
@@ -291,23 +317,14 @@ func locateSource(sensors []NativeSourceSensor, arrivals []float64, speed float6
 		return nil, err
 	}
 	defer C.free(arrivalMemory)
-	var cOptions C.SidereonSourceLocateOptions
-	var optionsPointer *C.SidereonSourceLocateOptions
-	if options != nil {
-		cOptions, err = cSourceLocateOptions(*options)
-		if err != nil {
-			return nil, err
-		}
-		optionsPointer = &cOptions
+	optionsPointer, err := cOptionalSourceLocateOptions(options)
+	if err != nil {
+		return nil, err
 	}
 	var output *C.SidereonSourceSolution
 	var operationErr error
 	withCThread(func() {
-		subproblem := C.uint32_t(C.sidereon_trust_region_subproblem_default())
-		if options != nil {
-			subproblem = C.uint32_t(options.Subproblem)
-		}
-		status := C.sidereon_locate_source_with_subproblem((*C.SidereonSourceSensor)(sensorMemory), count, (*C.double)(arrivalMemory), C.double(speed), optionsPointer, C.bool(includeInfluence), subproblem, &output)
+		status := C.sidereon_locate_source_with_subproblem((*C.SidereonSourceSensor)(sensorMemory), count, (*C.double)(arrivalMemory), C.double(speed), optionsPointer, C.bool(includeInfluence), sourceSubproblemLocked(options), &output)
 		operationErr = statusErrorLocked(uint32(status))
 		if operationErr != nil && output != nil {
 			C.sidereon_source_solution_free(output)
@@ -326,6 +343,120 @@ func LocateSource(sensors []NativeSourceSensor, arrivals []float64, speed float6
 
 func LocateSourceWith(sensors []NativeSourceSensor, arrivals []float64, speed float64, options *NativeSourceLocateOptions, includeInfluence bool) (*SourceSolution, error) {
 	return locateSource(sensors, arrivals, speed, options, includeInfluence)
+}
+
+// cArrivalCounts writes the number of arrival times of each event.
+func cArrivalCounts(events [][]float64) (unsafe.Pointer, C.size_t, error) {
+	count, err := cSize(len(events), "source event count")
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(events) == 0 {
+		return nil, count, nil
+	}
+	size, err := checkedNativeAllocationSize(len(events), unsafe.Sizeof(C.size_t(0)))
+	if err != nil {
+		return nil, 0, err
+	}
+	memory := C.calloc(1, C.size_t(size))
+	if memory == nil {
+		return nil, 0, errors.New("sidereon: unable to allocate native arrival counts")
+	}
+	output := unsafe.Slice((*C.size_t)(memory), len(events))
+	for i, event := range events {
+		output[i] = C.size_t(len(event))
+	}
+	return memory, count, nil
+}
+
+// LocateSourceBatch locates one source for each event. An event with another number
+// of arrival times than sensors reaches the engine, which refuses it in its row.
+func LocateSourceBatch(sensors []NativeSourceSensor, events [][]float64, speed float64, options *NativeSourceLocateOptions, includeInfluence, parallel bool) (*SourceBatch, error) {
+	sensorMemory, sensorCount, err := cSourceSensors(sensors)
+	if err != nil {
+		return nil, err
+	}
+	defer C.free(sensorMemory)
+	arrivalMemory, _, err := cFloats(slices.Concat(events...), "source arrival times")
+	if err != nil {
+		return nil, err
+	}
+	defer C.free(arrivalMemory)
+	countMemory, eventCount, err := cArrivalCounts(events)
+	if err != nil {
+		return nil, err
+	}
+	defer C.free(countMemory)
+	optionsPointer, err := cOptionalSourceLocateOptions(options)
+	if err != nil {
+		return nil, err
+	}
+	var output *C.SidereonSourceBatch
+	err = withCThreadError(func() error {
+		status := C.sidereon_locate_source_batch((*C.SidereonSourceSensor)(sensorMemory), sensorCount, (*C.double)(arrivalMemory), (*C.size_t)(countMemory), eventCount, C.double(speed), optionsPointer, C.bool(includeInfluence), sourceSubproblemLocked(options), C.bool(parallel), &output)
+		err := statusErrorLocked(uint32(status))
+		if err != nil && output != nil {
+			C.sidereon_source_batch_free(output)
+			output = nil
+		}
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if output == nil {
+		return nil, missingNativeHandle("source localization batch")
+	}
+	handle := newPositioningHandle(unsafe.Pointer(output), func(value unsafe.Pointer) { C.sidereon_source_batch_free((*C.SidereonSourceBatch)(value)) })
+	return &SourceBatch{handle: handle}, nil
+}
+
+func (b *SourceBatch) Close() error {
+	if b == nil || b.handle == nil {
+		return nil
+	}
+	return b.handle.close()
+}
+
+func (b *SourceBatch) Count() (int, error) {
+	if b == nil || b.handle == nil {
+		return 0, ErrClosed
+	}
+	var output C.size_t
+	err := b.handle.with(func(pointer unsafe.Pointer) error {
+		return withCThreadError(func() error {
+			return statusErrorLocked(uint32(C.sidereon_source_batch_count((*C.SidereonSourceBatch)(pointer), &output)))
+		})
+	})
+	if err != nil {
+		return 0, err
+	}
+	return sizeTToInt(output, "source batch count")
+}
+
+func (b *SourceBatch) Solution(index int) (*SourceSolution, error) {
+	if b == nil || b.handle == nil {
+		return nil, ErrClosed
+	}
+	row, err := cSize(index, "source batch event index")
+	if err != nil {
+		return nil, err
+	}
+	var output *C.SidereonSourceSolution
+	err = b.handle.with(func(pointer unsafe.Pointer) error {
+		return withCThreadError(func() error {
+			err := statusErrorLocked(uint32(C.sidereon_source_batch_solution((*C.SidereonSourceBatch)(pointer), row, &output)))
+			if err != nil && output != nil {
+				C.sidereon_source_solution_free(output)
+				output = nil
+			}
+			return err
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return newSourceSolution(output)
 }
 
 func sourceCovarianceFromC(value C.SidereonSourceCovariance) (NativeSourceCovariance, error) {
