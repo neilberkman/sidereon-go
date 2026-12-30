@@ -4,6 +4,11 @@ All notable changes to this module are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- The four Linux archives are a fifth smaller, with the same machine instructions: the
+  module takes about 434 MB instead of 501 MB. A linked program keeps its size.
+
 ### Fixed
 
 - `StationTideDisplace` and `StationTideDisplaceBatch` refuse a month, day, hour or minute

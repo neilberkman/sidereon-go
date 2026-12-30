@@ -107,8 +107,8 @@ CGO_ENABLED=1 \
 ### Native archive rebuilding
 
 The bundled archives use sidereon-c v4.16.0 and require Rust 1.98.1. They are
-compiled with one codegen unit per crate so the module stays within the Go
-module proxy's 500 MiB limit. To rebuild them from source with the matching C
+compiled with one codegen unit per crate and without a section for each function
+so the module stays within the Go module proxy's 500 MiB limit. To rebuild them from source with the matching C
 header, run
 
 ```sh
