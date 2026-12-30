@@ -15,6 +15,9 @@ import (
 
 const batchSpeedMS = 343
 
+// The names of the C functions in the texts of the batch and of the single call.
+const batchName, singleName = "sidereon_locate_source_batch", "sidereon_locate_source_with_subproblem"
+
 func batchSensors() []SourceSensor {
 	var sensors []SourceSensor
 	for _, position := range [][2]float64{{0, 0}, {410, 5}, {395, 300}, {-10, 320}, {180, 140}} {
@@ -61,7 +64,6 @@ func sourceRow(t *testing.T, solution *SourceSolution) string {
 // the C function.
 func requireSameSourceError(t *testing.T, label string, got, want error) {
 	t.Helper()
-	const batchName, singleName = "sidereon_locate_source_batch", "sidereon_locate_source_with_subproblem"
 	var row, single *StatusError
 	var engine *EngineError
 	if !errors.As(got, &row) || !errors.As(want, &single) || !errors.As(got, &engine) || single.Engine == nil {
@@ -136,6 +138,105 @@ func TestSourceBatchRowsAreTheSingleSolves(t *testing.T) {
 	}
 }
 
+// unevenArrivals gives 24 events around the sensors. Its times have errors of up to
+// 0.024 s, so that a solve takes several steps. Row 5 has a time too few.
+func unevenArrivals(sensors []SourceSensor) [][]float64 {
+	arrivalsS := make([][]float64, 24)
+	for i := range arrivalsS {
+		source := [3]float64{float64(i*67%400) - 20, float64(i*91%350) - 10, float64(i * 29 % 90)}
+		for j, sensor := range sensors {
+			sum := 0.0
+			for axis := range sensor.Dimension {
+				sum += (source[axis] - sensor.PositionM[axis]) * (source[axis] - sensor.PositionM[axis])
+			}
+			arrivalsS[i] = append(arrivalsS[i], 0.25*float64(i)+math.Sqrt(sum)/batchSpeedMS+float64((7*i+11*j+i*j)%13-6)*0.004)
+		}
+	}
+	arrivalsS[5] = arrivalsS[5][1:]
+	return arrivalsS
+}
+
+// singleRows writes the solution or the error of LocateSourceWith for each event.
+func singleRows(t *testing.T, sensors []SourceSensor, arrivalsS [][]float64, options SourceLocateOptions) []string {
+	t.Helper()
+	rows := make([]string, len(arrivalsS))
+	for i, event := range arrivalsS {
+		solution, err := LocateSourceWith(sensors, event, batchSpeedMS, &options, true)
+		if err != nil {
+			rows[i] = err.Error()
+			continue
+		}
+		closeAfterTest(t, solution)
+		rows[i] = sourceRow(t, solution)
+	}
+	return rows
+}
+
+// Each case changes one input of a solve. It has to change rows of the single call,
+// so that a batch which leaves the input out cannot pass.
+func TestSourceBatchUsesEachInput(t *testing.T) {
+	flat := append(batchSensors(), SourceSensor{Dimension: 2, PositionM: [3]float64{250, -60}}, SourceSensor{Dimension: 2, PositionM: [3]float64{-70, 150}})
+	flatWithSpeed := append([]SourceSensor(nil), flat...)
+	flatWithSpeed[1].HasPropagationSpeed, flatWithSpeed[1].PropagationSpeedMS = true, 300
+	solid := append([]SourceSensor(nil), flat...)
+	for i, height := range []float64{0, 35, 5, 60, 120, 15, 80} {
+		solid[i].Dimension, solid[i].PositionM[2] = 3, height
+	}
+	higher := append([]SourceSensor(nil), solid...)
+	higher[4].PositionM[2] = 150
+	solidWithSpeed := append([]SourceSensor(nil), solid...)
+	solidWithSpeed[2].HasPropagationSpeed, solidWithSpeed[2].PropagationSpeedMS = true, 310
+
+	defaults := orbitalResult[SourceLocateOptions](t)(SourceLocateOptionsInit())
+	with := func(change func(*SourceLocateOptions)) SourceLocateOptions {
+		options := defaults
+		change(&options)
+		return options
+	}
+	limited := with(func(o *SourceLocateOptions) { o.HasMaxNFEV, o.MaxNFEV = true, 2 })
+	// Both steps of the solver give other bits here.
+	soft := with(func(o *SourceLocateOptions) {
+		o.Loss, o.TimingSigmaS, o.FScaleS = SourceLossSoftL1, 0.5, 0.01
+		o.HasGTOL, o.GTOL = true, 1e-4
+	})
+	softSciPy := soft
+	softSciPy.Subproblem = TrustRegionSubproblemSciPy
+	for name, test := range map[string]struct {
+		sensors, otherSensors []SourceSensor
+		options, otherOptions SourceLocateOptions
+	}{
+		"own speed":         {flatWithSpeed, flat, defaults, defaults},
+		"third coordinate":  {higher, solid, defaults, defaults},
+		"own speed in 3-D":  {solidWithSpeed, solid, defaults, defaults},
+		"evaluations":       {flat, flat, limited, defaults},
+		"evaluations, 3-D":  {solidWithSpeed, solidWithSpeed, limited, defaults},
+		"cost tolerance":    {flat, flat, with(func(o *SourceLocateOptions) { o.HasFTOL, o.FTOL = true, 1e-2 }), defaults},
+		"step tolerance":    {flat, flat, with(func(o *SourceLocateOptions) { o.HasXTOL, o.XTOL = true, 1e-2 }), defaults},
+		"gradient":          {flat, flat, with(func(o *SourceLocateOptions) { o.HasGTOL, o.GTOL = true, 1e-2 }), defaults},
+		"step of the solve": {flatWithSpeed, flatWithSpeed, softSciPy, soft},
+	} {
+		t.Run(name, func(t *testing.T) {
+			arrivalsS := unevenArrivals(test.sensors)
+			rows, others := singleRows(t, test.sensors, arrivalsS, test.options), singleRows(t, test.otherSensors, arrivalsS, test.otherOptions)
+			changed := 0
+			for i := range rows {
+				if rows[i] != others[i] {
+					changed++
+				}
+			}
+			t.Logf("%d of %d rows change", changed, len(rows))
+			if changed == 0 {
+				t.Error("the input changes no row")
+			}
+			failed := requireSingleSolves(t, test.sensors, arrivalsS, &test.options, true)
+			t.Logf("%d of %d rows fail", failed, len(rows))
+			if !test.options.HasMaxNFEV && failed == len(rows) {
+				t.Error("no row is solved")
+			}
+		})
+	}
+}
+
 func TestSourceBatchGivesASharedFaultToEveryRow(t *testing.T) {
 	sensors := batchSensors()
 	arrivalsS := batchArrivals(sensors)
@@ -181,6 +282,7 @@ func TestSourceBatchRefusesWhatTheSingleCallRefuses(t *testing.T) {
 	}{
 		"mode":             {sensors, SourceLocateOptions{Mode: 99}},
 		"loss":             {sensors, SourceLocateOptions{Loss: 99}},
+		"step":             {sensors, SourceLocateOptions{Subproblem: 99}},
 		"unused option":    {sensors, SourceLocateOptions{ReferenceSensor: 1}},
 		"reference sensor": {sensors, SourceLocateOptions{Mode: SourceSolveTDOA, ReferenceSensor: -1}},
 		"dimension":        {flat, SourceLocateOptions{}},
@@ -188,7 +290,7 @@ func TestSourceBatchRefusesWhatTheSingleCallRefuses(t *testing.T) {
 		_, single := LocateSourceWith(test.sensors, arrivalsS[0], batchSpeedMS, &test.options, true)
 		for _, rows := range [][][]float64{arrivalsS, nil} {
 			batch, err := LocateSourceBatch(test.sensors, rows, batchSpeedMS, &test.options, true, true)
-			if batch != nil || err == nil || single == nil || err.Error() != single.Error() || reflect.TypeOf(err) != reflect.TypeOf(single) {
+			if batch != nil || err == nil || single == nil || strings.ReplaceAll(err.Error(), batchName, singleName) != single.Error() || reflect.TypeOf(err) != reflect.TypeOf(single) {
 				t.Errorf("%s with %d events: %v, the single call gives %v", name, len(rows), err, single)
 			}
 		}

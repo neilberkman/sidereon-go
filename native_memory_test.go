@@ -3,6 +3,7 @@
 package sidereon
 
 import (
+	"math"
 	"runtime"
 	"strings"
 	"testing"
@@ -74,6 +75,27 @@ func TestCallsReleaseTheirNativeInput(t *testing.T) {
 		}
 		return batch.Close()
 	}
+	locateMany := func(sensors []SourceSensor, arrivalsS [][]float64) error {
+		batch, err := LocateSourceBatch(sensors, arrivalsS, 343, nil, true, false)
+		if err != nil {
+			return err
+		}
+		return batch.Close()
+	}
+	// 300 sensors on a spiral hear one event, so its solution has 300 residuals and as
+	// many influences.
+	spiral := make([]SourceSensor, 300)
+	heard := make([]float64, len(spiral))
+	for i := range spiral {
+		sine, cosine := math.Sincos(float64(i) * 0.7)
+		spiral[i] = SourceSensor{Dimension: 2, PositionM: [3]float64{(50 + float64(i)) * cosine, (50 + float64(i)) * sine}}
+		heard[i] = math.Hypot(spiral[i].PositionM[0]-20, spiral[i].PositionM[1]-30) / 343
+	}
+	located := orbitalResource[*SourceBatch](t)(LocateSourceBatch(spiral, [][]float64{heard}, 343, nil, true, false))
+	manySensors := make([]SourceSensor, 1000)
+	for i := range manySensors {
+		manySensors[i] = SourceSensor{Dimension: 2, PositionM: [3]float64{float64(i), float64(i % 7)}}
+	}
 
 	const either = -1
 	for _, tc := range []struct {
@@ -129,6 +151,15 @@ func TestCallsReleaseTheirNativeInput(t *testing.T) {
 		{"SolveSPPWithPlacementPseudorangesWithNequickGArithmetic", 32000, either, func() error { return solve(NequickGArithmeticFast, placement) }},
 		{"SolveSPPWithPlacementPseudoranges refused", 32000, 1, func() error { return solve(NequickGArithmeticExact, badPlacement) }},
 		{"LocateSourceBatch", 32000, 0, func() error { return locate(nil) }},
+		{"LocateSourceBatch with many events", 32000, 0, func() error { return locateMany(batchSensors(), make([][]float64, 4000)) }},
+		{"LocateSourceBatch with many sensors", 40000, 0, func() error { return locateMany(manySensors, nil) }},
+		{"SourceBatch.Solution", 20000, 0, func() error {
+			solution, err := located.Solution(0)
+			if err != nil {
+				return err
+			}
+			return solution.Close()
+		}},
 		{"LocateSourceBatch refused", 32000, 1, func() error { return locate(&SourceLocateOptions{Mode: SourceSolveTDOA, ReferenceSensor: -1}) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
