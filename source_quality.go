@@ -289,12 +289,14 @@ type SourceBatch struct {
 // are the same.
 //
 // Row i is what LocateSourceWith gives for arrivalsS[i], bit for bit. An event that
-// cannot be solved fails in its own row and leaves the others as they are. A fault
-// that the solver finds in the sensors, the speed or the options is the error of
-// every row. A mode that does not exist, an option that the mode does not use, a
+// cannot be solved fails in its own row and leaves the others as they are; Solution
+// says how its error compares with that of LocateSourceWith. A fault that the solver
+// finds in the sensors, the speed or the options is the error of every row. A mode,
+// loss or step that does not exist, an option that the mode or loss does not use, a
 // negative ReferenceSensor or MaxNFEV and a sensor dimension other than 2 or 3 fail
 // the call. Without events the batch is empty; without sensors every event fails in
-// its row.
+// its row. Do not change arrivalsS during the call: a row whose length changes while
+// the times are copied fails the call.
 func LocateSourceBatch(sensors []SourceSensor, arrivalsS [][]float64, speedMS float64, options *SourceLocateOptions, includeInfluence, parallel bool) (*SourceBatch, error) {
 	nativeOptions, err := statedSourceLocateOptions(options)
 	if err != nil {
@@ -327,9 +329,9 @@ func (b *SourceBatch) Count() (int, error) {
 // Solution returns an owning handle for the solution of event i. For an event that
 // was not solved it returns the error of LocateSourceWith, a *StatusError with its
 // *EngineError; only the C function that the text names differs. An event with
-// another number of arrival times than sensors has StatusInvalidArgument in both.
-// Here the engine refuses it and there is an *EngineError as well. An index out of
-// range is refused.
+// another number of arrival times than sensors, and every event of a batch without
+// sensors, has StatusInvalidArgument in both calls. The batch adds the text and the
+// *EngineError of the engine. An index out of range is refused.
 func (b *SourceBatch) Solution(i int) (*SourceSolution, error) {
 	if b == nil || b.handle == nil {
 		return nil, ErrClosed

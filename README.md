@@ -108,8 +108,11 @@ CGO_ENABLED=1 \
 
 The bundled archives use sidereon-c v4.16.0 and require Rust 1.98.1. They are
 compiled with one codegen unit per crate and without a section for each function
-so the module stays within the Go module proxy's 500 MiB limit. To rebuild them from source with the matching C
-header, run
+so the module stays within the Go module proxy's 500 MiB limit. A Linux program
+linked with the default flags keeps its size; one linked with
+`-extldflags=-Wl,--gc-sections` is larger than with a section for each function,
+because the linker cannot drop single functions. To rebuild the archives from
+source with the matching C header, run
 
 ```sh
 ./scripts/build-native-archives.sh
@@ -921,6 +924,8 @@ refuse a source with a function.
   own force, `BroadcastIonosphereDelayM` takes an instant in any time scale,
   `WriteNMEAGGAFields` and the other writers make NMEA sentences, and
   `ScenarioSimulateJSONWithSource` simulates over any ephemeris source.
+- **Source localization (ToA/TDOA) from arrival times at known sensors**: `LocateSource`
+  locates one event, `LocateSourceBatch` many with one array of sensors.
 - **GPS broadcast ephemeris fitting and quantization**: `FitBroadcastEphemeris`,
   `BroadcastRecordFitAccuracy`, `QuantizeBroadcastRecord`,
   `DefaultBroadcastFitOptions`, `BroadcastFitOptionsForMessage`, and message
