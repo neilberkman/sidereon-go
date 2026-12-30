@@ -11,7 +11,8 @@ import "C"
 
 import (
 	"errors"
-	"slices"
+	"fmt"
+	"math"
 	"unsafe"
 )
 
@@ -345,28 +346,67 @@ func LocateSourceWith(sensors []NativeSourceSensor, arrivals []float64, speed fl
 	return locateSource(sensors, arrivals, speed, options, includeInfluence)
 }
 
-// cArrivalCounts writes the number of arrival times of each event.
-func cArrivalCounts(arrivals [][]float64) (unsafe.Pointer, C.size_t, error) {
-	count, err := cSize(len(arrivals), "source event count")
+// takeArrivalCounts writes the length of each row and returns their sum. The lengths
+// are read here only, so that a row which changes later cannot outgrow its place.
+func takeArrivalCounts[N ~uint32 | ~uint64, T any](counts []N, rows [][]T) (int, error) {
+	total := 0
+	for i, row := range rows {
+		count := len(row)
+		if count > math.MaxInt-total {
+			return 0, invalidArgument("too many source arrival times")
+		}
+		counts[i] = N(count)
+		total += count
+	}
+	return total, nil
+}
+
+// copyArrivals copies the rows one after the other and refuses a row that has another
+// length than its count.
+func copyArrivals[N ~uint32 | ~uint64](times []float64, counts []N, rows [][]float64) error {
+	at := 0
+	for i, row := range rows {
+		count := int(counts[i])
+		if len(row) != count {
+			return invalidArgument(fmt.Sprintf("source arrival times of event %d changed during the call", i))
+		}
+		copy(times[at:at+count], row)
+		at += count
+	}
+	return nil
+}
+
+// cArrivals copies the arrival times of all events and their numbers. The caller frees
+// both, also after an error.
+func cArrivals(rows [][]float64) (times, counts unsafe.Pointer, events C.size_t, err error) {
+	events, err = cSize(len(rows), "source event count")
+	if err != nil || len(rows) == 0 {
+		return nil, nil, events, err
+	}
+	size, err := checkedNativeAllocationSize(len(rows), unsafe.Sizeof(C.size_t(0)))
 	if err != nil {
-		return nil, 0, err
+		return nil, nil, 0, err
 	}
-	if len(arrivals) == 0 {
-		return nil, count, nil
+	counts = C.calloc(1, C.size_t(size))
+	if counts == nil {
+		return nil, nil, 0, errors.New("sidereon: unable to allocate native arrival counts")
 	}
-	size, err := checkedNativeAllocationSize(len(arrivals), unsafe.Sizeof(C.size_t(0)))
+	numbers := unsafe.Slice((*C.size_t)(counts), len(rows))
+	total, err := takeArrivalCounts(numbers, rows)
 	if err != nil {
-		return nil, 0, err
+		return nil, counts, 0, err
 	}
-	memory := C.calloc(1, C.size_t(size))
-	if memory == nil {
-		return nil, 0, errors.New("sidereon: unable to allocate native arrival counts")
+	if total > 0 {
+		size, err = checkedNativeAllocationSize(total, unsafe.Sizeof(C.double(0)))
+		if err != nil {
+			return nil, counts, 0, err
+		}
+		times = C.calloc(1, C.size_t(size))
+		if times == nil {
+			return nil, counts, 0, errors.New("sidereon: unable to allocate native arrival times")
+		}
 	}
-	output := unsafe.Slice((*C.size_t)(memory), len(arrivals))
-	for i, event := range arrivals {
-		output[i] = C.size_t(len(event))
-	}
-	return memory, count, nil
+	return times, counts, events, copyArrivals(unsafe.Slice((*float64)(times), total), numbers, rows)
 }
 
 // LocateSourceBatch locates one source for each event. An event with another number
@@ -377,16 +417,12 @@ func LocateSourceBatch(sensors []NativeSourceSensor, arrivals [][]float64, speed
 		return nil, err
 	}
 	defer C.free(sensorMemory)
-	arrivalMemory, _, err := cFloats(slices.Concat(arrivals...), "source arrival times")
-	if err != nil {
-		return nil, err
-	}
-	defer C.free(arrivalMemory)
-	countMemory, eventCount, err := cArrivalCounts(arrivals)
-	if err != nil {
-		return nil, err
-	}
+	arrivalMemory, countMemory, eventCount, err := cArrivals(arrivals)
 	defer C.free(countMemory)
+	defer C.free(arrivalMemory)
+	if err != nil {
+		return nil, err
+	}
 	optionsPointer, err := cOptionalSourceLocateOptions(options)
 	if err != nil {
 		return nil, err
