@@ -159,6 +159,9 @@ type HTTPStatusError struct {
 
 // Error returns the HTTP status code and rejected URL.
 func (e *HTTPStatusError) Error() string {
+	if e == nil {
+		return "sidereon: HTTP status refused"
+	}
 	return fmt.Sprintf("sidereon: HTTP status %d for %s", e.Status, e.URL)
 }
 
@@ -172,6 +175,9 @@ type SizeLimitError struct {
 
 // Error returns the limited resource kind and maximum byte count.
 func (e *SizeLimitError) Error() string {
+	if e == nil {
+		return "sidereon: size limit exceeded"
+	}
 	return fmt.Sprintf("sidereon: %s exceeds %d bytes", e.Kind, e.Limit)
 }
 
@@ -187,6 +193,9 @@ type WebPageError struct {
 
 // Error returns the address and what shows that it is a web page.
 func (e *WebPageError) Error() string {
+	if e == nil {
+		return "sidereon: a web page and not a product"
+	}
 	if e.ContentType != "" {
 		return fmt.Sprintf("sidereon: %s is a web page and not a product: content type %s", e.URL, e.ContentType)
 	}
@@ -197,10 +206,20 @@ func (e *WebPageError) Error() string {
 type DecompressionError struct{ Err error }
 
 // Error returns the reason.
-func (e *DecompressionError) Error() string { return e.Err.Error() }
+func (e *DecompressionError) Error() string {
+	if e == nil || e.Err == nil {
+		return "sidereon: decompression failed"
+	}
+	return e.Err.Error()
+}
 
 // Unwrap returns the reason.
-func (e *DecompressionError) Unwrap() error { return e.Err }
+func (e *DecompressionError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.Err
+}
 
 // ListingError reports a publication listing with content that AcquireLatest
 // cannot use.
@@ -211,10 +230,20 @@ type ListingError struct {
 }
 
 // Error returns the reason.
-func (e *ListingError) Error() string { return e.Err.Error() }
+func (e *ListingError) Error() string {
+	if e == nil || e.Err == nil {
+		return "sidereon: unreadable listing"
+	}
+	return e.Err.Error()
+}
 
 // Unwrap returns the reason.
-func (e *ListingError) Unwrap() error { return e.Err }
+func (e *ListingError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.Err
+}
 
 // RedirectPolicyError reports an address that the engine's rule for the source
 // refuses, or a CDDIS download that leads to the login without
@@ -233,6 +262,9 @@ type RedirectPolicyError struct {
 
 // Error returns the refused address and the reason.
 func (e *RedirectPolicyError) Error() string {
+	if e == nil {
+		return "sidereon: refused redirect"
+	}
 	if e.Err != nil {
 		return fmt.Sprintf("sidereon: refused redirect target %q: %v", e.URL, e.Err)
 	}
@@ -240,7 +272,12 @@ func (e *RedirectPolicyError) Error() string {
 }
 
 // Unwrap returns the reason of a refused address.
-func (e *RedirectPolicyError) Unwrap() error { return e.Err }
+func (e *RedirectPolicyError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.Err
+}
 
 // UnsupportedHTTPSourceError reports a C-approved source that the acquirer
 // cannot serve, such as a local file.
@@ -250,6 +287,9 @@ type UnsupportedHTTPSourceError struct {
 
 // Error returns the unsupported distribution source.
 func (e *UnsupportedHTTPSourceError) Error() string {
+	if e == nil {
+		return "sidereon: not an HTTP source"
+	}
 	return fmt.Sprintf("sidereon: source %s is not an HTTP source", e.Source)
 }
 

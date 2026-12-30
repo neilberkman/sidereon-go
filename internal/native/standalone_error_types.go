@@ -3,6 +3,9 @@ package native
 import "fmt"
 
 func (e *AntexError) Error() string {
+	if e == nil {
+		return "sidereon: ANTEX error"
+	}
 	if e.Message != "" {
 		return e.Message
 	}
@@ -23,6 +26,9 @@ type PreciseArtifactError struct {
 }
 
 func (e *PreciseArtifactError) Error() string {
+	if e == nil {
+		return "sidereon: precise artifact error"
+	}
 	if e.Message != "" {
 		return e.Message
 	}
@@ -33,6 +39,9 @@ func (e *PreciseArtifactError) Error() string {
 }
 
 func (e *DtedTileError) Error() string {
+	if e == nil {
+		return "sidereon: DTED tile error"
+	}
 	if e.Message != "" {
 		return e.Message
 	}
@@ -43,6 +52,9 @@ func (e *DtedTileError) Error() string {
 }
 
 func (e *GeoidError) Error() string {
+	if e == nil {
+		return "sidereon: geoid error"
+	}
 	if e.Reason != "" {
 		return e.Reason
 	}

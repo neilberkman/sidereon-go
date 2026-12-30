@@ -54,6 +54,9 @@ type EarthdataAuthError struct {
 
 // Error describes the unusable credential.
 func (e *EarthdataAuthError) Error() string {
+	if e == nil {
+		return "sidereon: Earthdata credential refused"
+	}
 	return "sidereon: Earthdata credential: " + e.Reason
 }
 
@@ -231,6 +234,9 @@ type HTTPTimeoutError struct {
 
 // Error returns the address and the timeout.
 func (e *HTTPTimeoutError) Error() string {
+	if e == nil {
+		return "sidereon: the download timed out"
+	}
 	if e.Total {
 		return fmt.Sprintf("sidereon: the download of %s did not end within %s", e.URL, e.Limit)
 	}

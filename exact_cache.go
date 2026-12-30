@@ -21,11 +21,19 @@ type CacheLockTimeoutError struct{ Err error }
 
 // Error describes an exact-cache lock timeout.
 func (e *CacheLockTimeoutError) Error() string {
+	if e == nil {
+		return "sidereon: timed out waiting for the exact-cache lock"
+	}
 	return fmt.Sprintf("sidereon: timed out waiting for the exact-cache lock: %v", e.Err)
 }
 
 // Unwrap returns the native lock error.
-func (e *CacheLockTimeoutError) Unwrap() error { return e.Err }
+func (e *CacheLockTimeoutError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.Err
+}
 
 // CacheSingleFlightTimeoutError reports that a live owner did not publish
 // before a single-flight wait deadline.
@@ -33,11 +41,19 @@ type CacheSingleFlightTimeoutError struct{ Err error }
 
 // Error describes a single-flight wait timeout.
 func (e *CacheSingleFlightTimeoutError) Error() string {
+	if e == nil {
+		return "sidereon: timed out waiting for the exact-cache in-flight owner"
+	}
 	return fmt.Sprintf("sidereon: timed out waiting for the exact-cache in-flight owner: %v", e.Err)
 }
 
 // Unwrap returns the native single-flight error.
-func (e *CacheSingleFlightTimeoutError) Unwrap() error { return e.Err }
+func (e *CacheSingleFlightTimeoutError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.Err
+}
 
 // CacheFormatError reports a malformed, incomplete, corrupt, or mismatched
 // immutable cache transaction. Such an error is never treated as a miss.
@@ -45,11 +61,19 @@ type CacheFormatError struct{ Err error }
 
 // Error describes malformed or mismatched immutable cache data.
 func (e *CacheFormatError) Error() string {
+	if e == nil {
+		return "sidereon: invalid exact-cache transaction"
+	}
 	return fmt.Sprintf("sidereon: invalid exact-cache transaction: %v", e.Err)
 }
 
 // Unwrap returns the underlying cache validation error.
-func (e *CacheFormatError) Unwrap() error { return e.Err }
+func (e *CacheFormatError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.Err
+}
 
 // CacheFiles contains paths and independent Go-owned copies of all bytes in
 // one digest-verified immutable exact-cache transaction.

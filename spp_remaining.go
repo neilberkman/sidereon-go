@@ -79,6 +79,9 @@ type UnsupportedGalileoIonosphereError struct {
 
 // Error returns the unsupported model diagnostic.
 func (e *UnsupportedGalileoIonosphereError) Error() string {
+	if e == nil {
+		return "sidereon: unsupported Galileo ionosphere model"
+	}
 	return fmt.Sprintf("sidereon: Galileo ionosphere model %d requires native support", e.Model)
 }
 

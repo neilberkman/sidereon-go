@@ -16,6 +16,14 @@ All notable changes to this module are documented here.
   without a type and ended the whole batch without a row. Look at the `Error` of each row,
   as for a month 13.
 
+- `Error` and `Unwrap` of every error type with methods on the pointer take a nil pointer:
+  `Error` gives a short text such as `sidereon: decompression failed`, `Unwrap` no longer
+  panics. 22 types, among them `HTTPStatusError`, `DecompressionError`, `GeoidError` and
+  `StatusError`, ended in a panic, and `fmt` printed `<nil>` for them; it now prints the
+  text, also in the `Detail` of `DescribeAcquisitionError`. `DecompressionError` and
+  `ListingError` without a reason have a text too. Types with methods on the value, such as
+  `EclipseError`, `OMMParseError` and `SP3WriteRefusalError`, still panic for a nil pointer.
+
 ## [4.16.0] - 2026-12-29
 
 This release uses sidereon-c v4.16.0 and the Sidereon engine 4.16.0 (`sidereon`
