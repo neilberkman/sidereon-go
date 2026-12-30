@@ -23,26 +23,26 @@ func batchSensors() []SourceSensor {
 	return sensors
 }
 
-// batchEvents gives 40 events. Row 3 has a time too few, row 8 a NaN, row 13 no
+// batchArrivals gives 40 events. Row 3 has a time too few, row 8 a NaN, row 13 no
 // times, row 17 an infinity, row 21 times too far apart to solve and row 26 a time
 // too many. Row 30 has a time that does not fit the others.
-func batchEvents(sensors []SourceSensor) [][]float64 {
-	events := make([][]float64, 40)
-	for i := range events {
+func batchArrivals(sensors []SourceSensor) [][]float64 {
+	arrivalsS := make([][]float64, 40)
+	for i := range arrivalsS {
 		shift := float64(i)
 		for _, sensor := range sensors {
 			distance := math.Hypot(12+7*shift-sensor.PositionM[0], 90-3*shift-sensor.PositionM[1])
-			events[i] = append(events[i], 0.25*shift+distance/batchSpeedMS)
+			arrivalsS[i] = append(arrivalsS[i], 0.25*shift+distance/batchSpeedMS)
 		}
 	}
-	events[3] = events[3][:len(sensors)-1]
-	events[8][1] = math.NaN()
-	events[13] = nil
-	events[17][0] = math.Inf(1)
-	events[21] = []float64{1e200, -1e200, 3e200, 0, 1}[:len(sensors)]
-	events[26] = append(events[26], 1)
-	events[30][len(sensors)-1] += 0.5
-	return events
+	arrivalsS[3] = arrivalsS[3][:len(sensors)-1]
+	arrivalsS[8][1] = math.NaN()
+	arrivalsS[13] = nil
+	arrivalsS[17][0] = math.Inf(1)
+	arrivalsS[21] = []float64{1e200, -1e200, 3e200, 0, 1}[:len(sensors)]
+	arrivalsS[26] = append(arrivalsS[26], 1)
+	arrivalsS[30][len(sensors)-1] += 0.5
+	return arrivalsS
 }
 
 // sourceRow writes every field of a solution. A number is written so that it reads
@@ -79,16 +79,16 @@ func requireSameSourceError(t *testing.T, label string, got, want error) {
 
 // requireSingleSolves compares each row with LocateSourceWith and returns the number
 // of rows that failed.
-func requireSingleSolves(t *testing.T, sensors []SourceSensor, events [][]float64, options *SourceLocateOptions, influence bool) int {
+func requireSingleSolves(t *testing.T, sensors []SourceSensor, arrivalsS [][]float64, options *SourceLocateOptions, influence bool) int {
 	t.Helper()
 	failed := 0
 	for _, parallel := range []bool{false, true} {
-		batch := orbitalResource[*SourceBatch](t)(LocateSourceBatch(sensors, events, batchSpeedMS, options, influence, parallel))
-		if count := orbitalResult[int](t)(batch.Count()); count != len(events) {
-			t.Fatalf("%d rows for %d events", count, len(events))
+		batch := orbitalResource[*SourceBatch](t)(LocateSourceBatch(sensors, arrivalsS, batchSpeedMS, options, influence, parallel))
+		if count := orbitalResult[int](t)(batch.Count()); count != len(arrivalsS) {
+			t.Fatalf("%d rows for %d events", count, len(arrivalsS))
 		}
 		failed = 0
-		for i, event := range events {
+		for i, event := range arrivalsS {
 			label := fmt.Sprintf("parallel %v, row %d", parallel, i)
 			solution, err := batch.Solution(i)
 			single, singleErr := LocateSourceWith(sensors, event, batchSpeedMS, options, influence)
@@ -118,7 +118,7 @@ func requireSingleSolves(t *testing.T, sensors []SourceSensor, events [][]float6
 
 func TestSourceBatchRowsAreTheSingleSolves(t *testing.T) {
 	sensors := batchSensors()
-	events := batchEvents(sensors)
+	arrivalsS := batchArrivals(sensors)
 	defaults := orbitalResult[SourceLocateOptions](t)(SourceLocateOptionsInit())
 	differences := defaults
 	differences.Mode, differences.ReferenceSensor = SourceSolveTDOA, 2
@@ -128,7 +128,7 @@ func TestSourceBatchRowsAreTheSingleSolves(t *testing.T) {
 	for name, options := range map[string]*SourceLocateOptions{"no options": nil, "arrival times": &defaults, "time differences": &differences, "robust": &robust} {
 		for _, influence := range []bool{true, false} {
 			t.Run(fmt.Sprintf("%s, influence %v", name, influence), func(t *testing.T) {
-				if failed := requireSingleSolves(t, sensors, events, options, influence); failed < 6 || failed > 10 {
+				if failed := requireSingleSolves(t, sensors, arrivalsS, options, influence); failed < 6 || failed > 10 {
 					t.Fatalf("%d rows failed", failed)
 				}
 			})
@@ -138,33 +138,41 @@ func TestSourceBatchRowsAreTheSingleSolves(t *testing.T) {
 
 func TestSourceBatchGivesASharedFaultToEveryRow(t *testing.T) {
 	sensors := batchSensors()
-	events := batchEvents(sensors)
+	arrivalsS := batchArrivals(sensors)
 	defaults := orbitalResult[SourceLocateOptions](t)(SourceLocateOptionsInit())
 	sigma, reference := defaults, defaults
 	sigma.TimingSigmaS = -1
 	reference.Mode, reference.ReferenceSensor = SourceSolveTDOA, len(sensors)
 	for name, options := range map[string]*SourceLocateOptions{"timing sigma": &sigma, "reference sensor": &reference} {
-		if failed := requireSingleSolves(t, sensors, events, options, true); failed != len(events) {
-			t.Errorf("%s: %d of %d rows failed", name, failed, len(events))
+		if failed := requireSingleSolves(t, sensors, arrivalsS, options, true); failed != len(arrivalsS) {
+			t.Errorf("%s: %d of %d rows failed", name, failed, len(arrivalsS))
 		}
 	}
 	few := sensors[:2]
-	if failed := requireSingleSolves(t, few, batchEvents(few), nil, true); failed != len(events) {
-		t.Errorf("two sensors: %d of %d rows failed", failed, len(events))
+	if failed := requireSingleSolves(t, few, batchArrivals(few), nil, true); failed != len(arrivalsS) {
+		t.Errorf("two sensors: %d of %d rows failed", failed, len(arrivalsS))
 	}
-	// The single call refuses a call without sensors before the engine sees it.
-	batch := orbitalResource[*SourceBatch](t)(LocateSourceBatch(nil, [][]float64{nil, {1}}, batchSpeedMS, nil, true, false))
-	for i := range 2 {
-		_, err := batch.Solution(i)
-		if status := requireStatusCode(t, "no sensors", err, StatusInvalidArgument); status.Engine == nil {
-			t.Errorf("no sensors, row %d: %v", i, err)
+	// The single call refuses a call without sensors before the engine sees it. Here
+	// every event keeps its row, also when no event has a time.
+	for _, arrivalsS := range [][][]float64{{nil, {1}}, {nil, {}, nil}} {
+		for _, parallel := range []bool{false, true} {
+			batch := orbitalResource[*SourceBatch](t)(LocateSourceBatch(nil, arrivalsS, batchSpeedMS, nil, true, parallel))
+			if count := orbitalResult[int](t)(batch.Count()); count != len(arrivalsS) {
+				t.Fatalf("no sensors: %d rows for %d events", count, len(arrivalsS))
+			}
+			for i := range arrivalsS {
+				solution, err := batch.Solution(i)
+				if status := requireStatusCode(t, "no sensors", err, StatusInvalidArgument); solution != nil || status.Engine == nil || status.Engine.Family != EngineErrorFamilySourceLocalization {
+					t.Errorf("no sensors, row %d: %v", i, err)
+				}
+			}
 		}
 	}
 }
 
 func TestSourceBatchRefusesWhatTheSingleCallRefuses(t *testing.T) {
 	sensors := batchSensors()
-	events := batchEvents(sensors)
+	arrivalsS := batchArrivals(sensors)
 	flat := batchSensors()
 	flat[1].Dimension = 4
 	for name, test := range map[string]struct {
@@ -177,8 +185,8 @@ func TestSourceBatchRefusesWhatTheSingleCallRefuses(t *testing.T) {
 		"reference sensor": {sensors, SourceLocateOptions{Mode: SourceSolveTDOA, ReferenceSensor: -1}},
 		"dimension":        {flat, SourceLocateOptions{}},
 	} {
-		_, single := LocateSourceWith(test.sensors, events[0], batchSpeedMS, &test.options, true)
-		for _, rows := range [][][]float64{events, nil} {
+		_, single := LocateSourceWith(test.sensors, arrivalsS[0], batchSpeedMS, &test.options, true)
+		for _, rows := range [][][]float64{arrivalsS, nil} {
 			batch, err := LocateSourceBatch(test.sensors, rows, batchSpeedMS, &test.options, true, true)
 			if batch != nil || err == nil || single == nil || err.Error() != single.Error() || reflect.TypeOf(err) != reflect.TypeOf(single) {
 				t.Errorf("%s with %d events: %v, the single call gives %v", name, len(rows), err, single)
@@ -188,10 +196,10 @@ func TestSourceBatchRefusesWhatTheSingleCallRefuses(t *testing.T) {
 }
 
 func TestSourceBatchWithoutEventsIsEmpty(t *testing.T) {
-	for _, events := range [][][]float64{nil, {}} {
+	for _, arrivalsS := range [][][]float64{nil, {}} {
 		for _, sensors := range [][]SourceSensor{batchSensors(), nil} {
 			for _, parallel := range []bool{false, true} {
-				batch := orbitalResource[*SourceBatch](t)(LocateSourceBatch(sensors, events, batchSpeedMS, nil, true, parallel))
+				batch := orbitalResource[*SourceBatch](t)(LocateSourceBatch(sensors, arrivalsS, batchSpeedMS, nil, true, parallel))
 				if count, err := batch.Count(); err != nil || count != 0 {
 					t.Fatalf("%d rows, %v", count, err)
 				}
@@ -204,7 +212,7 @@ func TestSourceBatchWithoutEventsIsEmpty(t *testing.T) {
 
 func TestSourceBatchIndexAndClose(t *testing.T) {
 	sensors := batchSensors()
-	batch := orbitalResult[*SourceBatch](t)(LocateSourceBatch(sensors, batchEvents(sensors)[:2], batchSpeedMS, nil, true, false))
+	batch := orbitalResult[*SourceBatch](t)(LocateSourceBatch(sensors, batchArrivals(sensors)[:2], batchSpeedMS, nil, true, false))
 	closeAfterTest(t, batch)
 	if _, err := batch.Solution(-1); err == nil {
 		t.Error("a negative index is accepted")

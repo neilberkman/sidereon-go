@@ -283,22 +283,24 @@ type SourceBatch struct {
 }
 
 // LocateSourceBatch locates one source for each event with one array of sensors.
-// An event holds the arrival times of all sensors, in their order. The other
-// arguments are those of LocateSourceWith and apply to every event. With parallel
-// the events are solved on several threads; the rows are the same.
+// arrivalsS[i] holds the arrival times of event i in seconds, one for each sensor in
+// the order of sensors. The other arguments are those of LocateSourceWith and apply
+// to every event. With parallel the events are solved on several threads; the rows
+// are the same.
 //
-// Row i is what LocateSourceWith gives for events[i], bit for bit. An event that
+// Row i is what LocateSourceWith gives for arrivalsS[i], bit for bit. An event that
 // cannot be solved fails in its own row and leaves the others as they are. A fault
 // that the solver finds in the sensors, the speed or the options is the error of
 // every row. A mode that does not exist, an option that the mode does not use, a
 // negative ReferenceSensor or MaxNFEV and a sensor dimension other than 2 or 3 fail
-// the call. Without events the batch is empty.
-func LocateSourceBatch(sensors []SourceSensor, events [][]float64, speedMS float64, options *SourceLocateOptions, includeInfluence, parallel bool) (*SourceBatch, error) {
+// the call. Without events the batch is empty; without sensors every event fails in
+// its row.
+func LocateSourceBatch(sensors []SourceSensor, arrivalsS [][]float64, speedMS float64, options *SourceLocateOptions, includeInfluence, parallel bool) (*SourceBatch, error) {
 	nativeOptions, err := statedSourceLocateOptions(options)
 	if err != nil {
 		return nil, err
 	}
-	value, err := native.LocateSourceBatch(nativeSourceSensors(sensors), events, speedMS, nativeOptions, includeInfluence, parallel)
+	value, err := native.LocateSourceBatch(nativeSourceSensors(sensors), arrivalsS, speedMS, nativeOptions, includeInfluence, parallel)
 	if err != nil {
 		return nil, publicError(err)
 	}

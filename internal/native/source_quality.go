@@ -346,15 +346,15 @@ func LocateSourceWith(sensors []NativeSourceSensor, arrivals []float64, speed fl
 }
 
 // cArrivalCounts writes the number of arrival times of each event.
-func cArrivalCounts(events [][]float64) (unsafe.Pointer, C.size_t, error) {
-	count, err := cSize(len(events), "source event count")
+func cArrivalCounts(arrivals [][]float64) (unsafe.Pointer, C.size_t, error) {
+	count, err := cSize(len(arrivals), "source event count")
 	if err != nil {
 		return nil, 0, err
 	}
-	if len(events) == 0 {
+	if len(arrivals) == 0 {
 		return nil, count, nil
 	}
-	size, err := checkedNativeAllocationSize(len(events), unsafe.Sizeof(C.size_t(0)))
+	size, err := checkedNativeAllocationSize(len(arrivals), unsafe.Sizeof(C.size_t(0)))
 	if err != nil {
 		return nil, 0, err
 	}
@@ -362,8 +362,8 @@ func cArrivalCounts(events [][]float64) (unsafe.Pointer, C.size_t, error) {
 	if memory == nil {
 		return nil, 0, errors.New("sidereon: unable to allocate native arrival counts")
 	}
-	output := unsafe.Slice((*C.size_t)(memory), len(events))
-	for i, event := range events {
+	output := unsafe.Slice((*C.size_t)(memory), len(arrivals))
+	for i, event := range arrivals {
 		output[i] = C.size_t(len(event))
 	}
 	return memory, count, nil
@@ -371,18 +371,18 @@ func cArrivalCounts(events [][]float64) (unsafe.Pointer, C.size_t, error) {
 
 // LocateSourceBatch locates one source for each event. An event with another number
 // of arrival times than sensors reaches the engine, which refuses it in its row.
-func LocateSourceBatch(sensors []NativeSourceSensor, events [][]float64, speed float64, options *NativeSourceLocateOptions, includeInfluence, parallel bool) (*SourceBatch, error) {
+func LocateSourceBatch(sensors []NativeSourceSensor, arrivals [][]float64, speed float64, options *NativeSourceLocateOptions, includeInfluence, parallel bool) (*SourceBatch, error) {
 	sensorMemory, sensorCount, err := cSourceSensors(sensors)
 	if err != nil {
 		return nil, err
 	}
 	defer C.free(sensorMemory)
-	arrivalMemory, _, err := cFloats(slices.Concat(events...), "source arrival times")
+	arrivalMemory, _, err := cFloats(slices.Concat(arrivals...), "source arrival times")
 	if err != nil {
 		return nil, err
 	}
 	defer C.free(arrivalMemory)
-	countMemory, eventCount, err := cArrivalCounts(events)
+	countMemory, eventCount, err := cArrivalCounts(arrivals)
 	if err != nil {
 		return nil, err
 	}
