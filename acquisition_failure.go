@@ -218,7 +218,7 @@ func DescribeAcquisitionError(err error) (AcquisitionFailure, error) {
 			return AcquisitionFailure{}, codeErr
 		}
 	case AcquisitionFailureUnclassified:
-		failure.Detail = fmt.Sprint(err) // a nil pointer has no text of its own
+		failure.Detail = fmt.Sprint(err) // some nil pointers have no text of their own
 	}
 	return failure, nil
 }

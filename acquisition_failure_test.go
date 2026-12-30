@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -169,12 +170,18 @@ func TestDescribeAcquisitionError(t *testing.T) {
 		}
 	}
 	// A nil pointer in an error is passed over.
-	for _, empty := range []error{
+	empties := []error{
 		(*HTTPStatusError)(nil), (*FTPReplyError)(nil), (*RedirectPolicyError)(nil), (*EarthdataAuthError)(nil), (*WebPageError)(nil),
 		(*SizeLimitError)(nil), (*DecompressionError)(nil), (*ListingError)(nil), (*UnsupportedHTTPSourceError)(nil), (*HTTPTimeoutError)(nil),
 		(*CacheFormatError)(nil), (*CacheLockTimeoutError)(nil), (*CacheSingleFlightTimeoutError)(nil), (*StatusError)(nil), (*EngineError)(nil),
-		(*SP3Error)(nil), (*url.Error)(nil), (*net.OpError)(nil), (*net.DNSError)(nil),
-	} {
+		(*SP3Error)(nil), (*net.OpError)(nil), (*net.DNSError)(nil),
+	}
+	// The text of this one takes a recovered access violation, which can damage the
+	// memory of a Go program on Windows.
+	if runtime.GOOS != "windows" {
+		empties = append(empties, (*url.Error)(nil))
+	}
+	for _, empty := range empties {
 		for form, err := range map[string]error{"alone": empty, "wrapped": fmt.Errorf("again: %w", empty), "joined": errors.Join(empty)} {
 			if got := describe(t, err); got.Type != "unclassified_failure" || got.Detail == "" || got.URL != "" || got.HTTPStatus != 0 {
 				t.Errorf("nil %T, %s: %+v", empty, form, got)

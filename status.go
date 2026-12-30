@@ -925,6 +925,9 @@ func (e *FallbackError) Error() string {
 
 // Error formats the native status and thread-local detail.
 func (e *StatusError) Error() string {
+	if e == nil {
+		return "sidereon: native call failed"
+	}
 	if e.Detail == "" {
 		return e.Text
 	}
@@ -934,6 +937,9 @@ func (e *StatusError) Error() string {
 // Unwrap exposes structured SP3, terrain, bias, RTCM, and engine causes attached to
 // the status.
 func (e *StatusError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
 	var details []error
 	if e.Engine != nil {
 		details = append(details, e.Engine)

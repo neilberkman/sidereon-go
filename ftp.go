@@ -36,6 +36,9 @@ type FTPReplyError struct {
 
 // Error returns the reply code and the address.
 func (e *FTPReplyError) Error() string {
+	if e == nil {
+		return "sidereon: FTP reply refused"
+	}
 	return fmt.Sprintf("sidereon: FTP reply %d for %s", e.Code, e.URL)
 }
 

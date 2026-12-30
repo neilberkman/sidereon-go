@@ -519,6 +519,9 @@ type DataCatalogError struct {
 
 // Error returns the native refusal text.
 func (e *DataCatalogError) Error() string {
+	if e == nil {
+		return "sidereon: catalog error"
+	}
 	if e.cause != nil {
 		return e.cause.Error()
 	}
@@ -526,7 +529,12 @@ func (e *DataCatalogError) Error() string {
 }
 
 // Unwrap exposes the native error.
-func (e *DataCatalogError) Unwrap() error { return e.cause }
+func (e *DataCatalogError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.cause
+}
 
 // Equal compares the detached catalog error fields.
 func (e *DataCatalogError) Equal(other *DataCatalogError) bool {
@@ -586,6 +594,9 @@ type CelestrakGPRecordError struct {
 
 // Error returns the native refusal text.
 func (e *CelestrakGPRecordError) Error() string {
+	if e == nil {
+		return "sidereon: GP record error"
+	}
 	if e.cause != nil {
 		return e.cause.Error()
 	}
@@ -593,7 +604,12 @@ func (e *CelestrakGPRecordError) Error() string {
 }
 
 // Unwrap exposes the native refusal.
-func (e *CelestrakGPRecordError) Unwrap() error { return e.cause }
+func (e *CelestrakGPRecordError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.cause
+}
 
 // Equal compares the detached conversion error fields.
 func (e *CelestrakGPRecordError) Equal(other *CelestrakGPRecordError) bool {

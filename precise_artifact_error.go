@@ -60,6 +60,9 @@ type PreciseArtifactError struct {
 
 // Error returns the retained native reason or the numeric refusal category.
 func (e *PreciseArtifactError) Error() string {
+	if e == nil {
+		return "sidereon: precise artifact error"
+	}
 	if e.Message != "" {
 		return e.Message
 	}

@@ -341,6 +341,9 @@ type SGP4FitOMMHeaderError struct {
 
 // Error returns the native refusal text.
 func (e *SGP4FitOMMHeaderError) Error() string {
+	if e == nil {
+		return "sidereon: OMM header error"
+	}
 	if e.underlying != nil {
 		return e.underlying.Error()
 	}
@@ -349,6 +352,9 @@ func (e *SGP4FitOMMHeaderError) Error() string {
 
 // Unwrap exposes the OMM validation error and the native refusal.
 func (e *SGP4FitOMMHeaderError) Unwrap() []error {
+	if e == nil {
+		return nil
+	}
 	if e.underlying == nil {
 		return []error{&e.Cause}
 	}
