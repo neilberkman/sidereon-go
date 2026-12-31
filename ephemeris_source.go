@@ -349,6 +349,11 @@ type SBASIonoGrid struct {
 
 // NewSBASIonoGrid constructs an owned SBAS ionospheric grid from IGP entries
 // with per-IGP reference epochs and an issue-of-data ionosphere (IODI) byte.
+//
+// For the interpolation the entries are the points of the IGP mask. A grid made from the
+// points of another one does not know that grid's points that are not monitored or "do not
+// use", so it can give a delay and a variance where the other gives none. Of several entries
+// for one point the first is taken.
 func NewSBASIonoGrid(iodi uint8, igps []SBASIGPV2) (*SBASIonoGrid, error) {
 	rows := make([]native.NativeSBASIGPV2, len(igps))
 	for i, row := range igps {
@@ -432,8 +437,16 @@ func (g *SBASIonoGrid) IGPs() ([]SBASIGPV2, error) {
 
 // SlantDelayM evaluates the SBAS slant ionospheric delay in metres at the given
 // receiver geodetic coordinates, elevation and azimuth in radians, and carrier
-// frequency in hertz. The boolean is false where the grid gives no delay, and
-// where the delay is beyond the range of binary64.
+// frequency in hertz.
+//
+// The grid points are those that ICAO Annex 10 (Volume I, Appendix B, 3.5.5.5.4) and DO-229
+// select from the IGP mask, and not always those of RTKLIB sbsioncorr. The variances of the
+// grid and [SBASCorrectionStore.ErrorModel] take the same points and weights.
+//
+// The boolean is false where no points are selected, where a selected point is "do not use"
+// or had no delay so far, where a selected point is not monitored and the other three cannot
+// be used, for a receiver at or above the shell, for a frequency that is not positive and
+// finite, and where the delay is beyond the range of binary64.
 func (g *SBASIonoGrid) SlantDelayM(receiver Geodetic, elevationRad, azimuthRad, frequencyHz float64) (float64, bool, error) {
 	if g == nil || g.handle == nil {
 		return 0, false, ErrClosed

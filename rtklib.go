@@ -185,6 +185,8 @@ func TryAzimuthElevationRTKLIB(receiverM, satelliteM [3]float64) (AzimuthElevati
 }
 
 // DOPRTKLIB computes single-clock DOP from RTKLIB azimuth and elevation pairs in measurement order.
+// Every DOP is zero when fewer than four satellites pass the elevation mask, when the normal
+// matrix is singular, when a DOP is beyond the range of float64, and for a NaN mask.
 func DOPRTKLIB(angles []AzimuthElevationRad, elevationMaskRad float64) (DOP, error) {
 	value, err := native.DOPRTKLIB(orbitMap(angles, func(angle AzimuthElevationRad) native.AzimuthElevationRad {
 		return native.AzimuthElevationRad(angle)

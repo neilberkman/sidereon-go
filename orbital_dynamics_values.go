@@ -657,7 +657,8 @@ type GNSSAttitude struct {
 	BodyY [3]float64
 	// BodyZ is body Z unit vector.
 	BodyZ [3]float64
-	// HasDYB is whether the DYB frame is defined.
+	// HasDYB is whether the DYB frame is defined, which it is for every Sun that is not
+	// exactly along the radial direction.
 	HasDYB bool
 	// DYB is DYB unit vectors when defined.
 	DYB DYBAxes

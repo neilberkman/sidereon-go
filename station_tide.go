@@ -153,6 +153,8 @@ func StationTideConstantsDefault() StationTideConstants {
 }
 
 // StationTideDisplace calculates solid Earth tide displacement for one station and epoch.
+// A sum of the tides beyond the range of float64 is refused with a [StationTideError] whose
+// Field is "displacement".
 func StationTideDisplace(positionECEFM [3]float64, epoch StationTideEpoch, options StationTideOptions) (StationTideDisplacement, error) {
 	nativeEpoch, refused := nativeStationTideEpoch(epoch)
 	if refused != nil {

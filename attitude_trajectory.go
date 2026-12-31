@@ -181,7 +181,8 @@ type GNSSAttitudeEvaluation struct {
 	BodyY [3]float64
 	// BodyZ is the Z unit axis.
 	BodyZ [3]float64
-	// HasDYB reports whether the DYB axes are defined.
+	// HasDYB reports whether the DYB axes are defined, which they are for every Sun that is
+	// not exactly along the radial direction.
 	HasDYB bool
 	// DYB contains the DYB axes when defined.
 	DYB DYBAxes

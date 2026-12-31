@@ -44,6 +44,7 @@ func (left BeiDouOrbitClass) Compare(right BeiDouOrbitClass) (int32, error) {
 }
 
 // ComputeDYBAxes evaluates the Sun-fixed orthonormal axes from geocentric positions in metres.
+// They are defined for every Sun that is not exactly along the radial direction.
 func ComputeDYBAxes(positionM [3]float64, sunPositionM [3]float64) (DYBAxes, error) {
 	value, err := native.ComputeDYBAxes(positionM, sunPositionM)
 	return publicDYBAxes(value), publicError(err)

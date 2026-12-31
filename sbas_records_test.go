@@ -325,8 +325,10 @@ func TestSBASErrorModelOfAStore(t *testing.T) {
 	}
 	for i, row := range model {
 		air := orbitalResult[float64](t)(AirborneSigma(airborne, rows[i].ElevationRad))
-		ionosphere := math.Sqrt(give) * orbitalResult[float64](t)(SBASObliquityFactor(rows[i].ElevationRad))
-		if row.SatelliteID != rows[i].SatelliteID || row.SigmaFLTM != fast || row.SigmaAirM != air || math.Abs(row.SigmaUIREM-ionosphere) > 1e-6 || row.SigmaTropoM <= 0 {
+		// The shell of 350 km from the height of the receiver, 100 m.
+		ratio := (6378136.3 + receiver.HeightM) / (6378136.3 + 350e3) * math.Cos(rows[i].ElevationRad)
+		ionosphere := math.Sqrt(give) / math.Sqrt(1-ratio*ratio)
+		if row.SatelliteID != rows[i].SatelliteID || row.SigmaFLTM != fast || row.SigmaAirM != air || math.Abs(row.SigmaUIREM-ionosphere) > 1e-12 || row.SigmaTropoM <= 0 {
 			t.Errorf("row %d = %+v, want %g, %g and %g m", i, row, fast, ionosphere, air)
 		}
 	}

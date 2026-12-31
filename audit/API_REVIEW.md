@@ -10,8 +10,8 @@ until the two agree.
 ## C interface inventory
 
 <!-- counts, written by scripts/check-abi-coverage.sh -->
-The C header declares 4299 functions. `audit/ABI_IMPLEMENTATION_MAP.md` lists
-each one: 4107 direct calls, 159 composed operations, and 33 intentional
+The C header declares 4300 functions. `audit/ABI_IMPLEMENTATION_MAP.md` lists
+each one: 4108 direct calls, 159 composed operations, and 33 intentional
 exclusions.
 <!-- end of counts -->
 

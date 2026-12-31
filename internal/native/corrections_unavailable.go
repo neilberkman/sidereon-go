@@ -64,6 +64,9 @@ func SbasAirborneModelAADA() (NativeAirborneModel, error) {
 func SbasAirborneSigma(NativeAirborneModel, float64) (float64, error) {
 	return 0, unavailable()
 }
+func SbasDegradationParamsDefault() (NativeDegradationParams, error) {
+	return NativeDegradationParams{}, unavailable()
+}
 func SbasDegradationParamsNone() (NativeDegradationParams, error) {
 	return NativeDegradationParams{}, unavailable()
 }
