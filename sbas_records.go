@@ -320,8 +320,13 @@ func (g *SBASIonoGrid) UnavailableIGPs() ([]SBASUnavailableIGP, error) {
 }
 
 // VarianceAtIPPM2 returns the GIVE variance in square metres of the vertical delay at a
-// pierce point, interpolated from the grid. There is none where the grid points do not
-// cover it or state no variance.
+// pierce point, interpolated from the grid points that ICAO Annex 10 (Volume I, Appendix B,
+// 3.5.5.5.4) and DO-229 select from the IGP mask. [SBASIonoGrid.SlantDelayM] takes the same
+// points and weights.
+//
+// There is none where no points are selected, where a selected point is "do not use" or had
+// no delay so far, where a selected point is not monitored and the other three cannot be
+// used, and where a point that is used has no GIVE variance.
 func (g *SBASIonoGrid) VarianceAtIPPM2(latitudeDeg, longitudeDeg float64) (varianceM2 float64, present bool, err error) {
 	if g == nil {
 		return 0, false, ErrClosed
@@ -353,7 +358,16 @@ func nativeSBASProtectionRows(rows []SBASProtectionRow, clockSystems []GNSSSyste
 // for each row of the geometry in the same order, for SBASProtectionLevels. The call is
 // refused with SBASProtectionInvalidErrorModel when a satellite has no fresh fast
 // correction, is not monitored or not to be used, or has no GIVE variance at its pierce
-// point.
+// point, for example where a selected grid point is "do not use". The same is returned for
+// invalid terms in degradation: DeltaUDRE has to be positive, the other terms non-negative,
+// all finite. To tell the two apart, check the terms before the call; those of
+// [NewSBASDegradationParams] and [NewSBASDegradationParamsNone] are valid.
+//
+// The ionospheric sigma comes from the grid points and weights of
+// [SBASIonoGrid.SlantDelayM], with EpsIonoM added to the GIVE sigma of each point first,
+// times the obliquity factor at the height of the receiver. That of a GLONASS satellite is
+// multiplied by 1.0384, the squared ratio of the highest GLONASS L1 carrier, 1605.375 MHz,
+// to that of GPS, since the store does not hold the channel.
 func (s *SBASCorrectionStore) ErrorModel(geo string, rows []SBASProtectionRow, receiver Geodetic, clockSystems []GNSSSystem, airborne AirborneModel, tJ2000S float64, degradation DegradationParams) ([]SBASSISError, SBASProtectionError, error) {
 	if s == nil {
 		return nil, 0, ErrClosed

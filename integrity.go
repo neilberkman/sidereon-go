@@ -364,7 +364,9 @@ func WTestNoncentralityFor(alpha, beta float64) (WTestNoncentrality, error) {
 	return WTestNoncentrality{v.Delta0, v.Lambda0}, publicError(e)
 }
 
-// ReliabilityFromDesign returns a reliability report from the supplied design.
+// ReliabilityFromDesign returns a reliability report from the supplied design. A bias, an
+// external effect or a bias-to-noise ratio beyond the range of float64 returns
+// StatusInvalidArgument with QualityErrorInvalidReliabilityParameter.
 func ReliabilityFromDesign(rows []ReliabilityRow, options ReliabilityOptions) (*ReliabilityReport, error) {
 	options = reliabilityOptionsDefaults.complete(options)
 	r := make([]native.NativeReliabilityRow, len(rows))
@@ -386,7 +388,9 @@ func ReliabilityFromDesign(rows []ReliabilityRow, options ReliabilityOptions) (*
 // (overridden via EffectiveIntegrityM and EffectiveAccuracyM, or derived from
 // SigmaURAM, SigmaUREM, and elevation) must lie in [1e-30, 1e30] m with
 // accuracy sigma at most integrity sigma. Inputs outside these limits return
-// StatusInvalidArgument with EngineErrorFamilyAraim (kind "invalid_ism").
+// StatusInvalidArgument with EngineErrorFamilyAraim (kind "invalid_ism"). A bias, an external
+// effect or a bias-to-noise ratio beyond the range of float64 returns the same with the kind
+// "invalid_allocation", as invalid options do.
 func ReliabilityFromARAIM(geometry ARAIMGeometry, ism ARAIMISM, options ReliabilityOptions) (*ReliabilityReport, error) {
 	options = reliabilityOptionsDefaults.complete(options)
 	h, e := native.ReliabilityARAIM(nativeARAIMGeometry(geometry), nativeARAIMISM(ism), native.NativeReliabilityOptions{Alpha: options.Alpha, Beta: options.Beta, HasLambda0: options.HasLambda0Override, Lambda0: options.Lambda0Override, MinRedundancy: options.MinRedundancy})
@@ -580,6 +584,9 @@ func (r *RangeFDEResult) Output() (RangeFDEOutput, error) {
 
 // ARAIMSatelliteModelADDV30 constructs the ADD v3.0 dual-frequency local-error model.
 // Appendix A supports GPS and Galileo; other systems return unsupported_constellation.
+// Range errors or a bias outside [0, 1e30] m, a satelliteFaultProbability that is neither 0
+// nor in [1e-100, 1), and an elevation outside 5 to 90 degrees return StatusInvalidArgument
+// with EngineErrorFamilyAraim (kind "invalid_ism").
 func ARAIMSatelliteModelADDV30(system uint32, elevationRad, sigmaURAM, sigmaUREM, nominalBiasM, satelliteFaultProbability float64) (ARAIMSatelliteModel, error) {
 	v, err := native.ARAIMSatelliteModelADDV30(system, elevationRad, sigmaURAM, sigmaUREM, nominalBiasM, satelliteFaultProbability)
 	return ARAIMSatelliteModel{SigmaURAM: v.SigmaURA, SigmaUREM: v.SigmaURE, HasEffectiveIntegrity: v.HasEffectiveInt, EffectiveIntegrityM: v.EffectiveInt, HasEffectiveAccuracy: v.HasEffectiveAcc, EffectiveAccuracyM: v.EffectiveAcc, NominalBiasM: v.BNom, SatelliteFaultProbability: v.PSat}, publicError(err)

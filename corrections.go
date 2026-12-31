@@ -21,12 +21,27 @@ type AirborneModel struct {
 	SigmaNoiseDivergenceM float64
 }
 
-// DegradationParams contains SBAS fast-correction degradation terms. DeltaUDRE
-// is dimensionless; the Eps fields are degradation distances in metres.
+// DegradationParams contains the degradation terms of DO-229 for the SBAS error model,
+// which the caller supplies. They are not derived from the correction store.
+//
+// EpsFCM follows from message type 7, the other Eps terms from type 10, DeltaUDRE from type
+// 27 or 28, and RSSUDRE from type 10. The sigma of the fast and long-term corrections is
+// DeltaUDRE * sigma_UDRE + EpsFCM + EpsRRCM + EpsLTCM + EpsERM with RSSUDRE false, and the
+// root sum square of the same five terms with it true.
+//
+// [NewSBASDegradationParams] is the case without degradation parameters, 8 m on the UDRE
+// sigma; [NewSBASDegradationParamsNone] states that every term is zero. The zero value is
+// refused, since DeltaUDRE has to be positive.
 type DegradationParams struct {
-	// DeltaUDRE is the dimensionless UDRE variance multiplier; EpsFCM, EpsRRCM, EpsLTCM, EpsERM, and EpsIonoM are fast, range-rate, long-term, en-route, and ionospheric degradation terms in metres.
+	// DeltaUDRE is the factor of the UDRE sigma from message type 27 or 28, 1 without either
+	// message; EpsFCM, EpsRRCM, EpsLTCM and EpsERM are the fast, range-rate, long-term and
+	// en-route degradation terms in metres. EpsIonoM is the ionospheric degradation term in
+	// metres. It is added to the GIVE sigma of each grid point before the interpolation and
+	// the obliquity factor, as DO-229 does with RSS_iono 0; with RSS_iono 1 the result is an
+	// upper bound.
 	DeltaUDRE, EpsFCM, EpsRRCM, EpsLTCM, EpsERM, EpsIonoM float64
-	// RSSUDRE reports whether UDRE degradation terms are combined by root-sum-square.
+	// RSSUDRE is true when the UDRE sigma and its degradation terms are combined by root sum
+	// square, false when they are added.
 	RSSUDRE bool
 }
 
@@ -94,10 +109,30 @@ func AirborneSigma(model AirborneModel, elevationRad float64) (float64, error) {
 	return v, publicError(err)
 }
 
-// NewSBASDegradationParams returns the native no-degradation parameters.
+// NewSBASDegradationParams returns the default degradation terms, the case in which the
+// degradation parameters are not applied: 8 m are added to the UDRE sigma, as ICAO Annex 10
+// (Volume I, Appendix B, 3.5.5.6.2) does for a receiver that applies the corrections
+// without them. EpsFCM is 8, the other terms are zero, DeltaUDRE is 1 and RSSUDRE false.
+//
+// A caller who computes the terms sets all of them, EpsFCM too. The 8 m stand in EpsFCM and
+// are used with RSSUDRE true as well, as one term of the root sum square, which the Annex
+// does not provide for. If you set RSSUDRE or any term, start from
+// [NewSBASDegradationParamsNone].
 func NewSBASDegradationParams() (DegradationParams, error) {
+	v, err := native.SbasDegradationParamsDefault()
+	return degradationParams(v), publicError(err)
+}
+
+// NewSBASDegradationParamsNone returns degradation terms of zero, with DeltaUDRE 1: the
+// explicit statement that the caller knows the terms, and that they are zero. Without any
+// knowledge of the terms take [NewSBASDegradationParams], which adds 8 m.
+func NewSBASDegradationParamsNone() (DegradationParams, error) {
 	v, err := native.SbasDegradationParamsNone()
-	return DegradationParams{DeltaUDRE: v.DeltaUDRE, EpsFCM: v.EpsFCM, EpsRRCM: v.EpsRRCM, EpsLTCM: v.EpsLTCM, EpsERM: v.EpsERM, EpsIonoM: v.EpsIonoM, RSSUDRE: v.RSSUDRE}, publicError(err)
+	return degradationParams(v), publicError(err)
+}
+
+func degradationParams(v native.NativeDegradationParams) DegradationParams {
+	return DegradationParams{DeltaUDRE: v.DeltaUDRE, EpsFCM: v.EpsFCM, EpsRRCM: v.EpsRRCM, EpsLTCM: v.EpsLTCM, EpsERM: v.EpsERM, EpsIonoM: v.EpsIonoM, RSSUDRE: v.RSSUDRE}
 }
 
 // NewSBASKMultipliersEnRouteNPA returns en-route/non-precision factors.
@@ -112,14 +147,23 @@ func NewSBASKMultipliersPrecisionApproach() (SBASKMultipliers, error) {
 	return SBASKMultipliers{KH: v.KH, KV: v.KV}, publicError(err)
 }
 
-// SBASSigmaFLTMForUDREI returns fast/long-term sigma in metres for a UDREI.
+// SBASSigmaFLTMForUDREI returns the sigma of the fast and long-term corrections in metres
+// for a UDREI, with the degradation terms combined as [DegradationParams] says.
+//
+// Refused with [StatusInvalidArgument] are a UDREI without a variance (14, not monitored, 15,
+// do not use, and greater values), invalid terms, and a sigma beyond the range of float64.
+// DeltaUDRE has to be positive, the other terms non-negative, all finite. The status is the
+// same for all of them. To tell a satellite that is not monitored from invalid terms, call
+// [SBASUDREVarianceM2] first: it has no variance for 14 and 15, and where it has one only the
+// terms can be the reason. The text of the error names the reason too.
 func SBASSigmaFLTMForUDREI(udrei uint8, params DegradationParams) (float64, error) {
 	v, err := native.SbasSigmaFLTM(udrei, native.NativeDegradationParams{DeltaUDRE: params.DeltaUDRE, EpsFCM: params.EpsFCM, EpsRRCM: params.EpsRRCM, EpsLTCM: params.EpsLTCM, EpsERM: params.EpsERM, EpsIonoM: params.EpsIonoM, RSSUDRE: params.RSSUDRE})
 	return v, publicError(err)
 }
 
 // SBASSigmaTropoM returns tropospheric sigma in metres at an elevation in
-// radians.
+// radians. The mapping function is stated for elevations of 5 degrees and more;
+// a lower one is not refused, but its sigma is outside the range of the model.
 func SBASSigmaTropoM(elevationRad float64) (float64, error) {
 	v, err := native.SbasSigmaTropo(elevationRad)
 	return v, publicError(err)
@@ -447,8 +491,8 @@ func (s *SBASCorrectionStore) IonosphereGrid(geo string) ([]SBASIGP, error) {
 
 // IonosphereSlantDelay returns an optional slant delay in metres. Angles are
 // radians, frequency is hertz, and receiver coordinates are geodetic. The
-// boolean is false where the grid gives no delay, and where the delay is beyond
-// the range of binary64.
+// boolean is false where [SBASIonoGrid.SlantDelayM] gives no delay, and without a
+// grid.
 func (s *SBASCorrectionStore) IonosphereSlantDelay(geo string, receiver Geodetic, elevationRad, azimuthRad, frequencyHz float64) (float64, bool, error) {
 	if s == nil || s.handle == nil {
 		return 0, false, ErrClosed

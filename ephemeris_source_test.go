@@ -272,8 +272,8 @@ func TestSBASIonoGridSPPV3FDEV2AndRAIMForSolution(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantSBASNonZero := [3]uint64{0x414b544b628458d3, 0x412040db0f6c7dde, 0x4153f61c7937b532}
-	wantSBASZero := [3]uint64{0x414b544b6de65b61, 0x412040db1c1d2f68, 0x4153f61c5c7ea019}
+	wantSBASNonZero := [3]uint64{0x414b544b4e4a63f3, 0x412040db470f5f8f, 0x4153f61c537e7747}
+	wantSBASZero := [3]uint64{0x414b544b636af03c, 0x412040db3559f363, 0x4153f61c499cedc5}
 	assertPosBits("SolveSPPV3(SBAS t0!=0)", sbasSPP.PositionM, wantSBASNonZero)
 
 	v3SBASZero := v3SBAS

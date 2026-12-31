@@ -2,6 +2,114 @@
 
 All notable changes to this module are documented here.
 
+## [Unreleased]
+
+### Added
+
+- `NewSBASDegradationParamsNone` returns degradation terms of zero, for a caller who knows
+  that they are zero.
+
+### Changed
+
+- `NewSBASDegradationParams` is the case in which the degradation parameters are not
+  applied: `EpsFCM` is 8, where it was 0. ICAO Annex 10 (Volume I, Appendix B, 3.5.5.6.2)
+  adds 8 m to the UDRE sigma for a receiver that applies SBAS corrections without these
+  parameters, so the former default was too small for everybody who did not compute the
+  terms. Default protection levels get larger: for UDREI 5 `SBASSigmaFLTMForUDREI` gives
+  8.91 m, where it gave 0.91 m. If you know that your terms are zero, take the new
+  `NewSBASDegradationParamsNone`, which gives the former numbers. If you compute the terms
+  or set `RSSUDRE`, start from `NewSBASDegradationParamsNone`: the 8 m are used with
+  `RSSUDRE` true as well.
+- The error of `SBASSigmaFLTMForUDREI` names the reason: invalid terms (`DeltaUDRE` has to
+  be positive, the other terms non-negative, all finite), a UDREI without a variance, or a
+  sigma beyond the range of float64. It said "invalid input" for all of them. The status
+  is `StatusInvalidArgument` as before; `SBASUDREVarianceM2` tells a satellite that is not
+  monitored before the call.
+- The delays and variances of `SBASIonoGrid` and position solves with such a grid take
+  less time.
+
+### Fixed
+
+- `SBASSigmaFLTMForUDREI` (1.3.0 to 4.17.0) and `SBASCorrectionStore.ErrorModel` (4.16.0
+  and 4.17.0) combine the degradation terms as RTCA DO-229 and ICAO Annex 10 do. With the
+  values of `NewSBASDegradationParamsNone` these sums do not change.
+  - With `RSSUDRE` false `EpsFCM`, `EpsRRCM`, `EpsLTCM` and `EpsERM` are added to the UDRE
+    sigma. Their sum was combined with it as a root sum square, and the sigma was too
+    small: 1.35 m instead of 1.91 m for UDREI 5 and one term of 1 m.
+  - `DeltaUDRE` multiplies the UDRE sigma, with `RSSUDRE` false and true. It multiplied
+    the variance. If you passed the square of the broadcast factor, pass the factor itself
+    now.
+  - `EpsIonoM` is added to the GIVE sigma of each grid point, before the interpolation and
+    the obliquity factor. It was added after both, which is too small by up to the
+    obliquity factor where the message has `RSS_iono` 0. Where it has `RSS_iono` 1, the
+    old sigma could be too small or too large, and the new one is an upper bound.
+- `SBASSigmaFLTMForUDREI` gives every sigma within the range of float64. It was refused
+  with `StatusInvalidArgument` where the square of a term is beyond that range, as for
+  `EpsFCM` 1e200.
+- `SBASCorrectionStore.ErrorModel` multiplies the ionospheric sigma of GLONASS satellites
+  by 1.0384, the squared ratio of the highest GLONASS L1 carrier to that of GPS. It was up
+  to 3.8 % too small. Pierce point and obliquity factor are those at the height of the
+  receiver, no longer those on the ground. A receiver at or above the ionospheric shell,
+  350 km, is refused.
+- `SBASIonoGrid.SlantDelayM`, `SBASIonoGrid.SlantVarianceM2WithModel`,
+  `SBASIonoGrid.VarianceAtIPPM2`, `SBASCorrectionStore.IonosphereSlantDelay` and
+  `SBASCorrectionStore.ErrorModel` take the same grid points, those that ICAO Annex 10
+  (3.5.5.5.4) and DO-229 select from the IGP mask. The delays followed RTKLIB since 4.4.0,
+  and the error model and `SBASIonoGrid.VarianceAtIPPM2` took the nearest points with a
+  delay, whatever their distance, and with three points extrapolated outside their
+  triangle, so a sigma could be too small. Position solves with an SBAS ionosphere grid
+  change with them.
+  - Between 55 and 85 degrees of latitude the corrections can change, by metres.
+  - Between 75 and 85 degrees they are interpolated from two points at 75 and two at 85
+    degrees, each pair to the longitude of the pierce point. There are corrections beyond
+    85 degrees, up to 55 degrees from a cell of 10 by 10 degrees where there is none of 5
+    by 5, and in the cells across 180 degrees of longitude.
+  - There is no delay and no variance, and the error model is refused with
+    `SBASProtectionInvalidErrorModel`, where a selected point is "do not use" or had no
+    delay so far, where a selected point is not monitored and the other three cannot be
+    used, where the mask has only three points of the cell, the pierce point is outside
+    their triangle and no cell of 10 by 10 degrees holds it, and where only a larger cell
+    holds the pierce point. There is no variance, and the error model is refused, where a
+    point that is used has no valid GIVE variance. Position solves leave such a satellite
+    out as `SPPRejectionSBASIONOUncovered`.
+  - Where the same points up to 75 degrees, four or three, are selected as before with the
+    same entries, delays and variances are the same to the last bit. A point that two
+    bands have is read from its latest entry; it was read from the lower band.
+  - For `NewSBASIonoGrid` the points given are the mask. Points whose coordinates are not
+    multiples of 5 degrees are not selected any more.
+- `ComputeDYBAxes` and `DYB` of the attitudes are orthonormal for every direction of the
+  Sun. With the Sun nearly along the radial direction the Y axis was not perpendicular to
+  D: by up to 1e-13 where the Sun was 1e-3 rad off, more the closer it was, and by any
+  amount below 1e-15 rad. Below 1e-3 rad the Y axis moves by about 1e-16 divided by the
+  angle in radians. For very short and very long vectors the axes were not unit vectors.
+- `ComputeDYBAxes` and the attitudes have these axes for every Sun that is not exactly
+  along the radial direction. Where the product of the unit vectors rounded to zero,
+  `ComputeDYBAxes` refused such a Sun as degenerate geometry, and `HasDYB` was false.
+  `ComputeDYBAxes` also refused nonzero vectors shorter than about 1e-162 m.
+- `ComputeNominalYaw`, `GnssAttitude`, `GNSSAttitudeWithTurnTiming`, their batch forms and
+  the attitude providers give orthonormal body axes for a velocity nearly parallel to the
+  position. They were off by up to about 1e-8, and by up to about 1e-7 with the Sun
+  exactly radial and an angle of 1e-8 rad. For such a Sun the yaw, which is undefined
+  there and decided by rounding, can change. Orbits, whose velocity is never that close to
+  radial, keep their results.
+- `StationTideDisplace` and `StationTideDisplaceBatch` refuse a displacement beyond the
+  range of float64 with a `StationTideError` for the field `displacement`. It was
+  infinite.
+- `DOPRTKLIB` gives zero for every DOP where one is beyond the range of float64, as for
+  other geometries without a DOP. Some were infinite for satellites all within about
+  1e-308 rad of the horizon and for azimuths equal to within about 1e-313 rad.
+  `TryDOPRTKLIB` refused these geometries before.
+- `ReliabilityFromDesign` and `ReliabilityFromARAIM` give finite numbers or an error. With
+  a noncentrality near the end of the range of float64 the bias, the bias-to-noise ratio
+  and the external effect were infinite. Results within the range are given now, and
+  others are refused with `QualityErrorInvalidReliabilityParameter`, and
+  `ReliabilityFromARAIM` with the kind `invalid_allocation`.
+- `ARAIMSatelliteModelADDV30` refuses range errors and a bias outside [0, 1e30] m and a
+  probability that is neither 0 nor in [1e-100, 1) with `StatusInvalidArgument` and the
+  kind `invalid_ism`. It gave a model with these values, for a range error above about
+  1e154 m with an infinite effective sigma. `ARAIM` refused such a model, but
+  `ReliabilityFromARAIM` took one with an invalid bias or probability.
+
 ## [4.17.0] - 2026-12-30
 
 This release uses sidereon-c v4.17.0 and the Sidereon engine 4.17.0 (`sidereon`

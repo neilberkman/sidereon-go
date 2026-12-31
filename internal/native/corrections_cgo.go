@@ -55,10 +55,18 @@ func SbasAirborneSigma(model NativeAirborneModel, elevation float64) (float64, e
 	})
 	return float64(output), err
 }
+func SbasDegradationParamsDefault() (NativeDegradationParams, error) {
+	var value C.SidereonDegradationParams
+	err := callStatus(func() uint32 { return C.sidereon_sbas_degradation_params_default(&value) })
+	return degradationParamsFromC(value), err
+}
 func SbasDegradationParamsNone() (NativeDegradationParams, error) {
 	var value C.SidereonDegradationParams
 	err := callStatus(func() uint32 { return C.sidereon_sbas_degradation_params_none(&value) })
-	return NativeDegradationParams{DeltaUDRE: float64(value.delta_udre), EpsFCM: float64(value.eps_fc_m), EpsRRCM: float64(value.eps_rrc_m), EpsLTCM: float64(value.eps_ltc_m), EpsERM: float64(value.eps_er_m), EpsIonoM: float64(value.eps_iono_m), RSSUDRE: bool(value.rss_udre)}, err
+	return degradationParamsFromC(value), err
+}
+func degradationParamsFromC(value C.SidereonDegradationParams) NativeDegradationParams {
+	return NativeDegradationParams{DeltaUDRE: float64(value.delta_udre), EpsFCM: float64(value.eps_fc_m), EpsRRCM: float64(value.eps_rrc_m), EpsLTCM: float64(value.eps_ltc_m), EpsERM: float64(value.eps_er_m), EpsIonoM: float64(value.eps_iono_m), RSSUDRE: bool(value.rss_udre)}
 }
 func SbasKMultipliersEnRouteNPA() (NativeSbasKMultipliers, error) {
 	var value C.SidereonSbasKMultipliers
