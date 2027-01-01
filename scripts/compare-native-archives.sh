@@ -8,28 +8,25 @@ set -Eeuo pipefail
 [[ $# -eq 1 && -d "$1" ]] || { echo "usage: $0 STAGE_DIR" >&2; exit 2; }
 STAGE_DIR=$(cd -- "$1" && pwd -P)
 ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
-LIB_DIR="$ROOT_DIR/internal/native/lib"
+LIB_DIR="$ROOT_DIR/native"
+MANIFEST="$ROOT_DIR/internal/native/lib/manifest.sha256"
 . "$ROOT_DIR/scripts/native-archive-profile.sh"
-FILES=(
-  darwin-arm64/libsidereon_darwin_arm64.a
-  darwin-amd64/libsidereon_darwin_amd64.a
-  linux-amd64-glibc/libsidereon_linux_amd64_glibc.a
-  linux-arm64-glibc/libsidereon_linux_arm64_glibc.a
-  linux-amd64-musl/libsidereon_linux_amd64_musl.a
-  linux-arm64-musl/libsidereon_linux_arm64_musl.a
-  windows-amd64-gnu/libsidereon_windows_amd64_gnu.a
-  manifest.sha256
-)
+FILES=(manifest.sha256)
+while IFS= read -r name; do
+  FILES+=("$name")
+done < <(expected_archive_names)
 
 failed=0
 for name in "${FILES[@]}"; do
-  if [[ ! -f "$LIB_DIR/$name" ]]; then
+  checked="$LIB_DIR/$name"
+  if [[ "$name" == manifest.sha256 ]]; then checked="$MANIFEST"; fi
+  if [[ ! -f "$checked" ]]; then
     echo "compare-native-archives: $name is not checked in" >&2
     failed=1
   elif [[ ! -f "$STAGE_DIR/$name" ]]; then
     echo "compare-native-archives: $name was not rebuilt" >&2
     failed=1
-  elif ! cmp "$STAGE_DIR/$name" "$LIB_DIR/$name" >&2; then
+  elif ! cmp "$STAGE_DIR/$name" "$checked" >&2; then
     failed=1
   else
     echo "compare-native-archives: $name is identical"
@@ -37,16 +34,16 @@ for name in "${FILES[@]}"; do
 done
 
 # An archive outside the list would not be compared.
+for manifest in "$STAGE_DIR/manifest.sha256" "$MANIFEST"; do
+  verify_archive_profile "$manifest" || failed=1
+done
 for dir in "$STAGE_DIR" "$LIB_DIR"; do
-  if [[ -f "$dir/manifest.sha256" ]]; then
-    verify_archive_profile "$dir/manifest.sha256" || failed=1
-  fi
   while IFS= read -r -d '' path; do
-    [[ " ${FILES[*]} " == *" ${path#"$dir"/} "* ]] || {
+    [[ ! -L "$path" && " ${FILES[*]} " == *" ${path#"$dir"/} "* ]] || {
       echo "compare-native-archives: unexpected file $path" >&2
       failed=1
     }
-  done < <(find "$dir" -name '*.a' -print0)
+  done < <(find "$dir" \( -type l -o -name '*.a' \) -print0)
 done
 
 [[ "$failed" -eq 0 ]] || { echo "compare-native-archives: the rebuilt archives differ from the checked-in ones" >&2; exit 1; }

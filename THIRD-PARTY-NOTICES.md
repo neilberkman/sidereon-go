@@ -1,17 +1,16 @@
 # Third-Party Notices
 
-The Go binding is licensed under the MIT License (see `LICENSE`). Its
-`libsidereon` static library contains the C binding, the `sidereon`,
-`sidereon-core`, and `trust-region-least-squares` engine crates, and the locked
-Rust dependencies listed below. These components contain, derive from, or
-include code, tables, and data from third-party sources under their respective
+The Sidereon Go modules are licensed under the MIT License (see `LICENSE`).
+Each platform module supplies a `libsidereon` static library containing the
+C interface, the `sidereon`, `sidereon-core`, and `trust-region-least-squares`
+engine crates, and the locked Rust dependencies listed below. These components
+use code, tables, and data from third-party sources under their respective
 license and use terms, including the IERS Conventions Software License (not an
 OSI permissive license) and the NAIF Rules Regarding Use of SPICE. License
 choices shown for dual-licensed Rust registry crates use a permitted Apache-2.0
-or MIT option. No copyleft (GPL/LGPL/AGPL/MPL/EUPL/CDDL) code or dependency is
-included.
+or MIT option.
 
-The package ships the required license and notice texts under `LICENSES/` and
+Each module ships the required license and notice texts under `LICENSES/` and
 the five IERS-derived engine source files under `third_party_source/`. The
 Apache-2.0 text in `LICENSES/Apache-2.0.txt` applies to the Apache-licensed
 engine adaptations and dependency choices.

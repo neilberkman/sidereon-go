@@ -1,6 +1,6 @@
 # Preserve the public IERS notice exactly as distributed; its two comment
 # lines intentionally end with a space.
-LICENSES/IERS-CONVENTIONS-SOFTWARE-LICENSE.txt whitespace=-trailing-space
+**/LICENSES/IERS-CONVENTIONS-SOFTWARE-LICENSE.txt whitespace=-trailing-space
 
 # Hash-pinned test fixtures must be byte-identical on every checkout
 # platform. Without this, Windows runners apply core.autocrlf text
@@ -12,3 +12,13 @@ testdata/** binary
 # sidereon-c release (see sidereon_test.go); same CRLF-corruption risk as
 # testdata on Windows checkouts.
 internal/native/sidereon.h binary
+
+# Native module hashes cover the exact bytes in the Go module proxy.
+go.mod text eol=lf
+go.sum text eol=lf
+LICENSE text eol=lf
+THIRD-PARTY-NOTICES.md text eol=lf
+LICENSES/** text eol=lf
+third_party_source/** text eol=lf
+native/** text eol=lf
+native/**/*.a binary

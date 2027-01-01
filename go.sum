@@ -1,0 +1,14 @@
+sidereon.dev/go/native/darwin-amd64/v4 v4.18.0 h1:yQVlFfvAD1iT6pwy/CSx22lHUogAdnuPq3PebnUPll4=
+sidereon.dev/go/native/darwin-amd64/v4 v4.18.0/go.mod h1:6iGHSrXv5mrwzn/I680UFJEZ/f04XGHJTquqFm3lvx8=
+sidereon.dev/go/native/darwin-arm64/v4 v4.18.0 h1:ZgaW/nZeR0Hx/muy15S41UDMUx9Pu7IfVf4jddaqOdE=
+sidereon.dev/go/native/darwin-arm64/v4 v4.18.0/go.mod h1:lZzjRDL13+J2+s5tL59yfD2+F+mCJLgC9/LZHP4Rfmg=
+sidereon.dev/go/native/linux-amd64-glibc/v4 v4.18.0 h1:rpVk7eT4zMn7makVlfnfVsqvAwLrwDja5wjX5sXNwfI=
+sidereon.dev/go/native/linux-amd64-glibc/v4 v4.18.0/go.mod h1:qvVAHEhkQhwqGYSBjY38yZD6bZFugLqkBFQk9tbv0+A=
+sidereon.dev/go/native/linux-amd64-musl/v4 v4.18.0 h1:PRKCM09lREgGFZVK7/KEU4/JvoxBftkffgH87QGEgcQ=
+sidereon.dev/go/native/linux-amd64-musl/v4 v4.18.0/go.mod h1:wpZkmnYx8bGtQLlMqPoKTuePueaxRcpsYN51jLIchnI=
+sidereon.dev/go/native/linux-arm64-glibc/v4 v4.18.0 h1:bkD0uKFwqY1cYoFNgbDc8HbRPjNsv1yumgr+RNk4EJg=
+sidereon.dev/go/native/linux-arm64-glibc/v4 v4.18.0/go.mod h1:tRzRrKaLvDPgRCivUmNfxg3cg6jKwE9NvvDNJ6w5Zus=
+sidereon.dev/go/native/linux-arm64-musl/v4 v4.18.0 h1:P6fTR0pJryZ3a07O6JFAMtk+vooi14KkRDOU3Q2q7fA=
+sidereon.dev/go/native/linux-arm64-musl/v4 v4.18.0/go.mod h1:ZAr3wwyuYMh1V3Iw4h1j8U/bUZP+YdX/BgEiG9EMTFw=
+sidereon.dev/go/native/windows-amd64-gnu/v4 v4.18.0 h1:YML4wkqVITQokGMMQDjRJwcQAhitwSubz7vL0fNhZtI=
+sidereon.dev/go/native/windows-amd64-gnu/v4 v4.18.0/go.mod h1:wjj/JCWH1iIlXq7WJ3dpNTXNZUOMgUF1JMVfx0vj6Eo=

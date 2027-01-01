@@ -1,6 +1,6 @@
 # Release maintenance
 
-The Go module, C binding, and canonical engine use one lockstep version. For a
+The eight Go modules, C library and engine use one version. For a
 release ref `vX.Y.Z`, the C header macros, Go version claims, and bundled static
 archives must all identify `X.Y.Z`. Run the release check from the repository
 root:
@@ -19,9 +19,30 @@ The archive set uses the C release named in that file and its exact
 `internal/native/lib/manifest.sha256` records the release target, the header
 version and checksum, the C ref and its resolved commit, and the archive build
 settings. Its seven rows record each archive's checksum, byte count, path
-relative to `internal/native/lib/`, Rust target, libc, C ref and C commit.
+relative to `native/`, Rust target, libc, C ref and C commit.
 Release preparation checks the next build's settings in a temporary copy.
-Replace the manifest only together with the seven rebuilt archives.
+Replace the manifest only together with the seven rebuilt archives and `go.sum`.
+
+## Working in a checkout
+
+The root `go.work` includes the main module and all seven platform modules.
+Leave it enabled for builds, tests, vet and fuzzing before publication.
+Remove `-mod=mod` from `GOFLAGS` in a workspace.
+On Linux set `GOFLAGS=-tags=sidereon_linux_glibc` or use the musl tag.
+The workspace uses the checked-in archives. Keep replacements out of every
+`go.mod`. With an empty cache, `go list -m all`, `go mod verify`,
+`go mod tidy` and `go work sync` need a proxy with the new version.
+Workspace commands can write the main module's `go.mod` hash to
+`go.work.sum`. Keep that file local. To test a fork,
+replace the main module in the consumer. To test a local archive too,
+replace its `sidereon.dev/go/native/<platform>/v4` module separately.
+
+Each platform module requires the main module at its own version. This
+keeps upgrades and downgrades together without a package import cycle.
+Run `go mod tidy` only in the main module. In a platform module it removes
+the requirement because no Go file imports the main package.
+The build checks the selected module version against the C header.
+Startup checks the version reported by the linked archive.
 
 ## Moving to a new C release
 
@@ -49,15 +70,50 @@ can run at the same time:
    the Native archives workflow on it with `verify_reproduction=false`.
 2. Meanwhile run it with `--only-references` on Linux arm64 and commit the
    result. Until then `check-release.sh vX.Y.Z` refuses the old reference values.
-3. Copy `manifest.sha256` and the seven archives into `internal/native/lib/`,
-   preserving the platform folders named in the manifest, and commit them.
-4. Run the release candidate checks below, then tag `vX.Y.Z`.
+3. From the artifact, copy `internal/native/lib/manifest.sha256` and the
+   seven `native/<platform>/*.a` files to those paths in the checkout.
+   Run `./scripts/native_modules.py --write` and commit `go.sum` with them.
+   A local full archive build does this automatically.
+4. Run the release candidate checks below before tagging.
+
+Preparation sets the seven direct requirements in path order and the
+matching requirement in each platform module. It copies `LICENSE`,
+`THIRD-PARTY-NOTICES.md`, `LICENSES/` and `third_party_source/` from the
+root into every module. The preview check leaves the
+previous archive checksums alone. After the build, `native_modules.py`
+checks each archive against the manifest and computes the two Go hashes
+per module offline. Go's `h1` covers the sorted file names under
+`module@version/` and their SHA-256 digests. The separate module file
+hash uses just `go.mod`. The vendored consumer checks all fourteen entries
+against the Go command using a fresh file proxy. It checks the notices,
+licenses and sources in each zip and again in `vendor/`.
+
+## Publishing all eight modules
+
+Make the discovery pages live first. Check `?go-get=1` at `sidereon.dev/go`,
+`/go/v4` and all seven `/go/native/<platform>/v4` paths. Each native page
+and the prefix page must name `sidereon.dev/go` as the repository root.
+
+Create `native/<platform>/vX.Y.Z` for each platform and `vX.Y.Z` for the
+main module on the same accepted commit. Push all eight explicit tag refs
+together with `git push --atomic`. The workflows match only root `v*` tags.
+[GitHub skips tag events for pushes of more than three tags](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#push).
+Dispatch CI and Native archives once each on the root tag with `ref=vX.Y.Z`
+and set `verify_reproduction=true` for Native archives.
+
+Check the seven native modules first and then the main module through
+`proxy.golang.org`. Verify each version's `.info` commit, `.mod`, zip and
+checksums. Dispatch Public module consumer once on the root tag with
+`version=vX.Y.Z`. Wait for all three runs before announcing the release.
+If a module is missing, stop and check the remote refs. Retry propagation
+of the same commit. Never move a published tag. If published bytes need
+correction, release a new patch of the full set.
 
 ## Module size
 
 The Go command and the module proxy refuse a module whose zip file or extracted
 content is larger than 500 MiB (524,288,000 bytes). CI and the archive workflow
-compare the module's files with that limit:
+compare both sizes for each module with that limit:
 
 ```sh
 ./scripts/check-module-size.sh
@@ -143,7 +199,7 @@ For a release candidate, run the normal checks and both consumer checks:
 ```
 
 The packed consumer uses the package files in the working tree, places it in a
-temporary module outside the checkout, resolves it through a local module
-replacement, and performs a numerical solve. It does not publish or contact a
+temporary module outside the checkout, resolves all eight modules through
+local replacements, and performs a numerical solve. It does not publish or contact a
 module proxy. The archive verifier checks the complete seven-target set,
 manifest, hashes, archive formats, source identity, and release metadata.

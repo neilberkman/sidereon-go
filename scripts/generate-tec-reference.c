@@ -8,7 +8,7 @@
  *
  *   cc -std=c11 -O0 -ffp-contract=off -Iinternal/native \
  *      scripts/generate-tec-reference.c \
- *      internal/native/lib/linux-arm64-glibc/libsidereon_linux_arm64_glibc.a \
+ *      native/linux-arm64-glibc/libsidereon_linux_arm64_glibc.a \
  *      -lm -lpthread -ldl -o generate-tec-reference
  *   ./generate-tec-reference > testdata/references/tec-sidereon-c.json
  */

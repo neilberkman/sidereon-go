@@ -31,6 +31,8 @@ jobs:
       REQUESTED_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
     steps:
       - uses: actions/checkout@v6.0.2
+        with:
+          ref: ${{ inputs.version || github.ref }}
       - uses: actions/setup-go@v7.0.0
         with:
           go-version: '1.24.x'
@@ -52,12 +54,18 @@ jobs:
           go -C "$consumer" mod init sidereon.dev/public-consumer
           go -C "$consumer" mod edit -require="sidereon.dev/go/v4@$REQUESTED_VERSION"
 
+          modules=()
+          for file in native/*/go.mod; do
+            [[ -f "$file" ]] || continue
+            modules+=("$(awk '$1 == "module" {print $2}' "$file")@$REQUESTED_VERSION")
+          done
+          modules+=("sidereon.dev/go/v4@$REQUESTED_VERSION")
           for attempt in {1..20}; do
-            if go -C "$consumer" mod download "sidereon.dev/go/v4@$REQUESTED_VERSION"; then
+            if go -C "$consumer" mod download "${modules[@]}"; then
               break
             fi
             if [[ "$attempt" == 20 ]]; then
-              echo "public proxy did not serve sidereon.dev/go/v4@$REQUESTED_VERSION" >&2
+              echo "public proxy did not serve every module at $REQUESTED_VERSION" >&2
               exit 1
             fi
             sleep 15
@@ -75,6 +83,14 @@ jobs:
             *) echo "module was not loaded from GOMODCACHE: $module_dir" >&2; exit 1 ;;
           esac
           test "$module_dir" != "$GITHUB_WORKSPACE"
+          if [[ -d native ]]; then
+            test "${#modules[@]}" = 8
+            cmp go.sum "$module_dir/go.sum"
+            grep '^sidereon.dev/go/native/' "$consumer/go.sum" | diff -u go.sum -
+            for spec in "${modules[@]}"; do
+              test "$(go -C "$consumer" list -m -f '{{.Version}}' "${spec%@*}")" = "$REQUESTED_VERSION"
+            done
+          fi
           go -C "$consumer" mod verify
           grep -F "sidereon.dev/go/v4 $REQUESTED_VERSION " "$consumer/go.sum"
           echo "PUBLIC_CONSUMER_DIR=$consumer" >> "$GITHUB_ENV"

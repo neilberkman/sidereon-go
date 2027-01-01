@@ -6,8 +6,15 @@ All notable changes to this module are documented here.
 
 ### Changed
 
-- The module download is smaller. Native stack traces may omit or shorten
-  internal function names.
+- A build through a module proxy with an existing `go.sum` downloads one
+  native archive instead of all seven. Keep importing `sidereon.dev/go/v4`.
+  The first `go get` still downloads every target. Run `go mod tidy` and
+  commit the seven new indirect requirements and their checksums. Refresh
+  an existing vendor directory with `go mod vendor`. Go keeps all eight
+  modules at one version. A conflicting local module fails the build.
+  A stale linked archive stops the program at startup. Each native module
+  includes its licenses, notices and accompanying sources.
+- Native stack traces may omit or shorten internal function names.
 - On Linux, the linker can again discard unused native functions. Pass
   `-ldflags='-extldflags=-Wl,--gc-sections'` to `go build`. This reduced a
   Linux arm64 program using glibc from 45.8 MB to 34.8 MB.

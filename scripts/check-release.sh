@@ -22,6 +22,7 @@ TARGET_VERSION=$(awk -F= '$1 == "# release_target" { print $2; exit }' "$ARCHIVE
 verify_archive_profile "$ARCHIVE_MANIFEST" || exit 2
 ALLOW_PRERELEASE=0
 WITHOUT_REFERENCES=0
+ARCHIVE_CHECK=
 REQUESTED_REF=
 
 while [ "$#" -gt 0 ]; do
@@ -29,12 +30,16 @@ while [ "$#" -gt 0 ]; do
 		--allow-prerelease)
 			ALLOW_PRERELEASE=1
 			;;
+		--preview-archives)
+			# The new archives and their module hashes are still to come.
+			ARCHIVE_CHECK=--preview
+			;;
 		--without-references)
 			# prepare_release.py --no-references leaves the old values.
 			WITHOUT_REFERENCES=1
 			;;
 		--help)
-			echo "usage: $0 [--allow-prerelease] [--without-references] [vX.Y.Z|commit]"
+			echo "usage: $0 [--allow-prerelease] [--without-references] [--preview-archives] [vX.Y.Z|commit]"
 			exit 0
 			;;
 		-*)
@@ -248,6 +253,8 @@ if ! grep -Fq "$EXPECTED_VERSION" "$ROOT/README.md"; then
 	echo "check-release: README.md does not state the expected version $EXPECTED_VERSION" >&2
 	exit 1
 fi
+
+python3 "$ROOT/scripts/native_modules.py" ${ARCHIVE_CHECK:+"$ARCHIVE_CHECK"}
 
 # The reference values of a release name the engine and C release they are from.
 if [ "$RELEASE_MODE" -eq 1 ] && [ "$WITHOUT_REFERENCES" -eq 0 ]; then

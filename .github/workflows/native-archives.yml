@@ -232,7 +232,7 @@ jobs:
           name: sidereon-go-native-archives
           path: |
             internal/native/lib/manifest.sha256
-            internal/native/lib/*/*.a
+            native/*/*.a
           if-no-files-found: error
 
       - name: Clean up build directories

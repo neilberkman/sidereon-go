@@ -1,0 +1,12 @@
+go 1.24
+
+use (
+	.
+	./native/darwin-amd64
+	./native/darwin-arm64
+	./native/linux-amd64-glibc
+	./native/linux-amd64-musl
+	./native/linux-arm64-glibc
+	./native/linux-arm64-musl
+	./native/windows-amd64-gnu
+)

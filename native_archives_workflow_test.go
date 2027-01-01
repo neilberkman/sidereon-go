@@ -675,7 +675,7 @@ func TestCompareNativeArchives(t *testing.T) {
 	// compare runs the script on two equal sets after change.
 	compare := func(change func(lib, stage string)) (string, error) {
 		root := t.TempDir()
-		lib, stage := filepath.Join(root, "internal", "native", "lib"), filepath.Join(root, "stage")
+		lib, stage := filepath.Join(root, "native"), filepath.Join(root, "stage")
 		write(filepath.Join(root, "scripts", "compare.sh"), script, 0o755)
 		write(filepath.Join(root, "scripts", "native-archive-profile.sh"), profile, 0o644)
 		for _, name := range files {
@@ -683,6 +683,15 @@ func TestCompareNativeArchives(t *testing.T) {
 			write(filepath.Join(stage, name), content(name), 0o644)
 		}
 		change(lib, stage)
+		// The staged set is self-contained. The checked-in manifest stays
+		// in the main module next to the C source pin.
+		meta := filepath.Join(root, "internal", "native", "lib")
+		if err := os.MkdirAll(meta, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(filepath.Join(lib, "manifest.sha256"), filepath.Join(meta, "manifest.sha256")); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
 		out, err := exec.Command("bash", filepath.Join(root, "scripts", "compare.sh"), stage+"/").CombinedOutput()
 		return string(out), err
 	}
@@ -715,6 +724,16 @@ func TestCompareNativeArchives(t *testing.T) {
 	refuse("unexpected", "libsidereon_other.a", func(lib, _ string) {
 		write(filepath.Join(lib, "libsidereon_other.a"), nil, 0o644)
 	})
+	refuse("symbolic link", "darwin-arm64", func(lib, _ string) {
+		platform := filepath.Join(lib, "darwin-arm64")
+		target := filepath.Join(t.TempDir(), "archive")
+		if err := os.Rename(platform, target); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, platform); err != nil {
+			t.Fatal(err)
+		}
+	})
 	refuse("wrong platform", filepath.Base(files[0]), func(_, stage string) {
 		write(filepath.Join(stage, "darwin-amd64", filepath.Base(files[0])), nil, 0o644)
 	})
@@ -736,6 +755,12 @@ func TestWorkflowTriggersAndReproduction(t *testing.T) {
 	}
 	if !strings.Contains(read("ci.yml"), "on:\n  push:\n    branches: [main]\n    tags: ['v*']\n  pull_request:\n") {
 		t.Fatal("ci.yml must run on pushes to main and release tags only, and on every pull request")
+	}
+	for _, name := range []string{"native-archives.yml", "public-module.yml"} {
+		_, after, ok := strings.Cut(read(name), "  push:\n    tags:\n      - 'v*'\n")
+		if !ok || strings.HasPrefix(after, "    ") {
+			t.Fatalf("%s must limit tag pushes to v* at the repository root", name)
+		}
 	}
 	_, reproduce, found := strings.Cut(read("native-archives.yml"), "\n  reproduce:\n")
 	if !found || strings.Contains(reproduce, "matrix") {

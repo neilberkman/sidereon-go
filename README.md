@@ -31,8 +31,7 @@ error result, such as `TDBFromTTJ2000Seconds` or `DefaultRelposOptions`,
 panics with that error instead of returning a value. `LibraryVersion` returns
 the zero `Version`.
 
-Install a released version with `go get` and cgo enabled (a branch or commit
-reference such as `@main` works the same way):
+Install a released version with `go get` and cgo enabled:
 
 ```sh
 CGO_ENABLED=1 go get sidereon.dev/go/v4@v4.18.0
@@ -48,10 +47,30 @@ CGO_ENABLED=1 GOFLAGS='-tags=sidereon_linux_glibc' \
 
 Use `sidereon_linux_musl` instead when building with a musl C toolchain.
 
-`go mod vendor` copies the C header and the static archives for all supported targets.
+Keep importing `sidereon.dev/go/v4`. Each native archive now has its own
+module. With a checked-in `go.mod` and `go.sum`, a clean build through a
+module proxy downloads the Go code and one archive, about 24–26 MB instead
+of 146 MB. CI and container builds get this saving when they run
+`go build` or `go test` directly.
 
-In a local checkout, `go get ./...` and `go test ./...` use the files in that
-checkout.
+The first `go get` and `go mod tidy` still fetch all eight modules. Go
+keeps their versions together. After a version change, run `go mod tidy`
+and commit the seven `// indirect` requirements and their checksums.
+If you vendor dependencies, run `go mod vendor` to refresh the header,
+archives, licenses and accompanying sources.
+
+A local replacement or edited vendor directory can mix releases. A
+native module version that differs from the header fails the build with
+`duplicate key false` in `archive_version.go`. A stale archive stops the
+program at startup. Fix the replacement or regenerate the vendor directory.
+
+For an offline mirror, run `go mod download` with the complete requirements
+and mirror all eight modules. A cache filled by a single build can lack
+other targets and cause `go mod tidy` to fail. Direct Git downloads still
+fetch the whole repository.
+
+In a checkout, leave `go.work` enabled. It lets `go build ./...`,
+`go test ./...` and `go vet ./...` use the local archives before publication.
 
 ## Supported targets
 

@@ -2,7 +2,7 @@
 
 package native
 
-// #cgo LDFLAGS: ${SRCDIR}/lib/linux-amd64-musl/libsidereon_linux_amd64_musl.a -lgcc_eh -lutil -lrt -lpthread -lm -ldl
-import "C"
+import archive "sidereon.dev/go/native/linux-amd64-musl/v4"
 
-import _ "sidereon.dev/go/v4/internal/native/lib/linux-amd64-musl"
+const archiveModule = "sidereon.dev/go/native/linux-amd64-musl/v4"
+const archiveVersion = archive.Version

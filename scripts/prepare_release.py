@@ -9,6 +9,7 @@ have to exist. From the tag this writes
 - internal/native/lib/sidereon-c.ref and internal/native/sidereon.h,
 - the engine and C pins of scripts/orbital-fixtures, with its Cargo.lock,
 - the engine files kept under third_party_source and LICENSES,
+- all eight go.mod files and the native modules' versions, licenses, notices and sources,
 - the version in README.md and THIRD-PARTY-NOTICES.md,
 - the CHANGELOG.md heading and the sentence that names the versions,
 - audit/ABI_IMPLEMENTATION_MAP.md and the counts of audit/API_REVIEW.md,
@@ -39,6 +40,8 @@ import tempfile
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import native_modules
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -193,6 +196,7 @@ def prepare(root, version, c_repo, date):
                     file.write_bytes(source.read_bytes())
                 else:
                     print(f"prepare-release: {directory}/{name} is not in the engine crate and stays as it is")
+    native_modules.write_metadata(root, version)
     run(root, "scripts/check-abi-coverage.sh", "--write")
 
 
@@ -269,7 +273,7 @@ def check(root, version, c_repo, references):
         shutil.copytree(root, copy, ignore=IGNORED, symlinks=True)
         (copy / MANIFEST).write_text(candidate_manifest(copy, manifest, version))
         options = [] if references else ["--without-references"]
-        run(copy, "scripts/check-release.sh", *options, f"v{version}", SIDEREON_C_REPO=c_repo)
+        run(copy, "scripts/check-release.sh", "--preview-archives", *options, f"v{version}", SIDEREON_C_REPO=c_repo)
 
 
 def publish(stage, before):
@@ -281,6 +285,7 @@ def publish(stage, before):
             raise ValueError(f"{path} was edited during this run; run again")
     for path in sorted(changed, key=lambda path: (path == REF, path)):
         file = ROOT / path
+        file.parent.mkdir(parents=True, exist_ok=True)
         new = file.with_name(f".{file.name}.new")
         try:
             new.write_bytes(changed[path])
@@ -291,6 +296,7 @@ def publish(stage, before):
 
 
 def release(version, c_repo, date, versions, references):
+    native_modules.check_native_paths(ROOT)
     c_repo = str(Path(c_repo).resolve())
     with tempfile.TemporaryDirectory() as directory:
         stage = Path(directory).resolve() / "module"

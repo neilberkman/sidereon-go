@@ -2,4 +2,5 @@
 .cargo-home/
 .gopath/
 .gocache/
+/go.work.sum
 __pycache__/

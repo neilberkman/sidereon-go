@@ -2,7 +2,7 @@
 
 package native
 
-// #cgo LDFLAGS: ${SRCDIR}/lib/linux-arm64-glibc/libsidereon_linux_arm64_glibc.a -lgcc_eh -lutil -lrt -lpthread -lm -ldl
-import "C"
+import archive "sidereon.dev/go/native/linux-arm64-glibc/v4"
 
-import _ "sidereon.dev/go/v4/internal/native/lib/linux-arm64-glibc"
+const archiveModule = "sidereon.dev/go/native/linux-arm64-glibc/v4"
+const archiveVersion = archive.Version

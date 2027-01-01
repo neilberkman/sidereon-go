@@ -150,7 +150,7 @@ class InterruptedRunTests(unittest.TestCase):
         self.source = self.directory / "source"
         # The Go sources and the large inputs of the tests take no part here.
         shutil.copytree(ROOT, self.source, symlinks=True, ignore=lambda directory, names: (
-            release.IGNORED(directory, names) | shutil.ignore_patterns("*.go", "*.gz", "4.7")(directory, names)))
+            release.IGNORED(directory, names) | (shutil.ignore_patterns("*.go", "*.gz", "4.7")(directory, names) - {"doc.go"})))
         for path, text in (("scripts/check-abi-coverage.sh", ABI), (f"{release.FIXTURES}/products.py", PRODUCTS),
                            (f"{release.FIXTURES}/dynamics.py", DYNAMICS)):
             (self.source / path).write_text(text)
@@ -160,8 +160,9 @@ class InterruptedRunTests(unittest.TestCase):
 
         engine = self.directory / "engine"
         (engine / "LICENSES").mkdir(parents=True)
-        licenses = sorted(file.name for file in (ROOT / "LICENSES").iterdir())
-        (engine / "LICENSES" / licenses[0]).write_text("text of the new engine\n")
+        (engine / "LICENSES/Apache-2.0.txt").write_text("text of the new engine\n")
+        (engine / "src/tides").mkdir(parents=True)
+        (engine / "src/tides/mod.rs").write_text("updated tide source\n")
         programs = self.directory / "bin"
         programs.mkdir()
         (programs / "cargo").write_text(CARGO.format(python=sys.executable, engine=engine))
@@ -234,7 +235,10 @@ class InterruptedRunTests(unittest.TestCase):
         changed = {path for path in complete if complete[path] != before.get(path)}
         self.assertEqual(len(changed), steps.count("file"))
         self.assertLessEqual({
-            release.REF, release.HEADER, "README.md", "THIRD-PARTY-NOTICES.md", "CHANGELOG.md",
+            release.REF, release.HEADER, "go.mod", "native/darwin-arm64/doc.go",
+            "native/darwin-arm64/go.mod", "native/darwin-amd64/third_party_source/tides/mod.rs",
+            "native/linux-arm64-glibc/LICENSES/Apache-2.0.txt",
+            "native/linux-amd64-musl/THIRD-PARTY-NOTICES.md", "README.md", "THIRD-PARTY-NOTICES.md", "CHANGELOG.md",
             "audit/ABI_IMPLEMENTATION_MAP.md", f"{release.FIXTURES}/C_REVISION", f"{release.FIXTURES}/Cargo.toml",
             f"{release.FIXTURES}/Cargo.lock", "testdata/references/tec-sidereon-c.json",
             "testdata/orbital/4.5/products.json", "testdata/orbital/4.5/dynamics.json"}, changed)
@@ -260,7 +264,7 @@ class InterruptedRunTests(unittest.TestCase):
         manifest.write_text(release.candidate_manifest(root, text, self.new))
         try:
             return subprocess.run(
-                [root / "scripts/check-release.sh", f"v{self.new}"], text=True, capture_output=True,
+                [root / "scripts/check-release.sh", "--preview-archives", f"v{self.new}"], text=True, capture_output=True,
                 env={**os.environ, "SIDEREON_C_REPO": str(self.c_repo)})
         finally:
             manifest.write_text(text)
