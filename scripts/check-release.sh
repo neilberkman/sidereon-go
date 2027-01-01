@@ -7,7 +7,7 @@
 set -eu
 
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-HEADER_REL=internal/native/include/sidereon.h
+HEADER_REL=internal/native/sidereon.h
 C_HEADER_REL=bindings/c/include/sidereon.h
 C_REF_FILE=$ROOT/internal/native/lib/sidereon-c.ref
 ARCHIVE_MANIFEST=$ROOT/internal/native/lib/manifest.sha256
@@ -16,6 +16,10 @@ ARCHIVE_MANIFEST=$ROOT/internal/native/lib/manifest.sha256
 TARGET_VERSION=$(awk -F= '$1 == "# release_target" { print $2; exit }' "$ARCHIVE_MANIFEST" 2>/dev/null || true)
 [ -n "$TARGET_VERSION" ] || {
 	echo "check-release: $ARCHIVE_MANIFEST has no release_target" >&2
+	exit 2
+}
+grep -Fxq '# function_sections=no' "$ARCHIVE_MANIFEST" || {
+	echo "check-release: expected function_sections=no in $ARCHIVE_MANIFEST" >&2
 	exit 2
 }
 ALLOW_PRERELEASE=0

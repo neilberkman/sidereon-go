@@ -6,9 +6,9 @@
  * Build and run from the repository root against the pinned archive for the
  * build machine, for example on Linux arm64 with glibc:
  *
- *   cc -std=c11 -O0 -ffp-contract=off -Iinternal/native/include \
+ *   cc -std=c11 -O0 -ffp-contract=off -Iinternal/native \
  *      scripts/generate-tec-reference.c \
- *      internal/native/lib/libsidereon_linux_arm64_glibc.a \
+ *      internal/native/lib/linux-arm64-glibc/libsidereon_linux_arm64_glibc.a \
  *      -lm -lpthread -ldl -o generate-tec-reference
  *   ./generate-tec-reference > testdata/references/tec-sidereon-c.json
  */

@@ -8,7 +8,7 @@ set -euo pipefail
 export LC_ALL=C
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
-HEADER="$ROOT/internal/native/include/sidereon.h"
+HEADER="$ROOT/internal/native/sidereon.h"
 MAP="$ROOT/audit/ABI_IMPLEMENTATION_MAP.md"
 REVIEW="$ROOT/audit/API_REVIEW.md"
 MODE=${1:-check}

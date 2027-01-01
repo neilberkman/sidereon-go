@@ -30,6 +30,9 @@ All notable changes to this module are documented here.
 
 ### Fixed
 
+- `go mod vendor` now copies the C header and all seven native archives.
+  From 1.3.0 through 4.17.0, vendored cgo builds failed because these files
+  were missing.
 - `SBASSigmaFLTMForUDREI` (1.3.0 to 4.17.0) and `SBASCorrectionStore.ErrorModel` (4.16.0
   and 4.17.0) combine the degradation terms as RTCA DO-229 and ICAO Annex 10 do. With the
   values of `NewSBASDegradationParamsNone` these sums do not change.

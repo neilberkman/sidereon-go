@@ -111,7 +111,7 @@ jobs:
           set -Eeuo pipefail
           manifest=internal/native/lib/manifest.sha256
           ref_file=internal/native/lib/sidereon-c.ref
-          header=internal/native/include/sidereon.h
+          header=internal/native/sidereon.h
           manifest_version=$(awk -F= '$1 == "# release_target" { print $2; exit }' "$manifest")
           [[ "$manifest_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
             echo "native-archives: invalid or missing release_target in $manifest: $manifest_version" >&2
@@ -230,7 +230,9 @@ jobs:
         uses: actions/upload-artifact@v7.0.1
         with:
           name: sidereon-go-native-archives
-          path: internal/native/lib/
+          path: |
+            internal/native/lib/manifest.sha256
+            internal/native/lib/*/*.a
           if-no-files-found: error
 
       - name: Clean up build directories
@@ -334,7 +336,7 @@ jobs:
           set -Eeuo pipefail
           manifest=internal/native/lib/manifest.sha256
           ref_file=internal/native/lib/sidereon-c.ref
-          header=internal/native/include/sidereon.h
+          header=internal/native/sidereon.h
           manifest_version=$(awk -F= '$1 == "# release_target" { print $2; exit }' "$manifest")
           [[ "$manifest_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
             echo "native-archives: invalid or missing release_target in $manifest: $manifest_version" >&2

@@ -46,7 +46,7 @@ RELEASE_VERSION="${SIDEREON_RELEASE_VERSION:-}"
 if [[ -z "$RELEASE_VERSION" && "$SIDEREON_C_REF" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
   RELEASE_VERSION="${BASH_REMATCH[1]}"
 elif [[ -z "$RELEASE_VERSION" ]]; then
-  RELEASE_VERSION=$(sed -n 's/^#define SIDEREON_VERSION_STRING "\(.*\)"$/\1/p' "$ROOT_DIR/internal/native/include/sidereon.h")
+  RELEASE_VERSION=$(sed -n 's/^#define SIDEREON_VERSION_STRING "\(.*\)"$/\1/p' "$ROOT_DIR/internal/native/sidereon.h")
 fi
 GLIBC_FLOOR="${SIDEREON_GLIBC_FLOOR:-2.17}"
 CARGO_ZIGBUILD_VERSION="0.23.3"
@@ -313,28 +313,32 @@ manifest_meta() {
   awk -F= -v wanted="# $key" '$1 == wanted { sub(/^# [^=]+=/, ""); print; exit }' "$LIB_DIR/manifest.sha256"
 }
 
-expected_archive_names() {
-  printf '%s\n' \
-    libsidereon_darwin_arm64.a \
-    libsidereon_darwin_amd64.a \
-    libsidereon_linux_amd64_glibc.a \
-    libsidereon_linux_arm64_glibc.a \
-    libsidereon_linux_amd64_musl.a \
-    libsidereon_linux_arm64_musl.a \
-    libsidereon_windows_amd64_gnu.a
+archive_target_rows() {
+  cat <<'TARGETS'
+darwin|arm64|none|aarch64-apple-darwin|cargo||darwin-arm64/libsidereon_darwin_arm64.a
+darwin|amd64|none|x86_64-apple-darwin|cargo||darwin-amd64/libsidereon_darwin_amd64.a
+linux|amd64|glibc|x86_64-unknown-linux-gnu|zig||linux-amd64-glibc/libsidereon_linux_amd64_glibc.a
+linux|arm64|glibc|aarch64-unknown-linux-gnu|zig||linux-arm64-glibc/libsidereon_linux_arm64_glibc.a
+linux|amd64|musl|x86_64-unknown-linux-musl|zig|x86_64-unknown-linux-musl|linux-amd64-musl/libsidereon_linux_amd64_musl.a
+linux|arm64|musl|aarch64-unknown-linux-musl|zig|aarch64-unknown-linux-musl|linux-arm64-musl/libsidereon_linux_arm64_musl.a
+windows|amd64|gnu|x86_64-pc-windows-gnu|zig|x86_64-pc-windows-gnu|windows-amd64-gnu/libsidereon_windows_amd64_gnu.a
+TARGETS
 }
 
-expected_archive_metadata() {
-  case "$1" in
-    libsidereon_darwin_arm64.a) printf '%s\t%s\n' aarch64-apple-darwin none ;;
-    libsidereon_darwin_amd64.a) printf '%s\t%s\n' x86_64-apple-darwin none ;;
-    libsidereon_linux_amd64_glibc.a) printf '%s\t%s\n' x86_64-unknown-linux-gnu glibc ;;
-    libsidereon_linux_arm64_glibc.a) printf '%s\t%s\n' aarch64-unknown-linux-gnu glibc ;;
-    libsidereon_linux_amd64_musl.a) printf '%s\t%s\n' x86_64-unknown-linux-musl musl ;;
-    libsidereon_linux_arm64_musl.a) printf '%s\t%s\n' aarch64-unknown-linux-musl musl ;;
-    libsidereon_windows_amd64_gnu.a) printf '%s\t%s\n' x86_64-pc-windows-gnu gnu ;;
-    *) die "unknown archive name: $1" ;;
-  esac
+expected_archive_names() {
+  archive_target_rows | cut -d '|' -f 7
+}
+
+# Both the original file name and the manifest path select a target.
+archive_path() {
+  local name
+  while IFS= read -r name; do
+    if [[ "$1" == "$name" || "$1" == "${name##*/}" ]]; then
+      printf '%s\n' "$name"
+      return
+    fi
+  done < <(expected_archive_names)
+  die "unknown archive name: $1"
 }
 
 verify_manifest_rows() {
@@ -344,7 +348,7 @@ verify_manifest_rows() {
   [[ "$rows" == 7 ]] || die "manifest has $rows archive rows; expected 7"
 
   local name row hash size archive target libc ref commit actual_size actual_hash expected_target expected_libc
-  while IFS= read -r name; do
+  while IFS='|' read -r _ _ expected_libc expected_target _ _ name; do
     row=$(awk -F '\t' -v wanted="$name" '$0 !~ /^#/ && $3 == wanted { print; exit }' "$manifest")
     [[ -n "$row" ]] || die "manifest is missing $name"
     IFS=$'\t' read -r hash size archive target libc ref commit <<< "$row"
@@ -353,7 +357,6 @@ verify_manifest_rows() {
     [[ "$size" =~ ^[0-9]+$ && "$size" -ge 1024 ]] || die "invalid size for $name"
     [[ "$ref" == "$(manifest_meta source_ref)" ]] || die "source ref mismatch in $name"
     [[ "$commit" == "$(manifest_meta source_commit)" ]] || die "source commit mismatch in $name"
-    IFS=$'\t' read -r expected_target expected_libc <<< "$(expected_archive_metadata "$name")"
     [[ "$target" == "$expected_target" && "$libc" == "$expected_libc" ]] || die "target metadata mismatch for $name"
     validate_archive "$LIB_DIR/$name"
     actual_size=$(file_size "$LIB_DIR/$name")
@@ -361,15 +364,12 @@ verify_manifest_rows() {
     [[ "$actual_size" == "$size" ]] || die "size mismatch for $name: manifest $size, actual $actual_size"
     [[ "$actual_hash" == "$hash" ]] || die "SHA-256 mismatch for $name"
     note "verified $name ($actual_size bytes, $actual_hash)"
-  done < <(expected_archive_names)
+  done < <(archive_target_rows)
 
-  local path base known
-  for path in "$LIB_DIR"/*.a; do
-    [[ -e "$path" ]] || continue
-    base=${path##*/}
-    known=$(expected_archive_names | awk -v wanted="$base" '$0 == wanted { print; exit }')
-    [[ "$known" == "$base" ]] || die "unexpected archive in $LIB_DIR: $base"
-  done
+  local path
+  while IFS= read -r -d '' path; do
+    expected_archive_names | grep -Fxq -- "${path#"$LIB_DIR"/}" || die "unexpected archive: $path"
+  done < <(find "$LIB_DIR" -name '*.a' -print0)
 }
 
 verify_version_rules() {
@@ -400,25 +400,14 @@ verify_only() {
   [[ -f "$LIB_DIR/manifest.sha256" ]] || die "missing $LIB_DIR/manifest.sha256"
   local manifest=$LIB_DIR/manifest.sha256
   verify_version_rules "$manifest"
-  local vendored_header="$ROOT_DIR/internal/native/include/sidereon.h"
+  local vendored_header="$ROOT_DIR/internal/native/sidereon.h"
   [[ -f "$vendored_header" && ! -L "$vendored_header" ]] || die "missing or non-regular vendored header: $vendored_header"
   [[ "$(sha256 "$vendored_header")" == "$(manifest_meta source_header_sha256)" ]] || die "vendored header digest differs from manifest"
   [[ "$(header_version "$vendored_header")" == "$(manifest_meta header_version)" ]] || die "vendored header version differs from manifest"
   [[ "$(manifest_meta glibc_floor)" == "$GLIBC_FLOOR" ]] || die "glibc floor mismatch"
+  [[ "$(manifest_meta function_sections)" == no ]] || die "expected function_sections=no"
   verify_manifest_rows "$manifest"
   note "target completeness, archive format, hashes, and version/ref rules passed"
-}
-
-archive_target_rows() {
-  cat <<'TARGETS'
-darwin|arm64|none|aarch64-apple-darwin|cargo||libsidereon_darwin_arm64.a
-darwin|amd64|none|x86_64-apple-darwin|cargo||libsidereon_darwin_amd64.a
-linux|amd64|glibc|x86_64-unknown-linux-gnu|zig||libsidereon_linux_amd64_glibc.a
-linux|arm64|glibc|aarch64-unknown-linux-gnu|zig||libsidereon_linux_arm64_glibc.a
-linux|amd64|musl|x86_64-unknown-linux-musl|zig|x86_64-unknown-linux-musl|libsidereon_linux_amd64_musl.a
-linux|arm64|musl|aarch64-unknown-linux-musl|zig|aarch64-unknown-linux-musl|libsidereon_linux_arm64_musl.a
-windows|amd64|gnu|x86_64-pc-windows-gnu|zig|x86_64-pc-windows-gnu|libsidereon_windows_amd64_gnu.a
-TARGETS
 }
 
 parse_cli_targets() {
@@ -429,7 +418,7 @@ parse_cli_targets() {
   while IFS= read -r item; do
     item=$(printf '%s' "$item" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
     [[ -n "$item" ]] || die "empty entry in --targets: $CLI_TARGETS"
-    expected_archive_metadata "$item" >/dev/null
+    item=$(archive_path "$item")
     dup=0
     j=0
     while [[ "$j" -lt "$SELECTED_TARGET_COUNT" ]]; do
@@ -529,6 +518,7 @@ build_one() {
   for candidate in "${candidates[@]}"; do
     if [[ -f "$candidate" ]]; then
       validate_archive "$candidate"
+      mkdir -p "$STAGING_DIR/${output_name%/*}"
       cp "$candidate" "$STAGING_DIR/$output_name"
       chmod 0644 "$STAGING_DIR/$output_name"
       validate_archive "$STAGING_DIR/$output_name"
@@ -699,7 +689,7 @@ build_all() {
     [[ "$HEADER_VERSION" == "$(manifest_meta header_version)" ]] || die "source header version differs from manifest"
   fi
 
-  VENDORED_HEADER="${SIDEREON_VENDORED_HEADER:-$ROOT_DIR/internal/native/include/sidereon.h}"
+  VENDORED_HEADER="${SIDEREON_VENDORED_HEADER:-$ROOT_DIR/internal/native/sidereon.h}"
   if [[ -e "$VENDORED_HEADER" ]]; then
     [[ -f "$VENDORED_HEADER" && ! -L "$VENDORED_HEADER" ]] || die "vendored header is not a regular file: $VENDORED_HEADER"
     cmp -s "$SOURCE_HEADER" "$VENDORED_HEADER" || die "vendored header differs from pinned source header"
@@ -823,7 +813,8 @@ build_all() {
 
     archive_name=${sel_archive_name[$idx]}
     rust_target=${sel_rust_target[$idx]}
-    local log_file="$log_dir/${archive_name%.a}.log"
+    local log_name=${archive_name##*/}
+    local log_file="$log_dir/${log_name%.a}.log"
     local status_file="$status_dir/$idx.rc"
     local job_target_dir="$TARGET_DIR/$rust_target"
     local job_cache_root="$BUILD_ROOT/target-cache/$rust_target"
@@ -892,6 +883,7 @@ build_all() {
     idx=0
     while [[ "$idx" -lt "$selected_count" ]]; do
       archive_name=${sel_archive_name[$idx]}
+      mkdir -p "$STAGE_OUT_DIR/${archive_name%/*}"
       cp "$STAGING_DIR/$archive_name" "$STAGE_OUT_DIR/$archive_name"
       chmod 0644 "$STAGE_OUT_DIR/$archive_name"
       idx=$((idx + 1))
@@ -919,6 +911,7 @@ build_all() {
   LIB_DIR=$final_lib_dir
   local name
   while IFS= read -r name; do
+    mkdir -p "$LIB_DIR/${name%/*}"
     cp "$STAGING_DIR/$name" "$LIB_DIR/$name"
     chmod 0644 "$LIB_DIR/$name"
   done < <(expected_archive_names)
@@ -929,7 +922,7 @@ build_all() {
 }
 
 if [[ "$MODE" == "reproduce" ]]; then
-  expected_archive_metadata "$REPRODUCE_ARCHIVE" >/dev/null
+  REPRODUCE_ARCHIVE=$(archive_path "$REPRODUCE_ARCHIVE")
 fi
 
 if [[ "$MODE" == "verify" ]]; then

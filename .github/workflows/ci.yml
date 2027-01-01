@@ -103,6 +103,9 @@ jobs:
         env:
           CGO_ENABLED: "0"
         run: go test -timeout 30m ./...
+      - name: Vendor the module zip and run the offline consumer
+        if: matrix.go == 'module' && (matrix.os == 'ubuntu-24.04' || matrix.os == 'macos-15')
+        run: ./scripts/test-vendored-module.py
       # The pinned linter binary is built with the module Go version and
       # refuses a newer toolchain, so lint once, on that version.
       - name: golangci-lint

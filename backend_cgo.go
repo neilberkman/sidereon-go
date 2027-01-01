@@ -2,6 +2,13 @@
 
 package sidereon
 
+import "embed"
+
+// Keep the licenses and accompanying sources in vendored copies of the module.
+//
+//go:embed LICENSES third_party_source
+var _ embed.FS
+
 // backendUnavailable reports no error when the native library is linked.
 func backendUnavailable() error { return nil }
 

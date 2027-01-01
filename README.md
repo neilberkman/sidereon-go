@@ -48,6 +48,8 @@ CGO_ENABLED=1 GOFLAGS='-tags=sidereon_linux_glibc' \
 
 Use `sidereon_linux_musl` instead when building with a musl C toolchain.
 
+`go mod vendor` copies the C header and the static archives for all supported targets.
+
 In a local checkout, `go get ./...` and `go test ./...` use the files in that
 checkout.
 

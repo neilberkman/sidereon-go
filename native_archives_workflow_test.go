@@ -50,10 +50,8 @@ func extractWorkflowResolveScripts(t *testing.T, workflow string) (archivesScrip
 func runWorkflowResolveScript(t *testing.T, script, requestedRef, manifestVersion, cRef, headerVersion string) (string, error) {
 	t.Helper()
 	dir := t.TempDir()
-	for _, rel := range []string{"internal/native/lib", "internal/native/include"} {
-		if err := os.MkdirAll(filepath.Join(dir, rel), 0o755); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.MkdirAll(filepath.Join(dir, "internal/native/lib"), 0o755); err != nil {
+		t.Fatal(err)
 	}
 	manifest := "# sidereon-go static archive manifest\n# manifest_version=1\n# release_target=" + manifestVersion + "\n"
 	if err := os.WriteFile(filepath.Join(dir, "internal/native/lib/manifest.sha256"), []byte(manifest), 0o644); err != nil {
@@ -71,7 +69,7 @@ func runWorkflowResolveScript(t *testing.T, script, requestedRef, manifestVersio
 		"#define SIDEREON_VERSION_MAJOR %s\n#define SIDEREON_VERSION_MINOR %s\n#define SIDEREON_VERSION_PATCH %s\n#define SIDEREON_VERSION_STRING %q\n",
 		parts[0], parts[1], parts[2], headerVersion,
 	)
-	if err := os.WriteFile(filepath.Join(dir, "internal/native/include/sidereon.h"), []byte(header), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "internal/native/sidereon.h"), []byte(header), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	envFile := filepath.Join(dir, "github_env")
@@ -620,10 +618,11 @@ func TestBuildNativeArchivesScriptOptions(t *testing.T) {
 		{"zero jobs", []string{"SIDEREON_ARCHIVE_JOBS=0"}, nil},
 		{"negative jobs", []string{"SIDEREON_ARCHIVE_JOBS=-2"}, nil},
 		{"non-numeric jobs", []string{"SIDEREON_ARCHIVE_JOBS=four"}, nil},
-		{"targets without stage-dir", nil, []string{"--targets", "libsidereon_linux_amd64_glibc.a"}},
-		{"targets with verify", nil, []string{"--verify", "--targets", "libsidereon_linux_amd64_glibc.a", "--stage-dir", t.TempDir()}},
+		{"targets without stage-dir", nil, []string{"--targets", "linux-amd64-glibc/libsidereon_linux_amd64_glibc.a"}},
+		{"targets with verify", nil, []string{"--verify", "--targets", "linux-amd64-glibc/libsidereon_linux_amd64_glibc.a", "--stage-dir", t.TempDir()}},
 		{"unknown target", nil, []string{"--targets", "libsidereon_unknown.a", "--stage-dir", t.TempDir()}},
 		{"duplicate target", nil, []string{"--targets", "libsidereon_linux_amd64_glibc.a,libsidereon_linux_amd64_glibc.a", "--stage-dir", t.TempDir()}},
+		{"duplicate by path", nil, []string{"--targets", "libsidereon_linux_amd64_glibc.a,linux-amd64-glibc/libsidereon_linux_amd64_glibc.a", "--stage-dir", t.TempDir()}},
 	}
 	for _, tc := range rejectCases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -645,10 +644,10 @@ func TestCompareNativeArchives(t *testing.T) {
 		t.Fatal(err)
 	}
 	files := []string{
-		"libsidereon_darwin_arm64.a", "libsidereon_darwin_amd64.a",
-		"libsidereon_linux_amd64_glibc.a", "libsidereon_linux_arm64_glibc.a",
-		"libsidereon_linux_amd64_musl.a", "libsidereon_linux_arm64_musl.a",
-		"libsidereon_windows_amd64_gnu.a", "manifest.sha256",
+		"darwin-arm64/libsidereon_darwin_arm64.a", "darwin-amd64/libsidereon_darwin_amd64.a",
+		"linux-amd64-glibc/libsidereon_linux_amd64_glibc.a", "linux-arm64-glibc/libsidereon_linux_arm64_glibc.a",
+		"linux-amd64-musl/libsidereon_linux_amd64_musl.a", "linux-arm64-musl/libsidereon_linux_arm64_musl.a",
+		"windows-amd64-gnu/libsidereon_windows_amd64_gnu.a", "manifest.sha256",
 	}
 	write := func(path string, content []byte, mode os.FileMode) {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -668,7 +667,7 @@ func TestCompareNativeArchives(t *testing.T) {
 			write(filepath.Join(stage, name), []byte("content of "+name), 0o644)
 		}
 		change(lib, stage)
-		out, err := exec.Command("bash", filepath.Join(root, "scripts", "compare.sh"), stage).CombinedOutput()
+		out, err := exec.Command("bash", filepath.Join(root, "scripts", "compare.sh"), stage+"/").CombinedOutput()
 		return string(out), err
 	}
 	if out, err := compare(func(_, _ string) {}); err != nil {
@@ -699,6 +698,9 @@ func TestCompareNativeArchives(t *testing.T) {
 	}
 	refuse("unexpected", "libsidereon_other.a", func(lib, _ string) {
 		write(filepath.Join(lib, "libsidereon_other.a"), nil, 0o644)
+	})
+	refuse("wrong platform", filepath.Base(files[0]), func(_, stage string) {
+		write(filepath.Join(stage, "darwin-amd64", filepath.Base(files[0])), nil, 0o644)
 	})
 }
 

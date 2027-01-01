@@ -6,7 +6,7 @@
 The tag vX.Y.Z of the C checkout and the engine crates it names on crates.io
 have to exist. From the tag this writes
 
-- internal/native/lib/sidereon-c.ref and internal/native/include/sidereon.h,
+- internal/native/lib/sidereon-c.ref and internal/native/sidereon.h,
 - the engine and C pins of scripts/orbital-fixtures, with its Cargo.lock,
 - the engine files kept under third_party_source and LICENSES,
 - the version in README.md and THIRD-PARTY-NOTICES.md,
@@ -43,7 +43,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REF = "internal/native/lib/sidereon-c.ref"
-HEADER = "internal/native/include/sidereon.h"
+HEADER = "internal/native/sidereon.h"
 FIXTURES = "scripts/orbital-fixtures"
 CRATES = ("sidereon-c", "sidereon", "sidereon-core")
 SOLVER = "trust-region-least-squares"
