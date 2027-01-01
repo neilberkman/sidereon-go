@@ -2,7 +2,7 @@
 
 package native
 
-// #cgo LDFLAGS: ${SRCDIR}/lib/darwin-arm64/libsidereon_darwin_arm64.a
-import "C"
+import archive "sidereon.dev/go/native/darwin-arm64/v4"
 
-import _ "sidereon.dev/go/v4/internal/native/lib/darwin-arm64"
+const archiveModule = "sidereon.dev/go/native/darwin-arm64/v4"
+const archiveVersion = archive.Version

@@ -10,6 +10,7 @@ set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
+export GOWORK=off
 
 if [ ! -f go.mod ]; then
 	echo "test-packed-module: go.mod is not present; the Go implementation change is required" >&2
@@ -36,6 +37,9 @@ done | tar --null -T - -cf - | tar -xf - -C "$PACKED"
 
 go -C "$CONSUMER" mod init example.com/sidereon-consumer
 go -C "$CONSUMER" mod edit -replace sidereon.dev/go/v4="$PACKED"
+for platform in "$PACKED"/native/*; do
+	go -C "$CONSUMER" mod edit -replace "sidereon.dev/go/native/${platform##*/}/v4=$platform"
+done
 GOTOOLCHAIN=local GOPROXY=off CGO_ENABLED=1 GOFLAGS="$PACKED_GOFLAGS" \
 	go -C "$CONSUMER" get "sidereon.dev/go/v4@$VERSION"
 

@@ -1,0 +1,457 @@
+# Third-Party Notices
+
+The Sidereon Go modules are licensed under the MIT License (see `LICENSE`).
+Each platform module supplies a `libsidereon` static library containing the
+C interface, the `sidereon`, `sidereon-core`, and `trust-region-least-squares`
+engine crates, and the locked Rust dependencies listed below. These components
+use code, tables, and data from third-party sources under their respective
+license and use terms, including the IERS Conventions Software License (not an
+OSI permissive license) and the NAIF Rules Regarding Use of SPICE. License
+choices shown for dual-licensed Rust registry crates use a permitted Apache-2.0
+or MIT option.
+
+Each module ships the required license and notice texts under `LICENSES/` and
+the five IERS-derived engine source files under `third_party_source/`. The
+Apache-2.0 text in `LICENSES/Apache-2.0.txt` applies to the Apache-licensed
+engine adaptations and dependency choices.
+
+--------------------------------------------------------------------------------
+## Orekit 13.1.10 and Hipparchus 4.0.3 (Apache License 2.0)
+
+`sidereon-core` adapts Orekit 13.1.10 and Hipparchus 4.0.3 routines and
+includes Orekit's IERS 2010 coefficient tables and fundamental nutation
+arguments:
+
+- IERS 2010 Earth orientation (`AbsoluteDate.java`, `DateComponents.java`,
+  `TimeComponents.java`, `UTCScale.java`, `UTCTAIOffset.java`, `UT1Scale.java`,
+  `CIRFProvider.java`, `TIRFProvider.java`, `ITRFProvider.java`,
+  `Transform.java`, `EOPHistory.java`, `IERSConventions.java`,
+  `FundamentalNutationArguments.java`, `NutationCodec.java`,
+  `PoissonSeries.java`, `PoissonSeriesParser.java`, `PolynomialParser.java`,
+  `PolynomialNutation.java`, `SeriesTerm.java`, `TideTerm.java`,
+  `LuniSolarTerm.java`, `PlanetaryTerm.java`, `GeneralTerm.java`,
+  `NoFarPlanetsTerm.java`, Copyright 2002-2025 CS GROUP; `TimeOffset.java`,
+  Copyright 2022-2025 Luc Maisonobe; `KinematicTransform.java`, Copyright
+  2022-2025 Romain Serra; Hipparchus `Rotation.java`, `Vector3D.java`,
+  `HermiteInterpolator.java`, `FastMath.java`, and `MathArrays.java`, licensed
+  to the Apache Software Foundation under contributor license agreements).
+- JPL DE binary ephemeris reader (`JPLEphemeridesLoader.java`,
+  `PosVelChebyshev.java`, `JPLCelestialBody.java`, `Frame.java`,
+  `TimeScale.java`, `TDBScale.java`, `TCBScale.java`, Copyright 2002-2025
+  CS GROUP; `JPLInertialTransformProvider.java`, Copyright 2002-2026 CS Group).
+- Analytic zonal propagators: Eckstein-Hechler and Brouwer-Lyddane models and
+  orbital element calculations from Orekit (Copyright 2002-2025 CS GROUP) with
+  elementary functions and derivative arithmetic from Hipparchus.
+- GNSS attitude module: Orekit `GNSSAttitudeContext`, turn providers, and
+  `TurnSpan` (Copyright 2002-2025 CS GROUP), and Hipparchus
+  `BracketingNthOrderBrentSolver`, `UnivariateSolverUtils`,
+  `UnivariateDerivative2`, and `FieldVector3D`.
+- Conjunction module: Orekit `DefaultEncounterLOF`,
+  `ShortTermEncounter2DDefinition`, `StateCovariance`, and `Alfano2005`, and
+  Hipparchus symmetric eigensolver, error function, and FastMath tables.
+
+See [Apache License, Version 2.0](LICENSES/Apache-2.0.txt),
+[Orekit NOTICE](LICENSES/OREKIT-NOTICE.txt), and
+[Hipparchus NOTICE](LICENSES/HIPPARCHUS-NOTICE.txt).
+
+--------------------------------------------------------------------------------
+## RTKLIB (BSD 2-Clause)
+
+The integer least-squares (MLAMBDA/LAMBDA) solver (`lambda.c`), PPP measurement
+update, broadcast ephemeris evaluators (`ephemeris.c`: `eph2pos`, `eph2clk`,
+`geph2pos`, `geph2clk`, `seph2pos`, `deq`, `glorbit`) and selection routines
+(`seleph`, `selgeph`, `selseph`, `satexclude`, `uniqnav`), and RTKLIB geometry,
+precise ephemeris, single-frequency SPP, and HARDISP evaluations use or follow
+RTKLIB. The full license text is in
+[LICENSES/RTKLIB-LICENSE.txt](LICENSES/RTKLIB-LICENSE.txt).
+
+  Copyright (c) 2007-2020, T. Takasu, All rights reserved.
+
+  Redistribution and use in source and binary forms, with or without
+  modification, are permitted provided that the following conditions are met:
+
+  1. Redistributions of source code must retain the above copyright notice,
+     this list of conditions and the following disclaimer.
+  2. Redistributions in binary form must reproduce the above copyright notice,
+     this list of conditions and the following disclaimer in the documentation
+     and/or other materials provided with the distribution.
+
+  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+  AND ANY EXPRESS OR IMPLIED WARRANTIES ARE DISCLAIMED. IN NO EVENT SHALL THE
+  COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
+  INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES ARISING IN ANY WAY
+  OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
+  DAMAGE.
+
+--------------------------------------------------------------------------------
+## ERFA / SOFA (BSD 3-Clause)
+
+Precession/nutation conventions, routines, and coefficient tables are derived
+from ERFA (Essential Routines for Fundamental Astronomy), itself derived from
+IAU SOFA. The complete BSD 3-Clause license, including ERFA's SOFA-heritage
+terms, is distributed in [LICENSES/ERFA-LICENSE.txt](LICENSES/ERFA-LICENSE.txt).
+
+  Copyright (C) 2013-2023, NumFOCUS Foundation. All rights reserved.
+  Licensed under the BSD 3-Clause License.
+
+--------------------------------------------------------------------------------
+## SciPy (BSD 3-Clause), Cephes, and Boost Math (Boost Software License 1.0)
+
+`trust-region-least-squares` ports SciPy trust-region iteration, robust loss,
+finite-difference, bounded-variable least squares (`bvls.py`, `lsq_linear.py`),
+and Lawson-Hanson non-negative least squares (`nnls.c`) routines.
+`sidereon-core` includes Cephes inverse-gamma and normal functions (Cephes Math
+Library, Copyright 1984-1995 Stephen L. Moshier) and Brent's root solver
+(credited to Charles Harris), covered by
+[LICENSES/SCIPY-LICENSE.txt](LICENSES/SCIPY-LICENSE.txt). The inverse-gamma
+seed and Lanczos coefficients include Boost Math material (Copyright John
+Maddock 2006) under the
+[Boost Software License, Version 1.0](LICENSES/BOOST-LICENSE.txt).
+
+  Copyright (c) 2001-2002 Enthought, Inc. 2003, SciPy Developers.
+  All rights reserved.
+  Licensed under the BSD 3-Clause License.
+
+--------------------------------------------------------------------------------
+## IERS Conventions Software (IERS Conventions Software License)
+
+The solid-earth, ocean, pole, and zonal Earth tide implementations in
+`sidereon-core` derive from the IERS Conventions reference routines
+(`DEHANTTIDEINEL.F`, official source accessed 2026-07-20:
+https://iers-conventions.obspm.fr/content/chapter7/software/dehanttideinel/DEHANTTIDEINEL.F;
+`ARG2.F`; `HARDISP.F`, via RTKLIB `tides.c`; `DEHANTTIDEINEL.F`, via RTKLIB
+demo5 `tides.c`; Chapter 8 `RG_ZONT2.F` rev. 2011-12-20; and `FUNDARG.F` rev.
+2010-02-25). These routines are governed by the IERS Conventions Software
+License (not an OSI permissive license; its terms restrict unmodified
+redistribution and require renamed routines, derived-work descriptions, and
+preservation of the IERS acknowledgment and disclaimer).
+
+The intact license notice is reproduced in
+[LICENSES/IERS-CONVENTIONS-SOFTWARE-LICENSE.txt](LICENSES/IERS-CONVENTIONS-SOFTWARE-LICENSE.txt).
+The five derived engine source files retaining the IERS acknowledgments,
+renamed routines, and derived-work descriptions are distributed under
+`third_party_source/`:
+
+- `third_party_source/tides/mod.rs`
+- `third_party_source/tides/ocean.rs`
+- `third_party_source/tides/ocean_rtklib.rs`
+- `third_party_source/igs_erp/zonal_tides.rs`
+- `third_party_source/rtk_filter/relpos_tide.rs`
+
+This Sidereon derived work is neither distributed by nor endorsed by the IERS
+Conventions Center. Published results obtained with these routines should
+acknowledge use of the IERS Conventions software.
+
+--------------------------------------------------------------------------------
+## Reference BLAS and LAPACK 3.12.1 (Modified BSD 3-Clause)
+
+`trust-region-least-squares` ports Reference BLAS and LAPACK 3.12.1 thin-SVD
+(`DGESDD`) and BLAS routines, and `sidereon-core` (`astro/math/netlib.rs`,
+`lstsq.rs`, `small_matrix.rs`) ports unblocked Householder QR
+(`DGEQR2`, `DLARFG`, `DLARF1F`), small-system least squares (`DGELSD` /
+`DLALSD`), and small-matrix linear solve, inverse, and 2x2 symmetric
+eigensolver routines (`DGESV`, `DGETRF2`, `DGETRS`, `DLASWP`, `DTRSM`,
+`DLAEV2`). The full license text is in
+[LICENSES/NETLIB-LICENSE.txt](LICENSES/NETLIB-LICENSE.txt).
+
+  Copyright (c) 1992-2025 The University of Tennessee and The University
+                          of Tennessee Research Foundation.  All rights
+                          reserved.
+  Copyright (c) 2000-2025 The University of California Berkeley. All
+                          rights reserved.
+  Copyright (c) 2006-2025 The University of Colorado Denver.  All rights
+                          reserved.
+  Licensed under the Modified BSD 3-Clause License.
+
+--------------------------------------------------------------------------------
+## GeographicLib 2.2 (MIT)
+
+`sidereon-core` (`geodesic.rs`, `geodesic/polygon.rs`) ports the ellipsoid
+geodesic series, starting guesses, inverse solver, and `PolygonArea` of
+GeographicLib 2.2's `geodesic.c`. The full license text is in
+[LICENSES/GEOGRAPHICLIB-LICENSE.txt](LICENSES/GEOGRAPHICLIB-LICENSE.txt).
+
+  Copyright (c) 2012-2025, Charles Karney.
+  Licensed under the MIT License.
+
+--------------------------------------------------------------------------------
+## NAIF CSPICE N0067 (NASA/JPL SPICE Rules)
+
+`sidereon-core` (`astro/spk.rs`, `astro/spk/`, and `astro/body_frames/`)
+follows the algorithms, arithmetic order, and constants of NAIF CSPICE N0067
+(SPK/DAF segment lookup and evaluators, NAIF inertial frames, IAU WGCCRE 2015 /
+`pck00011.tpc` orientation models, binary PCK types 2, 3, and 20, lunar PA/ME
+frames, ellipsoid and surface geometry, and SPICELIB rotation/vector helpers).
+
+SPICE is implemented and maintained by the California Institute of Technology /
+Jet Propulsion Laboratory (JPL) under contract to NASA and sponsored by NASA's
+Planetary Science Division. Per the NAIF Rules Regarding Use of SPICE
+(`https://naif.jpl.nasa.gov/naif/rules.html`, JPL Clearance CL#05-2438): SPICE
+components are publicly available without fee or licensing for non-commercial
+and commercial use (TSPA export designation); redistribution of the unmodified
+SPICE Toolkit requires prior written clearance from the NAIF manager, while
+derived third-party SPICE-based software is permitted without NAIF support;
+modifications must be noted; and acknowledgement of NASA's SPICE system is
+encouraged. This Sidereon implementation is not supported or endorsed by NAIF,
+JPL, Caltech, or NASA.
+
+  THIS SOFTWARE AND ANY RELATED MATERIALS WERE CREATED BY THE CALIFORNIA
+  INSTITUTE OF TECHNOLOGY (CALTECH) UNDER A U.S. GOVERNMENT CONTRACT WITH THE
+  NATIONAL AERONAUTICS AND SPACE ADMINISTRATION (NASA). THE SOFTWARE IS
+  TECHNOLOGY AND SOFTWARE PUBLICLY AVAILABLE UNDER U.S. EXPORT LAWS AND IS
+  PROVIDED "AS-IS" TO THE RECIPIENT WITHOUT WARRANTY OF ANY KIND, INCLUDING ANY
+  WARRANTIES OF PERFORMANCE OR MERCHANTABILITY OR FITNESS FOR A PARTICULAR USE
+  OR PURPOSE (AS SET FORTH IN UNITED STATES UCC§2312-§2313) OR FOR ANY PURPOSE
+  WHATSOEVER, FOR THE SOFTWARE AND RELATED MATERIALS, HOWEVER USED.
+
+  IN NO EVENT SHALL CALTECH, ITS JET PROPULSION LABORATORY, OR NASA BE LIABLE
+  FOR ANY DAMAGES AND/OR COSTS, INCLUDING, BUT NOT LIMITED TO, INCIDENTAL OR
+  CONSEQUENTIAL DAMAGES OF ANY KIND, INCLUDING ECONOMIC DAMAGE OR INJURY TO
+  PROPERTY AND LOST PROFITS, REGARDLESS OF WHETHER CALTECH, JPL, OR NASA BE
+  ADVISED, HAVE REASON TO KNOW, OR, IN FACT, SHALL KNOW OF THE POSSIBILITY.
+
+  RECIPIENT BEARS ALL RISK RELATING TO QUALITY AND PERFORMANCE OF THE SOFTWARE
+  AND ANY RELATED MATERIALS, AND AGREES TO INDEMNIFY CALTECH AND NASA FOR ALL
+  THIRD-PARTY CLAIMS RESULTING FROM THE ACTIONS OF RECIPIENT IN THE USE OF THE
+  SOFTWARE
+
+--------------------------------------------------------------------------------
+## f2c / libf2c (AT&T / Lucent Technologies / Bellcore Permission Notice)
+
+`sidereon-core` (`astro/body_frames/spice_math.rs`: `d_mod`, `pow_di`;
+`astro/spk/propagation.rs`: `d_mod`) ports the corresponding `f2c` / `libf2c`
+Fortran runtime helpers used by CSPICE.
+
+  Copyright 1990 - 1997 by AT&T, Lucent Technologies and Bellcore.
+
+  Permission to use, copy, modify, and distribute this software
+  and its documentation for any purpose and without fee is hereby
+  granted, provided that the above copyright notice appear in all
+  copies and that both that the copyright notice and this
+  permission notice and warranty disclaimer appear in supporting
+  documentation, and that the names of AT&T, Bell Laboratories,
+  Lucent or Bellcore or any of their entities not be used in
+  advertising or publicity pertaining to distribution of the
+  software without specific, written prior permission.
+
+  AT&T, Lucent and Bellcore disclaim all warranties with regard to
+  this software, including all implied warranties of
+  merchantability and fitness.  In no event shall AT&T, Lucent or
+  Bellcore be liable for any special, indirect or consequential
+  damages or any damages whatsoever resulting from loss of use,
+  data or profits, whether in an action of contract, negligence or
+  other tortious action, arising out of or in connection with the
+  use or performance of this software.
+
+--------------------------------------------------------------------------------
+## python-sgp4 (MIT) and Vallado / CelesTrak SGP4
+
+`sidereon-core` (`astro/sgp4/` and `astro/tle.rs`) ports David Vallado's SGP4
+C++ reference implementation distributed through CelesTrak and wrapped by
+`python-sgp4` (`https://github.com/brandon-rhodes/python-sgp4`).
+
+Reference citation requested by `python-sgp4` and CelesTrak:
+
+  Vallado, David A., Paul Crawford, Richard Hujsak, and T.S. Kelso,
+  "Revisiting Spacetrack Report #3," presented at the AIAA/AAS
+  Astrodynamics Specialist Conference, Keystone, CO, 2006 August 21–24,
+  AIAA 2006-6753 (`https://celestrak.org/publications/AIAA/2006-6753/`,
+  `https://celestrak.org/software/vallado-sw.php`).
+
+  The MIT License (MIT)
+  Copyright © 2012–2016 Brandon Rhodes
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+--------------------------------------------------------------------------------
+## FDLIBM (Sun Microsystems Permission Notice)
+
+`sidereon-core` (`astro/math/fdlibm.rs`) ports the FDLIBM sine, cosine, and
+binary64 Payne-Hanek argument-reduction routines (`e_rem_pio2`, `k_rem_pio2`,
+`k_sin`, `k_cos`).
+
+  Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+
+  Developed at SunSoft, a Sun Microsystems, Inc. business.
+  Permission to use, copy, modify, and distribute this
+  software is freely granted, provided that this notice
+  is preserved.
+
+--------------------------------------------------------------------------------
+## Locked Rust dependency graph
+
+The following package/version entries are the complete `Cargo.lock` graph for
+the C static library. Entries marked build-only provide build scripts or
+procedural macros and are not object-linked; platform entries are included for
+the supported conditional builds.
+
+### C binding and engine crates
+
+- `sidereon-c` 4.18.0 — MIT; C ABI and static library.
+- `sidereon` 4.18.0 — MIT; ergonomic engine facade.
+- `sidereon-core` 4.18.0 — MIT; numerical engine.
+- `trust-region-least-squares` 0.16.1 — MIT; statically linked numerical
+  dependency.
+
+### Statically linked registry crates
+
+The listed license option is the one used for this distribution. Copyright
+holders and authors remain those recorded in each package's public manifest.
+
+| Package | Version | License option |
+| --- | --- | --- |
+| `adler2` | 2.0.1 | Apache-2.0 |
+| `approx` | 0.5.1 | Apache-2.0 |
+| `block-buffer` | 0.10.4 | Apache-2.0 |
+| `bytemuck` | 1.25.1 | Apache-2.0 |
+| `cfg-if` | 1.0.4 | Apache-2.0 |
+| `cpufeatures` | 0.2.17 | Apache-2.0 |
+| `crc32fast` | 1.5.0 | Apache-2.0 |
+| `crossbeam-deque` | 0.8.7 | Apache-2.0 |
+| `crossbeam-epoch` | 0.9.20 | Apache-2.0 |
+| `crossbeam-utils` | 0.8.22 | Apache-2.0 |
+| `crypto-common` | 0.1.7 | Apache-2.0 |
+| `digest` | 0.10.7 | Apache-2.0 |
+| `either` | 1.16.0 | Apache-2.0 |
+| `equivalent` | 1.0.2 | Apache-2.0 |
+| `flate2` | 1.1.9 | Apache-2.0 |
+| `generic-array` | 0.14.7 | MIT |
+| `getrandom` | 0.2.17 | Apache-2.0 |
+| `hashbrown` | 0.17.1 | Apache-2.0 |
+| `indexmap` | 2.14.2 | Apache-2.0 |
+| `itoa` | 1.0.18 | Apache-2.0 |
+| `libc` | 0.2.186 | Apache-2.0 |
+| `libloading` | 0.8.9 | ISC |
+| `libm` | 0.2.16 | MIT |
+| `matrixmultiply` | 0.3.10 | Apache-2.0 |
+| `memchr` | 2.8.3 | MIT |
+| `memmap2` | 0.9.11 | Apache-2.0 |
+| `miniz_oxide` | 0.8.9 | Apache-2.0 |
+| `nalgebra` | 0.33.3 | Apache-2.0 |
+| `num-bigint` | 0.4.8 | Apache-2.0 |
+| `num-complex` | 0.4.6 | Apache-2.0 |
+| `num-integer` | 0.1.46 | Apache-2.0 |
+| `num-rational` | 0.4.2 | Apache-2.0 |
+| `num-traits` | 0.2.19 | Apache-2.0 |
+| `paste` | 1.0.15 | Apache-2.0 |
+| `rawpointer` | 0.2.1 | Apache-2.0 |
+| `rayon` | 1.12.0 | Apache-2.0 |
+| `rayon-core` | 1.13.0 | Apache-2.0 |
+| `roxmltree` | 0.21.1 | Apache-2.0 |
+| `safe_arch` | 0.7.4 | Apache-2.0 |
+| `serde` | 1.0.228 | Apache-2.0 |
+| `serde_core` | 1.0.228 | Apache-2.0 |
+| `serde_json` | 1.0.150 | Apache-2.0 |
+| `sha2` | 0.10.9 | Apache-2.0 |
+| `shlex` | 2.0.1 | Apache-2.0 |
+| `simba` | 0.9.1 | Apache-2.0 |
+| `simd-adler32` | 0.3.9 | MIT |
+| `smallvec` | 1.15.2 | Apache-2.0 |
+| `thiserror` | 1.0.69 | Apache-2.0 |
+| `typenum` | 1.20.1 | Apache-2.0 |
+| `wide` | 0.7.33 | Apache-2.0 |
+| `zmij` | 1.0.22 | MIT |
+
+### Build-only and conditional entries
+
+These entries are retained in the lockfile but are not object-linked into the
+static archive: `autocfg` 1.5.1 (Apache-2.0 OR MIT), `cc` 1.2.67
+(MIT OR Apache-2.0), `find-msvc-tools` 0.1.9 (MIT OR Apache-2.0),
+`nalgebra-macros` 0.2.2 (Apache-2.0), `proc-macro2` 1.0.106 (MIT OR
+Apache-2.0), `quote` 1.0.46 (MIT OR Apache-2.0), `serde_derive` 1.0.228
+(MIT OR Apache-2.0), `syn` 2.0.118 (MIT OR Apache-2.0),
+`thiserror-impl` 1.0.69 (MIT OR Apache-2.0), `version_check` 0.9.5
+(MIT/Apache-2.0), and `unicode-ident` 1.0.24
+((MIT OR Apache-2.0) AND Unicode-3.0). The Windows GNU build may resolve
+`windows-link` 0.2.1 (Apache-2.0 OR MIT).
+`wasi` 0.11.1+wasi-snapshot-preview1 is a conditional
+lock entry for non-supported targets and permits Apache-2.0, Apache-2.0 with
+the LLVM exception, or MIT.
+
+The exact ISC notice for `libloading` is in `LICENSES/ISC-libloading.txt`.
+The MIT-only package copyright notices are: `generic-array` 0.14.7, Bartłomiej
+Kamiński; `libm` 0.2.16, the Rust Project Developers; `memchr` 2.8.3, Andrew
+Gallant; `simd-adler32` 0.3.9, Marvin Countryman; and `zmij` 1.0.22, David
+Tolnay. The C binding, engine crates, and trust-region solver carry the Neil
+Berkman copyright in their distributed MIT licenses. The MIT text used by
+these components is reproduced below; each package's copyright notice remains
+associated with its entry above.
+
+  MIT License
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+--------------------------------------------------------------------------------
+## Reference specifications and embedded data (no source code copied)
+
+The following informed implementations from public specifications/literature or
+supply embedded reference tables and test data; no source code was copied:
+
+- Frame/time-scale conventions cross-checked against Skyfield (MIT) and the IAU
+  conventions.
+- Galileo NeQuick-G: implemented from European Commission, "European GNSS
+  (Galileo) Open Service: Ionospheric Correction Algorithm for Galileo Single
+  Frequency Users", Issue 1.2, September 2016
+  (https://www.gsc-europa.eu/sites/default/files/sites/all/files/Galileo_Ionospheric_Model.pdf).
+  The embedded MODIP (`modipNeQG_wrapped.txt`) and monthly CCIR
+  (`ccir11.txt`-`ccir22.txt`) tables in `sidereon-core`
+  (`src/ionex/nequick_g_data.rs`) were converted from the document's Annex C
+  text files to Rust arrays. Source acknowledgement per European GNSS Service
+  Centre Terms of Use
+  (https://www.gsc-europa.eu/terms-of-use#copyright, authorising downloading,
+  reproduction and use of all materials and documents published on the Website
+  with source acknowledgement): © EU 2011-2026. Document copyright
+  © European Commission, 2016, subject to the document's Terms of Use and
+  Disclaimers (p. i).
+- NRLMSISE-00: U.S. Naval Research Laboratory (public domain).
+- EGM96 geoid undulation grid (`egm96_geoid_1deg.bin` in `sidereon-core`):
+  Earth Gravitational Model 1996, a joint NIMA (now NGA) / NASA GSFC / Ohio
+  State University model. As a work of the U.S. Government it is in the public
+  domain and is distributed by NGA without restriction. The embedded file is the
+  official 15-arcminute grid (`WW15MGH.DAC`) decimated to a 1-degree lattice.
+- Regional geoid test windows under `testdata/geoid/`:
+  - `egm2008_25_norcal_crop.bin`: small window cut from NGA EGM2008 2.5-minute
+    geoid model, a work of the U.S. Government in the public domain.
+  - `geoid18_prvi_window_le.bin` and `geoid18_prvi_window.gtx`: small windows
+    cut from NOAA National Geodetic Survey GEOID18 (`g2018p0`), works of the
+    U.S. Government in the public domain (17 U.S.C. 105).
+  - `nrcan_ht2_nodata_window.gtx`: small window cut from Natural Resources
+    Canada `HT2_2010v70.gtx` (via OSGeo `proj-datumgrid`), distributed under
+    the Open Government Licence - Canada.
+  - `qgeoidcol2023_deg_window.isg`: small window cut from Q. Liu, M. Schmidt,
+    L. Sánchez, L. Moisés, and D. Cortez (2023), `QGeoidCOL2023`, GFZ Data
+    Services / ISG (`doi:10.5880/isg.2023.007`), licensed under CC BY 4.0.
+- DE440 test records (`testdata/orbital/lnxp1990.440`): extracted from the
+  NASA/JPL DE440 ephemeris distributed with orekit-data.

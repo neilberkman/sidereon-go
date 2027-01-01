@@ -469,12 +469,18 @@ type Version struct {
 	String string
 }
 
+const headerVersion = C.SIDEREON_VERSION_STRING
+
+func linkedVersion() string {
+	return C.GoString(C.sidereon_version_string())
+}
+
 func LibraryVersion() Version {
 	var major, minor, patch C.uint32_t
 	var versionString string
 	withCThread(func() {
 		C.sidereon_version(&major, &minor, &patch)
-		versionString = C.GoString(C.sidereon_version_string())
+		versionString = linkedVersion()
 	})
 	return Version{
 		Major:  uint32(major),

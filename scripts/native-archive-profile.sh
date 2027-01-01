@@ -38,3 +38,19 @@ verify_archive_profile() {
 		}
 	' - "$1" >&2
 }
+
+archive_target_rows() {
+  cat <<'TARGETS'
+darwin|arm64|none|aarch64-apple-darwin|cargo||darwin-arm64/libsidereon_darwin_arm64.a
+darwin|amd64|none|x86_64-apple-darwin|cargo||darwin-amd64/libsidereon_darwin_amd64.a
+linux|amd64|glibc|x86_64-unknown-linux-gnu|zig||linux-amd64-glibc/libsidereon_linux_amd64_glibc.a
+linux|arm64|glibc|aarch64-unknown-linux-gnu|zig||linux-arm64-glibc/libsidereon_linux_arm64_glibc.a
+linux|amd64|musl|x86_64-unknown-linux-musl|zig|x86_64-unknown-linux-musl|linux-amd64-musl/libsidereon_linux_amd64_musl.a
+linux|arm64|musl|aarch64-unknown-linux-musl|zig|aarch64-unknown-linux-musl|linux-arm64-musl/libsidereon_linux_arm64_musl.a
+windows|amd64|gnu|x86_64-pc-windows-gnu|zig|x86_64-pc-windows-gnu|windows-amd64-gnu/libsidereon_windows_amd64_gnu.a
+TARGETS
+}
+
+expected_archive_names() {
+  archive_target_rows | cut -d '|' -f 7
+}

@@ -2,7 +2,7 @@
 
 package native
 
-// #cgo LDFLAGS: ${SRCDIR}/lib/windows-amd64-gnu/libsidereon_windows_amd64_gnu.a -lgcc_eh -lws2_32 -luserenv -lbcrypt -lntdll
-import "C"
+import archive "sidereon.dev/go/native/windows-amd64-gnu/v4"
 
-import _ "sidereon.dev/go/v4/internal/native/lib/windows-amd64-gnu"
+const archiveModule = "sidereon.dev/go/native/windows-amd64-gnu/v4"
+const archiveVersion = archive.Version

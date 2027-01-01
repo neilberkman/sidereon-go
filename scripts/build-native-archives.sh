@@ -26,10 +26,11 @@ IFS=$'\n\t'
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 . "$SCRIPT_DIR/native-archive-profile.sh"
 ROOT_DIR=$(cd "$SCRIPT_DIR/.." && pwd -P)
-LIB_DIR="$ROOT_DIR/internal/native/lib"
+LIB_DIR="$ROOT_DIR/native"
+MANIFEST="$ROOT_DIR/internal/native/lib/manifest.sha256"
 BUILD_ROOT="${NATIVE_BUILD_ROOT:-$ROOT_DIR/.native-build}"
 TARGET_DIR="${CARGO_TARGET_DIR:-$BUILD_ROOT/target}"
-C_REF_FILE="$LIB_DIR/sidereon-c.ref"
+C_REF_FILE="$ROOT_DIR/internal/native/lib/sidereon-c.ref"
 ARCHIVE_JOBS="${SIDEREON_ARCHIVE_JOBS:-4}"
 LOG_TAIL_LINES="${SIDEREON_ARCHIVE_LOG_TAIL_LINES:-80}"
 
@@ -141,7 +142,7 @@ if [[ -n "$CLI_TARGETS" || -n "$STAGE_OUT_DIR" ]]; then
     exit 2
   fi
   if [[ -n "$CLI_TARGETS" && -z "$STAGE_OUT_DIR" ]]; then
-    echo "native archive error: --targets requires --stage-dir so internal/native/lib is never partially updated" >&2
+    echo "native archive error: --targets requires --stage-dir so native/ is never partially updated" >&2
     exit 2
   fi
 fi
@@ -310,29 +311,13 @@ checkout_source() {
 }
 
 manifest_meta() {
-  local key=$1
-  awk -F= -v wanted="# $key" '$1 == wanted { sub(/^# [^=]+=/, ""); print; exit }' "$LIB_DIR/manifest.sha256"
+  local key=$1 manifest_file=${2:-$MANIFEST}
+  awk -F= -v wanted="# $key" '$1 == wanted { sub(/^# [^=]+=/, ""); print; exit }' "$manifest_file"
 }
 
 version_matches() {
   # Cargo and rustc append a build identifier and date to the version.
   [[ "$1" == "$2 $3" || "$1" == "$2 $3 "* ]]
-}
-
-archive_target_rows() {
-  cat <<'TARGETS'
-darwin|arm64|none|aarch64-apple-darwin|cargo||darwin-arm64/libsidereon_darwin_arm64.a
-darwin|amd64|none|x86_64-apple-darwin|cargo||darwin-amd64/libsidereon_darwin_amd64.a
-linux|amd64|glibc|x86_64-unknown-linux-gnu|zig||linux-amd64-glibc/libsidereon_linux_amd64_glibc.a
-linux|arm64|glibc|aarch64-unknown-linux-gnu|zig||linux-arm64-glibc/libsidereon_linux_arm64_glibc.a
-linux|amd64|musl|x86_64-unknown-linux-musl|zig|x86_64-unknown-linux-musl|linux-amd64-musl/libsidereon_linux_amd64_musl.a
-linux|arm64|musl|aarch64-unknown-linux-musl|zig|aarch64-unknown-linux-musl|linux-arm64-musl/libsidereon_linux_arm64_musl.a
-windows|amd64|gnu|x86_64-pc-windows-gnu|zig|x86_64-pc-windows-gnu|windows-amd64-gnu/libsidereon_windows_amd64_gnu.a
-TARGETS
-}
-
-expected_archive_names() {
-  archive_target_rows | cut -d '|' -f 7
 }
 
 # Both the original file name and the manifest path select a target.
@@ -348,7 +333,7 @@ archive_path() {
 }
 
 verify_manifest_rows() {
-  local manifest=$1
+  local manifest=$1 archive_dir=$2
   local rows
   rows=$(awk -F '\t' '$0 !~ /^#/ && NF > 0 { count++ } END { print count + 0 }' "$manifest")
   [[ "$rows" == 7 ]] || die "manifest has $rows archive rows; expected 7"
@@ -361,12 +346,12 @@ verify_manifest_rows() {
     [[ "$archive" == "$name" ]] || die "manifest archive column mismatch for $name"
     [[ "$hash" =~ ^[0-9a-f]{64}$ ]] || die "invalid SHA-256 for $name"
     [[ "$size" =~ ^[0-9]+$ && "$size" -ge 1024 ]] || die "invalid size for $name"
-    [[ "$ref" == "$(manifest_meta source_ref)" ]] || die "source ref mismatch in $name"
-    [[ "$commit" == "$(manifest_meta source_commit)" ]] || die "source commit mismatch in $name"
+    [[ "$ref" == "$(manifest_meta source_ref "$manifest")" ]] || die "source ref mismatch in $name"
+    [[ "$commit" == "$(manifest_meta source_commit "$manifest")" ]] || die "source commit mismatch in $name"
     [[ "$target" == "$expected_target" && "$libc" == "$expected_libc" ]] || die "target metadata mismatch for $name"
-    validate_archive "$LIB_DIR/$name"
-    actual_size=$(file_size "$LIB_DIR/$name")
-    actual_hash=$(sha256 "$LIB_DIR/$name")
+    validate_archive "$archive_dir/$name"
+    actual_size=$(file_size "$archive_dir/$name")
+    actual_hash=$(sha256 "$archive_dir/$name")
     [[ "$actual_size" == "$size" ]] || die "size mismatch for $name: manifest $size, actual $actual_size"
     [[ "$actual_hash" == "$hash" ]] || die "SHA-256 mismatch for $name"
     note "verified $name ($actual_size bytes, $actual_hash)"
@@ -374,8 +359,8 @@ verify_manifest_rows() {
 
   local path
   while IFS= read -r -d '' path; do
-    expected_archive_names | grep -Fxq -- "${path#"$LIB_DIR"/}" || die "unexpected archive: $path"
-  done < <(find "$LIB_DIR" -name '*.a' -print0)
+    expected_archive_names | grep -Fxq -- "${path#"$archive_dir"/}" || die "unexpected archive: $path"
+  done < <(find "$archive_dir" -name '*.a' -print0)
 }
 
 verify_version_rules() {
@@ -409,8 +394,8 @@ verify_version_rules() {
 
 verify_only() {
   require_command ar
-  [[ -f "$LIB_DIR/manifest.sha256" ]] || die "missing $LIB_DIR/manifest.sha256"
-  local manifest=$LIB_DIR/manifest.sha256
+  [[ -f "$MANIFEST" ]] || die "missing $MANIFEST"
+  local manifest=$MANIFEST
   verify_version_rules "$manifest"
   local vendored_header="$ROOT_DIR/internal/native/sidereon.h"
   [[ -f "$vendored_header" && ! -L "$vendored_header" ]] || die "missing or non-regular vendored header: $vendored_header"
@@ -418,7 +403,8 @@ verify_only() {
   [[ "$(header_version "$vendored_header")" == "$(manifest_meta header_version)" ]] || die "vendored header version differs from manifest"
   [[ "$(manifest_meta glibc_floor)" == "$GLIBC_FLOOR" ]] || die "glibc floor mismatch"
   verify_archive_profile "$manifest" || die "archive build settings differ"
-  verify_manifest_rows "$manifest"
+  verify_manifest_rows "$manifest" "$LIB_DIR"
+  python3 "$SCRIPT_DIR/native_modules.py"
   note "target completeness, archive format, hashes, and version/ref rules passed"
 }
 
@@ -976,7 +962,7 @@ build_all() {
   if [[ "$MODE" == "reproduce" ]]; then
     cmp -s "$STAGING_DIR/$REPRODUCE_ARCHIVE" "$LIB_DIR/$REPRODUCE_ARCHIVE" || die "reproduced archive differs: $REPRODUCE_ARCHIVE"
     render_manifest "$LIB_DIR" "$STAGING_DIR/manifest.sha256"
-    cmp -s "$STAGING_DIR/manifest.sha256" "$LIB_DIR/manifest.sha256" || die "reproduced manifest differs"
+    cmp -s "$STAGING_DIR/manifest.sha256" "$MANIFEST" || die "reproduced manifest differs"
     note "reproduced $REPRODUCE_ARCHIVE and manifest byte-for-byte ($(sha256 "$STAGING_DIR/$REPRODUCE_ARCHIVE"))"
     return
   fi
@@ -993,10 +979,7 @@ build_all() {
     done
     if [[ -z "$CLI_TARGETS" ]]; then
       render_manifest "$STAGING_DIR" "$STAGING_DIR/manifest.sha256"
-      local final_lib_dir=$LIB_DIR
-      LIB_DIR=$STAGING_DIR
-      verify_manifest_rows "$STAGING_DIR/manifest.sha256"
-      LIB_DIR=$final_lib_dir
+      verify_manifest_rows "$STAGING_DIR/manifest.sha256" "$STAGING_DIR"
       cp "$STAGING_DIR/manifest.sha256" "$STAGE_OUT_DIR/manifest.sha256"
       chmod 0644 "$STAGE_OUT_DIR/manifest.sha256"
     fi
@@ -1006,22 +989,18 @@ build_all() {
 
   render_manifest "$STAGING_DIR" "$STAGING_DIR/manifest.sha256"
 
-  # Check the staging paths before the final copies. The manifest verifier is
-  # parameterized by LIB_DIR, so temporarily point it at the staging set.
-  local final_lib_dir=$LIB_DIR
-  LIB_DIR=$STAGING_DIR
-  verify_manifest_rows "$STAGING_DIR/manifest.sha256"
-  LIB_DIR=$final_lib_dir
+  verify_manifest_rows "$STAGING_DIR/manifest.sha256" "$STAGING_DIR"
   local name
   while IFS= read -r name; do
     mkdir -p "$LIB_DIR/${name%/*}"
     cp "$STAGING_DIR/$name" "$LIB_DIR/$name"
     chmod 0644 "$LIB_DIR/$name"
   done < <(expected_archive_names)
-  cp "$STAGING_DIR/manifest.sha256" "$LIB_DIR/manifest.sha256"
-  chmod 0644 "$LIB_DIR/manifest.sha256"
+  cp "$STAGING_DIR/manifest.sha256" "$MANIFEST"
+  chmod 0644 "$MANIFEST"
+  python3 "$SCRIPT_DIR/native_modules.py" --write
   verify_only
-  note "wrote seven archives and manifest under $LIB_DIR"
+  note "wrote seven archives under $LIB_DIR, the manifest and go.sum"
 }
 
 if [[ "$MODE" == "reproduce" ]]; then
