@@ -643,6 +643,14 @@ func TestCompareNativeArchives(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	profile, err := os.ReadFile(filepath.Join("scripts", "native-archive-profile.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings, err := exec.Command("sh", "-c", ". ./scripts/native-archive-profile.sh; archive_profile").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
 	files := []string{
 		"darwin-arm64/libsidereon_darwin_arm64.a", "darwin-amd64/libsidereon_darwin_amd64.a",
 		"linux-amd64-glibc/libsidereon_linux_amd64_glibc.a", "linux-arm64-glibc/libsidereon_linux_arm64_glibc.a",
@@ -657,14 +665,22 @@ func TestCompareNativeArchives(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	content := func(name string) []byte {
+		data := "content of " + name
+		if name == "manifest.sha256" {
+			data = string(settings) + data
+		}
+		return []byte(data)
+	}
 	// compare runs the script on two equal sets after change.
 	compare := func(change func(lib, stage string)) (string, error) {
 		root := t.TempDir()
 		lib, stage := filepath.Join(root, "internal", "native", "lib"), filepath.Join(root, "stage")
 		write(filepath.Join(root, "scripts", "compare.sh"), script, 0o755)
+		write(filepath.Join(root, "scripts", "native-archive-profile.sh"), profile, 0o644)
 		for _, name := range files {
-			write(filepath.Join(lib, name), []byte("content of "+name), 0o644)
-			write(filepath.Join(stage, name), []byte("content of "+name), 0o644)
+			write(filepath.Join(lib, name), content(name), 0o644)
+			write(filepath.Join(stage, name), content(name), 0o644)
 		}
 		change(lib, stage)
 		out, err := exec.Command("bash", filepath.Join(root, "scripts", "compare.sh"), stage+"/").CombinedOutput()
@@ -681,12 +697,12 @@ func TestCompareNativeArchives(t *testing.T) {
 		}
 	}
 	for _, name := range files {
-		altered := []byte("content of " + name)
+		altered := content(name)
 		altered[len(altered)-1] ^= 1
 		refuse("changed byte in checked-in", name, func(lib, _ string) { write(filepath.Join(lib, name), altered, 0o644) })
 		refuse("changed byte in rebuilt", name, func(_, stage string) { write(filepath.Join(stage, name), altered, 0o644) })
 		refuse("byte appended to", name, func(lib, _ string) {
-			write(filepath.Join(lib, name), []byte("content of "+name+"x"), 0o644)
+			write(filepath.Join(lib, name), append(content(name), 'x'), 0o644)
 		})
 		for i, label := range []string{"not checked in", "not rebuilt"} {
 			refuse(label, name, func(lib, stage string) {
@@ -701,6 +717,12 @@ func TestCompareNativeArchives(t *testing.T) {
 	})
 	refuse("wrong platform", filepath.Base(files[0]), func(_, stage string) {
 		write(filepath.Join(stage, "darwin-amd64", filepath.Base(files[0])), nil, 0o644)
+	})
+	refuse("same stale settings", "lto=fat", func(lib, stage string) {
+		stale := strings.Replace(string(settings), "lto=fat", "lto=off", 1)
+		for _, dir := range []string{lib, stage} {
+			write(filepath.Join(dir, "manifest.sha256"), []byte(stale), 0o644)
+		}
 	})
 }
 

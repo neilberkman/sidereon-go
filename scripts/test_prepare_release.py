@@ -65,6 +65,19 @@ class PrepareReleaseTests(unittest.TestCase):
         text = release.engine_pin(read(f"{release.FIXTURES}/Cargo.toml"), "9.8.7")
         self.assertIn('\nsidereon-core = "=9.8.7"\n', text)
 
+    def test_archive_profile(self):
+        previous = "# release_target=4.0.0\n# function_sections=no\n# lto=off\n# codegen_units=1\n"
+        candidate = release.candidate_manifest(ROOT, previous, "4.1.0")
+        self.assertIn("# release_target=4.1.0\n", candidate)
+        self.assertEqual(release.candidate_manifest(ROOT, candidate, "4.1.0"), candidate)
+        self.assertNotIn("# function_sections=no\n", candidate)
+        self.assertNotIn("# lto=off\n", candidate)
+        for line in ("standard_library=source:std,panic_unwind", "embed_bitcode=no", "lto=fat",
+                     "codegen_units=1", "binding_opt_level=3", "function_sections=darwin:no,linux:yes,windows:no",
+                     "linux_unique_section_names=no", "linux_arm64_tune_cpu=neoverse-n1",
+                     "strip=rust-1.98.1/llvm-objcopy darwin:compact-locals linux:strip-unneeded windows:strip-unneeded"):
+            self.assertEqual(candidate.count(f"# {line}\n"), 1)
+
     def test_solver_version(self):
         core = {"name": "sidereon-core", "dependencies": [
             {"name": "libm", "req": "=0.2.16"}, {"name": release.SOLVER, "req": "^0.5.6"}]}
@@ -244,13 +257,52 @@ class InterruptedRunTests(unittest.TestCase):
         """Run check-release.sh as if the archives of the new release were built."""
         manifest = root / release.MANIFEST
         text = manifest.read_text()
-        manifest.write_text(re.sub(r"(# release_target=).*", rf"\g<1>{self.new}", text))
+        manifest.write_text(release.candidate_manifest(root, text, self.new))
         try:
             return subprocess.run(
                 [root / "scripts/check-release.sh", f"v{self.new}"], text=True, capture_output=True,
                 env={**os.environ, "SIDEREON_C_REPO": str(self.c_repo)})
         finally:
             manifest.write_text(text)
+
+    def test_release_refuses_wrong_archive_settings(self):
+        root = self.module()
+        self.prepare(root)
+        manifest = root / release.MANIFEST
+        self.assertEqual(manifest.read_text(), read(release.MANIFEST))
+        valid = release.candidate_manifest(root, manifest.read_text(), self.new)
+        for key in ("lto", "function_sections", "binding_opt_level", "strip", "codegen_units",
+                    "embed_bitcode", "standard_library", "linux_unique_section_names",
+                    "linux_arm64_tune_cpu"):
+            entry = next(line + "\n" for line in valid.splitlines() if line.startswith(f"# {key}="))
+            for replacement in ("", f"# {key}=wrong\n", entry * 2):
+                with self.subTest(key=key, replacement=replacement):
+                    manifest.write_text(valid.replace(entry, replacement))
+                    check = subprocess.run([root / "scripts/check-release.sh", f"v{self.new}"],
+                                           text=True, capture_output=True)
+                    self.assertEqual(check.returncode, 2)
+                    self.assertIn(entry.rstrip(), check.stderr)
+
+    def test_verify_refuses_duplicate_metadata_and_wrong_versions(self):
+        root = self.module()
+        manifest = root / release.MANIFEST
+        original = manifest.read_text()
+
+        def refused(text, message):
+            manifest.write_text(text)
+            check = subprocess.run([root / "scripts/build-native-archives.sh", "--verify"],
+                                   text=True, capture_output=True)
+            self.assertNotEqual(check.returncode, 0)
+            self.assertIn(message, check.stderr)
+
+        for key in ("release_target", "source_commit", "columns", "rustc"):
+            with self.subTest(duplicate=key):
+                line = next(line for line in original.splitlines() if line.startswith(f"# {key}="))
+                refused(original + line + "\n", f"duplicate metadata: # {key}")
+        for key in ("cargo", "rustc", "cargo_zigbuild", "zig"):
+            with self.subTest(version=key):
+                wrong = re.sub(rf"^(# {key}=\D*\d+\.\d+\.\d+)", r"\g<1>0", original, flags=re.M)
+                refused(wrong, f"wrong {key} version")
 
     def test_references_in_a_second_run(self):
         root = self.module()

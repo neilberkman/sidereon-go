@@ -218,6 +218,15 @@ def write_references(root, version, c_repo):
     print(f"prepare-release: reference values are from sidereon-c {commit}")
 
 
+def candidate_manifest(root, manifest, version):
+    """Preview the next build's settings while the previous archives are still in place."""
+    profile = run(root, "sh", "-c", ". ./scripts/native-archive-profile.sh; archive_profile")
+    keys = {line.split("=", 1)[0] for line in profile.splitlines()}
+    lines = [line for line in manifest.splitlines() if line.split("=", 1)[0] not in keys]
+    return replace("\n".join(lines) + "\n", rf"^# release_target={VERSION}$",
+                   f"# release_target={version}\n{profile.rstrip()}", "archive release target")
+
+
 def check(root, version, c_repo, references):
     """Refuse a module in which any statement of its release is not version.
 
@@ -253,13 +262,12 @@ def check(root, version, c_repo, references):
                  if found != {version}]:
         raise ValueError(f"not at version {version}: {'; '.join(wrong)}")
 
-    # The manifest names the new release only once the archives are built, so
-    # check-release.sh runs on a copy in which it already does.
+    # Check the prospective build only in this copy. Keep the actual manifest
+    # with the archives it describes until the new set is built.
     with tempfile.TemporaryDirectory() as directory:
         copy = Path(directory).resolve() / "module"
         shutil.copytree(root, copy, ignore=IGNORED, symlinks=True)
-        (copy / MANIFEST).write_text(manifest.replace(
-            f"# release_target={released}\n", f"# release_target={version}\n"))
+        (copy / MANIFEST).write_text(candidate_manifest(copy, manifest, version))
         options = [] if references else ["--without-references"]
         run(copy, "scripts/check-release.sh", *options, f"v{version}", SIDEREON_C_REPO=c_repo)
 

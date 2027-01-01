@@ -24,6 +24,7 @@ IFS=$'\n\t'
 # directory, Zig cache, and log file under BUILD_ROOT.
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+. "$SCRIPT_DIR/native-archive-profile.sh"
 ROOT_DIR=$(cd "$SCRIPT_DIR/.." && pwd -P)
 LIB_DIR="$ROOT_DIR/internal/native/lib"
 BUILD_ROOT="${NATIVE_BUILD_ROOT:-$ROOT_DIR/.native-build}"
@@ -313,6 +314,11 @@ manifest_meta() {
   awk -F= -v wanted="# $key" '$1 == wanted { sub(/^# [^=]+=/, ""); print; exit }' "$LIB_DIR/manifest.sha256"
 }
 
+version_matches() {
+  # Cargo and rustc append a build identifier and date to the version.
+  [[ "$1" == "$2 $3" || "$1" == "$2 $3 "* ]]
+}
+
 archive_target_rows() {
   cat <<'TARGETS'
 darwin|arm64|none|aarch64-apple-darwin|cargo||darwin-arm64/libsidereon_darwin_arm64.a
@@ -375,6 +381,12 @@ verify_manifest_rows() {
 verify_version_rules() {
   local manifest=$1
   local ref version commit release
+  awk -F= '/^# [^=]+=/ && seen[$1]++ { print "duplicate metadata: " $1; exit 1 }' "$manifest" >&2 ||
+    die "invalid manifest metadata"
+  version_matches "$(manifest_meta cargo)" cargo "$RUSTUP_TOOLCHAIN" || die "wrong cargo version in manifest"
+  version_matches "$(manifest_meta rustc)" rustc "$RUSTUP_TOOLCHAIN" || die "wrong rustc version in manifest"
+  version_matches "$(manifest_meta cargo_zigbuild)" cargo-zigbuild "$CARGO_ZIGBUILD_VERSION" || die "wrong cargo_zigbuild version in manifest"
+  [[ "$(manifest_meta zig)" == "$CARGO_ZIGBUILD_ZIG_VERSION" ]] || die "wrong zig version in manifest"
   ref=$(manifest_meta source_ref)
   version=$(manifest_meta header_version)
   commit=$(manifest_meta source_commit)
@@ -405,7 +417,7 @@ verify_only() {
   [[ "$(sha256 "$vendored_header")" == "$(manifest_meta source_header_sha256)" ]] || die "vendored header digest differs from manifest"
   [[ "$(header_version "$vendored_header")" == "$(manifest_meta header_version)" ]] || die "vendored header version differs from manifest"
   [[ "$(manifest_meta glibc_floor)" == "$GLIBC_FLOOR" ]] || die "glibc floor mismatch"
-  [[ "$(manifest_meta function_sections)" == no ]] || die "expected function_sections=no"
+  verify_archive_profile "$manifest" || die "archive build settings differ"
   verify_manifest_rows "$manifest"
   note "target completeness, archive format, hashes, and version/ref rules passed"
 }
@@ -467,15 +479,91 @@ prepare_std_sysroot() {
     i=$((i + 1))
   done
   RUSTUP_HOME="$std_home" "$RUSTUP" set auto-self-update disable
-  RUSTUP_HOME="$std_home" "$RUSTUP" toolchain install 1.98.1 --profile minimal --component rust-src \
+  RUSTUP_HOME="$std_home" "$RUSTUP" toolchain install 1.98.1 --profile minimal --component rust-src,llvm-tools \
     "${target_args[@]}"
   STD_SYSROOT=$(RUSTUP_HOME="$std_home" "$RUSTUP" run 1.98.1 rustc --print sysroot)
   STD_SYSROOT=$(cd "$STD_SYSROOT" && pwd -P)
 }
 
+prepare_llvm_tools() {
+  local host tool
+  [[ "$("$STD_SYSROOT/bin/rustc" --version)" == "$("$RUSTC" --version)" ]] ||
+    die "standard library and llvm-tools must use Rust $RUSTUP_TOOLCHAIN"
+  host=$("$STD_SYSROOT/bin/rustc" -vV | awk '/^host: / { print $2 }')
+  LLVM_BIN="$STD_SYSROOT/lib/rustlib/$host/bin"
+  for tool in llvm-ar llvm-nm llvm-objcopy; do
+    [[ -x "$LLVM_BIN/$tool" ]] || die "missing $tool in Rust $RUSTUP_TOOLCHAIN (llvm-tools)"
+  done
+}
+
+macho_tlv_count() {
+  LC_ALL=C "$LLVM_BIN/llvm-nm" --format=posix "$1" | LC_ALL=C awk '
+    $1 ~ /\$tlv\$init$/ { count++ }
+    END { print count + 0 }
+  '
+}
+
+strip_archive() {
+  local os=$1 input=$2 output=$3 work=$4
+  local objcopy="$LLVM_BIN/llvm-objcopy" ar="$LLVM_BIN/llvm-ar"
+  case "$os" in
+    linux)
+      "$objcopy" -D --strip-unneeded -R .llvmbc -R .llvmcmd "$input" "$output" || return 1
+      ;;
+    darwin)
+      # Local symbols delimit functions for -dead_strip and are relocation
+      # targets even in a static library. Drop their long names, keeping the
+      # entries and any name also used as an external symbol. Linkers use
+      # the $tlv$init suffix to compute thread-local offsets.
+      local before after
+      before=$(macho_tlv_count "$input") || return 1
+      LC_ALL=C "$LLVM_BIN/llvm-nm" --format=posix "$input" | LC_ALL=C awk '
+        NF == 4 && $2 ~ /^[tsdb]$/ { if (!seen[$1]++) names[++n] = $1; next }
+        NF == 4 { external[$1] = 1 }
+        END {
+          for (i = 1; i <= n; i++) {
+            if (names[i] in external) continue
+            suffix = (names[i] ~ /\$tlv\$init$/ ? "$tlv$init" : "")
+            print names[i], "l" i suffix
+          }
+        }
+      ' > "$work/locals" || return 1
+      "$objcopy" -D --strip-debug --redefine-syms="$work/locals" \
+        -R __LLVM,__bitcode -R __LLVM,__cmdline -R __LLVM,__bundle "$input" "$output" || return 1
+      after=$(macho_tlv_count "$output") || return 1
+      [[ "$after" -ge "$before" ]] || die "lost thread-local initializers in $output ($before to $after)"
+      ;;
+    windows)
+      # Short COFF imports share DLL names and cannot pass through objcopy.
+      # Replace only the regular object members, leaving all imports in place.
+      local member objects=()
+      "$ar" t "$input" > "$work/members" || return 1
+      awk '/\.o$/ && seen[$0]++ { exit 1 }' "$work/members" || die "duplicate COFF object in $input"
+      while IFS= read -r member; do
+        [[ "$member" == *.o ]] || continue
+        objects+=("$member")
+      done < "$work/members" || return 1
+      [[ ${#objects[@]} -gt 0 ]] || die "no COFF objects in $input"
+      mkdir "$work/objects" || return 1
+      cp "$input" "$output" || return 1
+      (
+        cd "$work/objects" || exit 1
+        "$ar" x "$input" "${objects[@]}" || exit 1
+        for member in "${objects[@]}"; do
+          "$objcopy" --strip-unneeded -R .llvmbc -R .llvmcmd "$member" || exit 1
+        done
+        "$ar" rDs "$output" "${objects[@]}" || exit 1
+      ) || return 1
+      ;;
+    *) die "unknown archive OS: $os" ;;
+  esac
+}
+
 build_one() {
   local os=$1 arch=$2 libc=$3 target=$4 mode=$5 zig_target=$6 output_name=$7
   local job_target_dir=$8 job_cache_root=$9 cargo_jobs=${10:-}
+  local sections
+  sections=$(function_sections "$os") || die "unknown archive OS: $os"
   note "building $output_name for $target ($os/$arch/$libc)${zig_target:+ (zig target $zig_target)}"
   rm -rf "$job_target_dir" "$job_cache_root"
   mkdir -p "$job_target_dir" \
@@ -486,20 +574,30 @@ build_one() {
   # Distributed std contains LLVM IR. Rebuild it as machine code for every target.
   (
     export RUSTUP_HOME="$std_home" RUSTC="$STD_SYSROOT/bin/rustc" RUSTC_BOOTSTRAP=1
-    export CARGO_TARGET_DIR="$job_target_dir"
+    export CARGO_TARGET_DIR="$job_target_dir" CARGO_BUILD_BUILD_DIR="$job_target_dir"
     if [[ -n "$cargo_jobs" ]]; then
       export CARGO_BUILD_JOBS="$cargo_jobs"
     fi
     export ZIG_LOCAL_CACHE_DIR="$job_cache_root/zig-local-cache"
     export ZIG_GLOBAL_CACHE_DIR="$job_cache_root/zig-global-cache"
     export CARGO_ZIGBUILD_CACHE_DIR="$job_cache_root/cargo-zigbuild-cache"
-    export CARGO_PROFILE_RELEASE_LTO=off
+    export CARGO_PROFILE_RELEASE_LTO=fat
+    export CARGO_PROFILE_RELEASE_OPT_LEVEL="$archive_opt_level"
     # One codegen unit per crate: each unit otherwise carries its own copies of generic code, and the
     # seven archives must fit the Go module proxy's 500 MiB limit. Float semantics do not depend on it.
     export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
-    # No section of its own for each function: their headers, names and relocations were a fifth of a
-    # Linux archive. The instructions stay the same, and so do the macOS and Windows archives.
-    export RUSTFLAGS="$RUSTFLAGS -Z function-sections=no -C embed-bitcode=no -C lto=off --remap-path-prefix=$STD_SYSROOT=__rust_sysroot__"
+    export CARGO_PROFILE_RELEASE_PANIC=unwind
+    RUSTFLAGS="$RUSTFLAGS -Z function-sections=$sections"
+    if [[ "$os" == linux ]]; then
+      # ELF relocations identify sections by index. Separate functions can
+      # share a section name without keeping each other in the executable.
+      RUSTFLAGS+=" -Z no-unique-section-names"
+      if [[ "$arch" == arm64 ]]; then
+        # Tune scheduling without requiring extra CPU features.
+        RUSTFLAGS+=" -Z tune-cpu=$linux_arm64_tune_cpu"
+      fi
+    fi
+    export RUSTFLAGS="$RUSTFLAGS --remap-path-prefix=$STD_SYSROOT=__rust_sysroot__"
     if [[ "$mode" == "zig" ]]; then
       "$STD_SYSROOT/bin/cargo" zigbuild -Z build-std=std,panic_unwind \
         --manifest-path "$SOURCE_DIR/bindings/c/Cargo.toml" --package sidereon-c --locked --release --target "$zig_target"
@@ -508,7 +606,7 @@ build_one() {
       "$STD_SYSROOT/bin/cargo" rustc -Z build-std=std,panic_unwind --crate-type staticlib \
         --manifest-path "$SOURCE_DIR/bindings/c/Cargo.toml" --package sidereon-c --locked --release --target "$target"
     fi
-  )
+  ) || die "compilation failed for $target"
 
   local candidate
   local candidates=("$job_target_dir/$target/release/libsidereon.a")
@@ -517,9 +615,10 @@ build_one() {
   fi
   for candidate in "${candidates[@]}"; do
     if [[ -f "$candidate" ]]; then
-      validate_archive "$candidate"
       mkdir -p "$STAGING_DIR/${output_name%/*}"
-      cp "$candidate" "$STAGING_DIR/$output_name"
+      # compiler_builtins can retain embedded IR after fat LTO.
+      strip_archive "$os" "$candidate" "$STAGING_DIR/$output_name" "$job_cache_root" ||
+        die "failed to strip $candidate"
       chmod 0644 "$STAGING_DIR/$output_name"
       validate_archive "$STAGING_DIR/$output_name"
       return
@@ -543,11 +642,7 @@ render_manifest() {
     printf '# header_version=%s\n' "$HEADER_VERSION"
     printf '# source_header_sha256=%s\n' "$HEADER_SHA256"
     printf '# glibc_floor=%s\n' "$GLIBC_FLOOR"
-    printf '# standard_library=source:std,panic_unwind\n'
-    printf '# embed_bitcode=no\n'
-    printf '# lto=off\n'
-    printf '# codegen_units=1\n'
-    printf '# function_sections=no\n'
+    archive_profile
     printf '# cargo=%s\n' "$cargo_version"
     printf '# rustc=%s\n' "$rustc_version"
     printf '# cargo_zigbuild=%s\n' "$cargo_zigbuild_version"
@@ -640,6 +735,7 @@ build_all() {
   require_command git
   require_command od
   require_command ps
+  require_command python3
   require_command strings
   require_command tail
   require_command tr
@@ -656,8 +752,8 @@ build_all() {
   local cargo_version rustc_version
   cargo_version=$("$CARGO" --version)
   rustc_version=$("$RUSTC" --version)
-  [[ "$cargo_version" =~ ^cargo[[:space:]]1\.98\.1([[:space:]]|$) ]] || die "Rust Cargo 1.98.1 is required; found: $cargo_version"
-  [[ "$rustc_version" =~ ^rustc[[:space:]]1\.98\.1([[:space:]]|$) ]] || die "Rust compiler 1.98.1 is required; found: $rustc_version"
+  version_matches "$cargo_version" cargo "$RUSTUP_TOOLCHAIN" || die "Rust Cargo $RUSTUP_TOOLCHAIN is required; found: $cargo_version"
+  version_matches "$rustc_version" rustc "$RUSTUP_TOOLCHAIN" || die "Rust compiler $RUSTUP_TOOLCHAIN is required; found: $rustc_version"
 
   if [[ "$MODE" == "reproduce" ]]; then
     verify_only
@@ -713,24 +809,30 @@ build_all() {
   # Cargo home nested inside the Go checkout has the same canonical prefix
   # as a Cargo home outside it. Source paths take precedence over both.
   remap_flags="--remap-path-prefix=$ROOT_DIR=__sidereon_go__ --remap-path-prefix=$CARGO_HOME=__cargo_home__ --remap-path-prefix=$SOURCE_DIR=__sidereon_c__"
-  # This builder owns global rustc flags. Ignore inherited flags that can
-  # replace these remaps, change deployment targets, enable incremental
-  # artifacts, or select a host-specific linker. Explicit target triples and
-  # release mode remain selected per archive below.
+  # RUSTFLAGS takes precedence over build.rustflags and target.*.rustflags.
+  # Even a pass-through workspace wrapper changes crate metadata.
   unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS MACOSX_DEPLOYMENT_TARGET CARGO_INCREMENTAL
-  export RUSTFLAGS="$remap_flags"
+  unset RUSTC_WRAPPER RUSTC_WORKSPACE_WRAPPER CARGO_BUILD_RUSTC_WRAPPER CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER
+  unset CARGO_BUILD_RUSTC CARGO_BUILD_RUSTFLAGS CARGO_BUILD_TARGET CARGO_ALIAS_ZIGBUILD CARGO_RESOLVER_LOCKFILE_PATH
+  unset "${!CARGO_PROFILE_RELEASE_@}" "${!CARGO_UNSTABLE_@}" "${!CARGO_TARGET_@}"
+  export CARGO_TARGET_DIR="$TARGET_DIR" CARGO_INCREMENTAL=0 RUSTFLAGS="$remap_flags"
+  export CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse
+
+  # Cargo reports environment values on stderr, including credentials.
+  RUSTC_BOOTSTRAP=1 "$CARGO" -Z unstable-options config get --format=json 2>/dev/null |
+    python3 "$SCRIPT_DIR/check_archive_config.py" || die "cannot use this Cargo configuration"
 
   local cargo_zigbuild_version=""
   if command -v cargo-zigbuild >/dev/null 2>&1; then
     cargo_zigbuild_version=$(cargo-zigbuild --version 2>/dev/null || true)
   fi
-  if [[ ! "$cargo_zigbuild_version" =~ ^cargo-zigbuild[[:space:]]+0\.23\.3([[:space:]]|$) ]]; then
+  if ! version_matches "$cargo_zigbuild_version" cargo-zigbuild "$CARGO_ZIGBUILD_VERSION"; then
     note "installing cargo-zigbuild $CARGO_ZIGBUILD_VERSION into $CARGO_HOME"
     "$CARGO" install --locked --force --version "$CARGO_ZIGBUILD_VERSION" cargo-zigbuild
   fi
   require_command cargo-zigbuild
   cargo_zigbuild_version=$(cargo-zigbuild --version)
-  [[ "$cargo_zigbuild_version" =~ ^cargo-zigbuild[[:space:]]+0\.23\.3([[:space:]]|$) ]] || die "cargo-zigbuild 0.23.3 is required; found: $cargo_zigbuild_version"
+  version_matches "$cargo_zigbuild_version" cargo-zigbuild "$CARGO_ZIGBUILD_VERSION" || die "cargo-zigbuild $CARGO_ZIGBUILD_VERSION is required; found: $cargo_zigbuild_version"
 
   # Collect the selected target rows in deterministic order.
   sel_os=()
@@ -773,6 +875,7 @@ build_all() {
   # Build shared read-only prerequisites once before launching target jobs.
   prepare_section_checker
   prepare_std_sysroot
+  prepare_llvm_tools
 
   STAGING_DIR=$(mktemp -d "$BUILD_ROOT/staging.XXXXXX")
   local log_dir="$BUILD_ROOT/logs"
