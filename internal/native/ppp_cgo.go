@@ -3,7 +3,6 @@
 package native
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/include
 #include <sidereon.h>
 #include <stdlib.h>
 enum SidereonStatus sidereon_ppp_float_solution_unplaced_observations_v2(const struct SidereonPppFloatSolution *, SidereonPppUnplacedObservationV2 *, size_t, size_t *, size_t *);

@@ -2,7 +2,7 @@
 
 Gate result: PASS
 
-The vendored C header, `internal/native/include/sidereon.h`, belongs to the
+The vendored C header, `internal/native/sidereon.h`, belongs to the
 sidereon-c version in `internal/native/lib/sidereon-c.ref`. Between releases it
 can be ahead of that version; `./scripts/check-release.sh` refuses to release
 until the two agree.

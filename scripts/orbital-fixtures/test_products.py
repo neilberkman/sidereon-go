@@ -8,7 +8,7 @@ class ProductSourceTests(unittest.TestCase):
     def test_unverified_link(self):
         source = Path(__file__).with_name("products.c")
         result = subprocess.run(
-            ["cc", "-std=c11", "-fsyntax-only", "-Iinternal/native/include", source],
+            ["cc", "-std=c11", "-fsyntax-only", "-Iinternal/native", source],
             capture_output=True, text=True,
         )
         self.assertNotEqual(result.returncode, 0)
@@ -17,7 +17,7 @@ class ProductSourceTests(unittest.TestCase):
     def test_unverified_c_link(self):
         source = Path(__file__).with_name("products.c")
         result = subprocess.run([
-            "cc", "-std=c11", "-fsyntax-only", "-Iinternal/native/include",
+            "cc", "-std=c11", "-fsyntax-only", "-Iinternal/native",
             '-DSIDEREON_CORE_VERSION="test"', source,
         ], capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)

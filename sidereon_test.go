@@ -20,7 +20,7 @@ const nmeaFixture = "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,
 	"$GPGGA,123520,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*4D\r\n"
 
 func TestVendoredHeaderMatchesPinnedPublicHeader(t *testing.T) {
-	got, err := os.ReadFile(filepath.Join("internal", "native", "include", "sidereon.h"))
+	got, err := os.ReadFile(filepath.Join("internal", "native", "sidereon.h"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestVendoredHeaderMatchesPinnedPublicHeader(t *testing.T) {
 }
 
 func TestLibraryVersionAndCalendarValues(t *testing.T) {
-	header, err := os.ReadFile(filepath.Join("internal", "native", "include", "sidereon.h"))
+	header, err := os.ReadFile(filepath.Join("internal", "native", "sidereon.h"))
 	if err != nil {
 		t.Fatal(err)
 	}

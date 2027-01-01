@@ -3,7 +3,6 @@
 package native
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/include
 #include <sidereon.h>
 #include <stdlib.h>
 enum SidereonStatus sidereon_detect_cycle_slips_v2(

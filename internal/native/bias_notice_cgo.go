@@ -3,7 +3,6 @@
 package native
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/include
 #include <sidereon.h>
 #include <stdlib.h>
 enum SidereonStatus sidereon_bias_set_notice_count(const struct SidereonBiasSet *, size_t *);

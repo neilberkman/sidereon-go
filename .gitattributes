@@ -11,4 +11,4 @@ testdata/** binary
 # The vendored C header is hash-pinned bit-for-bit against the public
 # sidereon-c release (see sidereon_test.go); same CRLF-corruption risk as
 # testdata on Windows checkouts.
-internal/native/include/sidereon.h binary
+internal/native/sidereon.h binary

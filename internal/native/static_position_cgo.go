@@ -3,7 +3,6 @@
 package native
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/include
 #include <sidereon.h>
 #include <stdlib.h>
 enum SidereonStatus sidereon_static_position_solution_rejected_sats_v2(const struct SidereonStaticPositionSolution *, size_t, SidereonSppRejectedSatV2 *, size_t, size_t *, size_t *);

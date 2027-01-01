@@ -15,12 +15,13 @@ check consume that file. Keep it to one non-empty line and do not add a second
 source-ref setting.
 
 The archive set uses the C release named in that file and its exact
-`bindings/c/include/sidereon.h` as `internal/native/include/sidereon.h`.
+`bindings/c/include/sidereon.h` as `internal/native/sidereon.h`.
 `internal/native/lib/manifest.sha256` records the release target, the header
 version and checksum, the C ref and its resolved commit, `codegen_units=1` and
 `function_sections=no`. Its seven rows record each archive's checksum, byte
-count, Rust target, libc, C ref and C commit. Archives are compiled with one
-codegen unit per crate (`CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`) and without a
+count, path relative to `internal/native/lib/`, Rust target, libc, C ref and
+C commit. Archives are compiled with one codegen unit per crate
+(`CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`) and without a
 section for each function (`-Z function-sections=no`, which shrinks the Linux
 archives) to keep the module within the size limit below. The release check
 requires the header and archive provenance to agree.
@@ -51,8 +52,8 @@ can run at the same time:
    the Native archives workflow on it with `verify_reproduction=false`.
 2. Meanwhile run it with `--only-references` on Linux arm64 and commit the
    result. Until then `check-release.sh vX.Y.Z` refuses the old reference values.
-3. Copy the workflow's archives and `manifest.sha256` into
-   `internal/native/lib/` and commit them.
+3. Copy `manifest.sha256` and the seven archives into `internal/native/lib/`,
+   preserving the platform folders named in the manifest, and commit them.
 4. Run the release candidate checks below, then tag `vX.Y.Z`.
 
 ## Module size
@@ -86,13 +87,14 @@ workflow rebuilds the seven archives in one job and compares them and
 ./scripts/compare-native-archives.sh DIR
 ```
 
-For a release candidate, run the normal checks and the packed consumer check:
+For a release candidate, run the normal checks and both consumer checks:
 
 ```sh
 ./scripts/smoke-fixtures.sh
 ./scripts/test-native-archives.sh
 ./scripts/check-release.sh vX.Y.Z
 ./scripts/test-packed-module.sh
+./scripts/test-vendored-module.py
 ```
 
 The packed consumer uses the package files in the working tree, places it in a

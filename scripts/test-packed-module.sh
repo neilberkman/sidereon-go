@@ -20,7 +20,7 @@ TEMP_PARENT=${TMPDIR:-/tmp}
 TEMP_ROOT=$(mktemp -d "$TEMP_PARENT/sidereon-go-packed.XXXXXX")
 trap 'rm -rf "$TEMP_ROOT"' EXIT HUP INT TERM
 
-VERSION=v$(sed -n 's/^#define SIDEREON_VERSION_STRING "\(.*\)"$/\1/p' internal/native/include/sidereon.h)
+VERSION=v$(sed -n 's/^#define SIDEREON_VERSION_STRING "\(.*\)"$/\1/p' internal/native/sidereon.h)
 PACKED=$TEMP_ROOT/module
 CONSUMER=$TEMP_ROOT/consumer
 mkdir -p "$PACKED" "$CONSUMER"
