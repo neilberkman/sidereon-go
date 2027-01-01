@@ -62,14 +62,18 @@ func TestArchiveSections(t *testing.T) {
 		lto  bool
 	}{
 		{"macho-arm64-bitcode", machoObject(t, "__LLVM", "__bitcode"), true},
+		{"macho-llvm-command", machoObject(t, "__LLVM", "__cmdline"), true},
+		{"macho-llvm-bundle", machoObject(t, "__LLVM", "__bundle"), true},
 		{"macho-gnu-lto", machoObject(t, "__GNU_LTO", "code"), true},
 		{"macho-machine-code", machoObject(t, "__TEXT", "__text"), false},
 		{"elf-llvm-bitcode", elfObject(t, ".llvmbc", 1), true},
+		{"elf-llvm-command", elfObject(t, ".llvmcmd", 1), true},
 		{"elf-gcc-lto", elfObject(t, ".gnu.lto_code", 1), true},
 		{"elf-debug-lto", elfObject(t, ".gnu.debuglto_code", 1), true},
 		{"elf-lto-type", elfObject(t, ".code", 0x6fff4c0c), true},
 		{"elf-machine-code", elfObject(t, ".text", 1), false},
 		{"coff-llvm-bitcode", coffObject(t, ".llvmbc"), true},
+		{"coff-llvm-command", coffObject(t, ".llvmcmd"), true},
 		{"coff-machine-code", coffObject(t, ".text"), false},
 		{"raw-bitcode", []byte{'B', 'C', 0xc0, 0xde}, true},
 		{"wrapped-bitcode", []byte{0xde, 0xc0, 0x17, 0x0b}, true},

@@ -70,23 +70,57 @@ interchangeable. The archive selector uses both `GOOS`/`GOARCH` and the libc
 variant. A Linux build must not silently fall back from one libc family to the
 other.
 
-Cross-compilation still needs a C compiler that targets the same OS, CPU, and
-libc as the Go build. Zig can provide that compiler when it has the required
-target support:
+Cross-compilation needs a C compiler that targets the same OS, CPU, and libc
+as the Go build. For example, to build the checkout for Linux arm64 with musl
+from a Mac, use Zig and select external linking for all commands in the module.
 
 ```sh
 CGO_ENABLED=1 GOOS=linux GOARCH=arm64 \
   GOFLAGS='-tags=sidereon_linux_musl' \
   CC='zig cc -target aarch64-linux-musl' \
-  go build ./...
+  go build -ldflags=-linkmode=external ./...
+```
 
+To link a program, save this as `main.go` in a separate module that depends
+on Sidereon.
+
+```go
+package main
+
+import (
+	"fmt"
+
+	"sidereon.dev/go/v4"
+)
+
+func main() {
+	t, err := sidereon.CivilToJ2000Seconds(sidereon.CivilDateTime{
+		Year: 2020, Month: 6, Day: 24, Hour: 12,
+	})
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(t)
+}
+```
+
+From that module on a Mac, build the program for each target below. The
+macOS link needs the SDK library search path for `libresolv`.
+
+```sh
+CGO_ENABLED=1 GOOS=linux GOARCH=arm64 \
+  GOFLAGS='-tags=sidereon_linux_musl' \
+  CC='zig cc -target aarch64-linux-musl' \
+  go build -ldflags=-linkmode=external -o clock-linux .
+
+sdk=$(xcrun --sdk macosx --show-sdk-path)
 CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 \
-  CC='zig cc -target aarch64-macos' \
-  go build ./...
+  CC="zig cc -target aarch64-macos -isysroot '$sdk' '-L$sdk/usr/lib' '-F$sdk/System/Library/Frameworks'" \
+  go build -ldflags=-linkmode=external -o clock-macos .
 
 CGO_ENABLED=1 GOOS=windows GOARCH=amd64 \
   CC='zig cc -target x86_64-windows-gnu' \
-  go build ./...
+  go build -o clock-windows.exe .
 ```
 
 The archive, compiler target, and any SDK/sysroot must agree. A cross compiler
@@ -108,13 +142,17 @@ CGO_ENABLED=1 \
 
 ### Native archive rebuilding
 
-The bundled archives use sidereon-c v4.18.0 and require Rust 1.98.1. They are
-compiled with one codegen unit per crate and without a section for each function
-so the module stays within the Go module proxy's 500 MiB limit. A Linux program
-linked with the default flags keeps its size; one linked with
-`-extldflags=-Wl,--gc-sections` is larger than with a section for each function,
-because the linker cannot drop single functions. To rebuild the archives from
-source with the matching C header, run
+On Linux, each native function has its own section. To let the linker discard
+unused functions, add `-ldflags='-extldflags=-Wl,--gc-sections'` to your
+`go build` command. Go rejects this flag in a package's cgo directives.
+On Linux arm64 with glibc, the flag reduced a Go program that converts time,
+reads SP3 files and calls the SPP and RTK solvers from 45.8 MB to 34.8 MB.
+The saving depends on which functions the program uses.
+
+The bundled archives use sidereon-c v4.18.0. The build uses optimization
+level 3, one codegen unit per crate and fat link-time optimization across the
+library. Internal function names may be absent or shortened in native stack
+traces. To rebuild from the matching C source and header with Rust 1.98.1, run
 
 ```sh
 ./scripts/build-native-archives.sh

@@ -9,6 +9,7 @@ set -Eeuo pipefail
 STAGE_DIR=$(cd -- "$1" && pwd -P)
 ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 LIB_DIR="$ROOT_DIR/internal/native/lib"
+. "$ROOT_DIR/scripts/native-archive-profile.sh"
 FILES=(
   darwin-arm64/libsidereon_darwin_arm64.a
   darwin-amd64/libsidereon_darwin_amd64.a
@@ -37,6 +38,9 @@ done
 
 # An archive outside the list would not be compared.
 for dir in "$STAGE_DIR" "$LIB_DIR"; do
+  if [[ -f "$dir/manifest.sha256" ]]; then
+    verify_archive_profile "$dir/manifest.sha256" || failed=1
+  fi
   while IFS= read -r -d '' path; do
     [[ " ${FILES[*]} " == *" ${path#"$dir"/} "* ]] || {
       echo "compare-native-archives: unexpected file $path" >&2

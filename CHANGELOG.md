@@ -2,6 +2,16 @@
 
 All notable changes to this module are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- The module download is smaller. Native stack traces may omit or shorten
+  internal function names.
+- On Linux, the linker can again discard unused native functions. Pass
+  `-ldflags='-extldflags=-Wl,--gc-sections'` to `go build`. This reduced a
+  Linux arm64 program using glibc from 45.8 MB to 34.8 MB.
+
 ## [4.18.0] - 2026-12-31
 
 This release uses sidereon-c v4.18.0 and the Sidereon engine 4.18.0 (`sidereon`

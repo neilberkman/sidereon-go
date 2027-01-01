@@ -18,10 +18,8 @@ TARGET_VERSION=$(awk -F= '$1 == "# release_target" { print $2; exit }' "$ARCHIVE
 	echo "check-release: $ARCHIVE_MANIFEST has no release_target" >&2
 	exit 2
 }
-grep -Fxq '# function_sections=no' "$ARCHIVE_MANIFEST" || {
-	echo "check-release: expected function_sections=no in $ARCHIVE_MANIFEST" >&2
-	exit 2
-}
+. "$ROOT/scripts/native-archive-profile.sh"
+verify_archive_profile "$ARCHIVE_MANIFEST" || exit 2
 ALLOW_PRERELEASE=0
 WITHOUT_REFERENCES=0
 REQUESTED_REF=
