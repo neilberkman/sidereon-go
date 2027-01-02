@@ -34,7 +34,7 @@ the zero `Version`.
 Install a released version with `go get` and cgo enabled:
 
 ```sh
-CGO_ENABLED=1 go get sidereon.dev/go/v4@v4.18.0
+CGO_ENABLED=1 go get sidereon.dev/go/v4@v4.19.0
 ```
 
 On Linux, select the matching bundled libc explicitly. For the usual glibc
@@ -42,7 +42,7 @@ distribution:
 
 ```sh
 CGO_ENABLED=1 GOFLAGS='-tags=sidereon_linux_glibc' \
-  go get sidereon.dev/go/v4@v4.18.0
+  go get sidereon.dev/go/v4@v4.19.0
 ```
 
 Use `sidereon_linux_musl` instead when building with a musl C toolchain.
@@ -148,8 +148,8 @@ does not make an archive for a different libc usable.
 ### Using a system library
 
 The `sidereon_use_system_lib` build tag links against a separately installed
-`libsidereon`. Use the [sidereon-c v4.18.0 release](https://github.com/neilberkman/sidereon-c/releases/tag/v4.18.0),
-which uses the Sidereon engine 4.18.0. To build the library from that release's
+`libsidereon`. Use the [sidereon-c v4.19.0 release](https://github.com/neilberkman/sidereon-c/releases/tag/v4.19.0),
+which uses the Sidereon engine 4.19.0. To build the library from that release's
 source, run `cargo build --locked --release -p sidereon-c` in its checkout.
 Supply the library search and link flags through `CGO_LDFLAGS`.
 
@@ -168,7 +168,7 @@ On Linux arm64 with glibc, the flag reduced a Go program that converts time,
 reads SP3 files and calls the SPP and RTK solvers from 45.8 MB to 34.8 MB.
 The saving depends on which functions the program uses.
 
-The bundled archives use sidereon-c v4.18.0. The build uses optimization
+The bundled archives use sidereon-c v4.19.0. The build uses optimization
 level 3, one codegen unit per crate and fat link-time optimization across the
 library. Internal function names may be absent or shortened in native stack
 traces. To rebuild from the matching C source and header with Rust 1.98.1, run
@@ -1264,8 +1264,8 @@ if errors.As(err, &statusErr) {
 ## Versioning
 
 Go, C, and the canonical Sidereon engine release in lockstep: a published
-`v4.18.0` Go module uses the matching C header macros and static library for
-`4.18.0`. Go semantic import versioning requires the module path to carry the
+`v4.19.0` Go module uses the matching C header macros and static library for
+`4.19.0`. Go semantic import versioning requires the module path to carry the
 major version from 2 onward, so the module path is
 `sidereon.dev/go/v4` and each later major version moves
 the suffix with it (`/v5`, ...), whether or not the Go API itself changed.

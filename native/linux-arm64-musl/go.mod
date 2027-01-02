@@ -2,4 +2,4 @@ module sidereon.dev/go/native/linux-arm64-musl/v4
 
 go 1.24
 
-require sidereon.dev/go/v4 v4.18.0
+require sidereon.dev/go/v4 v4.19.0
