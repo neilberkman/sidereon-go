@@ -9,4 +9,4 @@ import "embed"
 var _ embed.FS
 
 // Version is the Sidereon release supplied by this archive.
-const Version = "4.18.0"
+const Version = "4.19.0"
